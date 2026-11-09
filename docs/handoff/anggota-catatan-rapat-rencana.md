@@ -1,6 +1,6 @@
 # Rencana — Anggota A dan Catatan rapat A (+ timer)
 
-Status: **rencana** (9 Nov 2026; diperbarui dengan keputusan owner 9 Nov: Keluarkan, timer, berbagi catatan; usulan NIM/WA di §8). A1 dikerjakan di branch `feat/anggota-a1`. Desain terpilih owner:
+Status: **rencana** (9 Nov 2026; keputusan owner 9 Nov: Keluarkan wajib alihkan tugas, timer lokal lalu bersama, tanpa edit live tetapi autosave, privasi divisi atau publik lewat tautan, email lewat SES ke @mail.unej.ac.id; usulan NIM/WA di §8). A1 dikerjakan di branch `feat/anggota-a1`. Desain terpilih owner:
 
 - Anggota → canvas `0b2425c385f0`, desain 1 (A · Desktop, winner) dan 2 (A · HP).
 - Catatan rapat → canvas `8eef2f092aab`, desain 1 (A · Desktop, winner) dan 2 (A · HP), dengan **timer rapat opsional** (gaya timer agenda varian B).
@@ -24,7 +24,7 @@ Semua tanda {{Asumsi}} perlu dikonfirmasi owner sebelum tahap yang menyentuhnya.
 - Dokumen satu kolom 720 px: judul besar, **properti rapat** (Tanggal, Tempat, Kehadiran hadir/izin, Tag, Timer), blok.
 - Blok: handle **+** dan **⠇** di kiri blok (hover), menu **/** dengan grup *Notulen* (Action item, Keputusan, Kehadiran) di atas *Blok dasar* (Heading, Checklist, Toggle, Callout, dst.), **@** untuk anggota dan tugas (#T), **#tag**.
 - Keputusan = blok callout hijau. Action item = checklist + @PJ + tenggat + **Jadikan tugas** (setelah dibuat menjadi chip `#T22`).
-- Popover Bagikan: **Hanya divisi ini** (bawaan) / **Divisi + semua kadiv** / **+ divisi tertentu**, sakelar "Kirim ringkasan ke grup WA", Salin tautan. (Canvas masih menampilkan opsi lama "Hanya saya / Pengurus"; ikuti dokumen ini.)
+- Popover Bagikan: **Hanya divisi ini** (bawaan) / **Publik lewat tautan** (Salin tautan, Matikan, Buat tautan baru), sakelar "Kirim ringkasan ke grup WA". (Canvas masih menampilkan opsi lama; ikuti dokumen ini.)
 - Catatan baru: pemilih template (Notulen rapat divisi, Evaluasi, Rapat singkat, Kosong) + info rapat terjadwal berikutnya.
 - HP: properti dilipat jadi satu baris, bilah blok di atas keyboard (+, H2, checklist, keputusan, @, #, urungkan), grid blok di sheet.
 
@@ -70,17 +70,24 @@ Isi tetap `jsonb`; yang berubah validasi + tipe:
 | Durasi agenda | butir `numbered_list` dengan `minutes?` (atau heading dengan `minutes?`) | Dipakai timer. |
 
 - `ValidateNoteContent` (server + klien) menerima tipe/field baru; klien lama yang menerima tipe tak dikenal harus menampilkan blok "tidak didukung" alih-alih membuang isi. **Risiko kompatibilitas**: kirim perubahan server lebih dulu, klien menyusul.
-- **Privasi — diputuskan owner (9 Nov)**: tidak ada "Hanya saya". Bawaan = **hanya divisi pemilik** (perilaku sekarang). Opsi berbagi:
-  1. **Divisi + semua kadiv** — untuk rapat inti; kadiv divisi lain (dan 45-nya? {{Asumsi}} tidak, hanya kadiv asli) bisa membaca dan berkomentar, tidak menyunting.
-  2. **Dibagikan ke divisi tertentu** — daftar divisi penerima (baca + komentar).
-  Keduanya hanya-baca untuk penerima; menyunting tetap anggota divisi pemilik yang berhak `notes.manage`.
+- **Privasi — diputuskan owner (9 Nov, revisi kedua)**: tidak ada "Hanya saya" dan tidak ada "bagikan ke semua kadiv". Hanya dua pilihan:
+  1. **Hanya divisi ini** (bawaan, perilaku sekarang).
+  2. **Publik lewat tautan**: siapa saja yang memegang tautan bisa membaca **tanpa login**.
+- **Rancangan tautan publik yang aman**:
+  - Token acak 32 byte dari `crypto/rand` (base64url, ±43 karakter) di URL `/n/<token>`. Server hanya menyimpan **hash SHA-256**, pola yang sama dengan token undangan dan kode `!link`. Token tidak bisa ditebak atau dihitung dari ID catatan.
+  - **Hanya-baca**: tanpa komentar, tanpa lampiran tersembunyi, tanpa kunci editor. Lampiran ikut tampil hanya bila owner memutuskan ({{Asumsi}} bawaan: lampiran tidak ikut).
+  - **Bisa dicabut dan dibuat ulang**: "Matikan tautan" menandai `revoked_at`; "Buat tautan baru" mencabut yang lama dan membuat token baru (tautan lama langsung 404). Opsional kedaluwarsa (`expires_at`).
+  - **Siapa yang boleh menyalakan/mencabut**: kadiv divisi pemilik, atau notulis (pembuat catatan, `Note.CreatedBy`) yang masih punya `notes.manage`. 45 dan anggota lain tidak. Setiap nyala/cabut/buat ulang tercatat di audit.
+  - **Tidak diindeks**: halaman publik mengirim `X-Robots-Tag: noindex, nofollow` dan `<meta name="robots" content="noindex">`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`, dan tidak masuk sitemap. Batas laju per IP dan token salah selalu 404 yang sama (tidak membocorkan apakah token pernah ada).
+  - **Tidak membocorkan data**: tampilan publik disusun di server dari daftar putih: judul, tanggal/tempat rapat, isi blok, nama divisi. Mention anggota hanya tampil sebagai **nama tampilan**; tidak ada ID pengguna, email, **NIM**, **nomor/JID WhatsApp**, peran, avatar dari server, beban kerja, maupun kehadiran per orang ({{Asumsi}}: cukup "6 hadir, 1 izin"). Mention tugas tampil sebagai teks `#T22 Judul` tanpa tautan ke Space. Tautan di span yang mengarah ke Space dihapus.
+  - Ikon dan label jelas di editor: "Publik — siapa pun dengan tautan bisa membaca" + jumlah dibuka ({{Asumsi}} opsional).
 - **Migrasi kecil** `0028_note_meta.sql`:
   - `notes.tags text[] not null default '{}'`
-  - `notes.share_kadiv boolean not null default false`
-  - tabel `note_division_shares(note_id uuid references notes on delete cascade, division_id uuid references divisions, period_id uuid not null, shared_by uuid not null, shared_at timestamptz not null, primary key(note_id, division_id))`
-  - trigger realtime `note_division_shares` → `space_note_child_changed` (seperti 0022) agar penerima ikut diperbarui.
-  Hak baca server: anggota divisi pemilik ∪ (share_kadiv ∧ peran kadiv di periode yang sama) ∪ anggota divisi di `note_division_shares`. Daftar catatan penerima menampilkan label "Dibagikan oleh Mediatek". Izin arsip tetap mengikuti divisi pemilik.
-  API: `Note.Sharing {kadiv bool, divisions []DivisionRef}` dan `PUT /notes/{id}/sharing` (butuh `notes.manage` di divisi pemilik, tercatat di audit).
+  - tabel `note_public_links(id uuid primary key, note_id uuid not null references notes on delete cascade, token_hash bytea not null unique, created_by uuid not null references users, created_at timestamptz not null, expires_at timestamptz null, revoked_at timestamptz null, last_viewed_at timestamptz null, view_count int not null default 0)` + indeks unik parsial `on note_public_links(note_id) where revoked_at is null` (satu tautan aktif per catatan).
+  - trigger realtime pada `note_public_links` → `space_note_child_changed` agar status "Publik" langsung terlihat penyunting lain.
+  - Menghapus catatan atau menutup periode ({{Asumsi}}) mencabut tautan aktif.
+- **API**: `Note.PublicLink *{createdAt, expiresAt, createdBy}` (token tidak pernah dikirim ulang; hanya ditampilkan sekali saat dibuat, lalu bisa disalin dari editor selama sesi itu atau dibuat ulang), `POST /notes/{id}/public-link` (buat/buat ulang, mengembalikan URL sekali), `DELETE /notes/{id}/public-link` (cabut), `GET /public/notes/{token}` (tanpa auth, DTO publik terpisah dari `api.Note`).
+  {{Asumsi}} Bila owner ingin tautan bisa disalin kapan saja, token disimpan terenkripsi (bukan hanya hash). Bawaan rencana: hash saja, lebih aman.
 - "Kirim ringkasan ke grup WA": memakai layanan bot yang ada (Tahap 7) — pesan teks berisi keputusan + action item + tautan. Endpoint baru `POST /notes/{id}/summary/whatsapp` {{Asumsi}}; boleh ditunda.
 - Kehadiran di properti: **bukan** data catatan; baca/ubah `Meeting.Participants` lewat `RecordAttendance` bila `Note.MeetingID` ada. Catatan tanpa rapat tidak menampilkan baris Kehadiran.
 
@@ -106,15 +113,16 @@ Setiap tahap: branch sendiri dari tip terbaru, test lolos (kecuali 3 test NoteDo
 **Catatan rapat**
 5. **C1 — Server blok baru** (tanpa UI): tipe `callout`/`toggle`, field butir checklist (`assigneeId`, `dueOn`, `taskId`), span `mention`, `minutes` agenda, **`id` stabil per blok** (disiapkan untuk kunci per blok, §7); validasi + test di `internal/api/notes_validate*.go` dan server. Klien lama: render "blok tidak didukung".
 6. **C2 — Tata letak dokumen**: bilah dokumen, judul besar, properti (Tanggal/Tempat dari rapat, Kehadiran dari `Meeting.Participants`), kolom 720 px, autosave "Diedit baru saja" dari alur draf/simpan yang ada.
+    **C2a — Autosave** (keputusan owner, §7): simpan otomatis setelah ±4 detik diam, editor tidak tereset, riwayat digabung, pembaca diperbarui tanpa lompat.
 7. **C3 — Interaksi blok**: handle + / ⠇ (sisip, seret = `moveBlock`), menu `/` (grup Notulen dulu), bilah blok HP. Ini perubahan terbesar pada `notes_document.go`; pertahankan kunci editor dan paging untuk dokumen panjang.
 8. **C4 — Mention & action item**: `@` anggota/tugas, butir action item dengan PJ + tenggat, "Jadikan tugas" mengisi `taskId` + chip #T (memakai `OnExtract`/`NoteLinkTask` yang ada).
 9. **C5 — Template & catatan baru**: pemilih template; template Notulen berisi Agenda (dengan menit), Pembahasan, Keputusan, Action item; isi otomatis dari rapat terjadwal.
-10. **C6 — Berbagi & tag** (migrasi 0028): popover Bagikan dengan "Hanya divisi ini" (bawaan) / "Divisi + semua kadiv" / "+ divisi tertentu", hak baca server dan daftar catatan penerima, tag.
+10. **C6 — Tautan publik & tag** (migrasi 0028): popover Bagikan (Hanya divisi ini / Publik lewat tautan), endpoint buat/cabut/buat ulang, halaman publik hanya-baca tanpa login dengan noindex dan DTO daftar putih, audit, tag.
 11. **T1 — Timer lokal** (disetujui owner, dikerjakan sebelum T2): properti Timer, durasi agenda, pil sticky, jeda/sembunyikan, peringatan waktu habis (+5 mnt / agenda berikutnya). Semua di klien.
 12. **T2 — Timer bersama** (migrasi 0029 + endpoint): status di server, sinkron lewat pembaruan rapat yang ada.
 13. **C7 — Ringkasan ke WhatsApp** (opsional, setelah keputusan).
 
-Urutan yang disarankan: A1 → A2 → A3 → C1 → C2 → T1 → C3 → C4 → A4 → C5 → C6 → T2 → C7. A1 dan C1 bisa paralel (berkas berbeda).
+Urutan yang disarankan: A1 → A2 → A3 → C1 → C2 → C2a → T1 → C3 → C4 → A4 → C5 → C6 → T2 → C7. A1 dan C1 bisa paralel (berkas berbeda).
 
 ## 5. Test
 
@@ -131,22 +139,40 @@ Urutan yang disarankan: A1 → A2 → A3 → C1 → C2 → T1 → C3 → C4 → 
 - **Ringkasan kewenangan di klien bisa beda dengan server**: tampilkan ulang dari `Capabilities` setelah simpan; teks penjelasan role satu sumber.
 - **45 satu per divisi**: sakelar di drawer harus jelas soal mengganti 45 yang ada.
 - **Email anggota tidak ada di API**: desain menampilkan email; diganti info lain kecuali owner minta perubahan API.
-- **Privasi catatan** (C6) mengubah hak baca: perlu test akses dan cek arsip/izin arsip tidak membuka catatan "Hanya saya".
+- **Tautan publik** (C6) membuka data ke luar login: test bahwa DTO publik tidak memuat ID pengguna, NIM, JID/nomor WA atau tautan internal; token dicabut = 404; noindex + no-store terkirim; hanya kadiv/notulis yang bisa menyalakan.
 - RAM VPS 1,9 GB: tahap kecil, satu build sekaligus.
 
 ## 7. Bisakah catatan diedit bareng secara live?
 
-### Kondisi sekarang (dibaca dari kode)
-- **Satu penyunting per catatan.** `AcquireNoteLock` memberi kunci penyunting; kunci berlaku 5 menit (`noteLockTTL`, `internal/server/notes.go:24`) dan diperpanjang selama menyunting. Pengelola bisa **Ambil alih** (`TakeoverNoteLock` dengan `Force`). Simpan memakai `ExpectedVersion`, jadi tidak ada perubahan yang hilang diam-diam.
-- **Pembaca melihat versi tersimpan secara langsung, bukan ketikan.** Setiap tulis ke tabel `notes` memicu `pg_notify('space_changes')` (`0021_realtime_invalidation.sql`). Server meneruskannya lewat aliran perubahan, lalu klien memuat ulang detail catatan (`internal/appui/realtime.go`, `loadNoteDetail`). Jadi pembaca melihat perubahan sekitar 1 detik setelah penyunting **menyimpan**; huruf yang sedang diketik (dan draf pemulihan) tidak terlihat orang lain.
+**Keputusan owner (9 Nov): edit live bareng tidak diperlukan.** Gantinya **autosave otomatis**: setelah notulis berhenti mengetik beberapa detik, catatan tersimpan sendiri, dan pembaca melihat pembaruan itu tanpa memuat ulang. Hasilnya terasa live secara tidak langsung. Kunci per blok dan CRDT di bawah dicatat sebagai pembanding saja, tidak dikerjakan.
 
-### Jalur menengah yang diusulkan: kunci per blok
+### Apakah alur sekarang sudah mendukung autosave? (dibaca dari kode)
+- **Belum sepenuhnya.** `tickNotes` (`internal/appui/notes_controller.go`) sudah punya dua tahap debounce:
+  - 750 ms setelah berhenti mengetik → `persistNoteLocal` (salinan lokal di perangkat);
+  - 3 detik → `saveNoteRecovery` → `SaveNoteDraft`, yaitu **draf pemulihan pribadi** per akun. Draf ini **tidak** mengubah catatan resmi dan **tidak** terlihat pembaca.
+  Simpan resmi (`saveNote` → `UpdateNote`, naik versi) masih lewat tombol Simpan.
+- **Sisi pembaca sudah siap.** Setiap tulis ke tabel `notes` memicu `pg_notify('space_changes')`, dan klien yang membuka catatan memuat ulang detailnya (`realtime.go` → `loadNoteDetail`). Begitu autosave memanggil `UpdateNote`, pembaca melihat versi baru dalam ±1 detik.
+- **Yang perlu diubah**:
+  1. Debounce resmi: bila memegang kunci, `dirty`, judul valid dan `ValidateNoteContent` lolos, panggil `saveNote` setelah **±4 detik diam** (dan paling lambat tiap 30 detik saat terus mengetik). Draf pemulihan 3 detik tetap ada sebagai jaring pengaman saat offline/galat.
+  2. **Jangan mereset editor setelah simpan.** Sekarang `saveNote` mengganti `a.notes.editor = newNoteDocumentEditor(n.Content)` bila revisi belum berubah; untuk autosave itu akan memindahkan fokus/blok terpilih di tengah mengetik. Ganti dengan memperbarui baseline + versi saja dan mempertahankan editor.
+  3. Ketikan baru selama simpan berjalan: simpan berikutnya memakai versi baru (`ExpectedVersion`) dan tetap `dirty`; tidak ada data hilang.
+  4. **Riwayat**: setiap `UpdateNote` menulis `note_events`; autosave beruntun dari penyunting yang sama dalam ±5 menit digabung jadi satu entri riwayat (server) supaya riwayat tidak penuh.
+  5. **Pembaca**: muat ulang detail tanpa melompat; pertahankan posisi gulir, jangan menimpa komentar yang sedang diketik, tampilkan "Diperbarui 19.42 oleh Sinta" sebentar.
+  6. Status di bilah dokumen: "Menyimpan…" → "Tersimpan · baru saja" → bila gagal "Belum tersimpan — coba lagi" (draf pemulihan tetap aman).
+  7. Mode offline: tetap antre seperti `queueNote` sekarang; autosave tidak berjalan saat offline.
+- **Tahap baru C2a — Autosave** (setelah C2, sebelum C3): poin 1–3 dan 6 di klien, poin 4 di server, poin 5 di klien pembaca. Test: debounce (tidak menyimpan saat masih mengetik, menyimpan setelah diam, batas 30 detik), editor tidak tereset, konflik versi, pembaca menerima versi baru tanpa kehilangan gulir, penggabungan riwayat.
+
+### Kondisi kunci (tetap)
+- **Satu penyunting per catatan.** `AcquireNoteLock` memberi kunci penyunting; kunci berlaku 5 menit (`noteLockTTL`, `internal/server/notes.go:24`) dan diperpanjang selama menyunting. Pengelola bisa **Ambil alih** (`TakeoverNoteLock` dengan `Force`). Dengan autosave, pengambilalihan tidak lagi membuang banyak ketikan karena yang belum tersimpan paling lama beberapa detik.
+- Tambahan kecil yang tetap berguna: tampilkan **siapa yang sedang menyunting** di bilah dokumen pembaca.
+
+### Pembanding (tidak dikerjakan): kunci per blok
 - Setiap blok punya `id` stabil (disiapkan di C1). Kunci berpindah dari catatan ke blok: `note_block_locks(note_id, block_id, user_id, expires_at)` dengan TTL pendek (sekitar 60 detik, diperpanjang selama fokus).
 - Simpan berubah dari "ganti seluruh isi" menjadi operasi: `PATCH /notes/{id}/blocks` dengan `insert|update|move|delete` per `block_id` + versi blok. Konflik hanya terjadi bila dua orang menyentuh blok yang sama; urutan disatukan server.
 - Tampilan: blok yang dipegang orang lain diberi garis + avatar ("Sinta sedang menulis") dan tidak bisa difokus; blok lain bebas. Semua orang menerima perubahan per blok lewat aliran realtime yang sama.
 - Biaya: sedang sampai besar (migrasi id blok di `jsonb` yang ada, endpoint patch, editor menyimpan per operasi, kehadiran). Perkiraan 2–3 tahap setelah C4. Langkah lebih ringan sebelum itu: tetap satu kunci, tambahkan **kehadiran** ("Sinta sedang menyunting") dan tombol **Minta giliran** yang memberi tahu penyunting.
 
-### Co-editing realtime penuh (CRDT, seperti Google Docs/Notion)
+### Pembanding (tidak dikerjakan): co-editing realtime penuh (CRDT)
 - Butuh dokumen CRDT per catatan (Yjs/Automerge), sinkron dua arah terus-menerus (WebSocket), penyimpanan update + snapshot, konversi CRDT ↔ blok JSON untuk validasi, pencarian, ekspor, arsip dan bot, sinkron kursor di input teks MyGo, serta penggabungan offline.
 - MyGo (Go ke WASM/desktop) tidak punya binding Yjs siap pakai: harus porting atau jembatan JS, ditambah klien desktop. Koneksi terus-menerus juga membebani VPS 1,9 GB.
 - Perkiraan: beberapa minggu, risiko tinggi. **Tidak disarankan sekarang.** Kunci per blok memberi sebagian besar manfaat untuk notulen (beberapa orang menulis di bagian berbeda) dengan biaya jauh lebih kecil.
@@ -158,12 +184,12 @@ Status: **usulan, belum diputuskan, belum diimplementasi.**
 ### Kondisi sekarang
 - **Undangan** (`internal/server/invitations.go`): kadiv mengundang email apa saja (`validEmail`) dan server mengirim tautan. Orang tanpa akun meminta **bukti email** (`verifyInvitationEmail`): token sekali pakai dikirim ke email itu, dan akun dibuat saat menerima undangan dengan bukti tersebut. Jadi email akun **sudah terbukti dimiliki**.
 - **NIM tidak ada** di model mana pun (`api.User`, `api.Member`). Data anggota yang dikirim ke klien tidak memuat email.
-- **Domain email kampus belum pasti.** Di repo hanya ada data uji `rina@student.unej.ac.id` (`canvas_tahap4_test.go`); contoh dari user `232410101090@unej.ac.id`; di lapangan sering dipakai `@mail.unej.ac.id`. {{Unverified}}: harus dikonfirmasi owner dari email mahasiswa sungguhan. Usulannya domain jadi **konfigurasi** (`SPACE_STUDENT_EMAIL_DOMAINS`, boleh lebih dari satu), bukan konstanta di kode.
+- **Domain email mahasiswa: `@mail.unej.ac.id` (terverifikasi).** Backend website HIMASIF membentuk akun mahasiswa sebagai `$nim.'@mail.unej.ac.id'` (`D:/HIMASIF/himasif-id-v2-be/app/Console/Commands/generateUserAccount.php:54-77`), dan konteks Hermes menyebut filter blast BE `%@mail.unej.ac.id`. Jadi **bukan** `@unej.ac.id` (contoh dari user) dan bukan `@student.unej.ac.id` (hanya data uji di `canvas_tahap4_test.go`). Domain tetap dijadikan **konfigurasi** `SPACE_STUDENT_EMAIL_DOMAINS=mail.unej.ac.id`, bukan konstanta di kode.
 - **Penautan WhatsApp** (`createWALink`, `consumeWALink`): Space membuat kode `SPACE-…` (sekali pakai, 10 menit, disimpan sebagai hash), lalu anggota mengetik `!link SPACE-…` **di grup** yang terhubung. Server mengikat JID pengirim (dan alt/LID) ke akun di `wa_identities`. Pesan di luar grup **diabaikan** (`processWACommand` menolak inbound tanpa grup), dan bridge hanya mengizinkan grup yang dipetakan.
 - Penting: **email terverifikasi membuktikan NIM/akun, tetapi tidak membuktikan nomor WhatsApp.** Kepemilikan nomor hanya terbukti bila pesan berasal dari akun WhatsApp itu.
 
 ### NIM sebagai identitas
-- **Undang dengan NIM**: form Undang menerima NIM (angka), lalu email dibentuk `NIM@<domain mahasiswa>` dan ditampilkan sebelum dikirim. Email lain tetap boleh (dosen, alumni) dengan peringatan "bukan email mahasiswa".
+- **Undang dengan NIM**: form Undang menerima NIM (angka), lalu email dibentuk `NIM@mail.unej.ac.id` dan ditampilkan sebelum dikirim. Email lain tetap boleh (dosen, alumni) dengan peringatan "bukan email mahasiswa".
 - **NIM diturunkan, bukan diketik**: saat akun dibuat atau menerima undangan dengan email yang domainnya terdaftar, bagian lokal email (pola {{Asumsi}} 12 digit, contoh `232410101090`) disimpan sebagai `users.nim`. Nilai ini terverifikasi karena emailnya sudah terbukti. Pengguna tidak bisa mengubahnya; admin organisasi bisa mengoreksi dengan audit.
 - **Migrasi** `00xx_user_nim.sql`: `users.nim text null unique`, diisi otomatis dari email yang cocok, dengan indeks untuk pencarian.
 - **API**: `Member.NIM *string` (dan `Invitation.NIM` bila email mahasiswa); pencarian anggota menerima NIM.
@@ -187,10 +213,18 @@ Status: **usulan, belum diputuskan, belum diimplementasi.**
 - Keamanan: kode sekali pakai 10 menit dan disimpan sebagai hash (sudah ada). Risiko kode diteruskan ke orang lain (orang itu menautkan nomornya ke akunmu) dicegah dengan tiga hal: balasan bot menyebut nama + NIM tersamar; Space menampilkan nomor tersamar "+62 812-••••-4471 · Bukan saya? Lepas tautan"; audit `whatsapp.identity.link` mencatat sumber `dm`.
 - (c) cukup dipakai sebagai **pengingat di grup** (bot menyebut anggota baru: "tautkan lewat Space → Tautkan WhatsApp"), bukan sebagai DM.
 
+### Pengiriman email undangan lewat Amazon SES (keputusan owner, 9 Nov)
+- **Kode sudah siap, tidak perlu perubahan pengirim.** Server mengirim lewat SMTP biasa (`internal/config/config.go`: `SPACE_MAIL_DRIVER=smtp`, `SPACE_SMTP_HOST/PORT/USERNAME/PASSWORD/TLS`, `SPACE_MAIL_FROM` dengan bawaan `Space HIMASIF <noreply@himasif.id>`). SES menyediakan antarmuka SMTP, jadi cukup konfigurasi.
+- **Pemetaan dari vault enowX `ses-smtp`** (nilai tidak pernah dicetak, ditulis ke berkas, atau di-commit): `SES_SMTP_HOST` → `SPACE_SMTP_HOST` (endpoint SMTP SES region **ap-southeast-2**), `SES_SMTP_PORT` → `SPACE_SMTP_PORT` (587 dengan `SPACE_SMTP_TLS=starttls`), `SES_SMTP_USER`/`SES_SMTP_PASS` → `SPACE_SMTP_USERNAME`/`SPACE_SMTP_PASSWORD`, `SES_FROM` → `SPACE_MAIL_FROM`. Di server produksi variabel ini masuk ke unit/env file API dengan izin 0600, dipasang oleh sesi yang men-deploy (`"$ENOWX_BIN" creds use ses-smtp -- …`), bukan disalin manual.
+- **Aturan From**: wajib alamat `@himasif.id` (identitas SES `himasif.id` sudah DKIM OK; SPF/DMARC jangan diubah, sesuai konteks Hermes). Tambahkan validasi saat start: bila driver `smtp` dan domain `SPACE_MAIL_FROM` bukan `himasif.id`, server menolak start dengan pesan jelas. Ini satu perubahan kecil di `config.Validate`.
+- **Sebelum dipakai**: pastikan akun SES sudah keluar dari *sandbox* di ap-southeast-2 (di sandbox hanya boleh mengirim ke alamat terverifikasi). {{Unverified}}: belum dicek. Kirim satu email uji ke alamat tim dengan `make mail-test` memakai kredensial dari vault.
+- **Deliverability ke `@mail.unej.ac.id`**: email kampus bisa memfilter pengirim baru. Uji ke 2–3 NIM tim lebih dulu; subjek dan isi undangan sederhana tanpa banyak tautan; tangani bounce/complaint SES ({{Asumsi}}: cukup pantau di konsol SES dulu, notifikasi SNS menyusul).
+- Tidak ada perubahan migrasi untuk SES. Masuk tahap **N2** (Undang dengan NIM) sebagai prasyarat konfigurasi, atau lebih awal bila undangan email biasa ingin langsung memakai SES.
+
 ### Tahap (setelah keputusan owner)
 1. **N1**: konfigurasi domain mahasiswa + `users.nim` (migrasi, backfill) + `Member.NIM` sesuai hak + tampil di tabel Anggota.
 2. **N2**: Undang dengan NIM (form, pratinjau email).
 3. **W1**: Tautkan WhatsApp lewat DM (bridge + inbound DM + `DeepLink` + QR desktop + nomor tersamar dan Lepas tautan).
 4. **W2**: pengingat bergabung di grup (opsional).
 
-Yang perlu owner putuskan: domain email mahasiswa yang benar; siapa yang boleh melihat NIM; apakah bot boleh menerima DM (nomor bot terlihat anggota).
+Yang perlu owner putuskan: siapa yang boleh melihat NIM; apakah bot boleh menerima DM (nomor bot terlihat anggota). Domain () dan pengirim (SES, From ) sudah diputuskan.
