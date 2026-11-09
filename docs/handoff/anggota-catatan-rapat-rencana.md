@@ -227,4 +227,4 @@ Status: **usulan, belum diputuskan, belum diimplementasi.**
 3. **W1**: Tautkan WhatsApp lewat DM (bridge + inbound DM + `DeepLink` + QR desktop + nomor tersamar dan Lepas tautan).
 4. **W2**: pengingat bergabung di grup (opsional).
 
-Yang perlu owner putuskan: siapa yang boleh melihat NIM; apakah bot boleh menerima DM (nomor bot terlihat anggota). Domain () dan pengirim (SES, From ) sudah diputuskan.
+Yang perlu owner putuskan: siapa yang boleh melihat NIM; apakah bot boleh menerima DM (nomor bot terlihat anggota). Domain (mail.unej.ac.id) dan pengirim (SES, From di himasif.id) sudah diputuskan.
