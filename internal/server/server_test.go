@@ -26,6 +26,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/mail"
 	"github.com/himasifunej/himasif-space/internal/seed"
 	"github.com/himasifunej/himasif-space/internal/store"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 const (
@@ -129,7 +130,7 @@ func (m *captureMailer) count(to string) int {
 
 func newEnv(t *testing.T, webDir string) *env {
 	st := testDB(t)
-	if _, err := seed.Run(context.Background(), st, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword}); err != nil {
+	if _, err := seed.Run(context.Background(), st, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword, Period: seed.PilotPeriod}); err != nil {
 		t.Fatal(err)
 	}
 	var logOut io.Writer = io.Discard
@@ -321,6 +322,45 @@ func TestSeedIsIdempotentAndAdminIsSingle(t *testing.T) {
 	_, err = e.st.CreateUser(ctx, e.st.DB(), store.User{Kind: api.AccountPerson, Email: "ADMIN@himasif.test", DisplayName: "Orang"})
 	if err != store.ErrEmailTaken {
 		t.Fatalf("duplicate email: %v", err)
+	}
+}
+
+// F0-16: an empty database (the stable instance) starts with the 2026/2027
+// period and its divisions; seeding again, or seeding a database that
+// already has another period, adds no period.
+func TestSeedStartsEmptyDatabaseIn20262027(t *testing.T) {
+	st := testDB(t)
+	ctx := context.Background()
+	rep, err := seed.Run(ctx, st, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Period || rep.PeriodLabel != "2026/2027" || !rep.Admin || len(rep.Divisions) != len(seed.Divisions) || len(rep.Spaces) == 0 {
+		t.Fatalf("first seed: %+v", rep)
+	}
+	periods, err := st.Periods(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := periods[0]
+	if len(periods) != 1 || p.Label != "2026/2027" || p.Status != api.PeriodActive ||
+		p.StartsOn != (timeutil.Date{Year: 2026, Month: time.December, Day: 1}) ||
+		p.EndsOn != (timeutil.Date{Year: 2027, Month: time.November, Day: 30}) || p.TimeZone != "Asia/Jakarta" {
+		t.Fatalf("periods: %+v", periods)
+	}
+	if rep, err = seed.Run(ctx, st, seed.Options{}); err != nil || rep.Period || rep.Admin || len(rep.Divisions) != 0 || len(rep.Spaces) != 0 {
+		t.Fatalf("second seed added %+v (%v)", rep, err)
+	}
+	// A database that has the pilot period gets no second active period.
+	pilot := testDB(t)
+	if _, err := seed.Run(ctx, pilot, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword, Period: seed.PilotPeriod}); err != nil {
+		t.Fatal(err)
+	}
+	if rep, err = seed.Run(ctx, pilot, seed.Options{}); err != nil || rep.Period || rep.PeriodLabel != "" {
+		t.Fatalf("seed on the pilot database: %+v (%v)", rep, err)
+	}
+	if periods, err = pilot.Periods(ctx); err != nil || len(periods) != 1 || periods[0].Label != "2025/2026" {
+		t.Fatalf("pilot periods: %+v (%v)", periods, err)
 	}
 }
 
