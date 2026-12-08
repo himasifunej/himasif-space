@@ -134,7 +134,7 @@ func TestRestoreActivationPlanLeaseCutoffAndRetainedReceipts(t *testing.T) {
 	if _, err = st.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = seed.Run(ctx, st, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword}); err != nil {
+	if _, err = seed.Run(ctx, st, seed.Options{AdminEmail: adminEmail, AdminPassword: adminPassword, Period: seed.PilotPeriod}); err != nil {
 		t.Fatal(err)
 	}
 	var period, division, space, user id.ID

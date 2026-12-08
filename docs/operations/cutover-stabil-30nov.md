@@ -98,7 +98,7 @@ journalctl --user -u himasif-space-stable-api --since -10min --no-pager | grep -
 
 ## 4. Admin pertama dan organisasi
 
-Syarat: build yang terpasang sudah memuat **F0-16** (seed membuat periode 2026/2027). Build `1.0.0-rc.1` masih membuat periode 2025/2026, jadi bila F0-16 belum terpasang pada 30 Nov, langkah ini ditunda; langkah 1–3 tetap bisa jalan.
+Syarat: build yang terpasang memuat **F0-16** (seed membuat periode 2026/2027; masuk sejak `1.0.0`, branch `feat/seed-2026-2027`). Build `1.0.0-rc.1` yang sekarang terpasang masih membuat periode 2025/2026, jadi seed baru dijalankan setelah build 1.0.0 terpasang. Seed hanya membuat periode pada DB tanpa periode sama sekali.
 
 1. Siapkan email admin organisasi `@himasif.id` dan kata sandi baru. Simpan di vault enowX (mis. `himasif-space-stable-admin`), jangan ditulis di catatan atau chat.
 2. Isi admin hanya selama seed, lalu hapus dari env:
