@@ -231,6 +231,8 @@ func (a *App) shell(c *ui.Context) {
 			if a.taskBoardVisible() && !a.chrome.appearance {
 				if a.tasks.draft != nil {
 					a.taskSheet(c)
+				} else if a.tasks.forward != nil {
+					a.taskForwardSheet(c)
 				} else if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
 					a.taskDetailModal(c)
 				}

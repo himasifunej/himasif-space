@@ -228,6 +228,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/periods/{periodId}/monitor", s.handle(s.monitorOverview))
 	mux.Handle("GET /api/periods/{periodId}/monitor/meetings", s.handle(s.monitorMeetings))
 	mux.Handle("GET /api/periods/{periodId}/handover", s.handle(s.getHandover))
+	mux.Handle("GET /api/periods/{periodId}/remaining-tasks", s.handle(s.remainingTasks))
 	mux.Handle("PUT /api/periods/{periodId}/handover", s.handle(s.putHandover))
 
 	// Spaces and the access of a division (Sesi 1C).
@@ -260,6 +261,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/periods/{periodId}/tasks/mine", s.handle(s.listMyTasks))
 	mux.Handle("GET /api/tasks/{taskId}", s.handle(s.getTask))
 	mux.Handle("PATCH /api/tasks/{taskId}", s.handle(s.updateTask))
+	mux.Handle("POST /api/tasks/{taskId}/forward", s.handle(s.forwardTask))
 	mux.Handle("POST /api/tasks/{taskId}/move", s.handle(s.moveTask))
 	mux.Handle("POST /api/tasks/{taskId}/comments", s.handle(s.addTaskComment))
 	mux.Handle("GET /api/tasks/{taskId}/mention-candidates", s.handle(s.taskMentionCandidates))

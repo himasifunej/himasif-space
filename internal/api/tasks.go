@@ -36,6 +36,10 @@ type TaskPermissions struct {
 	// from ("humas" or "mediatek"); the shared ACC (PRD MED-10). Empty
 	// elsewhere and on older servers.
 	ReviewSide string `json:"reviewSide,omitempty"`
+	// Forward: the caller may forward this unfinished task to a newer
+	// period, where they manage tasks (PER-06). Older servers leave it
+	// out (false).
+	Forward bool `json:"forward,omitempty"`
 }
 
 // SelfApprovedReason is the review reason of a submission its own
@@ -80,6 +84,37 @@ type Task struct {
 	// before Tahap 6b.
 	Attachments  []TaskAttachment  `json:"attachments,omitempty"`
 	HelpRequests []TaskHelpRequest `json:"helpRequests"`
+	// ForwardedFrom is the task of an older period this one was forwarded
+	// from; ForwardedTo the task of a newer period this one was forwarded
+	// to (PER-06). The origin keeps its PJ and progress. Absent when not
+	// forwarded and from older servers.
+	ForwardedFrom *TaskForwardLink `json:"forwardedFrom,omitempty"`
+	ForwardedTo   *TaskForwardLink `json:"forwardedTo,omitempty"`
+}
+
+// TaskForwardLink names the other end of a forwarded task: "#T4 (periode
+// 2026/2027)". SpaceID and Number are its owner division's Space and its
+// number there.
+type TaskForwardLink struct {
+	TaskID      id.ID  `json:"taskId"`
+	PeriodID    id.ID  `json:"periodId"`
+	PeriodLabel string `json:"periodLabel"`
+	SpaceID     id.ID  `json:"spaceId,omitempty"`
+	Number      int64  `json:"number,omitempty"`
+}
+
+// TaskForwardRequest forwards an unfinished task to a Space of a newer
+// period (POST /api/tasks/{taskId}/forward). Title, expected result,
+// description and label are copied. OwnerDivisionID is needed only when the
+// target is a shared Space; a division Space names its own division. The
+// deadline is the origin's unless one is given (one of date or instant).
+type TaskForwardRequest struct {
+	TargetSpaceID   id.ID          `json:"targetSpaceId"`
+	OwnerDivisionID id.ID          `json:"ownerDivisionId,omitempty"`
+	AssigneeID      id.ID          `json:"assigneeId"`
+	DeadlineDate    *timeutil.Date `json:"deadlineDate,omitempty"`
+	DeadlineAt      *time.Time     `json:"deadlineAt,omitempty"`
+	Reason          string         `json:"reason,omitempty"`
 }
 
 // TaskWriteRequest replaces editable metadata. Owner division is fixed after

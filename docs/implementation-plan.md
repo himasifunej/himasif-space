@@ -65,6 +65,7 @@ Status: backend selesai di main (PR #2); UI undangan, pemulihan, perubahan krede
 - Satu akun admin organisasi, terpisah dari akun pribadi; pengelolaan periode/kadiv.
 - Keanggotaan/role per periode, akses pengurus lama dan izin arsip pengurus baru.
 - Checklist serah terima dan penutupan periode yang tidak menghapus data.
+- Penerusan tugas tersisa ke periode baru dengan PJ baru (PER-06, dibuat Des 2026; lihat [uji pergantian periode](handoff/period-rollover-20262027.md#teruskan-tugas-ke-periode-baru-per-06-dibuat-des-2026)).
 
 Penerimaan: AC-01, AC-02, AC-10, AC-11; batas email/provider/umur undangan ditetapkan eksplisit.
 
@@ -288,7 +289,7 @@ Sesudah 1.0.0 (1.0.x, 8–20 Des): istilah baku di seluruh aplikasi (F1-08), PWA
 ### Aturan kerja menuju 1.0.0
 
 - Branch dari `main`, PR **draft** ke `release/1.0.0`; owner yang menggabungkan. Urutan gabung gelombang 1: dokumen (F1-10) → `.gitattributes` (F1-01) → yang lain, lalu branch lain di-rebase.
-- Satu branch tidak menyentuh berkas branch lain yang sedang jalan. Nomor migrasi dipesan: `0039` untuk F1-28, `0040` untuk F1-11.
+- Satu branch tidak menyentuh berkas branch lain yang sedang jalan. Nomor migrasi dipesan: `0039` untuk F1-28, `0040` untuk F1-11, `0041` untuk PER-06 (teruskan tugas).
 - Setiap PR: `go vet` dan `go test -p=1` untuk paket yang disentuh, build linux, windows dan wasm bergiliran (Celeron dan PC owner berbagi memori), dan satu baris di "Belum dirilis" `CHANGELOG.md`.
 - Jangan deploy, menyentuh server pilot atau DB, mengirim WA atau email, atau menerbitkan rilis tanpa permintaan owner.
 

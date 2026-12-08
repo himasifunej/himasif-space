@@ -119,6 +119,9 @@ func (s *Store) Task(ctx context.Context, q Querier, tid id.ID, lock string) (Ta
 	if t.Attachments, err = s.TaskAttachments(ctx, q, tid); err != nil {
 		return t, err
 	}
+	if t.ForwardedFrom, t.ForwardedTo, err = taskForwardLinks(ctx, q, tid); err != nil {
+		return t, err
+	}
 	if t.Checklist == nil {
 		t.Checklist = []api.TaskChecklistItem{}
 	}
@@ -219,13 +222,55 @@ func (s *Store) TaskIDs(ctx context.Context, q Querier, pid id.ID) ([]id.ID, err
 	return pgx.CollectRows(rows, pgx.RowTo[id.ID])
 }
 
+// InsertTask adds t and its Space links. A t.ForwardedFrom is recorded as
+// its origin; ErrConflict when that origin was forwarded already.
 func (s *Store) InsertTask(ctx context.Context, q Querier, t *TaskRow) error {
-	_, err := q.Exec(ctx, `insert into tasks(id,period_id,owner_division_id,title,description,expected_output,category,assignee_id,deadline_date,deadline_at,posting_date,posting_at,progress,match_status,rank,created_by,created_at,updated_at,planned_start_date,planned_start_at)
- values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`, t.ID, t.PeriodID, t.OwnerDivisionID, t.Title, t.Description, t.ExpectedOutput, t.Category, t.Assignee.ID, t.DeadlineDate, t.DeadlineAt, t.PostingDate, t.PostingAt, t.Progress, t.MatchStatus, t.Rank, t.CreatedBy.ID, t.CreatedAt, t.UpdatedAt, t.PlannedStartDate, t.PlannedStartAt)
+	var fromTask, fromPeriod *id.ID
+	if f := t.ForwardedFrom; f != nil {
+		fromTask, fromPeriod = &f.TaskID, &f.PeriodID
+	}
+	_, err := q.Exec(ctx, `insert into tasks(id,period_id,owner_division_id,title,description,expected_output,category,assignee_id,deadline_date,deadline_at,posting_date,posting_at,progress,match_status,rank,created_by,created_at,updated_at,planned_start_date,planned_start_at,forwarded_from_task_id,forwarded_from_period_id)
+ values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`, t.ID, t.PeriodID, t.OwnerDivisionID, t.Title, t.Description, t.ExpectedOutput, t.Category, t.Assignee.ID, t.DeadlineDate, t.DeadlineAt, t.PostingDate, t.PostingAt, t.Progress, t.MatchStatus, t.Rank, t.CreatedBy.ID, t.CreatedAt, t.UpdatedAt, t.PlannedStartDate, t.PlannedStartAt, fromTask, fromPeriod)
+	if isUniqueViolation(err) {
+		return ErrConflict
+	}
 	if err != nil {
 		return err
 	}
 	return s.TaskSpaces(ctx, q, t)
+}
+
+// taskForwardLinks returns the task tid was forwarded from and the one it
+// was forwarded to (PER-06), nil when there is none. Each names its
+// period and its number in its owner division's Space.
+func taskForwardLinks(ctx context.Context, q Querier, tid id.ID) (from, to *api.TaskForwardLink, err error) {
+	rows, err := q.Query(ctx, `select x.dir,t.id,t.period_id,p.label,n.space_id,coalesce(n.number,0)
+ from (select 'from' dir,f.forwarded_from_task_id id from tasks f where f.id=$1 and f.forwarded_from_task_id is not null
+       union all select 'to',f.id from tasks f where f.forwarded_from_task_id=$1) x
+ join tasks t on t.id=x.id join periods p on p.id=t.period_id
+ left join lateral (select ts.space_id,ts.number from task_spaces ts join space_divisions sd on sd.space_id=ts.space_id and sd.division_id=t.owner_division_id
+   join spaces sp on sp.id=ts.space_id where ts.task_id=t.id order by (sp.kind='division') desc,sp.id limit 1) n on true`, tid)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var dir string
+		var sid *id.ID
+		l := &api.TaskForwardLink{}
+		if err := rows.Scan(&dir, &l.TaskID, &l.PeriodID, &l.PeriodLabel, &sid, &l.Number); err != nil {
+			return nil, nil, err
+		}
+		if sid != nil {
+			l.SpaceID = *sid
+		}
+		if dir == "from" {
+			from = l
+		} else {
+			to = l
+		}
+	}
+	return from, to, rows.Err()
 }
 
 // TaskSpaces makes t's Space links t.SpaceIDs by difference: a kept link

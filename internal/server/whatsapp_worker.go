@@ -473,7 +473,7 @@ func (s *Server) dispatchWAClaim(ctx context.Context, claim waClaim) error {
 			if sourceKind == "delivery" {
 				var live bool
 				if err = q.QueryRow(ctx, `select exists(select 1 from delivery_events e where e.id=$1 and e.cancelled_at is null and e.suppressed_at is null and e.source_kind<>'reminder' and e.scheduled_at<=$2 and (
-     (e.source_kind='task' and exists(select 1 from tasks t where t.id=e.source_id and t.notification_revision=e.source_version and t.progress in ('todo','doing'))) or
+     (e.source_kind='task' and exists(select 1 from tasks t where t.id=e.source_id and t.notification_revision=e.source_version and t.progress in ('todo','doing') and not exists(select 1 from tasks f where f.forwarded_from_task_id=t.id))) or
      (e.source_kind='meeting' and exists(select 1 from meetings m where m.id=e.source_id and m.version=e.source_version and not m.cancelled)) or e.source_kind='ping'))`, sourceID, s.now()).Scan(&live); err != nil {
 					return err
 				}
