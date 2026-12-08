@@ -104,6 +104,8 @@ type tasksUIState struct {
 	notifications                          []api.Notification
 	notificationsLoaded, notificationsBusy bool
 	notificationsErr                       string
+	// forward is the open "Teruskan ke periode baru" sheet (PER-06).
+	forward *taskForwardDraft
 }
 
 func (a *App) tasksContextChanged() {

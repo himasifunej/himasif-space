@@ -10,7 +10,7 @@ Skenario otomatis: `internal/server/period_rollover_test.go` (`TestPeriodRollove
 | Aktifkan 2026/2027 | **Dua periode aktif sekaligus** sampai yang lama ditutup (PER-09). Periode lama tetap bisa ditulis selama tumpang tindih. `/api/periods` mengurutkan yang baru lebih dulu. |
 | Undang pengurus baru | Akun lama diundang ke periode baru tetap memakai akun yang sama (ACC-01) dan bisa diangkat jadi kadiv. Nomor tugas di Space baru mulai dari #1. Jobdesk periode baru tidak memuat tugas periode lama. |
 | Serah terima + tutup 2025/2026 | Checklist serah terima tersimpan. Setelah ditutup, 3 reminder tugas lama yang masih antre dibatalkan scheduler (PER-08). Penutupan **final**: aktifkan ulang ditolak 409. |
-| Tugas tersisa | Tetap `todo` dengan PJ lama, hanya-baca, tidak muncul di board baru. **Tidak ada fitur meneruskan tugas** (PER-06 belum dibuat): harus dibuat ulang manual di periode baru. |
+| Tugas tersisa | Tetap `todo` dengan PJ lama, hanya-baca, tidak muncul di board baru. Pengelola periode baru bisa **meneruskannya** dengan PJ baru (PER-06, lihat bagian di bawah); tanpa itu tidak ada yang berpindah sendiri. |
 | Akses lama | Kadiv lama dan anggota yang keluar tetap membaca Space lama (hanya-baca, PER-03) dan tidak melihat periode baru. |
 | Akses baru | Anggota baru tidak melihat arsip sampai kadiv baru memberi akses arsip; akses hanya untuk Space yang diberikan (PER-04). |
 | Worker | Scheduler, SOP, konektor, antrean WA dan perintah WA masuk semuanya berhenti untuk periode tertutup (cek kode: `p.status<>'closed'`). |
@@ -36,14 +36,32 @@ Perbaikannya:
 3. Undang kadiv baru per divisi lalu angkat jadi kadiv. Kadiv baru mengundang anggotanya.
 4. Kadiv baru: role kustom, kebijakan notifikasi, SOP + evaluator, konektor, pasang bot WA (QR, grup, anggota `!link`).
 5. Aktifkan 2026/2027.
-6. Inventaris tugas `todo`/`doing` 2025/2026 per divisi. Buat ulang yang diteruskan di periode baru dengan PJ baru, dan sebut asalnya (#T lama) di deskripsi.
+6. Inventaris tugas `todo`/`doing` 2025/2026 per divisi (`GET /api/periods/{id}/remaining-tasks` menandai yang sudah diteruskan). Kadiv/45 baru meneruskan yang masih perlu lewat **Teruskan ke periode baru** di detail tugas lama; sisanya cukup dicatat di serah terima.
 7. Isi serah terima 2025/2026: pengurus baru, admin, bot, rencana arsip, pekerjaan tersisa.
 8. Kadiv baru memberi akses arsip yang diperlukan.
 9. Matikan koneksi bot WA 2025/2026, lalu **tutup 2025/2026** (final).
 10. Serah terima akun admin organisasi (ganti kredensial/pemulihan, akhiri sesi lama).
 11. Cek: login sebagai satu pengurus lama, satu pengurus lanjut dan satu anggota baru, lalu pastikan periode yang terbuka dan Space yang terlihat sudah benar.
 
+## Teruskan tugas ke periode baru (PER-06, dibuat Des 2026)
+Uji: `internal/server/task_forward_test.go` (`TestTaskForwardToNewPeriod`), UI `internal/appui/task_forward_test.go`.
+
+- **Endpoint:** `POST /api/tasks/{taskId}/forward` dengan `TaskForwardRequest{targetSpaceId, ownerDivisionId?, assigneeId, deadlineDate?|deadlineAt?, reason?}` → 201 tugas baru. `GET /api/periods/{periodId}/remaining-tasks` mendaftar tugas belum selesai/dibatalkan yang boleh dibaca pemanggil, dengan `forwardedTo` bila sudah diteruskan.
+- **Siapa:** yang punya `tasks.manage` pada divisi pemilik di periode tujuan (kadiv, 45, Pendamping, role kustom dengan izin itu) **dan** bisa membaca tugas asal (anggota Space lama, atau lewat izin arsip). Admin organisasi tidak, karena memang tidak mengelola tugas (`authz.AdminCaps`, keputusan no. 9). Aplikasi menampilkan tombol hanya bila `permissions.forward` dari server bernilai benar.
+- **Hasil:** tugas baru di Space tujuan dengan nomor dan UUIDv7 baru; judul, hasil yang diharapkan, deskripsi dan label disalin; Deadline disalin kecuali diganti di form; jadwal posting dan mulai tidak disalin; progres mulai `todo`. Tugas baru mencatat asal (`forwarded_from_task_id` + `forwarded_from_period_id`, migrasi `0041`, FK ke tugas asal pada periodenya).
+- **Tugas asal tidak diubah**: PJ, progres, versi tetap; ia hanya tampil "Diteruskan ke #Tn (periode X)" (dari tautan tugas baru), dan tugas baru "Diteruskan dari #Tm (periode Y)". Riwayat `task.forward` di tugas asal dan `task.forwarded_in` di tugas baru, keduanya juga di audit.
+- **Sekali saja:** indeks unik pada asal; percobaan kedua 409.
+- **Kapan:** saat periode lama aktif, saat periode baru masih persiapan (tumpang tindih), dan sesudah periode lama ditutup. Periode tertutup tetap hanya-baca untuk hal lain; penerusan tidak menulis baris tugas lama, hanya riwayat/audit.
+- **Ditolak:** 403 tanpa izin (termasuk admin dan anggota baru tanpa arsip), 400 Space tujuan di periode yang sama atau lebih lama, atau PJ bukan anggota aktif divisi pemilik; 409 tugas selesai/dibatalkan/sudah diteruskan, atau periode tujuan ditutup.
+- **Reminder (PER-08):** scheduler dan pengecekan antrean WA melewati tugas yang sudah diteruskan, jadi Reminder lama yang masih antre dibatalkan pada putaran berikut dan hanya tugas baru yang dijadwalkan. PJ baru menerima kabar "Tugas baru".
+
+Pilihan sederhana yang diambil (bila PRD kurang rinci):
+- "Lebih baru" = tanggal mulai periode tujuan lebih akhir dari periode asal; periode tujuan boleh persiapan atau aktif.
+- Tujuan hanya Space divisi di aplikasi; API menerima Space bersama dengan `ownerDivisionId`.
+- Tugas yang sedang `submitted` (menunggu ACC) boleh diteruskan; bukti, komentar, checklist dan lampiran tidak ikut (tetap di tugas lama untuk dibaca).
+- Tugas asal yang diteruskan pada periode yang masih aktif tetap bisa diubah atau dibatalkan oleh pengelola lamanya; Reminder-nya tetap tidak jalan.
+
 ## Usulan lanjutan (belum dibuat)
-- Fitur "Teruskan tugas ke periode baru" (PER-06): salin dengan PJ baru dan tautan ke tugas asal.
+- Halaman serah terima menampilkan daftar `remaining-tasks` (sudah ada di API) dengan tombol teruskan per baris.
 - Penutupan periode menolak bila serah terima kosong, dan menampilkan ringkasan tugas tersisa di dialog konfirmasi.
 - Menutup periode ikut mematikan koneksi WA-nya.

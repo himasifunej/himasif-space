@@ -96,7 +96,13 @@ func (s *Server) taskAccess(ctx context.Context, q store.Querier, p *principal, 
 			}
 		}
 	}
-	t.Permissions = api.TaskPermissions{Manage: manage, Progress: open && (manage || own && participant), Comment: open && comment, Help: open && help && !participant, Review: review, SelfReview: self, ReviewSide: side}
+	forward := false
+	if taskOpen(t) && t.ForwardedTo == nil {
+		if forward, err = s.managesNewerPeriod(ctx, q, p, period); err != nil {
+			return err
+		}
+	}
+	t.Permissions = api.TaskPermissions{Manage: manage, Progress: open && (manage || own && participant), Comment: open && comment, Help: open && help && !participant, Review: review, SelfReview: self, ReviewSide: side, Forward: forward}
 	return nil
 }
 

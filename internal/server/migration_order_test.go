@@ -33,7 +33,7 @@ func TestMigrationsIndependentBranchOrder(t *testing.T) {
 			missing: "0004_personal_reminders",
 			remove:  `drop table reminder_shares, reminder_preferences, reminders`,
 			preserved: `select jsonb_build_object(
-				'tasks', (select jsonb_agg(to_jsonb(t)-'notification_revision'-'planned_start_date'-'planned_start_at' order by id) from tasks t),
+				'tasks', (select jsonb_agg(to_jsonb(t)-'notification_revision'-'planned_start_date'-'planned_start_at'-'forwarded_from_task_id'-'forwarded_from_period_id' order by id) from tasks t),
 				'spaces', (select jsonb_agg(to_jsonb(s)-'number' order by task_id,space_id) from task_spaces s),
 				'comments', (select jsonb_agg(to_jsonb(c) order by id) from task_comments c),
 				'evidence', (select jsonb_agg(to_jsonb(e)-'recorded_at'-'review_side' order by id) from task_evidence e),

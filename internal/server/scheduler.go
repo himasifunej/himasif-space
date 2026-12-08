@@ -70,7 +70,7 @@ func (s *Server) schedule(ctx context.Context) error {
 		// A stale event is cancelled even when it was scheduled by another instance.
 		_, err := q.Exec(ctx, `update delivery_events e set cancelled_at=$1 where cancelled_at is null and (
  (source_kind='meeting' and not exists(select 1 from meetings m join periods p on p.id=m.period_id where m.id=e.source_id and m.version=e.source_version and not m.cancelled and p.status<>'closed')) or
- (source_kind='task' and not exists(select 1 from tasks t join periods p on p.id=t.period_id where t.id=e.source_id and t.notification_revision=e.source_version and t.progress in ('todo','doing') and p.status<>'closed')) or
+ (source_kind='task' and not exists(select 1 from tasks t join periods p on p.id=t.period_id where t.id=e.source_id and t.notification_revision=e.source_version and t.progress in ('todo','doing') and p.status<>'closed' and not exists(select 1 from tasks f where f.forwarded_from_task_id=t.id))) or
  (source_kind='reminder' and not exists(select 1 from reminders r where r.id=e.source_id and r.completed_at is null and r.notification_revision=e.source_version)))`, now)
 		if err != nil {
 			return err
@@ -246,7 +246,7 @@ func (s *Server) scheduleSources(ctx context.Context, q store.Querier) ([]schedu
 	if err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `select t.id,(select ts.space_id from task_spaces ts join spaces sp on sp.id=ts.space_id where ts.task_id=t.id order by (sp.code='medhum') desc,(sp.kind='division') desc,sp.id limit 1),t.notification_revision,t.title,p.time_zone,t.created_at,t.updated_at,coalesce(t.deadline_at,t.deadline_date::timestamp at time zone p.time_zone),t.deadline_date is not null,t.assignee_id,coalesce(tp.task_days,np.task_days,'{2,1,0}'::integer[]),coalesce(tp.local_hour,np.local_hour,6),coalesce(tp.local_minute,np.local_minute,0),coalesce(tp.overdue_days,np.overdue_days,1),(select mc.humas_pj_id from medhum_contents mc where mc.design_task_id=t.id) from tasks t join periods p on p.id=t.period_id left join notification_policies np on np.period_id=t.period_id and np.division_id=t.owner_division_id left join task_notification_policies tp on tp.task_id=t.id where p.status<>'closed' and t.progress in ('todo','doing')`)
+	rows, err = q.Query(ctx, `select t.id,(select ts.space_id from task_spaces ts join spaces sp on sp.id=ts.space_id where ts.task_id=t.id order by (sp.code='medhum') desc,(sp.kind='division') desc,sp.id limit 1),t.notification_revision,t.title,p.time_zone,t.created_at,t.updated_at,coalesce(t.deadline_at,t.deadline_date::timestamp at time zone p.time_zone),t.deadline_date is not null,t.assignee_id,coalesce(tp.task_days,np.task_days,'{2,1,0}'::integer[]),coalesce(tp.local_hour,np.local_hour,6),coalesce(tp.local_minute,np.local_minute,0),coalesce(tp.overdue_days,np.overdue_days,1),(select mc.humas_pj_id from medhum_contents mc where mc.design_task_id=t.id) from tasks t join periods p on p.id=t.period_id left join notification_policies np on np.period_id=t.period_id and np.division_id=t.owner_division_id left join task_notification_policies tp on tp.task_id=t.id where p.status<>'closed' and t.progress in ('todo','doing') and not exists(select 1 from tasks f where f.forwarded_from_task_id=t.id)`)
 	if err != nil {
 		return nil, err
 	}

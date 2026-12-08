@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Teruskan ke periode baru (PER-06)**: kadiv/45 periode baru bisa meneruskan tugas yang belum selesai dari periode lama (juga sesudah ditutup) lewat tombol **Teruskan ke periode baru** di detail tugas: pilih Space dan PJ baru, Deadline bisa diganti. Tugas lanjutan mendapat nomor baru dan menulis "Diteruskan dari #T… (periode …)"; tugas lama tetap dengan PJ-nya, menulis "Diteruskan ke #T…", dan Reminder-nya berhenti. Satu tugas hanya bisa diteruskan sekali. Migrasi `0041` (aditif).
 - **Dokumen**: register keputusan mencatat jalur domain `space.himasif.id` yang dijalankan (Cloudflare for SaaS di `tiyoouw.my.id`, sementara 404 sampai instans stabil hidup).
 
 ## 1.0.0-rc.2 — 2026-11-27 · Perbaikan dari QA rc.1 dan ACC bersama Medhum (pre-release)
