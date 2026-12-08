@@ -96,7 +96,7 @@ func (a *App) taskForwardLinks(c *ui.Context, t api.Task) {
 	}
 	ui.Column(c.Key("forward-links")).FillWidth().Gap(4).Children(func() {
 		if f := t.ForwardedTo; f != nil {
-			muted(c, "Diteruskan ke "+forwardRef(f)+". PJ dan progres di sini tetap seperti semula; Reminder hanya untuk tugas lanjutannya.").FontSize(12)
+			muted(c, "Diteruskan ke "+forwardRef(f)+". Tugas ini dibekukan, hanya baca: PJ dan progres di sini tetap seperti semula; lanjutkan, dan Reminder berjalan, di tugas lanjutannya.").FontSize(12)
 		}
 		if f := t.ForwardedFrom; f != nil {
 			muted(c, "Diteruskan dari "+forwardRef(f)+".").FontSize(12)
