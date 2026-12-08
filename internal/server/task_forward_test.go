@@ -72,8 +72,13 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 	if !o.get(open, newKadiv).Permissions.Forward {
 		t.Error("new kadiv is not offered to forward")
 	}
-	if o.get(open, o.kadiv).Permissions.Forward || o.get(open, o.admin).Permissions.Forward {
+	if o.get(open, o.kadiv).Permissions.Forward {
 		t.Error("forward offered to someone who manages nothing in a newer period")
+	}
+	// The organization admin runs the period change and may forward
+	// anyone's unfinished task (owner's decision, 8 Dec 2026).
+	if !o.get(open, o.admin).Permissions.Forward {
+		t.Error("admin is not offered to forward")
 	}
 	if o.get(cancelled, newKadiv).Permissions.Forward {
 		t.Error("forward offered for a cancelled task")
@@ -97,9 +102,9 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 
 	path := taskPath(open) + "/forward"
 	req := api.TaskForwardRequest{TargetSpaceID: newSpaces["division-mediatek"], AssigneeID: newMember.User.ID, Reason: "Diteruskan saat serah terima"}
-	// Refused: the admin and the old kadiv manage no tasks there; the new
-	// member manages none either and cannot read the old task.
-	for name, tok := range map[string]string{"admin": o.admin, "old kadiv": o.kadiv, "new member": newTok} {
+	// Refused: the old kadiv manages no tasks there; the new member
+	// manages none either and cannot read the old task.
+	for name, tok := range map[string]string{"old kadiv": o.kadiv, "new member": newTok} {
 		if c, _ := o.errCode("POST", path, tok, req); c != 403 {
 			t.Errorf("%s forwards = %d, want 403", name, c)
 		}
@@ -153,6 +158,31 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 	if o.get(open, newKadiv).Permissions.Forward {
 		t.Error("forward still offered once forwarded")
 	}
+	// The old task is frozen though its period is still active: no
+	// control is offered and every write is refused, to its manager and
+	// to its PJ alike (owner's decision, 8 Dec 2026).
+	if p := o.get(open, o.kadiv).Permissions; p != (api.TaskPermissions{}) {
+		t.Errorf("forwarded task still offers %+v", p)
+	}
+	edit := o.taskRequest()
+	edit.Title, edit.ExpectedVersion = "Ubah judul", open.Version
+	for name, w := range map[string]struct {
+		method, path, tok string
+		body              any
+	}{
+		"edit":     {"PATCH", taskPath(open), o.kadiv, edit},
+		"move":     {"POST", taskPath(open) + "/move", o.member, api.TaskMoveRequest{Progress: api.TaskDoing, ExpectedVersion: open.Version}},
+		"cancel":   {"POST", taskPath(open) + "/move", o.kadiv, api.TaskMoveRequest{Progress: api.TaskCancelled, ExpectedVersion: open.Version, Reason: "x"}},
+		"comment":  {"POST", taskPath(open) + "/comments", o.kadiv, api.TaskCommentRequest{Body: "Masih jalan?"}},
+		"evidence": {"POST", taskPath(open) + "/evidence", o.member, api.TaskEvidenceRequest{URL: "https://example.com/hasil", ExpectedVersion: open.Version}},
+	} {
+		if c, code := o.errCode(w.method, w.path, w.tok, w.body); c != 409 || code != api.CodeConflict {
+			t.Errorf("%s on the forwarded task = %d %s, want 409", name, c, code)
+		}
+	}
+	if left := o.get(open, o.kadiv); left.Version != open.Version || left.Title != open.Title || left.Progress != api.TaskTodo {
+		t.Errorf("frozen task changed: %+v", left)
+	}
 	// Twice is refused.
 	if c, _ := o.errCode("POST", path, newKadiv, req); c != 409 {
 		t.Errorf("second forward = %d, want 409", c)
@@ -192,6 +222,23 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 		t.Errorf("new PJ notifications %+v", notes.Items)
 	}
 
+	// The admin forwards someone else's task; the new task records them as
+	// its creator, and the origin freezes as well.
+	var byAdmin api.Task
+	if c := o.call("POST", taskPath(other)+"/forward", o.admin, api.TaskForwardRequest{TargetSpaceID: newSpaces["division-mediatek"], AssigneeID: newMember.User.ID, Reason: "Serah terima oleh admin"}, &byAdmin); c != 201 {
+		t.Fatalf("admin forward = %d", c)
+	}
+	if byAdmin.PeriodID != p2.ID || byAdmin.Assignee.ID != newMember.User.ID || byAdmin.ForwardedFrom == nil || byAdmin.ForwardedFrom.TaskID != other.ID {
+		t.Errorf("admin-forwarded task %+v", byAdmin)
+	}
+	if left := o.get(other, o.kadiv); left.ForwardedTo == nil || left.Permissions != (api.TaskPermissions{}) {
+		t.Errorf("admin-forwarded origin not frozen: %+v", left)
+	}
+	// Even the admin's PJ must be someone of the target division.
+	if c, _ := o.errCode("POST", taskPath(later)+"/forward", o.admin, stranger); c != 400 {
+		t.Errorf("admin forward to a PJ outside the division = %d, want 400", c)
+	}
+
 	// Back to an older period is refused.
 	if c, _ := o.errCode("POST", taskPath(fwd)+"/forward", newKadiv, api.TaskForwardRequest{TargetSpaceID: o.spaces["division-mediatek"], AssigneeID: o.memberID}); c != 400 && c != 403 {
 		t.Errorf("forward to the older period = %d", c)
@@ -206,7 +253,7 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 	for _, x := range rest.Items {
 		forwarded[x.ID] = x.ForwardedTo != nil
 	}
-	if len(rest.Items) != 3 || !forwarded[open.ID] || forwarded[later.ID] || forwarded[other.ID] {
+	if len(rest.Items) != 3 || !forwarded[open.ID] || forwarded[later.ID] || !forwarded[other.ID] {
 		t.Errorf("remaining tasks %v", forwarded)
 	}
 
@@ -221,7 +268,7 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 	if c := o.call("POST", taskPath(later)+"/forward", newKadiv, api.TaskForwardRequest{TargetSpaceID: newSpaces["division-mediatek"], AssigneeID: o.memberID}, &fwd2); c != 201 {
 		t.Fatalf("forward after close = %d", c)
 	}
-	if fwd2.Numbers[newSpaces["division-mediatek"].String()] != 2 || fwd2.DeadlineDate == nil || *fwd2.DeadlineDate != tomorrow {
+	if fwd2.Numbers[newSpaces["division-mediatek"].String()] != 3 || fwd2.DeadlineDate == nil || *fwd2.DeadlineDate != tomorrow {
 		t.Errorf("second forwarded task %+v", fwd2)
 	}
 	if left := o.get(later, o.kadiv); left.Version != later.Version || left.Permissions != (api.TaskPermissions{}) || left.ForwardedTo == nil {

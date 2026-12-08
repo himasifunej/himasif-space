@@ -19,9 +19,12 @@ import (
 // Who may forward: whoever may manage tasks (tasks.manage) of the target
 // division in the target period, a kadiv, 45, Pendamping or a custom role
 // with it, and who can read the origin task (a member of the old Space, or
-// through an archive grant). The organization admin manages no tasks
-// (authz.AdminCaps) and does not forward either. The origin row is never
-// changed: its PJ and progress stay; the new task records its origin, and
+// through an archive grant). The organization admin, who manages no tasks
+// otherwise (authz.AdminCaps), may forward anyone's unfinished task to a
+// division of a newer period (owner's decision, 8 Dec 2026): the period
+// change is theirs to run. The origin row is never changed: its PJ and
+// progress stay, and from then on it is frozen, read-only, even while its
+// period is still active (taskAccess); the new task records its origin, and
 // both get a history entry. Reminders follow the new task only: the
 // scheduler skips a task that was forwarded.
 
@@ -34,9 +37,6 @@ func taskOpen(t *store.TaskRow) bool {
 // period newer than origin that is not closed: the hint behind
 // TaskPermissions.Forward. The answer is kept for the request.
 func (s *Server) managesNewerPeriod(ctx context.Context, q store.Querier, p *principal, origin api.Period) (bool, error) {
-	if p.admin() {
-		return false, nil
-	}
 	if v, ok := p.forwardTargets[origin.ID]; ok {
 		return v, nil
 	}
@@ -48,8 +48,11 @@ func (s *Server) managesNewerPeriod(ctx context.Context, q store.Querier, p *pri
 	if err != nil {
 		return false, err
 	}
-	found := false
+	found := p.admin() && len(pids) > 0
 	for _, pid := range pids {
+		if found {
+			break
+		}
 		ms, err := s.store.UserMemberships(ctx, q, p.User.ID, pid)
 		if err != nil {
 			return false, err
@@ -82,9 +85,6 @@ func (s *Server) managesNewerPeriod(ctx context.Context, q store.Querier, p *pri
 // forwardTask copies an unfinished task into a Space of a newer period
 // with a new PJ (POST /api/tasks/{taskId}/forward).
 func (s *Server) forwardTask(w http.ResponseWriter, r *http.Request, p *principal) error {
-	if p.admin() {
-		return errForbidden
-	}
 	var req api.TaskForwardRequest
 	if err := readJSON(r, &req); err != nil {
 		return err
@@ -163,8 +163,13 @@ func (s *Server) forwardTask(w http.ResponseWriter, r *http.Request, p *principa
 		if err != nil {
 			return err
 		}
-		if err = sc.require(api.CapTasksManage); err != nil {
-			return err
+		if period.Status == api.PeriodClosed {
+			return errPeriodClosed
+		}
+		if !p.admin() {
+			if err = sc.require(api.CapTasksManage); err != nil {
+				return err
+			}
 		}
 		if _, err = s.spaceView(ctx, q, p, target.ID); err != nil {
 			return err

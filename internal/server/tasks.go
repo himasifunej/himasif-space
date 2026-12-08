@@ -52,7 +52,10 @@ func (s *Server) taskAccess(ctx context.Context, q store.Querier, p *principal, 
 		return err
 	}
 	participant := t.Assignee.ID == p.User.ID || slices.ContainsFunc(t.Participants, func(x api.PersonRef) bool { return x.ID == p.User.ID })
-	open := period.Status != api.PeriodClosed
+	// A task forwarded to a newer period is frozen where it was (owner's
+	// decision, 8 Dec 2026): the work goes on in the new copy, so the
+	// origin answers no writes, even while its period is still active.
+	open := period.Status != api.PeriodClosed && t.ForwardedTo == nil
 	manage := open && slices.Contains(sc.caps, api.CapTasksManage)
 	review := open && slices.Contains(sc.caps, api.CapResultsReview)
 	// A kadiv, or an admin, answers for the division and may approve what
@@ -176,6 +179,9 @@ func (s *Server) withTaskAccounts(r *http.Request, p *principal, write bool, ext
 		}
 		if write && period.Status == api.PeriodClosed {
 			return errPeriodClosed
+		}
+		if write && t.ForwardedTo != nil {
+			return conflict(fmt.Sprintf("Tugas ini sudah diteruskan ke periode %s dan hanya dapat dibaca di sini. Lanjutkan di tugas barunya.", t.ForwardedTo.PeriodLabel))
 		}
 		return fn(q, period, &t)
 	})
