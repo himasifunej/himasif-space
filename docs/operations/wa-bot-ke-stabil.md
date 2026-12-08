@@ -2,6 +2,10 @@
 
 F1-22. Ditulis 26 Nov 2026. **Rencana saja, belum dijalankan.** Dikerjakan sesudah [cutover instans stabil](cutover-stabil-30nov.md) dan dengan persetujuan owner lewat GOA.
 
+## Bot uji macet sejak ±3 Des 2026 (penyebab)
+
+Koneksi bot uji di tc-vps nyangkut di `reconnecting` dan semua kiriman gagal. Penyebabnya (diuji 8 Des dari `tiyoouw-studio`, tanpa pairing dan tanpa kirim pesan): WhatsApp menolak versi WA Web bawaan Baileys 7.0.0-rc14 (`2.3000.1043857760`) dengan **405 Connection Failure**, sedangkan versi terbaru (`2.3000.1057620564`) langsung ditawari QR. Bridge menganggap 405 gangguan sementara, jadi mencoba ulang tiap ≤5 menit selamanya, dan `lastError` kosong. Perbaikan di `fix/bot-wa-versi-web` (`bridge/src/version.mjs`). Sesi lama kemungkinan tetap sah (penolakan terjadi saat jabat tangan, sebelum login), jadi bridge uji yang diperbarui bisa tersambung lagi tanpa QR selama perangkat tertaut belum dikeluarkan WhatsApp (belum diuji: tc-vps tidak terjangkau dari host ini).
+
 ## Keputusan yang dipakai
 
 - Bot Space memakai **nomor Reo** sebagai perangkat tertaut (multi-device); Reo (Hermes) tetap jalan dengan allowlist sendiri (ADR 0003, R-09).

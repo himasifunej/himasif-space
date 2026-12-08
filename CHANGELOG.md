@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Bot WhatsApp: tidak lagi macet "reconnecting"**: sejak ±3 Des WhatsApp menolak versi WA Web bawaan Baileys 7.0.0-rc14 dengan kode 405, dan bridge mencoba ulang selamanya tanpa alasan. Bridge kini menanyakan versi WA Web terbaru ke `web.whatsapp.com` saat mulai dan setelah 405 (bisa dipatok dengan `SPACE_WA_WEB_VERSION`), dan setiap putus menulis kode dan alasannya di Status layanan. Hanya bridge yang berubah.
 - **Dokumen**: register keputusan mencatat jalur domain `space.himasif.id` yang dijalankan (Cloudflare for SaaS di `tiyoouw.my.id`, sementara 404 sampai instans stabil hidup).
 
 ## 1.0.0-rc.2 — 2026-11-27 · Perbaikan dari QA rc.1 dan ACC bersama Medhum (pre-release)
