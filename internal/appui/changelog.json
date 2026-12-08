@@ -1,15 +1,14 @@
 [
   {
     "version": "1.0.0",
-    "date": "2026-11-27",
-    "title": "Menuju 1.0: ACC bersama Medhum, tampilan HP, login lebih aman",
+    "date": "2026-12-08",
+    "title": "Space 1.0 untuk pengurus 2026/2027",
     "notes": [
-      "ACC bersama desain Medhum: PJ Humas atau pengelola Humas/Mediatek bisa ACC; PIC tidak meng-ACC karyanya sendiri.",
-      "Konten Medhum bisa ditandai diposting setelah desainnya di-ACC; jejak ACC tampil di konten.",
-      "Template broadcast Humas terbaca; pratinjau menampilkan Deadline H-2, warna dan DADAKAN.",
-      "Menu Evaluasi SOP disembunyikan sampai kebijakan SOP dinyalakan.",
-      "Tampilan HP dan tab desktop tidak lagi terpotong; satu cek gagal tidak langsung berarti Offline.",
-      "Login lebih tahan serangan, dan daftar notifikasi lebih cepat."
+      "Space 1.0 stabil untuk pengurus 2026/2027: Untukku, board tugas, rapat dan notulensi, Reminder, dan Ace Island.",
+      "Medhum: ACC bersama desain; konten bisa ditandai diposting setelah desainnya di-ACC.",
+      "Ganti periode: tugas yang belum selesai bisa diteruskan ke periode baru dengan PJ baru, asalnya tetap tercatat.",
+      "Bot WhatsApp tersambung lagi dan Status layanan menyebut alasan bila koneksinya putus.",
+      "Tampilan HP lebih rapi, login lebih aman, dan daftar notifikasi lebih cepat."
     ]
   },
   {
