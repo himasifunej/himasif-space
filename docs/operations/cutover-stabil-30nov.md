@@ -2,6 +2,31 @@
 
 F1-22 · F1-21. Ditulis 26 Nov 2026. **Belum dijalankan.** Semua langkah butuh persetujuan owner lewat GOA. Rencana nomor bot WA ada di [wa-bot-ke-stabil.md](wa-bot-ke-stabil.md).
 
+## Keadaan per 8 Des 2026
+
+Cutover 30 Nov tidak dijalankan. Owner memilih jalur A (instans stabil baru, DB kosong) pada 8 Des. Yang sudah dikerjakan di `tiyoouw-studio`, semuanya **belum publik** (aturan tunnel masih 404):
+
+| Hal | Nilai |
+|---|---|
+| Versi terpasang | **1.0.0** (`e717f0edd4a9`, branch `release/1.0.0-final`), migrasi sampai `0041`. `current` → `releases/1.0.0-e717f0edd4a9`; rilis rc.1 tetap ada untuk rollback. Backup diambil sebelum deploy. |
+| DB | Masih **kosong** (0 periode, 0 akun). Seed (F0-16, periode 2026/2027) menunggu email admin organisasi dari owner. |
+| Bridge WA | `himasif-space-stable-bridge.service` di `127.0.0.1:8791`, token dan `SPACE_WA_STATE_KEY` baru (di `bridge.env`, 0600), Node asli di `node-runtime/`, `ffmpeg`/`ffprobe` statis di `~/.local/opt/himasif-space-stable/ffmpeg/`. **Belum dipasangkan**: tidak ada koneksi sampai pengelola membuatnya di Space dan pemegang HP memindai QR. Masuk `bridge_units` dan `wa_state_dir` backup. |
+| Uji internal | Kembaran dengan artefak 1.0.0 yang sama (DB uji, mode development, SMTP lokal): 49/49 langkah API lulus (undangan dan verifikasi email, ketum kadiv BPH + pemantauan, kadiv dan anggota Mediatek, tugas, periode 2027/2028, PER-06 teruskan tugas, serah terima, tutup periode, hanya-baca), login web lewat Chromium tanpa error console. Instans stabil sendiri: health, web, wasm gzip, 401 tanpa sesi, log tanpa ERROR/WARN. |
+| Backup luar host | **Rusak sejak 1 Des**: `studio-offsite-backup` ke homeserver-girli ditolak kebijakan tailnet ("tailnet policy does not permit you to SSH"). Butuh keputusan owner (lihat gerbang). |
+| `/unduh/windows` | Masih ke installer rc.2 karena `stable.json` belum terbit. Jangan dibagikan sebelum rilis stable. |
+
+### Gerbang owner sebelum cutover publik
+
+- [ ] **Backup luar host:** izinkan lagi `tiyoouw-studio` → `homeserver-girli` (user `enowx`) di ACL Tailscale, *atau* simpan kunci R2 + kata sandi restic sendiri di env file 0600 di host ini untuk timer restic. Lalu uji restore salinan luar host.
+- [ ] **Merge:** PR `release/1.0.0-final` → `release/1.0.0`, lalu `release/1.0.0` → `main`; tag `v1.0.0` di commit hasil merge.
+- [ ] **Rilis desktop:** `build_release.py` + `publish_update.py` kanal `stable` (kunci `space-update-signing`), rilis GitHub 1.0.0.
+- [ ] **Admin organisasi:** email `@himasif.id` untuk admin; kredensial disimpan di vault (`himasif-space-stable-admin`), lalu seed (langkah 4).
+- [ ] **Email:** SMTP/SES untuk `@himasif.id` di `server.env` (langkah 4.5), `mail-test` ke alamat owner.
+- [ ] **Tunnel:** ubah dua aturan 404 ke `127.0.0.1:8790` (langkah 1, butuh sudo owner).
+- [ ] **Undang pengurus nyata:** kadiv tiap divisi dan BPH (ketum kadiv BPH + izin pemantauan).
+- [ ] **Bot WA:** jalankan [wa-bot-ke-stabil.md](wa-bot-ke-stabil.md); pemegang HP nomor bot memindai QR; grup Test dulu.
+- [ ] **Tutup 2025/2026** di instans uji (final, tidak bisa dibatalkan): serah terima diisi, koneksi WA uji dimatikan dulu.
+
 ## Keadaan per 26 Nov 2026
 
 | Hal | Nilai |
