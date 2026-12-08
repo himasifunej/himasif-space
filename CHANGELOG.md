@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Dokumen**: register keputusan mencatat jalur domain `space.himasif.id` yang dijalankan (Cloudflare for SaaS di `tiyoouw.my.id`, sementara 404 sampai instans stabil hidup).
+
 ## 1.0.0-rc.2 — 2026-11-27 · Perbaikan dari QA rc.1 dan ACC bersama Medhum (pre-release)
 
 Sepuluh temuan QA 1.0.0-rc.1 di `space.tiyoouw.app` dan F1-28 (ACC bersama). Server dan web berubah dengan migrasi aditif `0039` (diterapkan otomatis saat server mulai; rc.1 tetap bisa jalan di atasnya bila perlu rollback). Bridge WhatsApp tidak berubah. Dipasang di instans uji `space.tiyoouw.app`; kanal pembaruan desktop belum diterbitkan.
