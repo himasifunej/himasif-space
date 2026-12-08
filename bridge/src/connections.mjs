@@ -3,6 +3,7 @@ import makeWASocket, { DisconnectReason, jidNormalizedUser, normalizeMessageCont
 import QRCode from 'qrcode';
 import { EncryptedStore, authState } from './store.mjs';
 import { makeGif, makeSticker, outgoingContent } from './media.mjs';
+import { WebVersion } from './version.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GROUP = /^\d+(?:-\d+)?@g\.us$/;
@@ -20,7 +21,7 @@ const messageText = (message) => {
   return content.conversation ?? content.extendedTextMessage?.text ?? content.imageMessage?.caption ?? content.videoMessage?.caption ?? '';
 };
 export class Connections {
-  constructor(root, key, logger) { this.root = root; this.key = key; this.logger = logger; this.connections = new Map(); this.loading = new Map(); }
+  constructor(root, key, logger, { webVersion } = {}) { this.root = root; this.key = key; this.logger = logger; this.connections = new Map(); this.loading = new Map(); this.webVersion = webVersion ?? new WebVersion({ logger }); }
   async get(id) {
     if (!UUID.test(id)) throw Object.assign(new Error('invalid connection ID'), { status: 400 });
     if (this.connections.has(id)) return this.connections.get(id);
@@ -72,8 +73,9 @@ export class Connections {
     c.socket = null;
     c.status = 'connecting'; c.qr = ''; c.updatedAt = new Date().toISOString();
     const auth = await authState(c.store);
+    const version = await this.webVersion.get();
     if (c.generation !== generation || !c.config.enabled) return;
-    const socket = makeWASocket({ auth: auth.state, logger: this.logger, markOnlineOnConnect: false, syncFullHistory: false, printQRInTerminal: false, generateHighQualityLinkPreview: false,
+    const socket = makeWASocket({ ...(version ? { version } : {}), auth: auth.state, logger: this.logger, markOnlineOnConnect: false, syncFullHistory: false, printQRInTerminal: false, generateHighQualityLinkPreview: false,
       getMessage: async (key) => (await c.store.read(`message:${key.remoteJid}:${key.id}`, null))?.message
     });
     c.socket = socket;
@@ -90,6 +92,9 @@ export class Connections {
         if (update.connection === 'close') {
           c.socket = null; c.qr = ''; c.qrExpiresAt = null;
           const code = update.lastDisconnect?.error?.output?.statusCode;
+          // Say why, so "reconnecting" is never a mystery in Status layanan.
+          c.lastError = `WhatsApp closed the connection (${code ?? 'no code'}: ${String(update.lastDisconnect?.error?.message ?? 'unknown').slice(0, 120)}).`;
+          if (code === 405) { this.webVersion.stale(); c.lastError += ' WhatsApp rejected the WA Web version; asking for the current one before retrying.'; }
           // QR codes that expire before the first pairing must not loop through
           // background reconnects; the manager asks for a new QR explicitly.
           const unpairedTimeout = code === DisconnectReason.timedOut && !auth.state.creds?.me;
