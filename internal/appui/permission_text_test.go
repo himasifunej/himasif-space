@@ -3,6 +3,7 @@ package appui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
 )
@@ -23,6 +24,8 @@ func TestNoAccessPagesSayWhoMay(t *testing.T) {
 		h.tt.Frame()
 		h.want("Tidak punya akses")
 		h.want("Sebagai admin, atur izinnya di Organisasi › Pemantauan.")
+		h.tt.Advance(400 * time.Millisecond)
+		h.tt.Frame()
 		captureNativeUI(t, h, "pemantauan-admin-"+size)
 		h.click("Atur izin pemantauan")
 		h.settle()
@@ -40,6 +43,8 @@ func TestNoAccessPagesSayWhoMay(t *testing.T) {
 		h.tt.Frame()
 		h.want("Tidak punya akses")
 		h.dontWant("Halaman tidak ditemukan")
+		h.tt.Advance(400 * time.Millisecond)
+		h.tt.Frame()
 		captureNativeUI(t, h, "organisasi-anggota-"+size)
 		h.app.router.Push(PathPemantauan)
 		h.tt.Frame()
@@ -62,6 +67,8 @@ func TestLainnyaFollowsTheRole(t *testing.T) {
 	h.dontWant("Role dan undangan")
 	h.want("Siapa saja di divisimu")
 	h.want("Tautkan WhatsApp-mu")
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
 	captureNativeUI(t, h, "lainnya-anggota-390")
 	for i := range h.app.access.spaces {
 		h.app.access.spaces[i].Capabilities = append(h.app.access.spaces[i].Capabilities, api.CapPingSend, api.CapInvitationsManage, api.CapWhatsAppManage)
