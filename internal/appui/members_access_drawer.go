@@ -734,20 +734,6 @@ func memberRemoveBlockedReason(check memberRemoveCheck, first string) string {
 	return "Belum bisa dikeluarkan."
 }
 
-// memberBlockedButton is a button that cannot be used, drawn so in both
-// themes: a muted fill, faint text and a lock instead of the action's
-// icon; it does nothing when clicked.
-func memberBlockedButton(c *ui.Context, label, reason string) ui.Element {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key("blocked-"+label)).Label(label).Tooltip(reason).Row().Gap(6).Height(36).Padding(0, 14).Radius(8).AlignItems(ui.Center).
-		Background(spaceMix(t.Surface, t.Background, .5)).Border(1, spaceMix(t.Border, t.Background, .5)).TextColor(faint(t)).Cursor(ui.CursorNotAllowed).Disabled(true)
-	b.Children(func() {
-		ui.Icon(c, spaceIcon("lock")).Size(14, 14)
-		ui.Text(c, label).FontSize(13)
-	})
-	return b
-}
-
 // memberRadioCard is a base-role choice: a radio, its name and meaning.
 func memberRadioCard(c *ui.Context, title, desc string, on bool) ui.Element {
 	t := c.Theme()
