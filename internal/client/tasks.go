@@ -56,6 +56,22 @@ func (c *Client) MoveTask(ctx context.Context, t id.ID, req api.TaskMoveRequest)
 	err := c.do(ctx, http.MethodPost, taskPath(t)+"/move", req, &r)
 	return r, err
 }
+
+// ForwardTask forwards an unfinished task to a Space of a newer period
+// with a new PJ (PER-06); it returns the new task.
+func (c *Client) ForwardTask(ctx context.Context, t id.ID, req api.TaskForwardRequest) (api.Task, error) {
+	var r api.Task
+	err := c.do(ctx, http.MethodPost, taskPath(t)+"/forward", req, &r)
+	return r, err
+}
+
+// RemainingTasks lists a period's unfinished tasks the caller may read,
+// forwarded ones included, for the handover.
+func (c *Client) RemainingTasks(ctx context.Context, p id.ID) ([]api.Task, error) {
+	var r api.List[api.Task]
+	err := c.do(ctx, http.MethodGet, "/api/periods/"+p.String()+"/remaining-tasks", nil, &r)
+	return r.Items, err
+}
 func (c *Client) AddTaskComment(ctx context.Context, t id.ID, req api.TaskCommentRequest) (api.TaskComment, error) {
 	var r api.TaskComment
 	err := c.do(ctx, http.MethodPost, taskPath(t)+"/comments", req, &r)

@@ -47,6 +47,7 @@ var detailIcons = func() map[string]*ui.SVG {
 		"comment":   `<path d="M4 5h16v11H9l-5 4Z"/>`,
 		"more":      `<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`,
 		"bell":      `<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>`,
+		"forward":   `<path d="M4 12h15M13 6l6 6-6 6"/>`,
 	}
 	icons := make(map[string]*ui.SVG, len(paths))
 	for name, path := range paths {
@@ -271,6 +272,7 @@ func (a *App) taskDetailMain(c *ui.Context, t *api.Task) {
 		}
 		muted(c, line)
 	}
+	a.taskForwardLinks(c, task)
 	a.taskActionRow(c, task)
 	a.taskFieldGrid(c, task)
 	if len(t.Participants) > 0 {
@@ -370,6 +372,9 @@ func (a *App) taskActionRow(c *ui.Context, t api.Task) {
 		}
 		if t.Permissions.Help && outlineButton(c.Key("act-help"), "Ajukan bantuan", "help", false).Clicked() {
 			a.tasks.helpOpen = !a.tasks.helpOpen
+		}
+		if t.Permissions.Forward && !a.offlineMode() && outlineButton(c.Key("act-forward"), "Teruskan ke periode baru", "forward", false).Tooltip("Buat tugas lanjutan dengan PJ baru di periode berikutnya").Clicked() {
+			a.beginForward(t)
 		}
 	})
 }
@@ -614,8 +619,18 @@ func (a *App) taskEvidenceView(c *ui.Context, t api.Task) {
 						status.TextColor(th.Danger)
 					}
 					muted(c, "Diserahkan "+e.SubmittedBy.DisplayName+" · "+taskTimestamp(e.SubmittedAt, t.TimeZone)).FontSize(11)
+					if e.ReviewSide != "" && e.ReviewedBy != nil && e.ReviewedAt != nil {
+						verb := "ACC oleh "
+						if e.MatchStatus == api.MatchRejected {
+							verb = "Perbaikan diminta "
+						}
+						muted(c, verb+e.ReviewedBy.DisplayName+" · "+medhumSide(e.ReviewSide)+" · "+taskTimestamp(*e.ReviewedAt, t.TimeZone)).FontSize(11)
+					}
 					if e.ReviewReason != "" {
 						muted(c, "Alasan: "+e.ReviewReason).FontSize(11)
+					}
+					if t.Permissions.ReviewSide != "" && t.Permissions.Review && i == len(t.Evidence)-1 && e.MatchStatus == api.MatchPending {
+						muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PIC tidak meng-ACC karyanya sendiri.").FontSize(11)
 					}
 					if t.Permissions.Review && i == len(t.Evidence)-1 && t.Progress != api.TaskCancelled {
 						a.taskEvidenceReview(c, t, e)

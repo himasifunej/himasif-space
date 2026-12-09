@@ -59,6 +59,10 @@ func TestReminderNativeFormAndReadOnlyRecipient(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
 	h.click("Reminder baru")
+	// A new reminder starts on today's date, so the picker would open on
+	// the current month; pin the draft to a fixed day so "Tanggal
+	// 2026-11-02" is on the page whatever the wall clock says.
+	h.app.reminders.draft.date = "2026-11-01"
 	h.tt.Frame()
 	first := h.app.reminders.placeholder
 	h.click("Buat reminder")

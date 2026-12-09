@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.0",
+    "date": "2026-12-08",
+    "title": "Space 1.0 untuk pengurus 2026/2027",
+    "notes": [
+      "Space 1.0 stabil untuk pengurus 2026/2027: Untukku, board tugas, rapat dan notulensi, Reminder, dan Ace Island.",
+      "Medhum: ACC bersama desain; konten bisa ditandai diposting setelah desainnya di-ACC.",
+      "Ganti periode: tugas yang belum selesai bisa diteruskan ke periode baru dengan PJ baru, asalnya tetap tercatat.",
+      "Bot WhatsApp tersambung lagi dan Status layanan menyebut alasan bila koneksinya putus.",
+      "Tampilan HP lebih rapi, login lebih aman, dan daftar notifikasi lebih cepat."
+    ]
+  },
+  {
     "version": "0.4.6",
     "date": "2026-11-16",
     "title": "Pemantauan organisasi BPH, Rapat BPH, ringkasan mingguan",

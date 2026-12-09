@@ -49,7 +49,7 @@ func (a *App) mobileShell(c *ui.Context) {
 		a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinHeight(0).FillWidth().MinWidth(0)
 		a.mobileNav(c)
 	})
-	overlay := a.chrome.appearance || (a.taskBoardVisible() && (a.tasks.draft != nil || (a.workspace != nil && a.workspace.SelectedID() != id.Nil)))
+	overlay := a.chrome.appearance || (a.taskBoardVisible() && (a.tasks.draft != nil || a.tasks.forward != nil || (a.workspace != nil && a.workspace.SelectedID() != id.Nil)))
 	if overlay {
 		ui.Overlay(c, func() {
 			ui.Column(c.Key("mobile-panel")).Absolute().Left(0).Top(0).Width(w).Height(h).Background(t.Background).Children(func() {
@@ -58,6 +58,8 @@ func (a *App) mobileShell(c *ui.Context) {
 					a.appearance(c)
 				case a.tasks.draft != nil:
 					a.taskSheet(c)
+				case a.tasks.forward != nil:
+					a.taskForwardSheet(c)
 				default:
 					a.workspace.Inspector(c)
 				}
@@ -304,10 +306,12 @@ func (a *App) lainnyaPage(c *ui.Context) {
 		{"Catatan", "Catatan dan template", "note", space("Catatan")},
 		{"Anggota", "Role dan undangan", "users", space("Anggota")},
 		{"Bot WhatsApp", "Bot WhatsApp dan pengingat", "whatsapp", space("Bot WhatsApp")},
-		{"Evaluasi SOP", "Temuan dan laporan", "shield", func() { a.navigate(PathEvaluasi) }},
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},
 		{"Tampilan", "Tema, aksen, kepadatan", "palette", func() { a.chrome.appearance = true }},
+	}
+	if a.sopMenuVisible() {
+		entries = append(entries, entry{"Evaluasi SOP", "Temuan dan laporan", "shield", func() { a.navigate(PathEvaluasi) }})
 	}
 	if a.isAdmin() {
 		entries = append(entries, entry{"Organisasi", "Periode dan kadiv", "shield", func() { a.navigate(PathOrganisasi) }})

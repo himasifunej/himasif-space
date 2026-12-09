@@ -34,6 +34,9 @@ func TestQuicknavSettingsIndexUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A Windows checkout made before .gitattributes (or with autocrlf and
+	// no attributes) has CRLF; the content is what must match.
+	got = bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n"))
 	if !bytes.Equal(got, want) {
 		t.Fatal("quicknav_settings_gen.go is stale: run go generate ./internal/appui")
 	}
@@ -41,6 +44,8 @@ func TestQuicknavSettingsIndexUpToDate(t *testing.T) {
 	// A monitor of BPH also has Ringkasan mingguan.
 	pid := id.New()
 	monitor := &App{periodID: pid, periods: []api.Period{{ID: pid, Monitor: true}}}
+	// One who may configure an SOP policy also has Evaluasi SOP.
+	monitor.sopMenu = sopMenuState{period: pid, loaded: true, configure: true}
 	for _, g := range monitor.settingsGroups() {
 		for _, e := range g.entries {
 			keys[e.key] = true

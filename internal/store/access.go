@@ -521,7 +521,7 @@ func (s *Store) PutHandover(ctx context.Context, q Querier, h api.Handover, by i
 // division.
 func (s *Store) MemberActiveTasks(ctx context.Context, q Querier, period, division, uid id.ID) (api.MemberActiveTasks, error) {
 	out := api.MemberActiveTasks{Spaces: []api.MemberTaskSpace{}}
-	const active = `t.period_id = $1 and t.assignee_id = $3 and t.progress in ('todo', 'doing', 'submitted')
+	const active = `t.period_id = $1 and t.assignee_id = $3 and t.progress in ('todo', 'doing', 'submitted') and ` + TaskNotForwarded + `
 		and (t.owner_division_id = $2 or exists (select 1 from task_spaces ts join space_divisions sd on sd.space_id = ts.space_id
 			where ts.task_id = t.id and sd.division_id = $2))`
 	if err := q.QueryRow(ctx, `select count(*) from tasks t where `+active, period, division, uid).Scan(&out.Count); err != nil {

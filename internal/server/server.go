@@ -55,6 +55,8 @@ type Server struct {
 	log       *slog.Logger
 	now       func() time.Time
 
+	// clientIPs finds the client address behind the proxy, for the limits.
+	clientIPs  clientIPs
 	loginLimit *limiter
 	// mailLimit bounds the emails sent to one address; publicLimit the
 	// requests of one client address to the public account endpoints.
@@ -85,6 +87,7 @@ func New(cfg config.Config, st *store.Store, mailer mail.Mailer, log *slog.Logge
 		mailer:           mailer,
 		log:              log,
 		now:              time.Now,
+		clientIPs:        newClientIPs(cfg),
 		// Ten attempts per email and per address in a quarter of an hour.
 		loginLimit:    newLimiter(10, 15*time.Minute),
 		mailLimit:     newLimiter(5, 15*time.Minute),
@@ -225,6 +228,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/periods/{periodId}/monitor", s.handle(s.monitorOverview))
 	mux.Handle("GET /api/periods/{periodId}/monitor/meetings", s.handle(s.monitorMeetings))
 	mux.Handle("GET /api/periods/{periodId}/handover", s.handle(s.getHandover))
+	mux.Handle("GET /api/periods/{periodId}/remaining-tasks", s.handle(s.remainingTasks))
 	mux.Handle("PUT /api/periods/{periodId}/handover", s.handle(s.putHandover))
 
 	// Spaces and the access of a division (Sesi 1C).
@@ -257,6 +261,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/periods/{periodId}/tasks/mine", s.handle(s.listMyTasks))
 	mux.Handle("GET /api/tasks/{taskId}", s.handle(s.getTask))
 	mux.Handle("PATCH /api/tasks/{taskId}", s.handle(s.updateTask))
+	mux.Handle("POST /api/tasks/{taskId}/forward", s.handle(s.forwardTask))
 	mux.Handle("POST /api/tasks/{taskId}/move", s.handle(s.moveTask))
 	mux.Handle("POST /api/tasks/{taskId}/comments", s.handle(s.addTaskComment))
 	mux.Handle("GET /api/tasks/{taskId}/mention-candidates", s.handle(s.taskMentionCandidates))
@@ -348,7 +353,12 @@ func (s *Server) Handler() http.Handler {
 
 type ctxKey int
 
-const requestIDKey ctxKey = iota
+const (
+	requestIDKey ctxKey = iota
+	// clientIPKey holds the client address the middleware resolved
+	// (clientIPs in auth.go), for the rate limits.
+	clientIPKey
+)
 
 // requestID returns the identity of the request, for the log and audit.
 func requestID(ctx context.Context) string {
@@ -365,6 +375,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		rand.Read(b)
 		rid := hex.EncodeToString(b)
 		ctx := context.WithValue(r.Context(), requestIDKey, rid)
+		ctx = context.WithValue(ctx, clientIPKey, s.clientIPs.resolve(r))
 		r = r.WithContext(ctx)
 
 		h := w.Header()
