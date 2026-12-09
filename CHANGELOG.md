@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Target sentuh 44 px di ponsel**: di tata letak ponsel semua tombol, tombol ikon, kontrol segmen (Untukku, Agenda, Rapat), tautan, tombol lonceng, tombol "?" dan titik sinkron, chip catatan, "⋯" kartu board (sebelumnya 26×22) dan "Tambah tugas di …" kini minimal 44×44 px; tombol blok catatan yang tersembunyi tidak lagi menangkap ketukan. Desktop tidak berubah. Tes menyapu halaman utama ponsel dan gagal bila ada elemen yang bisa ditekan di bawah 44 px.
 - **Aktivitas WhatsApp di ponsel memakai WIB**: waktu pengiriman di kartu ponsel kini ditulis "9 Des 08.52" dalam WIB seperti halaman lain, bukan zona perangkat dengan bulan berbahasa Inggris ("09 Dec 01.52"). Tes baru menjaga agar tidak ada lagi `.Local()` atau format bulan Inggris di tampilan.
 - **Teks samar terbaca**: teks sekunder dan teks "samar" (label seksi, jam, kode tugas, petunjuk 11 px) kini mencapai kontras minimal 4,5:1 di latar, kartu dan baris yang di-hover pada tema gelap, terang dan semua palet (sebelumnya 2,3–3,7:1; teks sekunder tema terang di baris hover 4,2:1).
 ## 1.0.2 — 2026-12-09 · Perbaikan cepat undangan

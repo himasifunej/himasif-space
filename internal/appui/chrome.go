@@ -122,6 +122,7 @@ func spaceButton(c *ui.Context, label, icon string, active bool) ui.Element {
 		b.Background(t.SurfaceHover).TextColor(t.Text)
 	}
 	b.FocusRing(b.FocusVisible())
+	touchTarget(c, b)
 	b.Children(func() {
 		if icon != "" {
 			ui.Icon(c, spaceIcon(icon)).Size(18, 18).Shrink(0)
@@ -140,6 +141,9 @@ func spaceIconButton(c *ui.Context, label, icon string) ui.Element {
 		b.Background(t.SurfaceHover).TextColor(t.Text)
 	}
 	b.FocusRing(b.FocusVisible())
+	if isMobile(c) {
+		b.Size(touchMin, touchMin)
+	}
 	b.Children(func() { ui.Icon(c, spaceIcon(icon)).Size(18, 18) })
 	return b
 }

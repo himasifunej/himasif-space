@@ -164,3 +164,27 @@ func TestCaptureCardMenu(t *testing.T) {
 		}
 	}
 }
+
+// On a phone the card's "⋯" is a finger's 44 px (it was 26×22, audit
+// A-05/H-01); the desktop keeps the small one.
+func TestCardMenuButtonIsTouchSizedOnPhone(t *testing.T) {
+	s := New()
+	tasks := fixtureTasks()
+	if err := s.SetTasks(tasks); err != nil {
+		t.Fatal(err)
+	}
+	s.OnMove = func(MoveRequest) {}
+	for _, tc := range []struct {
+		width int
+		min   float32
+	}{{390, 44}, {1300, 22}} {
+		tt := boardTester(t, s, tc.width)
+		r, ok := tt.Find("Pindahkan " + tasks[0].Title)
+		if !ok || r.W < tc.min || r.H < tc.min {
+			t.Fatalf("width %d: card menu %+v (found %v), want ≥ %v", tc.width, r, ok, tc.min)
+		}
+		if tc.width > 720 && r.H > 30 {
+			t.Fatalf("desktop card menu grew: %+v", r)
+		}
+	}
+}

@@ -170,7 +170,7 @@ func (a *App) noteChips(c *ui.Context) {
 	}
 	t := c.Theme()
 	chip := func(key, icon, label string, accent bool) ui.Element {
-		b := ui.ButtonBase(c.Key(key)).Label(label).Row().Height(26).Padding(0, 10).Gap(6).AlignItems(ui.Center).Radius(13).Border(1, t.Border).TextColor(t.TextMuted)
+		b := touchTarget(c, ui.ButtonBase(c.Key(key)).Label(label).Row().Height(26).Padding(0, 10).Gap(6).AlignItems(ui.Center).Radius(13).Border(1, t.Border).TextColor(t.TextMuted))
 		if accent {
 			b.Background(accentSoft(t)).BorderColor(spaceMix(t.Accent, t.Border, .5)).TextColor(t.Accent)
 		}

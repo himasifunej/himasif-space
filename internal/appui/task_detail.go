@@ -67,7 +67,7 @@ func detailIcon(name string) *ui.SVG {
 // button. primary fills it with the accent, as "Serahkan hasil".
 func outlineButton(c *ui.Context, label, icon string, primary bool) ui.Element {
 	t := c.Theme()
-	b := ui.ButtonBase(c).Label(label).Row().AlignItems(ui.Center).Gap(8).Height(34).Padding(0, 12).Radius(8).Border(1, t.Border).TextColor(t.Text).Shrink(0)
+	b := touchTarget(c, ui.ButtonBase(c).Label(label).Row().AlignItems(ui.Center).Gap(8).Height(34).Padding(0, 12).Radius(8).Border(1, t.Border).TextColor(t.Text).Shrink(0))
 	switch {
 	case primary:
 		b.Background(t.Accent).BorderColor(t.Accent).TextColor(t.AccentText)

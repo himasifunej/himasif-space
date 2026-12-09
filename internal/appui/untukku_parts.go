@@ -23,7 +23,7 @@ func quietSeg(c *ui.Context, label string, options []string, counts []int, selec
 			if i < len(counts) {
 				name = fmt.Sprintf("%s, %d", o, counts[i])
 			}
-			b := ui.ButtonBase(c.Key(i)).Label(name).Row().Gap(6).AlignItems(ui.Center).Height(28).Padding(0, 12).Radius(6).TextColor(t.TextMuted)
+			b := touchTarget(c, ui.ButtonBase(c.Key(i)).Label(name).Row().Gap(6).AlignItems(ui.Center).Height(28).Padding(0, 12).Radius(6).TextColor(t.TextMuted))
 			switch {
 			case i == selected:
 				b.Background(t.SurfaceHover).TextColor(t.Text)

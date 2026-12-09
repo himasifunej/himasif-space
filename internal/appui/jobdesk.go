@@ -109,6 +109,9 @@ func segmented(c *ui.Context, label string, options []string, selected int) int 
 	ui.Row(c.Key("seg-"+label)).Label(label).Gap(2).Padding(3).Radius(9).Border(1, t.Border).Wrap().Children(func() {
 		for i, o := range options {
 			b := ui.ButtonBase(c.Key(i)).Label(o).Height(30).Padding(0, 12).Radius(7).Center().TextColor(t.TextMuted)
+			if isMobile(c) {
+				b.Height(touchMin)
+			}
 			if i == selected {
 				b.Background(t.Accent).TextColor(t.AccentText)
 			} else if b.Hovered() {
