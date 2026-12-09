@@ -515,7 +515,7 @@ func (a *App) createNote() {
 		}
 	}
 	if (title == "" && meeting == nil) || utf8.RuneCountInString(title) > 200 {
-		a.notes.err = "Isi judul note, maksimal 200 karakter."
+		a.notes.err = "Isi judul catatan, maksimal 200 karakter."
 		return
 	}
 	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind}

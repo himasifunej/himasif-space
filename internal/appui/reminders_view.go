@@ -638,8 +638,10 @@ func reminderQuick(now time.Time) [][3]string {
 	}
 }
 
-// reminderDialog is Form B: one sentence to fill in, quick times, a note,
-// who sees it, and Ace's preview of it.
+// reminderDialog is Form B in the one create/edit sheet (audit F-01,
+// F25): one sentence to fill in, quick times, a note, who sees it, and
+// Ace's preview of it; Esc and the close button ask before dropping what
+// was typed, Ctrl+Enter saves.
 func (a *App) reminderDialog(c *ui.Context) {
 	st := &a.reminders
 	d := st.draft
@@ -647,70 +649,50 @@ func (a *App) reminderDialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	w, h := c.Size()
 	now := c.Now()
-	open := true
 	creating := d.reminderID == id.Nil
 	placeholder := reminderPlaceholders[st.placeholder%len(reminderPlaceholders)]
-	ui.DialogBase(c.Key("reminder-dialog"), &open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(10, 9, 7, .62)).Justify(ui.Start).Padding(min(110, max(16, h/8)), 0, 16, 0)
-		panel.Width(min(float32(620), w-32)).MaxHeight(h-60).Column().Radius(14).Background(t.Surface).Border(1, spaceMix(t.Accent, t.Border, .3)).Children(func() {
-			ui.Row(c).FillWidth().Padding(14, 18, 0, 22).AlignItems(ui.Center).Children(func() {
-				head := "Ubah reminder"
-				if creating {
-					head = "Reminder baru"
+	title, submit := "Ubah reminder", "Simpan reminder"
+	if creating {
+		title, submit = "Reminder baru", "Buat reminder"
+	}
+	a.sideSheet(c, formSheet{
+		key: "reminder-sheet", title: title, closeLabel: "Tutup reminder",
+		context: "Reminder pribadi · selalu WIB",
+		dirty:   creating && *d != st.draftStart || !creating && !d.unchanged(), discard: "Buang isian reminder yang belum disimpan?",
+		busy: st.busy, submit: submit, icon: "check",
+		blocked: a.reminderCreateBlocked() || !creating && a.reminderWriteBlocked(),
+		onSubmit: func() {
+			if strings.TrimSpace(d.title) == "" {
+				st.titleMissing = true
+				return
+			}
+			a.saveReminder()
+		},
+		onClose: a.cancelReminderDialog,
+	}, func() {
+		ui.Column(c).FillWidth().Padding(20, 0).Gap(16).Disabled(a.reminderWriteBlocked() && !creating || a.reminderCreateBlocked()).Children(func() {
+			a.reminderSentence(c, d, placeholder)
+			a.reminderQuickRow(c, d, now)
+			if due, ok := reminderDraftDue(d); ok && due.Before(now) {
+				ui.Text(c, "Waktunya sudah lewat, jadi Ace tidak akan mengirimnya. Pilih waktu nanti.").FontSize(12).TextColor(t.Warning)
+			}
+			if st.noteOpen || d.notes != "" {
+				ui.TextArea(c.Key("reminder-notes"), &d.notes).Label("Catatan reminder").Placeholder("Catatan, misalnya nomor kursi atau tautan").FillWidth().Height(72)
+			} else if onbLink(c, "Tambah catatan", "+ Tambah catatan").AlignSelf(ui.Start).Clicked() {
+				st.noteOpen = true
+			}
+			a.reminderShareRow(c, d, creating)
+			ui.Column(c.Key("dlg-ace")).FillWidth().Gap(8).Children(func() {
+				ui.Text(c, "Pratinjau di Ace").FontSize(12).TextColor(faint(t))
+				title := strings.TrimSpace(d.title)
+				if title == "" {
+					title = strings.ToUpper(placeholder[:1]) + placeholder[1:]
 				}
-				ui.Text(c, head).FontSize(12).TextColor(t.TextMuted).Grow(1)
-				if spaceIconButton(c, "Tutup reminder", "close").Clicked() {
-					open = false
-				}
-			})
-			ui.Scroll(c.Key("rm-dlg-scroll")).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Padding(10, 22, 18, 22).Gap(16).Disabled(a.reminderWriteBlocked() && !creating || a.reminderCreateBlocked()).Children(func() {
-					a.reminderSentence(c, d, placeholder)
-					a.reminderQuickRow(c, d, now)
-					if due, ok := reminderDraftDue(d); ok && due.Before(now) {
-						ui.Text(c, "Waktunya sudah lewat, jadi Ace tidak akan mengirimnya. Pilih waktu nanti.").FontSize(12).TextColor(t.Warning)
-					}
-					if st.noteOpen || d.notes != "" {
-						ui.TextArea(c.Key("reminder-notes"), &d.notes).Label("Catatan reminder").Placeholder("Catatan, misalnya nomor kursi atau tautan").FillWidth().Height(72)
-					} else if onbLink(c, "Tambah catatan", "+ Tambah catatan").AlignSelf(ui.Start).Clicked() {
-						st.noteOpen = true
-					}
-					a.reminderShareRow(c, d, creating)
-					ui.Column(c.Key("dlg-ace")).FillWidth().Gap(8).Children(func() {
-						ui.Text(c, "Pratinjau di Ace").FontSize(12).TextColor(faint(t))
-						title := strings.TrimSpace(d.title)
-						if title == "" {
-							title = strings.ToUpper(placeholder[:1]) + placeholder[1:]
-						}
-						acePill(c, "ace", title, reminderDraftWhen(d)+" WIB")
-					})
-				})
-			})
-			ui.Row(c).FillWidth().Padding(14, 18).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-				ui.Text(c, "Esc untuk batal").FontSize(12).TextColor(faint(t)).Grow(1)
-				if spaceButton(c, "Batal", "", false).Border(1, t.Border).Clicked() {
-					open = false
-				}
-				label := "Simpan"
-				if creating {
-					label = "Buat reminder"
-				}
-				if primarySpaceButton(c, label, "check").Disabled(a.reminderCreateBlocked() || !creating && a.reminderWriteBlocked()).Clicked() {
-					if strings.TrimSpace(d.title) == "" {
-						st.titleMissing = true
-					} else {
-						a.saveReminder()
-					}
-				}
+				acePill(c, "ace", title, reminderDraftWhen(d)+" WIB")
 			})
 		})
 	})
-	if !open && !st.busy {
-		a.cancelReminderDialog()
-	}
 	a.reminderWhenDialog(c, d)
 }
 
@@ -733,7 +715,7 @@ func (a *App) reminderSentence(c *ui.Context, d *reminderDraft, placeholder stri
 			st.titleMissing = false
 		}
 		if st.titleMissing && strings.TrimSpace(d.title) == "" {
-			ui.Text(c, "Isi dulu mau diingatkan soal apa.").FontSize(12).TextColor(t.Danger)
+			fieldError(c, "Isi dulu mau diingatkan soal apa.")
 		}
 		ui.Row(c.Key("rm-when-row")).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Padding(6, 0, 0, 0).Children(func() {
 			ui.Text(c, "pada").FontSize(20).TextColor(t.TextMuted)

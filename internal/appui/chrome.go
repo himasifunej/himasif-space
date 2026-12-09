@@ -15,6 +15,9 @@ type chromeState struct {
 	preferences Preferences
 	datePickers map[string]*datePickerState
 	whens       map[string]*whenState
+	// sheetShown is whether a form sheet was drawn this frame: the toasts
+	// then rise above its foot, where Batal and its action are.
+	sheetShown bool
 	// toastQueue are toasts to add on the next frame (App.toast).
 	toastQueue                                                         []ui.Toast
 	drawerWidth                                                        float32
@@ -207,6 +210,7 @@ func (a *App) shell(c *ui.Context) {
 	if isMobile(c) {
 		a.mobileShell(c)
 		a.meetingSheetRoot(c)
+		a.noteSheetRoot(c)
 		a.pingDialog(c)
 		a.onboardingOverlays(c)
 		a.updateCardView(c)
@@ -250,6 +254,7 @@ func (a *App) shell(c *ui.Context) {
 		})
 	})
 	a.meetingSheetRoot(c)
+	a.noteSheetRoot(c)
 	a.pingDialog(c)
 	a.onboardingOverlays(c)
 	a.updateCardView(c)
@@ -263,15 +268,20 @@ func (a *App) toasts(c *ui.Context) {
 		c.AddToast(q)
 	}
 	a.chrome.toastQueue = nil
+	defer func() { a.chrome.sheetShown = false }()
 	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
 		// At the bottom, where no search box, tab or back link is
 		// covered (audit F37): the centre on a phone, the right corner
 		// on a desktop.
 		viewport.Justify(ui.End).Gap(8).Padding(16)
+		bottom := float32(24)
+		if a.chrome.sheetShown {
+			bottom = 84
+		}
 		if w < mobileMaxWidth {
-			viewport.AlignItems(ui.Center).Padding(16, 16, 80, 16)
+			viewport.AlignItems(ui.Center).Padding(16, 16, max(bottom, 80), 16)
 		} else {
-			viewport.AlignItems(ui.End).Padding(16, 24, 24, 16)
+			viewport.AlignItems(ui.End).Padding(16, 24, bottom, 16)
 		}
 		for _, toast := range toasts {
 			parts := ui.ToastBase(c, toast)
@@ -317,6 +327,15 @@ func (a *App) meetingSheetRoot(c *ui.Context) {
 	path := a.router.Path()
 	if a.meetings.draft != nil && !a.chrome.appearance && (path == PathSpaces || path == PathMedhum) && a.chrome.tab == "Rapat" {
 		a.meetingSheet(c)
+	}
+}
+
+// noteSheetRoot draws Catatan baru from the window's root, as
+// meetingSheetRoot, so a phone's pager does not hide it.
+func (a *App) noteSheetRoot(c *ui.Context) {
+	path := a.router.Path()
+	if a.notes.createOpen && !a.chrome.appearance && (path == PathSpaces || path == PathMedhum) && a.chrome.tab == "Catatan" {
+		a.noteCreateSheet(c)
 	}
 }
 

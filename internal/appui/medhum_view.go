@@ -27,8 +27,10 @@ type medhumState struct {
 	items                     []api.MedhumContent
 	humans, designers         []api.Member
 	draft                     *medhumDraft
-	err, filter, tab          string
-	month, day                time.Time
+	// draftStart is the draft as its sheet opened, for its dirty state.
+	draftStart       medhumDraft
+	err, filter, tab string
+	month, day       time.Time
 }
 
 func (a *App) ensureMedhum() {
@@ -132,7 +134,7 @@ func (a *App) beginMedhum(item *api.MedhumContent) {
 	} else {
 		draft.calendar = true
 	}
-	a.medhum.draft = draft
+	a.medhum.draft, a.medhum.draftStart = draft, *draft
 }
 func (a *App) saveMedhum() {
 	d := a.medhum.draft

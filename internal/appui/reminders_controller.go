@@ -115,10 +115,13 @@ type remindersUIState struct {
 	picked                   map[id.ID]bool
 	dialog, noteOpen         bool
 	focusTitle, titleMissing bool
-	placeholder              int
-	menuOpen, historyOpen    bool
-	from                     string
-	pendingNew               bool
+	// draftStart is a new reminder's draft as the sheet opened, for its
+	// dirty state (an edit compares with its source).
+	draftStart            reminderDraft
+	placeholder           int
+	menuOpen, historyOpen bool
+	from                  string
+	pendingNew            bool
 }
 
 func (a *App) resetReminders() {
@@ -234,6 +237,7 @@ func (a *App) beginReminder() {
 	st.placeholder++
 	st.draft = &reminderDraft{zone: timeutil.DefaultZoneName, date: time.Now().In(wib()).Format(time.DateOnly), clock: "17:00", share: st.prefs.DefaultShare}
 	st.dialog, st.noteOpen, st.focusTitle, st.titleMissing = true, false, true, false
+	st.draftStart = *st.draft
 	// The card behind the dialog stays on the reminder it showed.
 	if keep != id.Nil {
 		st.selected = keep

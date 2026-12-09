@@ -83,6 +83,7 @@ func (a *App) taskSheetPanel(c *ui.Context, tid id.ID) {
 		panel.Width(max(float32(360), min(float32(taskSheetWidth), w-380))).BorderWidth(0, 0, 0, 1).BorderColor(th.Border).
 			Transition(ui.ElementTransition{Duration: 220 * time.Millisecond, Size: true, Position: true, Enter: &ui.Motion{X: 24, Opacity: 0}, Exit: &ui.Motion{X: 24, Opacity: 0}})
 	}
+	a.chrome.sheetShown = true
 	a.ensureSheetTasks()
 	t := a.taskByID(tid)
 	if t != nil {

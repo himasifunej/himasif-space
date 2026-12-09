@@ -637,16 +637,14 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 	})
 }
 
-// medhumDialog shows a content item and its form. Desktop: a centered
-// modal; phones: a full-height sheet.
+// medhumDialog shows a content item and its form in the one create/edit
+// sheet (audit F-01): beside the page on a desktop, the whole screen on a
+// phone.
 func (a *App) medhumDialog(c *ui.Context) {
 	d := a.medhum.draft
 	if d == nil {
 		return
 	}
-	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
 	loc := a.medhumZone()
 	var item *api.MedhumContent
 	for i := range a.medhum.items {
@@ -654,56 +652,40 @@ func (a *App) medhumDialog(c *ui.Context) {
 			item = &a.medhum.items[i]
 		}
 	}
-	title := "Konten baru"
+	title, where := "Konten baru", "Medhum"
 	if item != nil {
 		title = item.Title
+		stage, _ := a.medhumStageOf(*item)
+		where = "Medhum · " + medhumStageNames[stage]
 	}
 	open := true
-	ui.DialogBase(c.Key("medhum-dialog"), &open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, .45))
-		if phone {
-			backdrop.Justify(ui.End)
-			panel.Width(w).MaxHeight(h-24).Radius(18, 18, 0, 0)
-		} else {
-			panel.Width(min(float32(720), w-48)).MaxHeight(h - 64).Radius(16)
-		}
-		panel.Column().Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Row(c).FillWidth().Padding(14, 18).Gap(10).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-				ui.Text(c, title).FontSize(17).Bold().Grow(1).MinWidth(0).MaxLines(1)
-				if item != nil {
-					stage, _ := a.medhumStageOf(*item)
-					medhumChip(c, stage)
-				}
-				if spaceIconButton(c, "Tutup konten", "close").Clicked() {
-					open = false
-				}
-			})
-			ui.Scroll(c.Key("medhum-dialog-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Padding(18).Gap(14).Children(func() {
-					if a.medhum.err != "" {
-						pageNotice(c, "alert", "Belum tersimpan", a.medhum.err)
-					}
-					if item != nil {
-						a.medhumFacts(c, *item, loc, &open)
-					}
-					a.medhumFields(c, d)
-				})
-			})
-			ui.Row(c).FillWidth().Padding(12, 18).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-				ui.Box(c).Grow(1)
-				if spaceButton(c, "Batal", "", false).Disabled(a.medhum.busy).Clicked() {
-					open = false
-				}
-				editable := d.calendar || d.assignment
-				if primarySpaceButton(c, "Simpan konten", "check").Disabled(!editable || a.medhum.busy || a.offlineMode()).Clicked() {
-					a.medhum.err = ""
-					a.saveMedhum()
-				}
-			})
+	editable := d.calendar || d.assignment
+	a.sideSheet(c, formSheet{
+		key: "medhum-sheet", title: title, closeLabel: "Tutup konten", context: where,
+		dirty: *d != a.medhum.draftStart, discard: "Buang perubahan konten yang belum disimpan?",
+		busy: a.medhum.busy, submit: "Simpan konten", icon: "check",
+		blocked: !editable || a.offlineMode(),
+		onSubmit: func() {
+			a.medhum.err = ""
+			a.saveMedhum()
+		},
+		onClose: func() {
+			a.medhum.draft = nil
+			a.medhum.err = ""
+		},
+	}, func() {
+		ui.Column(c).FillWidth().Padding(20, 0).Gap(14).Children(func() {
+			if a.medhum.err != "" {
+				pageNotice(c, "alert", "Belum tersimpan", a.medhum.err)
+			}
+			if item != nil {
+				a.medhumFacts(c, *item, loc, &open)
+			}
+			a.medhumFields(c, d)
 		})
 	})
-	if !open && !a.medhum.busy {
+	// Buka tugas leaves the sheet for the task.
+	if !open {
 		a.medhum.draft = nil
 		a.medhum.err = ""
 	}
