@@ -430,15 +430,30 @@ func guidePicture(c *ui.Context, name string) {
 		return ui.Column(c).Padding(8).Gap(6).Radius(8).Background(t.Surface).Border(1, spaceMix(t.Border, t.Surface, .4)).Children(fn)
 	}
 	mark := func(e ui.Element) { e.Border(2, t.Accent) }
-	frame := ui.Column(c.Key("picture-"+name)).FillWidth().MaxWidth(520).Padding(12).Gap(8).Radius(10).Background(t.Background).Border(1, t.Border).Margin(4, 0)
+	// fluid is a line that narrows with its card, at most w wide.
+	fluid := func(w float32, strong bool) {
+		col := spaceMix(t.Border, t.Surface, .3)
+		if strong {
+			col = t.Border
+		}
+		ui.Box(c).FillWidth().MaxWidth(w).Height(6).Radius(3).Background(col)
+	}
+	frame := ui.Column(c.Key("picture-"+name)).FillWidth().MinWidth(0).MaxWidth(520).Padding(12).Gap(8).Radius(10).Background(t.Background).Border(1, t.Border).Margin(4, 0).Label("Ilustrasi " + name)
 	frame.Children(func() {
 		switch name {
 		case "board":
-			ui.Row(c).FillWidth().Gap(8).Children(func() {
+			// Four columns share the width and shrink with it: the names
+			// wrap to a second line and the cards' lines narrow, so the
+			// picture fits from a phone to a wide window (1.0.1: it clipped
+			// at 260 px).
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
 				for i, col := range []string{"Belum mulai", "Dikerjakan", "Perlu tinjauan", "Selesai"} {
-					ui.Column(c.Key(i)).Grow(1).Width(0).Gap(6).Children(func() {
-						ui.Text(c, col).FontSize(10).TextColor(faint(t)).MaxLines(1)
-						m := mini(func() { line(60, true); line(36, false) })
+					ui.Column(c.Key(i)).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
+						ui.Text(c, col).FontSize(10).TextColor(faint(t)).MaxLines(2)
+						m := ui.Column(c).FillWidth().MinWidth(0).Padding(8, 6).Gap(6).Radius(8).Background(t.Surface).Border(1, spaceMix(t.Border, t.Surface, .4)).Children(func() {
+							fluid(60, true)
+							fluid(36, false)
+						})
 						if i == 1 {
 							mark(m)
 						}

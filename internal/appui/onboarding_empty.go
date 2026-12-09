@@ -32,7 +32,7 @@ func (a *App) guidedEmptyView(c *ui.Context, e guidedEmpty) {
 	a.ensureGuides()
 	ui.Column(c.Key("empty-"+e.key)).FillWidth().MaxWidth(600).Gap(10).Padding(phoneSize(phone, 16, 40), 0).
 		Transition(ui.ElementTransition{Duration: 300 * time.Millisecond, Ease: ui.EaseOut, Enter: &ui.Motion{Opacity: 0, Y: 12}}).Children(func() {
-		ui.Column(c).Width(min(float32(320), phoneSize(phone, 300, 320))).Children(func() { guidePicture(c, e.picture) })
+		ui.Column(c).FillWidth().MinWidth(0).MaxWidth(320).Children(func() { guidePicture(c, e.picture) })
 		ui.Text(c, e.title).FontSize(18).FontWeight(600).Padding(6, 0, 0, 0)
 		ui.Text(c, e.detail).FontSize(13).TextColor(t.TextMuted).MaxWidth(500)
 		buttons := ui.Row(c).Gap(8).Padding(6, 0, 0, 0)
@@ -105,21 +105,33 @@ func (a *App) boardEmptyGuide(c *ui.Context) {
 	a.guidedEmptyStrip(c, e)
 }
 
+// guidedStripRowMin is the window width from which a guided empty strip
+// puts its picture beside its words.
+const guidedStripRowMin = 1180
+
 // guidedEmptyStrip is a guided empty state as a card above a page that
 // still shows its frame, as the board's empty columns.
 func (a *App) guidedEmptyStrip(c *ui.Context, e guidedEmpty) {
 	t := c.Theme()
 	phone := isMobile(c)
+	// Beside the words the picture needs 340 px and the words 360: under
+	// guidedStripRowMin of window (the sidebar, a tablet's rail) the
+	// picture goes above them instead of squeezing.
+	w, _ := c.Size()
+	stacked := !phone && w < guidedStripRowMin
 	a.ensureGuides()
 	ui.Column(c.Key("strip-wrap-"+e.key)).FillWidth().Padding(phoneSize(phone, 10, 14), phoneSize(phone, 12, 22), 0, phoneSize(phone, 12, 22)).Children(func() {
 		card := ui.Row(c.Key("strip-"+e.key)).FillWidth().MinWidth(0).Gap(16).Padding(14, 18).Radius(12).Background(t.Surface).Border(1, t.Border).AlignItems(ui.Center).
 			Transition(ui.ElementTransition{Duration: 300 * time.Millisecond, Ease: ui.EaseOut, Enter: &ui.Motion{Opacity: 0, Y: 10}, Exit: &ui.Motion{Opacity: 0, Collapse: true}})
-		if phone {
+		if phone || stacked {
 			card.Column().AlignItems(ui.Stretch).Gap(10)
 		}
 		card.Children(func() {
-			if !phone {
-				ui.Column(c).Width(260).Shrink(0).Children(func() { guidePicture(c, e.picture) })
+			switch {
+			case stacked:
+				ui.Column(c).FillWidth().MinWidth(0).MaxWidth(420).Children(func() { guidePicture(c, e.picture) })
+			case !phone:
+				ui.Column(c).Width(340).Shrink(0).Children(func() { guidePicture(c, e.picture) })
 			}
 			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 				ui.Text(c, e.title).FontSize(16).FontWeight(600)

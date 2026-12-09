@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Tampilan responsif (360–1440 px)**: kartu "Belum ada tugas" di board tidak lagi memotong gambar kanbannya (Belum mulai / Dikerjakan / Perlu tinjauan / Selesai): kolom gambarnya menyusut dan namanya turun baris, dan di bawah 1180 px gambar pindah ke atas teks. Di ponsel dan layar sempit: baris pengaturan yang kontrolnya di bawah label tidak lagi menyisakan ruang kosong ±150 px (Pengingat dan ping, Pusat darurat), Command bot menaruh daftar perintah di atas editor, Aktivitas WhatsApp tampil sebagai kartu per pengiriman, dan kepala Reminder pribadi bertumpuk. Tes baru menyapu halaman utama di 360, 390, 768, 1024 dan 1440 px.
+
 ## 1.0.0 — 2026-12-08 · Rilis stabil pertama untuk pengurus 2026/2027
 
 Gabungan 1.0.0-rc.2 dengan F0-16, PER-06, perbaikan bot WA dan tes. Server, web dan bridge WhatsApp (0.3.1) berubah; migrasi aditif `0041` (nomor `0040` tetap dipesan untuk F1-11) diterapkan otomatis saat server mulai. Untuk instans stabil `space.himasif.id` dengan DB baru periode 2026/2027. Kanal pembaruan `stable` dan rilis GitHub diterbitkan setelah owner menyetujui cutover.
