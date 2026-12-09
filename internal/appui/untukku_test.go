@@ -136,6 +136,13 @@ func TestUntukkuTaskNextWeekUnderNanti(t *testing.T) {
 	if len(g[0].items) != 0 || len(g[1].items) != 0 || len(g[2].items) != 1 {
 		t.Fatalf("groups %+v", g)
 	}
+	captureNativeUI(t, h, "untukku-nanti-1440")
+	h.tt.SetSize(390, 844)
+	h.tt.Frame()
+	h.tt.Frame()
+	h.want("Nanti")
+	h.want("Belum mulai · ")
+	captureNativeUI(t, h, "untukku-nanti-390")
 }
 
 // Minggu ini runs from today to Sunday, as the canvas's "9 sampai 13 Des".
