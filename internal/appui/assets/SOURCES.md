@@ -31,6 +31,10 @@ prototype's icon alignment review:
 
 - Settings: [Lucide settings](https://github.com/lucide-icons/lucide/blob/main/icons/settings.svg),
   ISC license, copyright (c) 2026 Lucide Icons and Contributors.
+- Eye-off (the password fields' "Sembunyikan kata sandi" button):
+  [Lucide eye-off](https://github.com/lucide-icons/lucide/blob/main/icons/eye-off.svg),
+  ISC license, copyright (c) 2026 Lucide Icons and Contributors, added on
+  9 December 2026.
 - WhatsApp: [Tabler brand-whatsapp](https://github.com/tabler/tabler-icons/blob/main/icons/outline/brand-whatsapp.svg),
   MIT license, copyright (c) 2020–2026 Paweł Kuna.
 
