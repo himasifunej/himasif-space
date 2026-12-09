@@ -555,7 +555,7 @@ func (a *App) bellRow(c *ui.Context, it bellItem) {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					loc, _ := timeutil.LoadZone(it.zone)
 					if loc == nil {
-						loc = time.Local
+						loc = homeLoc()
 					}
 					ui.Text(c, it.at.In(loc).Format("15.04")).FontSize(11).FontFeatures("tnum").TextColor(faint(t))
 					if it.whatsApp() {

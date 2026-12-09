@@ -595,7 +595,7 @@ func (a *App) reminderHistory(c *ui.Context, r api.Reminder) {
 		}
 		for i, h := range st.history {
 			ui.Row(c.Key(i)).Gap(6).Children(func() {
-				ui.Text(c, h.OccurredAt.In(wib()).Format("2 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, showAt(h.OccurredAt, wib(), "2 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
 				muted(c, "· "+reminderAuditLabel(h.Action)).FontSize(12)
 			})
 		}

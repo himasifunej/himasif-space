@@ -218,7 +218,7 @@ func (a *App) offlineView(c *ui.Context) {
 			}
 			line := fmt.Sprintf("%d perubahan tersimpan di perangkat", len(a.offlineSync.items))
 			if !a.syncedAt.IsZero() {
-				line += " · terakhir tersambung " + a.syncedAt.Format("15.04")
+				line += " · terakhir tersambung " + showAt(a.syncedAt, homeLoc(), "15.04")
 			}
 			SettingRow(c, state, line, func() {
 				if primarySpaceButton(c, "Sinkronkan sekarang", "refresh").Disabled(a.offlineSync.loading).Clicked() {
@@ -405,7 +405,7 @@ func (a *App) offlineMutationPreview(c *ui.Context, p client.PendingMutation, pa
 		if p.Mutation.Action == "seen" {
 			muted(c, "Sudah lihat pengingat — menunggu sinkronisasi.")
 		} else if p.Mutation.SnoozeUntil != nil {
-			muted(c, "Ingatkan lagi: "+p.Mutation.SnoozeUntil.Local().Format("02 Jan 2006 15:04"))
+			muted(c, "Ingatkan lagi: "+showAt(*p.Mutation.SnoozeUntil, homeLoc(), "2 Jan 2006 15.04"))
 		}
 	}
 }

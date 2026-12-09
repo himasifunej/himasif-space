@@ -60,7 +60,7 @@ func digestWeek(now time.Time, loc *time.Location) (from, to, due time.Time) {
 // and the week's meetings with and without notes.
 func (s *Server) buildMonitorDigest(ctx context.Context, q store.Querier, period api.Period, from, to time.Time) (monitorDigest, error) {
 	d := monitorDigest{From: from, To: to, Link: s.cfg.PublicURL + "/#/pemantauan"}
-	today := s.now().In(timeZoneOrUTC(period.TimeZone)).Format(time.DateOnly)
+	today := s.now().In(zoneOrWIB(period.TimeZone)).Format(time.DateOnly)
 	err := each(ctx, q, func(scan func(...any) error) error {
 		var row digestDivision
 		if err := scan(&row.Name, &row.Done, &row.Overdue); err != nil {
@@ -207,7 +207,7 @@ func (s *Server) runMonitorDigests(ctx context.Context) error {
 		return err
 	}
 	for _, w := range work {
-		loc := timeZoneOrUTC(w.period.TimeZone)
+		loc := zoneOrWIB(w.period.TimeZone)
 		from, to, at := digestWeek(now, loc)
 		if now.Before(at) || !now.Before(at.Add(24*time.Hour)) {
 			continue
@@ -335,7 +335,7 @@ func (s *Server) monitorDigestSettings(w http.ResponseWriter, r *http.Request, p
 			return err
 		}
 		out.Monitor = true
-		loc := timeZoneOrUTC(period.TimeZone)
+		loc := zoneOrWIB(period.TimeZone)
 		from, to, _ := digestWeek(s.now(), loc)
 		d, err := s.buildMonitorDigest(ctx, q, period, from, to)
 		if err != nil {

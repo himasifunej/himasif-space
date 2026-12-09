@@ -199,7 +199,7 @@ func monitorDate(at api.MonitorSpaceSummary) string {
 	if at.LastMeetingAt == nil {
 		return "Belum ada rapat"
 	}
-	t := at.LastMeetingAt.Local()
+	t := at.LastMeetingAt.In(homeLoc())
 	return fmt.Sprintf("%s · %d %s", at.LastMeeting, t.Day(), monthName(t.Month())[:3])
 }
 

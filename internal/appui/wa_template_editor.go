@@ -198,11 +198,10 @@ func waCommandPreview(c *ui.Context, response string, now time.Time) {
 	if strings.TrimSpace(text) == "" {
 		text = "(Respons kosong: hanya media yang dikirim.)"
 	}
-	months := [...]string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
 	text = strings.NewReplacer(
 		"{sender}", "Aruna",
-		"{date}", now.Format("2")+" "+months[now.Month()-1]+" "+now.Format("2006"),
-		"{time}", now.Format("15.04"),
+		"{date}", showAt(now, homeLoc(), "2 Jan 2006"),
+		"{time}", showAt(now, homeLoc(), "15.04"),
 		"{group}", "Grup divisi",
 		"{args}", "besok pagi",
 		"{name}", "Bot divisi",

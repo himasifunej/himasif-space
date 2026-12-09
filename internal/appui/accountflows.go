@@ -487,7 +487,7 @@ func (a *App) invitationView(c *ui.Context) {
 		}
 		return
 	}
-	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", p.ExpiresAt.Local().Format("02 Jan 2006 15:04 MST")}})
+	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", showAt(p.ExpiresAt, homeLoc(), "2 Jan 2006 15.04 MST")}})
 	if p.AccountExists {
 		if a.screen != screenShell || !strings.EqualFold(a.user.Email, p.Email) || a.user.Kind != api.AccountPerson {
 			muted(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")

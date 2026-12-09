@@ -22,7 +22,7 @@ func noteZone(name string) *time.Location {
 	if loc, err := timeutil.LoadZone(name); err == nil && loc != nil {
 		return loc
 	}
-	return time.UTC
+	return homeLoc()
 }
 
 // noteRelative is the document bar's time: "baru saja", "12 menit lalu",

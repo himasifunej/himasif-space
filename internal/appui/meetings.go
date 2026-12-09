@@ -7,6 +7,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"reflect"
 	"slices"
 	"strconv"
@@ -138,10 +139,7 @@ func (a *App) beginMeeting(m *api.Meeting) {
 	if p := a.period(); p != nil {
 		d.zone = p.TimeZone
 	}
-	loc, _ := time.LoadLocation(d.zone)
-	if loc == nil {
-		loc = time.UTC
-	}
+	loc := timeutil.Zone(d.zone)
 	d.date = time.Now().In(loc).Add(time.Hour).Format(time.DateOnly)
 	d.start = time.Now().In(loc).Add(time.Hour).Format("15:04")
 	if m != nil {
@@ -154,10 +152,7 @@ func (a *App) beginMeeting(m *api.Meeting) {
 		d.zone = m.TimeZone
 		d.cancelled = m.Cancelled
 		d.kind = m.Kind
-		loc, _ = time.LoadLocation(d.zone)
-		if loc == nil {
-			loc = time.UTC
-		}
+		loc = timeutil.Zone(d.zone)
 		d.date = m.StartsAt.In(loc).Format(time.DateOnly)
 		d.start = m.StartsAt.In(loc).Format("15:04")
 		if m.EndsAt != nil {
@@ -192,6 +187,9 @@ func (a *App) saveMeeting() {
 	svc, ok := a.meetingsService()
 	if !ok {
 		return
+	}
+	if d.zone == "" {
+		d.zone = timeutil.DefaultZoneName
 	}
 	loc, err := time.LoadLocation(d.zone)
 	if err != nil {

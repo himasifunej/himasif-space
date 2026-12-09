@@ -97,7 +97,7 @@ func noteSummaryText(title string, meeting *api.Meeting, decisions []string, act
 	var b strings.Builder
 	b.WriteString("*Ringkasan rapat: " + strings.TrimSpace(title) + "*")
 	if meeting != nil {
-		at := meeting.StartsAt.In(timeZoneOrUTC(meeting.TimeZone))
+		at := meeting.StartsAt.In(zoneOrWIB(meeting.TimeZone))
 		b.WriteString(fmt.Sprintf("\n%s, %d %s %d", waDays[at.Weekday()], at.Day(), waMonths[at.Month()-1], at.Year()))
 		if loc := strings.TrimSpace(meeting.Location); loc != "" {
 			b.WriteString(" · " + loc)

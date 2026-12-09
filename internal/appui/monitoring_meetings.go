@@ -10,6 +10,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // monitorMeetingsAPI is the cross-division timeline, apart from MonitorAPI
@@ -136,12 +137,8 @@ func dayShort(d time.Weekday) string {
 	return [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}[d]
 }
 
-func timeZoneOrLocal(name string) *time.Location {
-	if loc, err := time.LoadLocation(name); err == nil {
-		return loc
-	}
-	return time.Local
-}
+// timeZoneOrLocal is the meeting's zone, else WIB; never the device's.
+func timeZoneOrLocal(name string) *time.Location { return timeutil.Zone(name) }
 
 // monitorMeetingsView is the canvas "Rapat lintas divisi".
 func (a *App) monitorMeetingsView(c *ui.Context) {

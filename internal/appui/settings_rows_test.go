@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var testTime = time.Date(2026, 11, 11, 9, 30, 0, 0, time.Local)
+var testTime = time.Date(2026, 11, 11, 9, 30, 0, 0, homeLoc())
 
 // devicePageForTest is a device page drawn with the rows' helpers, as the
 // desktop's Perangkat page is.
