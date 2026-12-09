@@ -464,7 +464,7 @@ func (s *Server) recordAttendance(w http.ResponseWriter, r *http.Request, p *pri
 	if req.Status != "present" && req.ArrivedAt != nil {
 		return badRequest("Waktu datang hanya untuk peserta hadir.")
 	}
-	if req.Status == "present" && (req.ArrivedAt == nil || req.ArrivedAt.After(s.now())) {
+	if req.Status == "present" && req.ArrivedAt != nil && req.ArrivedAt.After(s.now()) {
 		return badRequest("Isi waktu datang aktual yang sudah terjadi.")
 	}
 	req.Note, err = text(req.Note, "catatan kehadiran", 0, 2000)
@@ -478,6 +478,15 @@ func (s *Server) recordAttendance(w http.ResponseWriter, r *http.Request, p *pri
 		}
 		if m.Version != req.ExpectedVersion {
 			return conflict("Rapat telah berubah. Muat ulang sebelum mencatat kehadiran.")
+		}
+		if req.Status == "present" && req.ArrivedAt == nil {
+			// Hadir without a time: the meeting's start, once it has
+			// started by the button (the shared timer) or by the clock.
+			at, ok := meetingBegan(*m, s.now())
+			if !ok {
+				return conflict("Hadir bisa dicatat setelah rapat dimulai: tekan Mulai rapat, atau tunggu pukul " + m.StartsAt.In(zoneOrWIB(m.TimeZone)).Format("15.04") + ".")
+			}
+			req.ArrivedAt = &at
 		}
 		before := api.MeetingParticipant{}
 		for _, person := range m.Participants {
@@ -507,6 +516,20 @@ func (s *Server) recordAttendance(w http.ResponseWriter, r *http.Request, p *pri
 	}
 	writeJSON(w, http.StatusOK, out)
 	return nil
+}
+
+// meetingBegan is when the meeting began at now: the earlier of its
+// scheduled start and the shared timer's start (Mulai rapat) among those
+// already past; false while neither is.
+func meetingBegan(m api.Meeting, now time.Time) (time.Time, bool) {
+	var at time.Time
+	if !m.StartsAt.After(now) {
+		at = m.StartsAt
+	}
+	if m.Timer != nil && !m.Timer.StartedAt.After(now) && (at.IsZero() || m.Timer.StartedAt.Before(at)) {
+		at = m.Timer.StartedAt
+	}
+	return at.UTC(), !at.IsZero()
 }
 
 // meetingRSVP keeps the caller's own answer to a meeting they are invited

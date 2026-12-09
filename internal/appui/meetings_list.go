@@ -285,10 +285,16 @@ func meetingPlace(m api.Meeting) string {
 // start there is none: the server refuses an arrival in the future.
 // now is the server's time (the device's plus meetingsState.skew).
 func meetingArrivalDefault(m api.Meeting, now time.Time) (time.Time, bool) {
-	if now.Before(m.StartsAt) {
-		return time.Time{}, false
+	// As the server's meetingBegan: the scheduled start or Mulai rapat
+	// (the shared timer), the earlier one already past.
+	var at time.Time
+	if !now.Before(m.StartsAt) {
+		at = m.StartsAt
 	}
-	return m.StartsAt, true
+	if m.Timer != nil && !m.Timer.StartedAt.After(now) && (at.IsZero() || m.Timer.StartedAt.Before(at)) {
+		at = m.Timer.StartedAt
+	}
+	return at, !at.IsZero()
 }
 
 // meetingRequestFrom is the meeting as an update request, for a change of

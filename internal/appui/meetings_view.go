@@ -439,8 +439,8 @@ func (a *App) meetingFacts(c *ui.Context, m api.Meeting, mobile bool) {
 func (a *App) meetingPrimaryActions(c *ui.Context, m api.Meeting) {
 	online := a.conn == connOnline
 	if !m.Cancelled && m.Timer == nil && m.CanRunTimer {
-		if outlineButton(c.Key("meeting-start"), "Mulai rapat", "play", true).Disabled(!online || a.notes.timerBusy).Tooltip("Mulai timer bersama: semua yang membuka rapat ini melihat waktu yang sama").Clicked() {
-			a.runMeetingTimer(m.ID, m.TimerVersion, api.TimerStart)
+		if outlineButton(c.Key("meeting-start"), "Mulai rapat", "play", true).Disabled(!online || a.notes.timerBusy).Tooltip("Mulai timer bersama dan buka presensi: semua yang membuka rapat ini melihat waktu yang sama").Clicked() {
+			a.startMeeting(m)
 		}
 	}
 	if a.meetingRemindable(m, c.Now()) {
@@ -714,9 +714,12 @@ func (a *App) meetingOverview(c *ui.Context, m api.Meeting, mobile bool) {
 	ui.Row(c.Key("overview")).FillWidth().Gap(40).AlignItems(ui.Start).Children(func() { purpose(); people() })
 }
 
-// meetingAttendance is Kehadiran: one row a person, Hadir / Izin / Tidak
-// hadir right in the row for the organizer (the only one the server lets
-// record it), the arrival and note under the name.
+// meetingAttendance is Kehadiran in "mode presensi di tempat" (canvas
+// 53ef1346e34e, design 11): one row a person, Hadir / Izin / Tidak hadir
+// right in the row for the organizer (the only one the server lets record
+// it), the arrival and note under the name. The line above the rows and
+// the message line of every row always take their place, so a hint, an
+// error or "Tersimpan" never moves a row (audit F06).
 func (a *App) meetingAttendance(c *ui.Context, m api.Meeting, mobile bool) {
 	t := c.Theme()
 	now := c.Now()
@@ -725,11 +728,17 @@ func (a *App) meetingAttendance(c *ui.Context, m api.Meeting, mobile bool) {
 	can := organizer && m.CanManage && !m.Cancelled && a.conn == connOnline
 	ui.Column(c.Key("attendance")).FillWidth().Gap(0).Children(func() {
 		ui.Text(c, fmt.Sprintf("%d hadir · %d izin · %d tidak hadir · %d belum dicatat", tally.present, tally.excused, tally.absent, tally.unrecorded)).FontSize(13).TextColor(t.TextMuted).Padding(0, 0, 8, 0)
-		switch {
-		case !organizer:
+		if organizer && !m.Cancelled {
+			title, body, icon := meetingAttendanceBanner(m, now.Add(a.meetings.skew))
+			ui.Row(c.Key("attendance-banner")).Label(title).FillWidth().Gap(10).AlignItems(ui.Center).Padding(10, 14).Margin(0, 0, 8, 0).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
+				ui.Icon(c, spaceIcon(icon)).Size(18, 18).TextColor(t.TextMuted).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, title).FontSize(13).FontWeight(600)
+					muted(c, body).FontSize(12).MaxLines(2)
+				})
+			})
+		} else if !organizer {
 			muted(c, "Kehadiran dicatat penyelenggara rapat.").FontSize(12).Padding(0, 0, 8, 0)
-		case now.Before(m.StartsAt) && !m.Cancelled:
-			muted(c, "Hadir bisa dicatat setelah rapat dimulai; Izin bisa dicatat sekarang.").FontSize(12).Padding(0, 0, 8, 0)
 		}
 		if len(m.Participants) == 0 {
 			muted(c, "Belum ada peserta. Tambahkan lewat Ubah.").FontSize(13)
@@ -738,6 +747,25 @@ func (a *App) meetingAttendance(c *ui.Context, m api.Meeting, mobile bool) {
 			a.meetingAttendanceRow(c, m, p, can, mobile, now)
 		}
 	})
+}
+
+// meetingAttendanceBanner is the line above the rows for the organizer:
+// open since Mulai rapat or the scheduled start, or when Hadir opens.
+func meetingAttendanceBanner(m api.Meeting, now time.Time) (title, body, icon string) {
+	loc := meetingLoc(m)
+	if _, ok := meetingArrivalDefault(m, now); ok {
+		if m.Timer != nil && m.Timer.StartedAt.Before(m.StartsAt) {
+			return "Presensi dibuka", "Sejak Mulai rapat pukul " + meetingClock(m.Timer.StartedAt.In(loc)) + ". Ketuk status tiap peserta; tersimpan otomatis.", "users"
+		}
+		return "Presensi dibuka", "Ketuk status tiap peserta; tersimpan otomatis.", "users"
+	}
+	return "Presensi belum dibuka", "Hadir bisa dicatat setelah Mulai rapat atau pukul " + meetingClock(m.StartsAt.In(loc)) + "; Izin bisa dicatat sekarang.", "clock"
+}
+
+// meetingRowNote is what the message line of one attendance row says.
+type meetingRowNote struct {
+	text string
+	err  bool
 }
 
 func (a *App) meetingAttendanceRow(c *ui.Context, m api.Meeting, p api.MeetingParticipant, can, mobile bool, now time.Time) {
@@ -787,8 +815,7 @@ func (a *App) meetingAttendanceRow(c *ui.Context, m api.Meeting, p api.MeetingPa
 			return
 		}
 		statuses := []string{"present", "excused", "absent"}
-		selected := slices.Index(statuses, p.AttendanceStatus)
-		pick := segmented(c.Key("status"), "Kehadiran "+p.DisplayName, []string{"Hadir", "Izin", "Tidak hadir"}, selected)
+		pick := attendanceSegment(c, p, slices.Index(statuses, p.AttendanceStatus), mobile)
 		if pick < 0 || a.meetings.busy {
 			return
 		}
@@ -797,34 +824,56 @@ func (a *App) meetingAttendanceRow(c *ui.Context, m api.Meeting, p api.MeetingPa
 			a.beginAttendanceEdit(m, p, status)
 			return
 		}
-		if status == "present" {
-			at, ok := meetingArrivalDefault(m, now.Add(a.meetings.skew))
-			if p.ArrivedAt != nil {
-				at, ok = *p.ArrivedAt, true
-			}
-			if !ok {
-				a.meetings.err = "Hadir bisa dicatat setelah rapat dimulai."
+		if status == "present" && p.ArrivedAt == nil {
+			if _, ok := meetingArrivalDefault(m, now.Add(a.meetings.skew)); !ok {
+				a.meetings.noteRow(p.UserID, "Tekan Mulai rapat dulu, atau tunggu pukul "+meetingClock(m.StartsAt.In(loc))+".", true)
 				return
 			}
-			a.attendance(m.ID, p.UserID, m.Version, status, at.In(loc).Format("2006-01-02 15:04"), p.AttendanceNote)
+			// The server takes when the meeting began, by its own clock.
+			a.attendance(m.ID, p.UserID, m.Version, status, "", p.AttendanceNote)
 			return
 		}
-		a.attendance(m.ID, p.UserID, m.Version, status, "", p.AttendanceNote)
+		arrival := ""
+		if status == "present" {
+			arrival = p.ArrivedAt.In(loc).Format("2006-01-02 15:04")
+		}
+		a.attendance(m.ID, p.UserID, m.Version, status, arrival, p.AttendanceNote)
+	}
+	message := func(indent float32) {
+		note := a.meetings.rowNotes[p.UserID]
+		if a.meetings.busy && a.meetings.saving == p.UserID {
+			note = meetingRowNote{text: "Menyimpan…"}
+		}
+		ui.Row(c.Key("row-note")).FillWidth().Height(20).Gap(6).AlignItems(ui.Center).Padding(0, 0, 0, indent).Children(func() {
+			if note.text == "" {
+				return
+			}
+			color := t.TextMuted
+			if note.err {
+				color = t.Danger
+				ui.Icon(c, spaceIcon("alert")).Size(14, 14).TextColor(color).Shrink(0)
+			}
+			ui.Text(c, note.text).FontSize(12).TextColor(color).MaxLines(1)
+		})
 	}
 	ui.Column(c.Key(p.UserID)).FillWidth().Gap(0).Children(func() {
 		if mobile {
-			ui.Column(c).FillWidth().Gap(8).Padding(12, 0).Children(func() {
+			ui.Column(c).FillWidth().Gap(8).Padding(12, 0, 4, 0).Children(func() {
 				ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
 					avatar(c, p.DisplayName, 32)
 					info()
 				})
 				choice()
+				message(0)
 			})
 		} else {
-			ui.Row(c).FillWidth().Gap(12).Padding(10, 0).AlignItems(ui.Center).Children(func() {
-				avatar(c, p.DisplayName, 32)
-				info()
-				choice()
+			ui.Column(c).FillWidth().Gap(2).Padding(10, 0, 4, 0).Children(func() {
+				ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+					avatar(c, p.DisplayName, 32)
+					info()
+					choice()
+				})
+				message(44)
 			})
 		}
 		if editing && can {
@@ -832,6 +881,78 @@ func (a *App) meetingAttendanceRow(c *ui.Context, m api.Meeting, p api.MeetingPa
 		}
 		ui.Box(c).FillWidth().Height(1).Background(t.Border)
 	})
+}
+
+// attendanceSegment is Hadir / Izin / Tidak hadir of one person: 40 px
+// tall, 44 and the full width on a phone; the chosen one is tinted in its
+// status colour, bold and checked. It returns the option clicked, or -1.
+func attendanceSegment(c *ui.Context, p api.MeetingParticipant, selected int, mobile bool) int {
+	t := c.Theme()
+	clicked := -1
+	h := float32(40)
+	if mobile {
+		h = 44
+	}
+	row := ui.Row(c.Key("status")).Label("Kehadiran "+p.DisplayName).Height(h).Radius(10).Border(1, t.Border).Gap(0).Shrink(0)
+	if mobile {
+		row.FillWidth()
+	}
+	row.Children(func() {
+		for i, o := range []string{"Hadir", "Izin", "Tidak hadir"} {
+			if i > 0 {
+				ui.Box(c.Key(fmt.Sprint("sep", i))).Width(1).FillHeight().Background(t.Border)
+			}
+			b := ui.ButtonBase(c.Key(i)).Label(o).FillHeight().Padding(0, 14).Row().Gap(6).Center().TextColor(t.TextMuted)
+			if mobile {
+				b.Grow(1).Basis(0)
+			} else {
+				b.MinWidth(88)
+			}
+			switch i {
+			case 0:
+				b.Radius(9, 0, 0, 9)
+			case 2:
+				b.Radius(0, 9, 9, 0)
+			}
+			on := i == selected
+			if on {
+				color := []ui.Color{t.Success, t.Warning, t.Danger}[i]
+				b.Background(spaceMix(color, t.Surface, .2)).TextColor(t.Text)
+			} else if b.Hovered() {
+				b.Background(t.SurfaceHover).TextColor(t.Text)
+			}
+			b.FocusRing(b.FocusVisible()).Children(func() {
+				if on {
+					ui.Icon(c, spaceIcon("check")).Size(14, 14)
+				}
+				txt := ui.Text(c, o).FontSize(13).MaxLines(1)
+				if on {
+					txt.FontWeight(600)
+				}
+			})
+			if b.Clicked() {
+				clicked = i
+			}
+		}
+	})
+	return clicked
+}
+
+// noteRow sets the message line of one attendance row.
+func (s *meetingsState) noteRow(uid id.ID, text string, err bool) {
+	if s.rowNotes == nil {
+		s.rowNotes = map[id.ID]meetingRowNote{}
+	}
+	s.rowNotes[uid] = meetingRowNote{text: text, err: err}
+}
+
+// startMeeting is Mulai rapat: the shared timer starts, and for the
+// organizer Kehadiran opens, where Hadir is taken from now on (design 11).
+func (a *App) startMeeting(m api.Meeting) {
+	a.runMeetingTimer(m.ID, m.TimerVersion, api.TimerStart)
+	if m.OrganizerID == a.user.ID && m.CanManage && len(m.Participants) > 0 {
+		a.meetings.tab = 1
+	}
 }
 
 // beginAttendanceEdit opens the arrival and note of one person under the
@@ -973,7 +1094,7 @@ func (a *App) meetingMobileDetail(c *ui.Context, m api.Meeting) {
 		ui.Row(c.Key("meeting-bar")).FillWidth().Gap(8).Padding(10, 16).Background(t.Surface).Children(func() {
 			if start {
 				if outlineButton(c.Key("bar-start"), "Mulai rapat", "play", true).Height(44).Grow(1).Justify(ui.Center).Disabled(!online || a.notes.timerBusy).Clicked() {
-					a.runMeetingTimer(m.ID, m.TimerVersion, api.TimerStart)
+					a.startMeeting(m)
 				}
 			}
 			if m.NoteID != nil {
