@@ -25,7 +25,7 @@ func TestFitImage(t *testing.T) {
 // Division logos decode once, the first time a page shows one, at the
 // size their mark is drawn; both names of Kaderisasi share one bitmap.
 func TestDivisionLogosSmallAndShared(t *testing.T) {
-	for _, slug := range []string{"mediatek", "humas", "psdm", "kader", "litbang"} {
+	for _, slug := range []string{"mediatek", "humas", "psdm", "kader", "litbang", "bph"} {
 		b := divisionLogo(slug)
 		if b == nil {
 			t.Fatalf("%s: no logo", slug)
@@ -40,7 +40,7 @@ func TestDivisionLogosSmallAndShared(t *testing.T) {
 	if divisionLogo("kaderisasi") != divisionLogo("kader") {
 		t.Fatal("kaderisasi and kader decoded apart")
 	}
-	if divisionLogo("bph") != nil || divisionLogo("medhum") != nil {
-		t.Fatal("a division without an emblem got one")
+	if divisionLogo("medhum") != nil || divisionLogo("unknown") != nil {
+		t.Fatal("a Space that is no known division got a logo")
 	}
 }

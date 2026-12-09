@@ -16,14 +16,22 @@ prototype, revision 03.1, on 27 October 2026:
   <https://v2.himasif.id/storage/22/2.-KADERISASI.png>.
 - `litbang.png`: Litbang division logo from
   <https://v2.himasif.id/storage/23/3.-LITBANG.png>.
+- `himasif.png`: the HIMASIF organization logo that
+  [HIMASIF's profile](https://himasif.id/app/profil) shows, fetched on
+  9 December 2026 from <https://himasif.id/media/21/2.-Logo-HIMASIF-A.png>
+  (2667 × 2667) and scaled to 320 × 320 with FFmpeg, keeping its alpha. BPH
+  has no division emblem of its own and uses this logo, by the owner's
+  decision of 9 December 2026.
 
 Division assets are embedded for offline display; their artwork and colors are
 preserved. Files are fetched from the profile above at full size and scaled down
 by `ui.Image`. Lookups use the slugs written by `internal/seed` (`humas`,
 `kader`, `litbang`, `mediatek`, `psdm`); `kaderisasi` is accepted as an alias.
-BPH has no published emblem and keeps the neutral mark. Unknown division slugs
-deliberately return no logo, and a shared space such as Medhum does not inherit
-either division's identity.
+`bph` maps to `himasif.png`. Unknown division slugs deliberately return no logo
+(a neutral letter mark is drawn), and a shared space such as Medhum does not
+inherit either division's identity (a neutral shared mark is drawn). Logos are
+drawn with `ui.Image`, untinted, wherever a Space is marked: the sidebar, Space
+saya, Identitas space, Untukku and task/meeting headers.
 
 `../icons.go` contains the prototype's local interface SVG paths from `app.js`
 and `refined.js`. Settings and WhatsApp use the refined paths approved after the

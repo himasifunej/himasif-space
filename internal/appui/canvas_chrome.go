@@ -86,12 +86,37 @@ func spaceInitials(s api.Space) string {
 	return "S"
 }
 
-// spaceTile is the colored letter square of a Space in the sidebar.
-func spaceTile(c *ui.Context, s api.Space, index int) ui.Element {
-	return ui.Box(c).Size(20, 20).Shrink(0).Radius(6).Center().Background(ui.Hex(canvasTileColors[index%len(canvasTileColors)])).Children(func() {
-		ui.Text(c, spaceInitials(s)).FontSize(10).FontWeight(600).TextColor(canvasInk)
+// spaceLogo is the logo a Space is marked with: its division's (HIMASIF's
+// for BPH), nil for a shared Space such as Medhum, which is no division
+// and never takes one of its divisions' logos, and for a division without
+// a known logo.
+func spaceLogo(s api.Space) *ui.Bitmap {
+	if s.Kind == api.SpaceShared || len(s.Divisions) != 1 {
+		return nil
+	}
+	return divisionLogo(s.Divisions[0].Slug)
+}
+
+// spaceMark marks a Space wherever it is listed, size DIPs square: its
+// division's logo in its own colors (ui.Image, untinted); a neutral square
+// with the shared icon for a shared Space; a neutral letter square for a
+// division without a known logo.
+func spaceMark(c *ui.Context, s api.Space, size float32) ui.Element {
+	if logo := spaceLogo(s); logo != nil {
+		return ui.Image(c, logo).Size(size, size).Shrink(0).Fit(ui.Contain)
+	}
+	t := c.Theme()
+	box := ui.Box(c).Size(size, size).Shrink(0).Radius(size*.3).Center().Background(t.SurfaceHover).Border(1, t.Border).TextColor(t.TextMuted)
+	if s.Kind == api.SpaceShared {
+		return box.Children(func() { ui.Icon(c, spaceIcon("users")).Size(size*.65, size*.65) })
+	}
+	return box.Children(func() {
+		ui.Text(c, spaceInitials(s)).FontSize(max(8, size*.5)).FontWeight(600).TextColor(t.TextMuted)
 	})
 }
+
+// spaceTile is a Space's mark in the sidebar and in rows: 20 DIPs.
+func spaceTile(c *ui.Context, s api.Space) ui.Element { return spaceMark(c, s, 20) }
 
 // kbd is a key badge, as "Ctrl B".
 func kbd(c *ui.Context, keys string) ui.Element {

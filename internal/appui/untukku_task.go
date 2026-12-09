@@ -194,8 +194,8 @@ func (a *App) untukTaskView(c *ui.Context) {
 			task := *t
 			ui.Column(c.Key("dt-h")).FillWidth().Gap(4).Children(func() {
 				ui.Row(c.Key("crumb")).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-					if s, i, ok := a.taskSpace(task); ok {
-						spaceTile(c, s, i)
+					if s, _, ok := a.taskSpace(task); ok {
+						spaceTile(c, s)
 						muted(c, s.Name).FontSize(12)
 					}
 					ui.Text(c, a.taskCode(task)).Font(FontMono).FontSize(12).TextColor(th.TextMuted)

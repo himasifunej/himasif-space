@@ -92,10 +92,10 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 			a.navigate(PathSpaces)
 		}
 	}
-	for i, s := range a.access.spaces {
-		s, i := s, i
+	for _, s := range a.access.spaces {
+		s := s
 		active := a.selectedSpaceID() == s.ID && (path == PathSpaces || path == PathMedhum)
-		lead := func() { spaceTile(c, s, i) }
+		lead := func() { spaceTile(c, s) }
 		if navRow(c.Key(s.ID), s.Name, active, collapsed, lead, a.spaceCount(s), false, nil).Clicked() {
 			a.selectSpace(s.ID)
 			a.chrome.tab = defaultSpaceTab(s)

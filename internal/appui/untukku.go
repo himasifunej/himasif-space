@@ -384,7 +384,7 @@ func (a *App) untukNextStrip(c *ui.Context, it untukItem, now time.Time, loc *ti
 		ui.Text(c, it.title).FontSize(13).FontWeight(500).Grow(1).MinWidth(0).MaxLines(1)
 		ui.Text(c, it.at.In(loc).Format("15.04")).FontSize(12).TextColor(t.TextMuted).Shrink(0)
 		if it.index >= 0 {
-			spaceTile(c, it.space, it.index)
+			spaceTile(c, it.space)
 		}
 	})
 	if b.Clicked() {
@@ -535,7 +535,7 @@ func (a *App) untukRow(c *ui.Context, it untukItem, now time.Time, loc *time.Loc
 			}
 		})
 		if it.index >= 0 {
-			spaceTile(c, it.space, it.index)
+			spaceTile(c, it.space)
 		}
 		if phone && it.action == "Buka" {
 			return
@@ -618,9 +618,7 @@ func (a *App) untukHead(c *ui.Context, all []untukItem, now time.Time, loc *time
 						muted(c, sep).FontSize(13)
 					}
 					ui.Row(c.Key(s.ID)).Gap(4).AlignItems(ui.Center).Children(func() {
-						ui.Box(c).Size(16, 16).Radius(5).Center().Background(ui.Hex(canvasTileColors[i%len(canvasTileColors)])).Children(func() {
-							ui.Text(c, spaceInitials(s)).FontSize(8).FontWeight(600).TextColor(canvasInk)
-						})
+						spaceMark(c, s, 16)
 						name := s.Name
 						if i == len(spaces)-1 {
 							name += ", diurutkan menurut waktu."
