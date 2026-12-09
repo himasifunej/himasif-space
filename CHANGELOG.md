@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Teks samar terbaca**: teks sekunder dan teks "samar" (label seksi, jam, kode tugas, petunjuk 11 px) kini mencapai kontras minimal 4,5:1 di latar, kartu dan baris yang di-hover pada tema gelap, terang dan semua palet (sebelumnya 2,3–3,7:1; teks sekunder tema terang di baris hover 4,2:1).
 ## 1.0.2 — 2026-12-09 · Perbaikan cepat undangan
 
 - **Terima undangan tidak lagi berakhir di "Halaman tidak ditemukan"**: web menyimpan rute `#/undangan` di alamat setelah membaca tautannya, sehingga anggota baru yang selesai membuat akun mendarat di halaman yang tidak ada. Sesudah masuk, Space kini membuka Untukku; tautan undangan, pemulihan dan serah terima admin yang dibuka saat sudah masuk juga tampil di atas Untukku. Tautan undangan yang masih tertunda tetap berlaku. Hanya web dan server; aplikasi desktop tidak terdampak.
