@@ -16,7 +16,8 @@ import (
 // on the dashboard. An assumption: the canvas shows 4–6 tasks as heavy.
 const monitorHeavyLoad = 4
 
-const monitorRunning = `t.progress in ('todo','doing','submitted')`
+// A task forwarded to a newer period is not running here (PER-06).
+const monitorRunning = `t.progress in ('todo','doing','submitted') and ` + store.TaskNotForwarded
 
 // weekStart returns the Monday 00:00 of the week of now, in loc.
 func weekStart(now time.Time, loc *time.Location) time.Time {
@@ -54,8 +55,8 @@ func (s *Server) buildMonitorOverview(ctx context.Context, q store.Querier, peri
 		}
 		return nil
 	}
-	overdue := `t.progress in ('todo','doing') and (t.deadline_at < $2 or t.deadline_date < $3::date)`
-	review := `t.progress = 'submitted' and t.match_status = 'pending'`
+	overdue := `t.progress in ('todo','doing') and (t.deadline_at < $2 or t.deadline_date < $3::date) and ` + store.TaskNotForwarded
+	review := `t.progress = 'submitted' and t.match_status = 'pending' and ` + store.TaskNotForwarded
 	err = each(ctx, q, func(scan func(...any) error) error {
 		var sid id.ID
 		var run, done, late, pending int

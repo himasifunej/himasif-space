@@ -227,7 +227,7 @@ func (s *Server) runWACommand(r *http.Request, q store.Querier, p *principal, pe
 			return reply, err
 		}
 		today := s.now().In(loc).Format("2006-01-02")
-		rows, err := q.Query(r.Context(), `select t.id,t.title,t.progress,t.match_status,u.display_name,coalesce(t.deadline_date::text,to_char(t.deadline_at at time zone $2,'YYYY-MM-DD HH24:MI')) from tasks t join task_spaces ts on ts.task_id=t.id join users u on u.id=t.assignee_id where ts.space_id=$1 and t.progress not in ('done','cancelled') and ($3<>'pending' or t.match_status='pending') and ($3<>'hari' or coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date)=$4::date) order by coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date),t.id limit 31`, group.SpaceID, period.TimeZone, command, today)
+		rows, err := q.Query(r.Context(), `select t.id,t.title,t.progress,t.match_status,u.display_name,coalesce(t.deadline_date::text,to_char(t.deadline_at at time zone $2,'YYYY-MM-DD HH24:MI')) from tasks t join task_spaces ts on ts.task_id=t.id join users u on u.id=t.assignee_id where ts.space_id=$1 and t.progress not in ('done','cancelled') and `+store.TaskNotForwarded+` and ($3<>'pending' or t.match_status='pending') and ($3<>'hari' or coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date)=$4::date) order by coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date),t.id limit 31`, group.SpaceID, period.TimeZone, command, today)
 		if err != nil {
 			return reply, err
 		}

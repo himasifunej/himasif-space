@@ -245,7 +245,7 @@ func (s *Server) applyWAConcept(r *http.Request, q store.Querier, p *principal, 
 }
 
 func (s *Server) waDriveCandidates(r *http.Request, q store.Querier, sid, uid id.ID, body, quoted string) ([]id.ID, error) {
-	rows, err := q.Query(r.Context(), `select c.id from medhum_contents c join tasks t on t.id=c.design_task_id where c.space_id=$1 and t.progress in ('todo','doing') and (t.assignee_id=$2 or exists(select 1 from task_participants tp where tp.task_id=t.id and tp.user_id=$2)) order by c.id`, sid, uid)
+	rows, err := q.Query(r.Context(), `select c.id from medhum_contents c join tasks t on t.id=c.design_task_id where c.space_id=$1 and t.progress in ('todo','doing') and `+store.TaskNotForwarded+` and (t.assignee_id=$2 or exists(select 1 from task_participants tp where tp.task_id=t.id and tp.user_id=$2)) order by c.id`, sid, uid)
 	if err != nil {
 		return nil, err
 	}

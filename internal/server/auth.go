@@ -23,6 +23,9 @@ type principal struct {
 	// monitor is org.monitor in this request: set only for API requests
 	// with a session, so WhatsApp and workers never act as a monitor.
 	monitor *monitorState
+	// forwardTargets caches, by period, whether the caller manages tasks
+	// in a newer open period (managesNewerPeriod).
+	forwardTargets map[id.ID]bool
 }
 
 // actor returns the principal as the actor of an audit event.

@@ -95,7 +95,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		log.Info("seeded", "period_added", rep.Period, "divisions_added", rep.Divisions, "spaces_added", rep.Spaces, "admin_added", rep.Admin)
+		log.Info("seeded", "period", rep.PeriodLabel, "period_added", rep.Period, "divisions_added", rep.Divisions, "spaces_added", rep.Spaces, "admin_added", rep.Admin)
 		return nil
 	case "serve":
 		if err := migrate(ctx, st, log); err != nil {

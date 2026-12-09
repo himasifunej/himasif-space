@@ -1,13 +1,14 @@
 [
   {
     "version": "1.0.0",
-    "date": "2026-11-26",
-    "title": "Menuju 1.0: Medhum, SOP tersembunyi, login lebih aman",
+    "date": "2026-12-08",
+    "title": "Space 1.0 untuk pengurus 2026/2027",
     "notes": [
-      "Medhum: daftar konsep Humas dari WhatsApp dibaca sesuai template asli, termasuk DADAKAN dan warna.",
-      "Deadline desain dihitung H-2 dari tanggal posting; baris yang tidak terbaca disebut nomor barisnya.",
-      "Menu Evaluasi SOP disembunyikan sampai kebijakan SOP dinyalakan; kadiv bisa menyalakannya di Pengaturan.",
-      "Login lebih tahan serangan: batas percobaan per alamat asli, dan login yang berhasil tidak dihitung."
+      "Space 1.0 stabil untuk pengurus 2026/2027: Untukku, board tugas, rapat dan notulensi, Reminder, dan Ace Island.",
+      "Medhum: ACC bersama desain; konten bisa ditandai diposting setelah desainnya di-ACC.",
+      "Ganti periode: tugas yang belum selesai bisa diteruskan ke periode baru dengan PJ baru, asalnya tetap tercatat.",
+      "Bot WhatsApp tersambung lagi dan Status layanan menyebut alasan bila koneksinya putus.",
+      "Tampilan HP lebih rapi, login lebih aman, dan daftar notifikasi lebih cepat."
     ]
   },
   {

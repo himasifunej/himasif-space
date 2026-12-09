@@ -69,3 +69,20 @@ Lihat tabel di bagian akhir. Selisihnya kecil karena maskot bawaan berupa SVG. P
 | Idle 30 detik | 139,8 → 139,4 | 118,0 → 117,6 | 9,6 → 8,3 | 34,5 → 30,1 |
 
 Ini angka Linux dengan software renderer, bukan Windows/D3D. Selisih RSS di bawah ±3 MiB termasuk noise. Yang konsisten adalah heap Go turun ±1,3–1,6 MiB dan memori Go dari OS turun ±4 MiB. Angka Windows perlu diukur owner (build `spacepprof`).
+
+## Ukur ulang 8 Des 2026 (menuju 1.0.0)
+
+Host `tiyoouw-studio` tidak punya display, Xvfb, Docker atau root, jadi proses desktop penuh tidak bisa dijalankan di sana. Yang diukur: **heap Go seluruh UI** lewat harness headless `internal/appui` (renderer uji, API palsu, jendela 1440×900), dengan jalan yang sama seperti tabel di atas (layar login → masuk → 13 halaman → idle 30 detik), `runtime.GC()` dua kali sebelum membaca, rata-rata 3 putaran. Probe-nya sementara dan tidak di-commit.
+
+| Titik | Heap Go 11 Nov (`c530678`) → 1.0.0 | Go dari OS 11 Nov → 1.0.0 |
+|---|---|---|
+| Layar login | 0,77 → 0,91 | 30,4 → 33,2 |
+| Setelah masuk | 1,19 → 1,66 | 30,5 → 33,3 |
+| Setelah 13 halaman | 1,61 → 1,96 | 30,6 → 33,4 |
+| Idle 30 detik | 0,94 → 1,20 | 30,6 → 33,4 |
+
+Angka MiB. Harness tidak menggambar teks atau gambar, jadi heap-nya lebih kecil daripada proses asli (8–10 MiB di tabel Linux di atas). Yang bisa dibandingkan adalah selisihnya.
+
+- Fitur sejak 11 Nov (Untukku, lonceng notifikasi, pemantauan BPH, formulir samping, ACC Medhum) menambah heap Go aplikasi **±0,3–0,5 MiB** dan memori Go dari OS **±3 MiB**. Kode aplikasi tetap bukan sumber utama RAM.
+- Penghematan logo dan maskot impor (`c530678`) tetap ada di 1.0.0; kodenya tidak berubah sejak itu.
+- Sisa RAM proses ada di renderer native, permukaan jendela dan island (lihat "Dari mana 170 MB itu"). Angka Task Manager Windows untuk 1.0.0 belum diukur ulang: perlu PC Windows owner dengan build `spacepprof` dan `scripts/measure-island.ps1` (login, setelah island tampil, 10 menit kemudian).

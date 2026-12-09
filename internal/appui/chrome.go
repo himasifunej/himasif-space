@@ -189,6 +189,10 @@ func (a *App) shell(c *ui.Context) {
 	if a.lastPing.IsZero() {
 		a.lastPing = c.Now()
 	}
+	if a.pingSoon {
+		a.pingSoon = false
+		a.lastPing = c.Now().Add(-pingEvery)
+	}
 	if next := a.lastPing.Add(pingEvery); !c.Now().Before(next) {
 		a.ping(c.Now())
 	} else {
@@ -227,6 +231,8 @@ func (a *App) shell(c *ui.Context) {
 			if a.taskBoardVisible() && !a.chrome.appearance {
 				if a.tasks.draft != nil {
 					a.taskSheet(c)
+				} else if a.tasks.forward != nil {
+					a.taskForwardSheet(c)
 				} else if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
 					a.taskDetailModal(c)
 				}

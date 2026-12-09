@@ -99,7 +99,7 @@ func (a *App) pingGroups(people []api.PersonRef) []pingGroup {
 	}
 	var pj []id.ID
 	for _, t := range a.tasks.items {
-		active := t.Progress == api.TaskTodo || t.Progress == api.TaskDoing || t.Progress == api.TaskSubmitted
+		active := taskCountsActive(t)
 		if active && in(t.Assignee.ID) && !slices.Contains(pj, t.Assignee.ID) {
 			pj = append(pj, t.Assignee.ID)
 		}
