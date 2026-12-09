@@ -76,7 +76,7 @@ func TestNoteDocumentCloneDoesNotAliasC1Fields(t *testing.T) {
 	source[5].Children[0].Spans[0].Text = "diubah"
 	source[6].Raw[2] = 'X'
 	if !reflect.DeepEqual(e.Content(), original) {
-		t.Fatal("the editor shares mentions, action item fields, children or kept blocks with its source")
+		t.Fatal("the editor shares mentions, tindak lanjut fields, children or kept blocks with its source")
 	}
 }
 
@@ -88,7 +88,7 @@ func TestNoteDocumentInlineEditingKeepsC1Fields(t *testing.T) {
 		t.Fatal("a mention counts as plain text and would be overwritten")
 	}
 	if !notePlainSpans(doc[4].Items[0].Spans) {
-		t.Fatal("a plain action item is not editable inline")
+		t.Fatal("a plain tindak lanjut is not editable inline")
 	}
 	e := newNoteDocumentEditor(doc)
 	e.SetEditable(true)
@@ -100,7 +100,7 @@ func TestNoteDocumentInlineEditingKeepsC1Fields(t *testing.T) {
 	tt.Type(" final")
 	got := e.Content()[4].Items[0]
 	if got.Spans[0].Text != "Desain poster final" || got.AssigneeID == nil || got.DueOn == nil || got.TaskID == nil || *got.AssigneeID != *doc[4].Items[0].AssigneeID {
-		t.Fatalf("inline edit lost the action item: %+v", got)
+		t.Fatalf("inline edit lost the tindak lanjut: %+v", got)
 	}
 	if !e.TakeChanged() {
 		t.Fatal("the edit was not reported")

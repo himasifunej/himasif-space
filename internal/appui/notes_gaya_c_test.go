@@ -68,7 +68,7 @@ func TestNoteGayaCEditorBarAndConversionInPanel(t *testing.T) {
 	h.app.notes.panelTab = notePanelKomentar
 	h.app.beginNoteConversion(api.NoteLinkReminder, "Siapkan poster")
 	h.tt.Frame()
-	h.want("Jadikan reminder pribadi")
+	h.want("Jadikan pengingat pribadi")
 	h.want("Ukuran teks minimal 48 px.") // the tab stays under the form
 }
 

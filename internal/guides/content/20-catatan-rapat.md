@@ -2,7 +2,7 @@
 slug: catatan-rapat
 title: Membaca catatan rapat
 topic: Rapat
-summary: Notulen tiap rapat, action item untukmu, dan cara berkomentar.
+summary: Notulen tiap rapat, tindak lanjut untukmu, dan cara berkomentar.
 roles: anggota, 45, kadiv
 pages: catatan
 minutes: 1
@@ -18,7 +18,7 @@ catatan
 
 - **Agenda bernomor**: topik yang dibahas, kadang dengan durasi.
 - **Action item**: butir checklist dengan **PJ** dan **tenggat**. Kalau namamu ada di sana, itu pekerjaanmu.
-- Chip **#T12** di action item berarti butir itu sudah dijadikan tugas. Klik chip untuk membuka tugasnya.
+- Chip **#T12** di tindak lanjut berarti butir itu sudah dijadikan tugas. Klik chip untuk membuka tugasnya.
 
 ## Mode baca
 

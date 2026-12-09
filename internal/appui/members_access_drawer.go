@@ -404,7 +404,7 @@ func memberCapLabels(caps []string) string {
 	return strings.Join(out, ", ")
 }
 
-// memberAccess45 is the "Wakil operasional (45)" switch. Turning it on
+// memberAccess45 is the "Wakil kadiv (45)" switch. Turning it on
 // while another member is the 45 asks first: there is one 45 a division.
 func (a *App) memberAccess45(c *ui.Context, member api.Member) {
 	t := c.Theme()
@@ -412,9 +412,9 @@ func (a *App) memberAccess45(c *ui.Context, member api.Member) {
 	was45 := slices.Contains(member.Roles, api.Role45)
 	ui.Column(c.Key("section-45")).FillWidth().MinWidth(0).Gap(8).Children(func() {
 		ui.Row(c).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Wakil operasional (45)").FontSize(14).Bold().Grow(1).MinWidth(0)
+			ui.Text(c, "Wakil kadiv (45)").FontSize(14).Bold().Grow(1).MinWidth(0)
 			on := m.on45
-			ui.Switch(c.Key("switch-45"), &on).Label("Wakil operasional (45) " + member.DisplayName).Disabled(m.busy)
+			ui.Switch(c.Key("switch-45"), &on).Label("Wakil kadiv (45) " + member.DisplayName).Disabled(m.busy)
 			if on != m.on45 {
 				other := a.member45()
 				if on && !was45 && other != nil && other.UserID != member.UserID {
@@ -519,7 +519,7 @@ func (a *App) memberAccessSummaryView(c *ui.Context, member api.Member, first st
 		}
 		ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("lock")).Size(14, 14).TextColor(faint(t)).Shrink(0)
-			ui.Text(c, "Atur role, undangan dan 45 · hanya kadiv").FontSize(12).TextColor(faint(t))
+			ui.Text(c, "Atur role, undangan dan Wakil kadiv (45) · hanya kadiv").FontSize(12).TextColor(faint(t))
 		})
 	})
 }

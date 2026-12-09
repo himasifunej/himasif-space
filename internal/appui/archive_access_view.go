@@ -50,7 +50,7 @@ func (a *App) archiveManagementView(c *ui.Context) {
 			}
 			return
 		}
-		pageNotice(c, "shield", "Akses baca per Space", "Izin arsip tidak membuka direktori divisi atau objek privat. Reminder pribadi tetap mengikuti izin pemiliknya.")
+		pageNotice(c, "shield", "Akses baca per Space", "Izin arsip tidak membuka direktori divisi atau objek privat. Pengingat pribadi tetap mengikuti izin pemiliknya.")
 		a.archiveGrantForm(c)
 		a.archiveExistingGrants(c)
 	})

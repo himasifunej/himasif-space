@@ -1012,12 +1012,12 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 					if outlineButton(c.Key("link-note"), "Tautkan notulen", "link", false).Disabled(a.conn != connOnline).Clicked() {
 						a.beginMeeting(&m)
 					}
-					if outlineButton(c.Key("new-note"), "Buat notulensi di Catatan", "plus", false).Clicked() {
+					if outlineButton(c.Key("new-note"), "Buat notulen di Catatan", "plus", false).Clicked() {
 						a.chrome.tab = "Catatan"
 						a.ensureNotes()
 						a.beginNote()
 						a.notes.templateKind = api.TemplateMeeting
-						a.notes.newTitle = "Notulensi · " + m.Title
+						a.notes.newTitle = "Notulen · " + m.Title
 						// Linked to this meeting, not the next one (createNote).
 						a.notes.share.meetingID = m.ID
 					}
@@ -1034,7 +1034,7 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 			ui.Icon(c, spaceIcon("note")).Size(18, 18)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, title).FontSize(14).FontWeight(500).MaxLines(1)
-				muted(c, "Agenda dengan durasi, keputusan, dan action item ditulis di sini.").FontSize(12)
+				muted(c, "Agenda dengan durasi, keputusan, dan tindak lanjut ditulis di sini.").FontSize(12)
 			})
 			if outlineButton(c.Key("open-note"), "Buka", "note", false).Height(30).Clicked() {
 				a.openMeetingNote(m)
@@ -1045,7 +1045,7 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 				if outlineButton(c.Key("wa-summary"), "Kirim ringkasan ke WhatsApp", "whatsapp", false).Disabled(a.notes.summary.busy).Clicked() {
 					a.summarizeMeeting(m)
 				}
-				muted(c, "Keputusan dan action item (PJ + tenggat) dikirim bot ke grup WhatsApp divisi. Kamu melihat pesannya dulu.").FontSize(12).Grow(1).Basis(0).MinWidth(200)
+				muted(c, "Keputusan dan tindak lanjut (PJ + tenggat) dikirim bot ke grup WhatsApp divisi. Kamu melihat pesannya dulu.").FontSize(12).Grow(1).Basis(0).MinWidth(200)
 			})
 		}
 	})

@@ -344,11 +344,11 @@ func TestSetupAdminAlertBanner(t *testing.T) {
 	h.tt.Frame()
 	h.settle()
 	h.settle()
-	h.want("Bot WhatsApp Humas terputus sejak 9 Des 14.05")
+	h.want("Bot WhatsApp Humas terputus sejak Rab, 9 Des · 14.05")
 	h.want("Kadiv Humas sudah diberi tahu dan perlu memindai ulang QR di Bot WhatsApp; admin tidak bisa menampilkan QR divisi.")
 	h.click("Tutup peringatan bot Humas")
 	h.tt.Frame()
-	h.dontWant("Bot WhatsApp Humas terputus sejak 9 Des 14.05")
+	h.dontWant("Bot WhatsApp Humas terputus sejak Rab, 9 Des · 14.05")
 }
 
 // setupMembersFake adds the Anggota tab to setupFake: the kadiv's access

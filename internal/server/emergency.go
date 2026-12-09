@@ -304,7 +304,7 @@ func (s *Server) reconcileEmergencyRow(r *http.Request, p *principal, change api
 			out.Message = "Akun ini tidak lagi berwenang memperbarui progres tugas."
 		case change.Progress != "todo" && change.Progress != "doing":
 			out.Status = "manual"
-			out.Message = "Penyerahan, kecocokan hasil, PJ/deadline dan perubahan lain harus ditinjau pada alur tugas yang sesuai."
+			out.Message = "Penyerahan, kecocokan hasil, PJ/tenggat dan perubahan lain harus ditinjau pada alur tugas yang sesuai."
 		case t.Progress != api.TaskTodo && t.Progress != api.TaskDoing:
 			out.Status = "manual"
 			out.Message = "Tugas selesai/dibatalkan harus dibuka kembali melalui alur tugas yang berwenang."

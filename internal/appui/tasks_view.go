@@ -150,6 +150,10 @@ func (a *App) startTaskIn(space id.ID) {
 
 func (a *App) taskHeaderAction(c *ui.Context) {
 	b := primarySpaceButton(c, "Buat tugas", "plus").Disabled(a.isAdmin())
+	if a.isAdmin() {
+		// The admin reads tasks but makes none (authz.AdminCaps).
+		b.Tooltip("Akun admin hanya membaca tugas. " + whoMay(api.CapTasksManage) + " yang bisa membuat tugas.")
+	}
 	if b.Clicked() {
 		spaces := a.taskCreateSpaces()
 		switch {
@@ -620,7 +624,7 @@ func taskTimestamp(t time.Time, zone string) string {
 	if loc == nil {
 		loc = homeLoc()
 	}
-	return showAt(t, loc, "2 Jan 2006 · 15.04 MST")
+	return timeutil.Full(t, loc)
 }
 func (a *App) openTaskNotification(n api.Notification) {
 	s, ok := a.taskService()

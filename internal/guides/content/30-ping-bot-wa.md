@@ -8,7 +8,7 @@ pages: ping
 minutes: 2
 order: 70
 ---
-**Ping** adalah pesan singkat dari kadiv atau 45 ke anggota, misalnya untuk mengingatkan rapat atau tenggat. Ping dikirim ke Space dan ke WhatsApp-mu, asalkan nomormu sudah tertaut.
+**Ping** adalah pesan singkat dari kadiv atau Wakil kadiv (45) ke anggota, misalnya untuk mengingatkan rapat atau tenggat. Ping dikirim ke Space dan ke WhatsApp-mu, asalkan nomormu sudah tertaut.
 
 ```gambar
 ping

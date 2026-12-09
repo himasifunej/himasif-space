@@ -9,6 +9,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/sop"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"net/url"
 	"strings"
 )
@@ -726,7 +727,7 @@ func (a *App) sopReportView(c *ui.Context) {
 	report := st.report
 	a.sopExportView(c, disabled)
 	ui.Text(c, report.DivisionName+" · "+report.Label).Bold()
-	muted(c, report.StartsOn.String()+" — "+report.EndsOn.String())
+	muted(c, timeutil.DateText(report.StartsOn)+" – "+timeutil.DateText(report.EndsOn))
 	summary := report.Summary
 	info(c, [][2]string{{"Total temuan", fmt.Sprint(summary.Total)}, {"Perlu tinjauan", fmt.Sprint(summary.NeedsReview)}, {"Disahkan", fmt.Sprint(summary.Confirmed)}, {"Dibatalkan", fmt.Sprint(summary.Dismissed)}, {"Perlu diperiksa ulang", fmt.Sprint(summary.NeedsRecheck)}, {"Bukti belum cukup", fmt.Sprint(summary.InsufficientEvidence)}})
 	muted(c, "Laporan memakai keputusan manusia terakhir. Keputusan yang sumbernya berubah ditandai untuk diperiksa ulang.")

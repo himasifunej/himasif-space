@@ -801,7 +801,7 @@ func (e *noteDocumentEditor) extractViewWith(c *ui.Context, text, source string,
 		if task && e.ExtractTask && e.handle(c.Key("task"), "Jadikan tugas dari "+source, "task").Clicked() {
 			e.OnExtract(text, api.NoteLinkTask)
 		}
-		if e.handle(c.Key("bell"), "Jadikan reminder dari "+source, "bell").Clicked() {
+		if e.handle(c.Key("bell"), "Jadikan pengingat dari "+source, "bell").Clicked() {
 			e.OnExtract(text, api.NoteLinkReminder)
 		}
 	})

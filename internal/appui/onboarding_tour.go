@@ -52,15 +52,15 @@ func tourSteps(role string, visibleTab func(string) bool) []tourStep {
 	case api.GuideRoleKadiv:
 		out = append(out, tourStep{"sidebar", "Sidebar", "Divisi yang kamu pimpin, periode aktif, dan Pengaturan. Panduan kadiv ada di bawah.", ""})
 		out = pick(out, choice{"Board tugas", "Board tugas", "Buat tugas, pilih PJ dan tenggat. PJ menerima pengingat otomatis di WhatsApp."})
-		out = pick(out, choice{"Catatan", "Catatan rapat", "Pimpin rapat: agenda dengan durasi, timer, dan action item yang langsung jadi tugas."})
-		out = pick(out, choice{"Anggota", "Anggota", "Undang lewat NIM, atur role (Anggota atau 45), dan lihat beban tiap orang."},
-			choice{"Ping", "Ping & bot WA", "Kirim pengingat ke anggota. Mereka menerimanya di WhatsApp."}, waBot)
+		out = pick(out, choice{"Catatan", "Catatan rapat", "Pimpin rapat: agenda dengan durasi, timer, dan tindak lanjut yang langsung jadi tugas."})
+		out = pick(out, choice{"Anggota", "Anggota", "Undang lewat NIM, atur role (Anggota atau Wakil kadiv (45)), dan lihat beban tiap orang."},
+			choice{"Ping", "Ping & bot WA", "Ping: colek anggota di Space dan (opsional) WhatsApp."}, waBot)
 		help.body = "Panduan kadiv ada di sini: serah terima, pergantian periode, dan lainnya."
 	case api.GuideRole45:
 		out = append(out, sidebar)
 		out = pick(out, choice{"Board tugas", "Board tugas", "Kamu bisa membuat dan membagi tugas. Mengatur anggota tetap di tangan kadiv."})
-		out = pick(out, choice{"Catatan", "Catatan rapat", "Ambil editor, isi agenda, jalankan timer, dan jadikan action item tugas."})
-		out = pick(out, choice{"Ping", "Ping & bot WA", "Kirim pengingat ke anggota. Mereka menerimanya di WhatsApp."}, waBot)
+		out = pick(out, choice{"Catatan", "Catatan rapat", "Ambil editor, isi agenda, jalankan timer, dan jadikan tindak lanjut tugas."})
+		out = pick(out, choice{"Ping", "Ping & bot WA", "Ping: colek anggota di Space dan (opsional) WhatsApp."}, waBot)
 	default:
 		out = append(out, sidebar)
 		out = pick(out, choice{"Board tugas", "Board tugas", "Tugas yang diberikan kepadamu ada di sini. Pindahkan kartu ke Dikerjakan saat mulai."})

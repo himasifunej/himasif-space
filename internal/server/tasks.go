@@ -1264,7 +1264,7 @@ func (s *Server) applyAttributedTaskEvidence(r *http.Request, q store.Querier, p
 	} else if ok {
 		users = append(users, design.HumasPJID)
 	}
-	return s.taskNotify(r, q, t, "Hasil dikirim — perlu tinjauan", t.Title, users...)
+	return s.taskNotify(r, q, t, evidenceSubmittedTitle, t.Title, users...)
 }
 
 // applyTaskEvidenceReview is shared with the source pairing correction path.

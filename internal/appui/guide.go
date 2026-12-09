@@ -216,7 +216,7 @@ func (a *App) guideView(c *ui.Context) {
 					muted(c, "Topik untuk "+guideRoleName(role)+". Ganti role untuk melihat panduan peran lain.").FontSize(13)
 				})
 				roles := []string{api.GuideRoleMember, api.GuideRole45, api.GuideRoleKadiv}
-				if i := segmented(c, "Role panduan", []string{"Anggota", "45", "Kadiv"}, slices.Index(roles, role)); i >= 0 {
+				if i := segmented(c, "Role panduan", []string{"Anggota", "Wakil kadiv (45)", "Kadiv"}, slices.Index(roles, role)); i >= 0 {
 					st.role = roles[i]
 				}
 			})

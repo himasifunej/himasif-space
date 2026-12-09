@@ -278,7 +278,7 @@ func (a *App) pickerRow(c *ui.Context, r spacePickerRow, phone bool) {
 				spaceMark(c, s, 32)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Text(c, s.Name).FontSize(14).FontWeight(600).MaxLines(1)
-					kind := "Ruang divisi"
+					kind := "Space divisi"
 					if s.Kind == api.SpaceShared {
 						kind = "Kolaborasi lintas divisi"
 					}

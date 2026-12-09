@@ -92,9 +92,11 @@ type tasksUIState struct {
 	statusOpen, moreOpen, labelOpen, pjOpen bool
 	evidenceOpen, helpOpen, reminderOpen    bool
 	detailMoreOpen                          bool
-	files                                   taskFileState
-	labelDraft, pjReason, descDraft         string
-	checklistRef                            ui.Handle
+	// withdrawOpen asks before "Tarik kembali" (task_withdraw.go).
+	withdrawOpen                    bool
+	files                           taskFileState
+	labelDraft, pjReason, descDraft string
+	checklistRef                    ui.Handle
 	// evidenceFor opens the evidence form when a drag to Perlu tinjauan
 	// opens the task.
 	evidenceFor                            id.ID
@@ -240,7 +242,7 @@ func taskDate(date *timeutil.Date, at *time.Time, zone string) string {
 		if err != nil {
 			loc = homeLoc()
 		}
-		return showAt(*at, loc, "2 Jan 2006 · 15.04 MST")
+		return timeutil.Full(*at, loc)
 	}
 	return "—"
 }
@@ -476,7 +478,7 @@ func draftDate(d *timeutil.Date, at *time.Time, zone string) (string, string) {
 		if loc == nil {
 			loc = homeLoc()
 		}
-		return at.In(loc).Format(time.DateOnly), at.In(loc).Format("15:04")
+		return at.In(loc).Format(time.DateOnly), timeutil.Clock(*at, loc)
 	}
 	return "", ""
 }
@@ -499,9 +501,9 @@ func parseTaskDate(date, clock, zone string, required bool) (*timeutil.Date, *ti
 	if err != nil {
 		return nil, nil, err
 	}
-	at, err := time.ParseInLocation("2006-01-02 15:04", date+" "+clock, loc)
+	at, err := parseDateClock(date, clock, loc)
 	if err != nil {
-		return nil, nil, fmt.Errorf("jam harus HH:MM (contoh 16:30)")
+		return nil, nil, fmt.Errorf("jam harus 24 jam, JJ.MM (contoh 16.30)")
 	}
 	utc := at.UTC()
 	return nil, &utc, nil

@@ -26,7 +26,7 @@ func islandActionsView(p *islandPresenter, pal islandPalette) func(*ui.Context) 
 				ui.Box(c).Height(16)
 				ui.Row(c).Gap(8).Children(func() {
 					p.islandAction(c, "Buka Space", nil, true)
-					p.islandAction(c, "Pengaturan island", nil, false)
+					p.islandAction(c, "Pengaturan pulau Ace", nil, false)
 				})
 			})
 		})
@@ -74,7 +74,7 @@ func TestIslandActionsHoverPressFocus(t *testing.T) {
 		}
 		var row []image.Image
 		snap := func() { row = append(row, cloneImage(tt.Image())) }
-		for _, label := range []string{"Buka Space", "Pengaturan island"} {
+		for _, label := range []string{"Buka Space", "Pengaturan pulau Ace"} {
 			tt.Move(400, 140)
 			frame()
 			rest := sample(label)

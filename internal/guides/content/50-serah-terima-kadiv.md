@@ -43,7 +43,7 @@ Siapkan daftar NIM anggota dari pendaftaran. Undang satu per satu di tab **Anggo
 
 ## 3. Atur role
 
-Pilih siapa yang menjadi **45**. 45 bisa membagi tugas dan memimpin rapat, tetapi tidak bisa mengatur anggota atau role.
+Pilih siapa yang menjadi **Wakil kadiv (45)**. 45 bisa membagi tugas dan memimpin rapat, tetapi tidak bisa mengatur anggota atau role.
 
 ## 4. Siapkan bot WhatsApp
 

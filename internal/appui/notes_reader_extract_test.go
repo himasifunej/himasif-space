@@ -31,14 +31,14 @@ func TestNoteReaderMakesReminderFromBlockWithoutLink(t *testing.T) {
 	a.beginNoteConversion(api.NoteLinkReminder, "Siapkan poster")
 	c := a.notes.conversion
 	if c == nil || !c.reader {
-		t.Fatal("a reader could not start a reminder from a block")
+		t.Fatal("a reader could not start a pengingat from a block")
 	}
 	before := len(f.createRequests)
 	c.title, c.date = "Siapkan poster", "2026-11-20"
 	a.saveNoteConversion()
 	settleReminders(t, h)
 	if len(f.createRequests) != before+1 || f.createRequests[len(f.createRequests)-1].Notes != "Siapkan poster" {
-		t.Fatalf("reminder not created: %+v err=%q", f.createRequests, c.err)
+		t.Fatalf("pengingat not created: %+v err=%q", f.createRequests, c.err)
 	}
 	if c.target == id.Nil || c.linkPending || len(a.notes.pendingLinks) != 0 {
 		t.Fatalf("reader conversion target=%v linkPending=%v pending=%v", c.target, c.linkPending, a.notes.pendingLinks)
@@ -47,7 +47,7 @@ func TestNoteReaderMakesReminderFromBlockWithoutLink(t *testing.T) {
 	a.saveNoteConversion()
 	settleReminders(t, h)
 	if len(f.createRequests) != before+1 {
-		t.Fatal("saving again made a second reminder")
+		t.Fatal("saving again made a second pengingat")
 	}
 
 	// With the right to create tasks the reader may start a task too.

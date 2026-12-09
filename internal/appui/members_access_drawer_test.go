@@ -149,7 +149,7 @@ func TestMemberAccessDrawerOpensInOrder(t *testing.T) {
 	openMemberAccessMenu(h, "Nara Tekno")
 	h.tt.Frame()
 	texts := h.tt.Texts()
-	order := []string{"Ubah akses · Nara Tekno", "Role dasar", "Role dasar Anggota", "Role dasar Pendamping kadiv", "Wakil operasional (45)", "Kelompok", "Kelompok Desain", "Role kustom", "Yang bisa dilakukan Nara", "Keluarkan dari Media dan Teknologi", "Belum ada perubahan", "Simpan akses"}
+	order := []string{"Ubah akses · Nara Tekno", "Role dasar", "Role dasar Anggota", "Role dasar Pendamping kadiv", "Wakil kadiv (45)", "Kelompok", "Kelompok Desain", "Role kustom", "Yang bisa dilakukan Nara", "Keluarkan dari Media dan Teknologi", "Belum ada perubahan", "Simpan akses"}
 	at := -1
 	for _, s := range order {
 		i := slices.Index(texts[at+1:], s)
@@ -178,7 +178,7 @@ func TestMemberAccessDrawerSavesAndReplaces45(t *testing.T) {
 	h.click("Role dasar Pendamping kadiv")
 	h.click("Kelompok Desain")
 	h.want("2 perubahan belum disimpan")
-	h.click("Wakil operasional (45) Nara Tekno")
+	h.click("Wakil kadiv (45) Nara Tekno")
 	h.tt.Frame()
 	h.want("Ganti 45 dari Aruna Desain ke Nara Tekno?")
 	h.click("Batal")
@@ -186,7 +186,7 @@ func TestMemberAccessDrawerSavesAndReplaces45(t *testing.T) {
 	if h.app.access.members.on45 {
 		t.Fatal("cancelling the replacement turned the switch on")
 	}
-	h.click("Wakil operasional (45) Nara Tekno")
+	h.click("Wakil kadiv (45) Nara Tekno")
 	h.click("Ganti 45")
 	h.tt.Frame()
 	h.want("3 perubahan belum disimpan")
@@ -214,7 +214,7 @@ func TestMemberAccessDrawerReportsPartialSave(t *testing.T) {
 	f.appointErr = &client.Error{Status: 409, Message: "45 sudah ada."}
 	openMemberAccessMenu(h, "Nara Tekno")
 	h.click("Role dasar Pendamping kadiv")
-	h.click("Wakil operasional (45) Nara Tekno")
+	h.click("Wakil kadiv (45) Nara Tekno")
 	h.click("Ganti 45")
 	h.click("Simpan akses")
 	h.settle()

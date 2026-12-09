@@ -151,7 +151,7 @@ func (a *App) decideWAContent(action string) {
 	})
 }
 
-// waContentBody is the Medhum "Inbox broadcast" tab: concepts and Drive
+// waContentBody is the Medhum "Broadcast masuk" tab: concepts and Drive
 // evidence the bot read from the Medhum group, to pair with content.
 func (a *App) waContentBody(c *ui.Context) {
 	a.ensureWAContent()
@@ -424,9 +424,9 @@ func broadcastPreviewLines(item broadcast.Item) (string, []string) {
 	}
 	switch {
 	case item.DesignDeadline != nil:
-		date += " · Deadline desain " + previewDate(item.DesignDeadline.Day, item.DesignDeadline.Month)
+		date += " · Tenggat desain " + previewDate(item.DesignDeadline.Day, item.DesignDeadline.Month)
 	case item.DeadlineDay > 0 && item.DeadlineMonth >= 1 && item.DeadlineMonth <= 12:
-		date += " · Deadline desain " + previewDate(item.DeadlineDay, time.Month(item.DeadlineMonth))
+		date += " · Tenggat desain " + previewDate(item.DeadlineDay, time.Month(item.DeadlineMonth))
 	}
 	person := func(name, alias string) string {
 		if name == "" {

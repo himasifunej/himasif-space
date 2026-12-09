@@ -29,8 +29,8 @@ func TestReminderEmptyAndErrorStates(t *testing.T) {
 	// Failed load: the error, Coba lagi, and no empty list.
 	h.app.reminders.loaded, h.app.reminders.err = false, "Tidak dapat menghubungi server. Periksa koneksi, lalu coba lagi."
 	h.tt.Frame()
-	h.want("Reminder belum dapat dimuat")
-	h.dontWant("Belum ada reminder")
+	h.want("Pengingat belum dapat dimuat")
+	h.dontWant("Belum ada pengingat")
 	captureNativeUI(t, h, "error-reminder-1440")
 	h.click("Coba lagi")
 	settleReminders(t, h)
@@ -44,16 +44,16 @@ func TestReminderEmptyAndErrorStates(t *testing.T) {
 	h.app.loadReminders()
 	settleReminders(t, h)
 	h.tt.Frame()
-	if n := countText(h, "Belum ada reminder"); n != 1 {
+	if n := countText(h, "Belum ada pengingat"); n != 1 {
 		t.Fatalf("%d empty messages, want 1: %q", n, h.tt.Texts())
 	}
-	h.dontWant("Pilih reminder")
+	h.dontWant("Pilih pengingat")
 	captureNativeUI(t, h, "empty-reminder-1440")
 
 	h.tt.SetSize(390, 844)
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
-	if n := countText(h, "Belum ada reminder"); n != 1 {
+	if n := countText(h, "Belum ada pengingat"); n != 1 {
 		t.Fatalf("phone: %d empty messages, want 1", n)
 	}
 	captureNativeUI(t, h, "empty-reminder-390")

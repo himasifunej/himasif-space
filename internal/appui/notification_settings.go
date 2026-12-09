@@ -71,7 +71,7 @@ func (a *App) notificationSettings(c *ui.Context) {
 			a.scheduleSection(c)
 		}
 		if canPing(sp) {
-			SettingSection(c, "Ping", "Colek anggota Space ini, di aplikasi dan bila mau juga di WhatsApp.", func() {
+			SettingSection(c, "Ping", "Ping: colek anggota di Space dan (opsional) WhatsApp.", func() {
 				SettingRow(c, "Kirim ping", "Pilih orang atau kelompok: PJ tugas aktif, atau yang belum membaca ping terakhir.", func() {
 					if primarySpaceButton(c, "Kirim ping…", "send").Clicked() {
 						a.chrome.pingOpen = true
@@ -345,7 +345,7 @@ func (a *App) taskNotificationControls(c *ui.Context, t api.Task) {
 	for _, f := range []struct {
 		label string
 		v     *string
-	}{{"Hari sebelum deadline", &st.days}, {"Jam lokal", &st.hour}, {"Menit", &st.minute}, {"Overdue setiap N hari", &st.overdue}} {
+	}{{"Hari sebelum tenggat", &st.days}, {"Jam lokal", &st.hour}, {"Menit", &st.minute}, {"Overdue setiap N hari", &st.overdue}} {
 		ui.Field(c.Key(f.label), f.label, func() {
 			ui.TextInput(c, f.v).Label(f.label).Placeholder(f.label).FillWidth().Disabled(st.busy || a.conn != connOnline)
 		})

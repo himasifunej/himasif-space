@@ -298,7 +298,7 @@ func (e *noteDocumentEditor) actionChips(c *ui.Context, index, i int, it api.Not
 					color = t.Danger
 				}
 			}
-			b := chip("due-chip", fmt.Sprintf("Tenggat butir %d blok %d", i+1, index+1), "Tenggat action item", it.DueOn != nil, color, e.editable)
+			b := chip("due-chip", fmt.Sprintf("Tenggat butir %d blok %d", i+1, index+1), "Tenggat tindak lanjut", it.DueOn != nil, color, e.editable)
 			b.Children(func() {
 				ui.Icon(c, spaceIcon("calendar")).Size(12, 12)
 				ui.Text(c, text).FontSize(12).MaxLines(1)
@@ -316,7 +316,7 @@ func (e *noteDocumentEditor) actionChips(c *ui.Context, index, i int, it api.Not
 			if e.TaskLabel != nil {
 				label = e.TaskLabel(*it.TaskID)
 			}
-			b := chip("task-chip", "Buka tugas "+label, "Buka tugas dari action item ini", true, t.Success, e.OpenTask != nil)
+			b := chip("task-chip", "Buka tugas "+label, "Buka tugas dari tindak lanjut ini", true, t.Success, e.OpenTask != nil)
 			b.Children(func() {
 				ui.Icon(c, spaceIcon("task")).Size(12, 12)
 				ui.Text(c, label).FontSize(12).Bold().MaxLines(1)

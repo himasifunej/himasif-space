@@ -138,7 +138,7 @@ func guideRoleName(role string) string {
 	case api.GuideRoleKadiv:
 		return "Kadiv"
 	case api.GuideRole45:
-		return "45"
+		return "Wakil kadiv (45)"
 	}
 	return "Anggota"
 }
@@ -481,7 +481,7 @@ func (a *App) handoverCard(c *ui.Context, phone bool) {
 	items := []struct{ title, detail, action, tab, guide string }{
 		{"Cek divisi", "Periode di sidebar, tab yang dipakai, catatan serah terima dari kadiv lama.", "Baca panduan", "", "serah-terima-kadiv"},
 		{"Undang anggota lewat NIM", "Undangan dikirim ke email kampus mereka.", "Buka Anggota", "Anggota", ""},
-		{"Atur role", "Pilih siapa 45. 45 tidak bisa mengatur anggota atau role.", "Buka Anggota", "Anggota", ""},
+		{"Atur role", "Pilih Wakil kadiv (45). 45 membantu tugas dan ping, tetapi tidak mengatur anggota atau role.", "Buka Anggota", "Anggota", ""},
 		{"Siapkan bot WhatsApp", "Bot dan tautan nomor berlaku per periode: pasang ulang di periode baru.", "Buka Bot WhatsApp", "Bot WhatsApp", ""},
 		{"Pergantian periode", "Apa yang ikut, apa yang perlu disiapkan ulang.", "Baca panduan", "", "pergantian-periode"},
 	}

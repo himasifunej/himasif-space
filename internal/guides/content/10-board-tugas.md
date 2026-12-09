@@ -18,7 +18,7 @@ board
 
 - **Belum mulai**: tugas sudah dibagi tetapi belum dikerjakan.
 - **Dikerjakan**: sedang kamu kerjakan.
-- **Perlu tinjauan**: hasil sudah diajukan dan menunggu dicek kadiv atau 45.
+- **Perlu tinjauan**: hasil sudah diajukan dan menunggu dicek kadiv atau Wakil kadiv (45).
 - **Selesai**: hasil diterima.
 
 ## Mengerjakan tugas

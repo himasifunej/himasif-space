@@ -309,7 +309,7 @@ func TestAceTiredScreenshots(t *testing.T) {
 	settings := ui.NewTester(func(c *ui.Context) {
 		aceShotTheme(c)
 		ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
-			appui.SettingsLayout(c, "Notifikasi dan Dynamic Island", "Laptop ini · Space untuk Windows.", []appui.SettingsNavItem{{Title: "Dynamic Island", Icon: "spark", Status: d.prefs.islandSummary()}, {Title: "Ace", Icon: "eye", Status: d.prefs.aceSummary()}}, nil, func() { d.aceSettings(c) })
+			appui.SettingsLayout(c, "Notifikasi dan pulau Ace", "Laptop ini · Space untuk Windows.", []appui.SettingsNavItem{{Title: "Pulau Ace", Icon: "spark", Status: d.prefs.islandSummary()}, {Title: "Ace", Icon: "eye", Status: d.prefs.aceSummary()}}, nil, func() { d.aceSettings(c) })
 		})
 	}, 1440, 640)
 	settings.Frame()

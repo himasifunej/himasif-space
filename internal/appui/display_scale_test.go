@@ -44,7 +44,7 @@ func TestDisplayScaleSetting(t *testing.T) {
 	h.want("Ikuti Windows")
 	h.want("Windows saat ini 150%.")
 	row := func() float32 {
-		r, ok := h.tt.Find("Profil dan keamanan")
+		r, ok := h.tt.Find("Akun dan aplikasi")
 		if !ok {
 			t.Fatalf("no settings nav; %q", h.tt.Texts())
 		}

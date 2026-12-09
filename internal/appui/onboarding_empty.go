@@ -93,7 +93,7 @@ func (a *App) boardEmptyGuide(c *ui.Context) {
 		facts: [][2]string{{"PJ dan tenggat", "pengingat masuk ke WhatsApp PJ"}, {"Empat kolom", "Belum mulai sampai Selesai"}, {"Nomor #T", "dipakai juga di perintah bot"}}}
 	if canManage {
 		e.title = "Belum ada tugas"
-		e.detail = "Buat tugas, pilih PJ dan tenggat. Tugas pertama biasanya lahir dari rapat: action item di catatan rapat bisa langsung dijadikan tugas."
+		e.detail = "Buat tugas, pilih PJ dan tenggat. Tugas pertama biasanya lahir dari rapat: tindak lanjut di catatan rapat bisa langsung dijadikan tugas."
 		e.primary = &guidedEmptyAction{"Buat tugas pertama", func() { a.beginTask() }}
 		e.secondary = &guidedEmptyAction{"Buka catatan rapat", func() { a.chrome.tab = "Catatan" }}
 		e.guide = "membuat-tugas"
@@ -166,7 +166,7 @@ func (a *App) guidedEmptyStrip(c *ui.Context, e guidedEmpty) {
 func (a *App) notesEmptyGuide(c *ui.Context, canCreate bool) {
 	e := guidedEmpty{key: "notes", picture: "catatan", guide: "catatan-rapat",
 		title:  "Catatan pertama biasanya notulen rapat",
-		detail: "Mulai dari template Rapat: agenda dengan durasi, peserta, dan action item yang bisa langsung dijadikan tugas.",
+		detail: "Mulai dari template Rapat: agenda dengan durasi, peserta, dan tindak lanjut yang bisa langsung dijadikan tugas.",
 		facts:  [][2]string{{"Agenda + durasi", "dipakai timer rapat"}, {"Action item + PJ", "jadi tugas di board"}, {"Satu penulis", "yang lain membaca langsung"}}}
 	if canCreate {
 		e.primary = &guidedEmptyAction{"Buat catatan rapat", a.beginNote}

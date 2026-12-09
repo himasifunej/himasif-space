@@ -669,7 +669,7 @@ func (a *App) sheetPrepareReconcile() {
 	}
 	rows := st.sess.Follow.Changed()
 	noID := st.sess.Follow.NoID
-	clock := showAt(st.sess.Follow.Clock, a.sheetZone(), "2006-01-02 15.04")
+	clock := timeutil.Full(st.sess.Follow.Clock, a.sheetZone())
 	st.busy, st.err = true, ""
 	gen, uid := a.gen, a.user.ID
 	a.async(func() func() {

@@ -14,7 +14,7 @@ var organizationTabs = []struct{ name, icon string }{{"Periode", "calendar"}, {"
 func (a *App) organizationAdminView(c *ui.Context) {
 	if !a.isAdmin() {
 		pageBody(c, "Pengaturan organisasi", func() {
-			pageNotice(c, "lock", "Khusus admin organisasi", "Pengelolaan periode, penetapan kadiv dan checklist serah terima memakai akun admin organisasi.")
+			pageNotice(c, "lock", "Tidak punya akses", organizationDeniedText)
 		})
 		return
 	}
@@ -379,7 +379,7 @@ func (a *App) organizationConfirmationView(c *ui.Context) {
 		label = "Aktifkan periode"
 	case "kadiv":
 		title = "Tetapkan " + a.organizationUserName(cf.user) + " sebagai kadiv?"
-		detail = "Divisi " + a.organizationDivisionName(cf.division) + " · periode " + a.organizationPeriodName(cf.period) + ". Kadiv lama tetap menjadi anggota; reminder dan objek privatnya tidak diwariskan."
+		detail = "Divisi " + a.organizationDivisionName(cf.division) + " · periode " + a.organizationPeriodName(cf.period) + ". Kadiv lama tetap menjadi anggota; pengingat dan objek privatnya tidak diwariskan."
 		label = "Tetapkan kadiv"
 	default:
 		return

@@ -26,7 +26,7 @@ type roleCapChoice struct{ cap, label, icon, desc string }
 var roleCapChoices = []roleCapChoice{
 	{api.CapTasksManage, "Kelola tugas", "task", "Membuat, mengubah, dan membagi tugas."},
 	{api.CapResultsReview, "Tinjau hasil", "check", "Menerima hasil kerja atau meminta revisi."},
-	{api.CapPingSend, "Kirim ping", "bell", "Mengingatkan anggota lewat WhatsApp."},
+	{api.CapPingSend, "Kirim ping", "bell", "Ping: colek anggota di Space dan (opsional) WhatsApp."},
 	{api.CapWhatsAppManage, "Kelola WhatsApp", "whatsapp", "Mengatur bot dan grup WhatsApp divisi."},
 	{api.CapNotesManage, "Kelola catatan", "note", "Menulis dan merapikan catatan rapat."},
 	{api.CapSOPRead, "Baca evaluasi SOP", "book", "Melihat hasil evaluasi SOP divisi."},
@@ -247,7 +247,7 @@ func (a *App) roleForm(c *ui.Context, phone bool) {
 	}
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, spaceIcon("lock")).Size(13, 13).TextColor(faint(t)).Shrink(0)
-		ui.Text(c, "Mengatur anggota, role, dan 45 tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
+		ui.Text(c, "Mengatur anggota, role, dan Wakil kadiv (45) tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
 	})
 }
 

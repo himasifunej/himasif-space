@@ -11,6 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // The Bot WhatsApp tab as canvas "Bot WhatsApp" option A (Tahap 7d): one
@@ -119,7 +120,7 @@ func (a *App) whatsappSettings(c *ui.Context) {
 						a.waAdvanced(c, phone)
 					} else {
 						a.waOwnLinkPanel(c)
-						pageNotice(c, "shield", "Pengaturan bot", "Bot diatur oleh kadiv atau pemegang izin WhatsApp divisi.")
+						pageNotice(c, "shield", "Pengaturan bot", deniedText(api.CapWhatsAppManage, "mengatur bot dan grupnya"))
 					}
 				})
 				right := ui.Column(c).FillWidth().MinWidth(0).Gap(16)
@@ -143,6 +144,10 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 	switch s.state {
 	case "off":
 		title, text, tone = "Bot belum terhubung", "Bot belum bisa mengirim apa pun. Mulai dari langkah 1; butuh sekitar 2 menit.", t.Danger
+		if !s.canWrite {
+			// Only who may manage WhatsApp connects it (audit F44).
+			text = "Bot belum bisa mengirim apa pun. " + deniedText(api.CapWhatsAppManage, "menyambungkan bot") + " Sambil menunggu, tautkan WhatsApp-mu di bawah."
+		}
 	case "partial":
 		tone = t.Warning
 		if !s.group {
@@ -458,7 +463,7 @@ func (a *App) waTestStep(c *ui.Context) {
 	if g.TestMessageSentAt != nil {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("check")).Size(14, 14).TextColor(t.Success)
-			muted(c, "Terkirim "+showAt(*g.TestMessageSentAt, homeLoc(), "2 Jan 15.04")+". Status pengiriman ada di Aktivitas WhatsApp.").FontSize(12)
+			muted(c, "Terkirim "+timeutil.DateClock(*g.TestMessageSentAt, homeLoc())+". Status pengiriman ada di Aktivitas WhatsApp.").FontSize(12)
 		})
 	}
 	label := "Kirim pesan uji"
@@ -575,7 +580,7 @@ func (a *App) waOwnLink(c *ui.Context) {
 			}
 			ui.Text(c, "Tertaut · "+number).FontSize(13).FontWeight(500)
 			if status.LinkedAt != nil {
-				muted(c, "sejak "+showAt(*status.LinkedAt, homeLoc(), "2 Jan 2006")).FontSize(12)
+				muted(c, "sejak "+timeutil.LongDate(*status.LinkedAt, homeLoc())).FontSize(12)
 			}
 		})
 		if spaceButton(c.Key("unlink"), "Bukan nomormu? Lepas tautan", "unlink", false).Disabled(!ok).Clicked() {
@@ -884,7 +889,7 @@ func (a *App) waAdvanced(c *ui.Context, phone bool) {
 				muted(c, fmt.Sprintf("Catatan pengiriman: %d", len(st.outbox))).FontSize(12)
 			})
 			for _, item := range st.outbox[:min(3, len(st.outbox))] {
-				muted(c, item.GroupName+" · "+item.Status+" · "+showAt(item.CreatedAt, homeLoc(), "2 Jan 15.04")).FontSize(12)
+				muted(c, item.GroupName+" · "+item.Status+" · "+timeutil.DateClock(item.CreatedAt, homeLoc())).FontSize(12)
 			}
 		})
 	})

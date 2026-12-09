@@ -228,9 +228,18 @@ func monitorStatus(s api.MonitorSpaceSummary) string {
 func (a *App) monitoringPage(c *ui.Context, r *ui.Route) {
 	r.Title("Pemantauan organisasi")
 	if !a.isMonitor() {
-		pageBody(c, "Pemantauan organisasi", func() {
-			pageNotice(c, "lock", "Khusus pemegang izin pemantauan", "Admin organisasi memberi izin pemantauan kepada anggota BPH per akun, untuk satu periode.")
-		})
+		if a.isAdmin() {
+			// The admin grants it, per BPH account and period, in
+			// Organisasi › Pemantauan (audit F46).
+			a.noAccessPage(c, r, "Pemantauan organisasi", "Pemantauan dibuka oleh anggota BPH yang kamu beri izin pemantauan, per akun untuk satu periode. Sebagai admin, atur izinnya di Organisasi › Pemantauan.", func() {
+				if primarySpaceButton(c, "Atur izin pemantauan", "eye").Clicked() {
+					a.organization.tab = "Pemantauan"
+					a.navigate(PathOrganisasi)
+				}
+			})
+			return
+		}
+		a.noAccessPage(c, r, "Pemantauan organisasi", monitoringDeniedText, nil)
 		return
 	}
 	if a.monitoring.period != a.periodID {
@@ -245,7 +254,7 @@ func (a *App) monitoringPage(c *ui.Context, r *ui.Route) {
 		if p := a.period(); p != nil {
 			label += ", periode " + periodLabel(*p)
 		}
-		muted(c, label+". Tugas, rapat dan SOP dibaca lengkap; catatan privat dan reminder pribadi tetap tertutup. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat untuk admin.")
+		muted(c, label+". Tugas, rapat dan SOP dibaca lengkap; catatan privat dan pengingat pribadi tetap tertutup. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat untuk admin.")
 		ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Gap(6).Padding(4, 10).Radius(999).Background(t.SurfaceHover).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, spaceIcon("eye")).Size(14, 14)

@@ -130,7 +130,7 @@ func TestNoteWASummaryDialog(t *testing.T) {
 	drainNotes(t, h)
 	h.tt.Frame()
 	h.want("Kirim ringkasan ke WhatsApp?")
-	h.want("Ke grup Grup Mediatek · 1 keputusan, 0 action item")
+	h.want("Ke grup Grup Mediatek · 1 keputusan, 0 tindak lanjut")
 	if len(f.sumReq) != 1 || f.sumReq[0].Send {
 		t.Fatalf("preview %+v", f.sumReq)
 	}

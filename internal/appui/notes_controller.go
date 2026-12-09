@@ -1423,7 +1423,7 @@ func (a *App) saveNoteConversion() {
 	} else if c.kind == api.NoteLinkReminder {
 		service, ok := a.reminderService()
 		if !ok {
-			c.err = "Layanan reminder belum tersedia."
+			c.err = "Layanan pengingat belum tersedia."
 			return
 		}
 		req := api.ReminderRequest{Title: strings.TrimSpace(c.title), Notes: c.text, DueKind: api.DueDate, DueOn: date, DueAt: at, TimeZone: c.zone}

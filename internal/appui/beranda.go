@@ -321,7 +321,7 @@ func (a *App) overviewPage(c *ui.Context, title string, shared bool) {
 				}
 			})
 			if shared {
-				pageNotice(c, "link", "Ruang kolaborasi", "Akses ruang bersama tidak membuka pekerjaan internal divisi lain.")
+				pageNotice(c, "link", "Ruang kolaborasi", "Akses Space bersama tidak membuka pekerjaan internal divisi lain.")
 			}
 			_ = t
 		})

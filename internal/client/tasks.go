@@ -104,6 +104,14 @@ func (c *Client) ReviewTaskEvidence(ctx context.Context, t, e id.ID, req api.Tas
 	err := c.do(ctx, http.MethodPost, taskPath(t)+"/evidence/"+e.String()+"/review", req, &r)
 	return r, err
 }
+
+// WithdrawTaskEvidence takes back a submission nobody reviewed yet
+// ("Tarik kembali", servers from 1.0.5) and returns the task.
+func (c *Client) WithdrawTaskEvidence(ctx context.Context, t, e id.ID, req api.TaskEvidenceWithdrawRequest) (api.Task, error) {
+	var r api.Task
+	err := c.do(ctx, http.MethodPost, taskPath(t)+"/evidence/"+e.String()+"/withdraw", req, &r)
+	return r, err
+}
 func (c *Client) TaskHistory(ctx context.Context, t id.ID) ([]api.TaskEvent, error) {
 	var r api.List[api.TaskEvent]
 	err := c.do(ctx, http.MethodGet, taskPath(t)+"/history", nil, &r)

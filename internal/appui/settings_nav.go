@@ -29,22 +29,22 @@ func (a *App) settingsGroups() []settingsGroup {
 			division = "Space " + sp.Name + " (bersama)"
 		}
 	}
-	account := []settingsEntry{{"Akun", "Profil dan keamanan", "Nama, email, kata sandi, keluar", "user"}}
+	account := []settingsEntry{{"Akun", "Akun dan aplikasi", "Nama, email, kata sandi, keluar", "user"}}
 	if a.isMonitor() {
 		account = append(account, settingsEntry{"Ringkasan mingguan", "Ringkasan mingguan BPH", "Senin 07.00, WhatsApp atau email", "eye"})
 	}
 	groups := []settingsGroup{
 		{"Akun", account},
 		{"Perangkat ini", []settingsEntry{
-			{"Perangkat", "Notifikasi dan Dynamic Island", "Island, toast, bel, aplikasi desktop", "bell"},
+			{"Perangkat", "Notifikasi dan pulau Ace", "Pulau Ace, toast, bel, aplikasi desktop", "bell"},
 			{"Tampilan", "Tampilan dan tema", "Tema, palet, aksen, warna board", "palette"},
-			{"Sinkronisasi", "Offline dan sinkronisasi", "Antrean perubahan di perangkat ini", "refresh"},
+			{"Sinkronisasi", "Sinkronisasi perangkat", "Antrean perubahan di perangkat ini", "refresh"},
 		}},
 		{division, []settingsEntry{
 			{"Space", "Identitas space", "Jenis, akses, dan logo divisi", "grid"},
-			{"WhatsApp", "Tautan dan bot WhatsApp", "Kode !link, perangkat bot, grup", "whatsapp"},
+			{"WhatsApp", "WhatsApp divisi", "Kode !link, perangkat bot, grup", "whatsapp"},
 			{"Pengingat", "Pengingat dan ping", "Jadwal pengingat bawaan, kirim ping", "clock"},
-			{"Command", "Command bot", "Pemicu dan template balasan", "terminal"},
+			{"Command", "Perintah bot", "Pemicu dan template balasan", "terminal"},
 			{"Aktivitas", "Aktivitas WhatsApp", "Antrean dan status pengiriman", "message"},
 			{"Status layanan", "Status layanan", "API, bot, penjadwal, sumber", "shield"},
 			{"Darurat", "Pusat darurat", "Sheet Google saat server mati", "archive"},
@@ -126,8 +126,8 @@ func (a *App) settings(c *ui.Context, r *ui.Route) {
 			if a.DeviceSettings != nil {
 				a.DeviceSettings(c)
 			} else {
-				settingsBody(c, "Notifikasi dan Dynamic Island", "Pengaturan ini hanya untuk perangkat ini.", func() {
-					pageNotice(c, "monitor", "Tersedia di aplikasi desktop", "Dynamic Island, toast, dan bel diatur pada aplikasi Space untuk Windows. Di browser, notifikasi mengikuti izin browser.")
+				settingsBody(c, "Notifikasi dan pulau Ace", "Pengaturan ini hanya untuk perangkat ini.", func() {
+					pageNotice(c, "monitor", "Tersedia di aplikasi desktop", "Pulau Ace, toast, dan bel diatur pada aplikasi Space untuk Windows. Di browser, notifikasi mengikuti izin browser.")
 				})
 			}
 		case "Akun":

@@ -127,11 +127,11 @@ func (a *App) mobileTopBar(c *ui.Context) {
 	w, _ := c.Size()
 	ui.Row(c.Key("mobile-top")).FillWidth().Height(56).Shrink(0).Padding(0, 8, 0, 12).Gap(6).AlignItems(ui.Center).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 		ui.Image(c, spaceBrand()).Size(30, 30).Shrink(0).Fit(ui.Contain)
-		title := map[string]string{PathUntukku: "Untukku", PathUntukTask: "Detail tugas", PathUntukRapat: "Rapat", PathJobdesk: "Jobdesk saya", PathReminder: "Reminder pribadi", PathArsip: "Arsip periode", PathPengaturan: "Pengaturan", PathOrganisasi: "Organisasi", PathEvaluasi: "Evaluasi SOP", PathLainnya: "Lainnya", PathPanduan: "Panduan", PathPemantauan: "Pemantauan"}[a.router.Path()]
+		title := map[string]string{PathUntukku: "Untukku", PathUntukTask: "Detail tugas", PathUntukRapat: "Rapat", PathJobdesk: "Jobdesk saya", PathReminder: "Pengingat pribadi", PathArsip: "Arsip periode", PathPengaturan: "Pengaturan", PathOrganisasi: "Organisasi", PathEvaluasi: "Evaluasi SOP", PathLainnya: "Lainnya", PathPanduan: "Panduan", PathPemantauan: "Pemantauan"}[a.router.Path()]
 		if title == "" {
 			title = a.spaceTitle()
 		}
-		anchor := ui.ButtonBase(c.Key("mobile-space")).Label("Pindah ruang").Row().Gap(4).AlignItems(ui.Center).MinHeight(44).Padding(0, 6).Radius(8).MinWidth(0).Shrink(1)
+		anchor := ui.ButtonBase(c.Key("mobile-space")).Label("Pindah Space").Row().Gap(4).AlignItems(ui.Center).MinHeight(44).Padding(0, 6).Radius(8).MinWidth(0).Shrink(1)
 		anchor.FocusRing(anchor.FocusVisible()).Children(func() {
 			ui.Text(c, title).FontSize(16).Bold().MaxLines(1).MinWidth(0)
 			ui.Icon(c, spaceIcon("down")).Size(14, 14).Shrink(0)
@@ -141,7 +141,7 @@ func (a *App) mobileTopBar(c *ui.Context) {
 			a.chrome.notificationsOpen = false
 		}
 		popover(c, anchor, &a.chrome.periodOpen, min(w-24, 320), func() {
-			ui.Text(c, "Pindah ruang").Bold().Padding(4)
+			ui.Text(c, "Pindah Space").Bold().Padding(4)
 			for _, s := range a.access.spaces {
 				if sidebarRow(c.Key(s.ID), s.Name, a.selectedSpaceID() == s.ID && a.router.Path() == PathSpaces).Clicked() {
 					a.selectSpace(s.ID)
@@ -297,22 +297,33 @@ func (a *App) lainnyaPage(c *ui.Context) {
 			a.navigate(PathSpaces)
 		}
 	}
-	entries := []entry{
-		{"Reminder pribadi", "Privat, hanya ke perangkatmu", "bell", func() { a.navigate(PathReminder) }},
-		{"Kirim ping", "Ingatkan anggota divisi", "send", func() {
+	// What only some roles may do shows only to them, or says what the
+	// others find there (audit F44).
+	members, bot := "Siapa saja di divisimu", "Tautkan WhatsApp-mu"
+	if a.anySpaceCap(api.CapMembersManage) || a.anySpaceCap(api.CapInvitationsManage) {
+		members = "Role dan undangan"
+	}
+	if a.anySpaceCap(api.CapWhatsAppManage) {
+		bot = "Bot WhatsApp dan pengingat"
+	}
+	entries := []entry{{"Pengingat pribadi", "Privat, hanya ke perangkatmu", "bell", func() { a.navigate(PathReminder) }}}
+	if a.anySpaceCap(api.CapPingSend) {
+		entries = append(entries, entry{"Kirim ping", "Colek anggota divisi", "send", func() {
 			if a.selectedSpace() == nil {
 				a.openMobileTab("home")
 			}
 			a.chrome.pingOpen = true
-		}},
+		}})
+	}
+	entries = append(entries, []entry{
 		{"Agenda", "Rapat dan kehadiran", "calendar", space("Agenda")},
 		{"Catatan", "Catatan dan template", "note", space("Catatan")},
-		{"Anggota", "Role dan undangan", "users", space("Anggota")},
-		{"Bot WhatsApp", "Bot WhatsApp dan pengingat", "whatsapp", space("Bot WhatsApp")},
+		{"Anggota", members, "users", space("Anggota")},
+		{"Bot WhatsApp", bot, "whatsapp", space("Bot WhatsApp")},
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},
 		{"Tampilan", "Tema, aksen, kepadatan", "palette", func() { a.chrome.appearance = true }},
-	}
+	}...)
 	if a.sopMenuVisible() {
 		entries = append(entries, entry{"Evaluasi SOP", "Temuan dan laporan", "shield", func() { a.navigate(PathEvaluasi) }})
 	}

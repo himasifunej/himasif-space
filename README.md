@@ -50,7 +50,7 @@ Android (Flutter) dan iOS direncanakan setelah tahap desktop/web.
 - **Untukku**: satu linimasa per hari (lewat tenggat, hari ini, besok, sisa minggu) berisi tugas, rapat, dan pengingatmu dari semua Space, dengan pita "Berikutnya".
 - **Board tugas**: Belum mulai › Dikerjakan › Perlu tinjauan › Selesai. Setiap tugas punya PJ utama, pelaksana tambahan, tenggat, hasil yang diharapkan, lampiran, riwayat, dan alasan pembatalan.
 - **Tinjauan hasil**: hasil diajukan berupa tautan atau berkas, lalu disetujui kadiv atau 45.
-- **Reminder pribadi** yang privat secara bawaan, dan **ping** ke anggota tentang tugas atau rapat.
+- **Pengingat pribadi** yang privat secara bawaan, dan **ping** ke anggota tentang tugas atau rapat.
 
 **Rapat dan catatan**
 - **Rapat**: agenda, kehadiran, timer rapat, dan notulensi.

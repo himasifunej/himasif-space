@@ -29,7 +29,7 @@ func TestOrganizationFormsAndFooterRemainReachable(t *testing.T) {
 		h.tt.Frame()
 		assertAdministrationVisible(t, h, "Simpan periode baru", size[0], size[1])
 		// The footer is below all scrollable administration content.
-		if r, ok := h.tt.Find("Tersambung"); !ok || r.Y+r.H > float32(size[1])+1 {
+		if r, ok := h.tt.Find("Terhubung"); !ok || r.Y+r.H > float32(size[1])+1 {
 			t.Fatal("administration moved the connection footer outside the window")
 		}
 		captureNativeUI(t, h, "organization-period-"+map[int]string{1440: "large", 880: "minimum"}[size[0]])
