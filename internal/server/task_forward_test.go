@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/store"
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
@@ -182,6 +184,38 @@ func TestTaskForwardToNewPeriod(t *testing.T) {
 	}
 	if left := o.get(open, o.kadiv); left.Version != open.Version || left.Title != open.Title || left.Progress != api.TaskTodo {
 		t.Errorf("frozen task changed: %+v", left)
+	}
+	// Nor does it count as active anywhere in the old period (owner's
+	// decision, 9 Dec 2026): !tugas, !rekap, the monitor's figures and
+	// the PJ's active tasks show only later and other.
+	group := api.WAGroup{SpaceID: o.spaces["division-mediatek"]}
+	rq := (&http.Request{}).WithContext(ctx)
+	db := o.st.DB()
+	for _, cmd := range []string{"tugas"} {
+		reply, err := o.srv.runWACommand(rq, db, nil, p1, api.WAConnection{}, group, waInbound{}, cmd, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(reply.Text, open.ID.String()) || !strings.Contains(reply.Text, later.ID.String()) {
+			t.Errorf("!%s lists the forwarded task or misses an open one:\n%s", cmd, reply.Text)
+		}
+	}
+	reply, err := o.srv.waReportCommand(rq, db, nil, p1, group, "summary", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(reply.Text, "Aktif: 2\n") {
+		t.Errorf("!rekap counts the forwarded task:\n%s", reply.Text)
+	}
+	overview, err := o.srv.buildMonitorOverview(ctx, db, p1, func(store.Space) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if overview.Totals.Running != 2 {
+		t.Errorf("monitor runs %d tasks, want 2", overview.Totals.Running)
+	}
+	if mine, err := o.st.MemberActiveTasks(ctx, db, p1.ID, o.div["mediatek"].ID, o.memberID); err != nil || mine.Count != 2 {
+		t.Errorf("PJ's active tasks = %d (%v), want 2", mine.Count, err)
 	}
 	// Twice is refused.
 	if c, _ := o.errCode("POST", path, newKadiv, req); c != 409 {

@@ -41,7 +41,7 @@ func (a *App) memberLoad(uid id.ID) (int, bool) {
 	}
 	n := 0
 	for _, t := range a.tasks.items {
-		if t.Assignee.ID == uid && t.Progress != api.TaskDone && t.Progress != api.TaskCancelled {
+		if t.Assignee.ID == uid && taskCountsActive(t) {
 			n++
 		}
 	}
