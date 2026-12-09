@@ -606,6 +606,12 @@ func bellAction(c *ui.Context, label, icon string, kind bellActionKind, disabled
 	} else {
 		b.Padding(0, 9, 0, 7)
 	}
+	if isMobile(c) {
+		b.Height(touchMin)
+		if kind == bellIconOnly {
+			b.Width(touchMin)
+		}
+	}
 	tip := label
 	if disabled && why != "" {
 		tip = why

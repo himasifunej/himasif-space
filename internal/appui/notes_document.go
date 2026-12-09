@@ -47,6 +47,10 @@ type noteDocumentEditor struct {
 	// Stage C3: block interactions.
 	// Compact: phone layout, no hover; handles show on the selected block.
 	Compact bool
+	// OnReadOnlyClick runs when a click lands in the read-only document's
+	// text: the page answers "Ambil editor untuk menulis" instead of
+	// ignoring the click (audit F07). nil: clicks do nothing.
+	OnReadOnlyClick func()
 	// Attendance gives the lines of a "Kehadiran" block ("Demo — hadir"),
 	// from the note's meeting; nil without one.
 	Attendance func() []string

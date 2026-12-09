@@ -159,11 +159,11 @@ func (a *App) mobileTopBar(c *ui.Context) {
 			}
 		})
 		ui.Box(c).Grow(1)
-		a.helpButton(c, 36)
+		a.helpButton(c, touchMin)
 		// The phone canvas keeps the sync state to a dot; a tap syncs, and
 		// opens the queue when changes wait or conflict.
 		sync := a.syncState(t)
-		dot := ui.ButtonBase(c.Key("mobile-sync")).Label(sync.label).Tooltip(sync.text).Size(28, 44).Center()
+		dot := ui.ButtonBase(c.Key("mobile-sync")).Label(sync.label).Tooltip(sync.text).Size(touchMin, touchMin).Center()
 		dot.FocusRing(dot.FocusVisible()).Children(func() {
 			ui.Box(c).Size(8, 8).Radius(4).Background(sync.color)
 		})

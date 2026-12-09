@@ -182,6 +182,9 @@ func (s *State) lane(c *ui.Context, lane Lane, width float32, dragging *bool) {
 				}
 				if s.OnAdd != nil && lane <= Done {
 					add := ui.ButtonBase(c.Key("lane-add")).Label("Tambah tugas di "+lane.String()).FillWidth().Row().AlignItems(ui.Center).Gap(8).Padding(8, 10).Radius(8).TextColor(t.TextMuted)
+					if vw, _ := c.Size(); vw < 720 {
+						add.MinHeight(44)
+					}
 					if add.Hovered() {
 						add.Background(t.SurfaceHover).TextColor(t.Text)
 					}
@@ -269,6 +272,11 @@ func (s *State) card(c *ui.Context, task Task, dragging *bool) {
 				})
 				if s.OnMove != nil && !task.ReadOnly && !selecting {
 					more := ui.ButtonBase(c.Key("move-menu")).Label("Pindahkan "+task.Title).Size(26, 22).Radius(6).Center()
+					if vw, _ := c.Size(); vw < 720 {
+						// A finger's 44 px on a phone (audit A-05); the
+						// negative margin keeps the card's row as short.
+						more.Size(44, 44).Margin(-11, -9, -11, 0)
+					}
 					more.FocusRing(more.FocusVisible())
 					if more.Hovered() {
 						more.Background(t.SurfaceHover)

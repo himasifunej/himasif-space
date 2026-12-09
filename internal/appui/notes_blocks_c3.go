@@ -305,6 +305,11 @@ func (e *noteDocumentEditor) textKey(index, item int, k ui.TextKey) bool {
 func (e *noteDocumentEditor) View(c *ui.Context) {
 	outer := ui.Column(c.Key(e)).FillWidth().MinWidth(0)
 	outer.Children(func() { e.documentView(c, outer) })
+	// The buttons inside (checklists, reader tools) take their own
+	// clicks; a click on the text itself lands here.
+	if !e.editable && e.OnReadOnlyClick != nil && outer.Clicked() {
+		e.OnReadOnlyClick()
+	}
 }
 
 func (e *noteDocumentEditor) documentView(c *ui.Context, outer ui.Element) {
@@ -435,7 +440,7 @@ func (e *noteDocumentEditor) blockRow(c *ui.Context, index int) {
 			// hover, or on a phone from the block's "⋯".
 			ui.Row(c.Key("reader-tools")).Shrink(0).Gap(0).AlignItems(ui.Center).Children(func() {
 				if e.Compact {
-					if noteHandle(c.Key("more"), fmt.Sprintf("Pilihan blok %d", index+1), "more").Clicked() {
+					if e.handle(c.Key("more"), fmt.Sprintf("Pilihan blok %d", index+1), "more").Clicked() {
 						if e.reveal == index+1 {
 							e.reveal = 0
 						} else {
@@ -451,6 +456,16 @@ func (e *noteDocumentEditor) blockRow(c *ui.Context, index int) {
 	})
 }
 
+// handle is noteHandle in the document: on a phone (Compact) a finger's
+// 44 px, its negative margin keeping the line as short (audit A-05).
+func (e *noteDocumentEditor) handle(c *ui.Context, label, icon string) ui.Element {
+	b := noteHandle(c, label, icon)
+	if e.Compact {
+		b.Size(touchMin, touchMin).Margin(-8, 0, -8, 0)
+	}
+	return b
+}
+
 func noteShown(shown bool) float32 {
 	if shown {
 		return 1
@@ -458,8 +473,7 @@ func noteShown(shown bool) float32 {
 	return 0
 }
 
-// noteHandle is a small gutter button (24 px; the row keeps 44 px tap
-// height on a phone through its padding).
+// noteHandle is a small gutter button (24 px; the desktop's gutter).
 func noteHandle(c *ui.Context, label, icon string) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c).Label(label).Tooltip(label).Size(24, 28).Center().Radius(6).TextColor(faint(t))
@@ -704,7 +718,7 @@ func (e *noteDocumentEditor) toggleView(c *ui.Context, index int, b api.NoteBloc
 		if closed {
 			chev, label = "right", fmt.Sprintf("Buka toggle %d", index+1)
 		}
-		if noteHandle(c.Key("fold"), label, chev).Clicked() {
+		if e.handle(c.Key("fold"), label, chev).Clicked() {
 			if e.closed == nil {
 				e.closed = map[int]bool{}
 			}
@@ -779,11 +793,15 @@ func (e *noteDocumentEditor) extractViewWith(c *ui.Context, text, source string,
 	if e.OnExtract == nil || strings.TrimSpace(text) == "" {
 		return
 	}
+	if e.Compact && !shown {
+		// A phone has no hover: hidden buttons would still take taps.
+		return
+	}
 	ui.Row(c.Key("extract")).Shrink(0).Gap(0).Opacity(noteShown(shown)).Children(func() {
-		if task && e.ExtractTask && noteHandle(c.Key("task"), "Jadikan tugas dari "+source, "task").Clicked() {
+		if task && e.ExtractTask && e.handle(c.Key("task"), "Jadikan tugas dari "+source, "task").Clicked() {
 			e.OnExtract(text, api.NoteLinkTask)
 		}
-		if noteHandle(c.Key("bell"), "Jadikan reminder dari "+source, "bell").Clicked() {
+		if e.handle(c.Key("bell"), "Jadikan reminder dari "+source, "bell").Clicked() {
 			e.OnExtract(text, api.NoteLinkReminder)
 		}
 	})
@@ -852,7 +870,7 @@ func (e *noteDocumentEditor) listView(c *ui.Context, index int, b api.NoteBlock)
 					ui.Column(c).FillWidth().MinWidth(0).Padding(4, 0).Children(func() { noteDocumentRichText(c, spans, true) })
 				}
 			})
-			if e.editable && !noteInlineSpans(b.Items[i].Spans) && noteHandle(c.Key("rich"), fmt.Sprintf("Ubah butir %d blok %d", i+1, index+1), "edit").Clicked() {
+			if e.editable && !noteInlineSpans(b.Items[i].Spans) && e.handle(c.Key("rich"), fmt.Sprintf("Ubah butir %d blok %d", i+1, index+1), "edit").Clicked() {
 				e.selectBlock(index)
 				e.item, e.advanced = i, true
 			}

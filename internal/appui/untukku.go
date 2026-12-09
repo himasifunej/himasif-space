@@ -666,6 +666,7 @@ func (a *App) untukHead(c *ui.Context, all []untukItem, now time.Time, loc *time
 func accentLink(c *ui.Context, text string) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c.Key("link-"+text)).Label(text).Row().Gap(4).AlignItems(ui.Center).Height(28).Padding(0, 6).Radius(6).Shrink(0).TextColor(t.Accent)
+	touchTarget(c, b)
 	if b.Hovered() {
 		b.Background(t.SurfaceHover)
 	}

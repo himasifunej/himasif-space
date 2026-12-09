@@ -41,6 +41,7 @@ func paletteTheme(dark bool, p Preferences) *ui.Theme {
 			t.TextMuted = ui.Hex(colors[6])
 			t.Inverse = t.Text
 			t.InverseText = t.Background
+			readableMuted(t)
 			break
 		}
 	}

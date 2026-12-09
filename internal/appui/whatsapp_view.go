@@ -618,7 +618,7 @@ func (a *App) whatsappActivity(c *ui.Context) {
 								color = t.Success
 							}
 							statusPill(c, status, color)
-							ui.Text(c, item.CreatedAt.Local().Format("02 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+							ui.Text(c, showAt(item.CreatedAt, homeLoc(), "2 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
 							ui.Text(c, fmt.Sprintf("percobaan %d", item.Attempts)).FontSize(12).TextColor(t.TextMuted)
 						})
 						ui.Text(c, item.GroupName).FontSize(13).MaxLines(2)

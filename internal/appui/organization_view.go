@@ -75,6 +75,9 @@ func (a *App) organizationPeriodsView(c *ui.Context) {
 	if p := a.period(); p != nil {
 		pageSection(c, "Periode terpilih", "Ganti periode dari pemilih di sidebar untuk mengelola kepengurusan lain.", func() {
 			pagePeriodCard(c, *p)
+			if warning := periodDateWarning(*p, periodToday()); warning != "" {
+				pageNotice(c, "alert", "Periksa tanggal periode", warning)
+			}
 			switch p.Status {
 			case api.PeriodPreparing:
 				muted(c, "Aktivasi tidak menutup periode lain. Penutupan periode lama dilakukan terpisah.")
@@ -159,6 +162,9 @@ func (a *App) organizationPeriodCreate(c *ui.Context) {
 			taskInput(c, "period-start", "Tanggal mulai *", &d.start)
 			taskInput(c, "period-end", "Tanggal selesai *", &d.end)
 			muted(c, "Gunakan YYYY-MM-DD untuk kedua tanggal, misalnya 2026-11-01.").FontSize(11)
+			if warning := periodDraftWarning(d, periodToday()); warning != "" {
+				pageNotice(c, "alert", "Periksa tanggal periode", warning)
+			}
 			taskInput(c, "period-zone", "Zona waktu periode *", &d.zone)
 			muted(c, "Misalnya Asia/Jakarta. Tanggal tanpa jam tetap disimpan sebagai tanggal.").FontSize(11)
 			ui.Text(c, "Divisi dalam periode *").FontSize(12).Bold()
@@ -356,6 +362,14 @@ func (a *App) organizationConfirmationView(c *ui.Context) {
 	case "activate":
 		title = "Aktifkan periode " + a.organizationPeriodName(confirmation.period) + "?"
 		detail = "Periode ini menjadi aktif. Periode lain tetap mengikuti statusnya sampai ditutup secara terpisah."
+		for _, p := range a.periods {
+			if p.ID == confirmation.period {
+				p.Status = api.PeriodActive
+				if warning := periodDateWarning(p, periodToday()); warning != "" {
+					detail += " " + warning
+				}
+			}
+		}
 		label = "Konfirmasi aktivasi"
 	case "close":
 		title = "Tutup periode " + a.organizationPeriodName(confirmation.period) + "?"
