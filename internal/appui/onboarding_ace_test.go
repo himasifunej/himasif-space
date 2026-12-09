@@ -42,7 +42,7 @@ func (f *fakeAce) Hush()               { f.hushed++ }
 func (f *fakeAce) Try()                { f.tries++ }
 func (f *fakeAce) Anchor() float64     { return f.anchor }
 func (f *fakeAce) SetAnchor(v float64) { f.anchor = v }
-func (f *fakeAce) Look(c *ui.Context)  { f.looks++; ui.Text(c, "Gaya island") }
+func (f *fakeAce) Look(c *ui.Context)  { f.looks++; ui.Text(c, "Gaya pulau Ace") }
 func (f *fakeAce) AlwaysOn() bool      { return f.alwaysOn }
 func (f *fakeAce) SetAlwaysOn(on bool) { f.alwaysOn = on }
 func (f *fakeAce) QuietHours() (bool, int, int) {
@@ -98,7 +98,7 @@ func TestAceOnboardingFiveSteps(t *testing.T) {
 	h.click("Simpan dan lanjut")
 	h.tt.Frame()
 	h.want("2 DARI 5 · KENALAN DENGAN ACE")
-	h.want("Gaya island")
+	h.want("Gaya pulau Ace")
 	h.click("Kanan")
 	h.tt.Frame()
 	if ace.anchor != 1 {

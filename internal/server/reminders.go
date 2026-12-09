@@ -72,18 +72,18 @@ func reminderContent(req api.ReminderRequest) (store.Reminder, error) {
 	switch req.DueKind {
 	case api.DueDate:
 		if req.DueOn == nil || req.DueOn.IsZero() {
-			return r, badRequest("Isi tanggal reminder (dueOn) untuk dueKind \"date\".")
+			return r, badRequest("Isi tanggal pengingat (dueOn) untuk dueKind \"date\".")
 		}
 		if req.DueAt != nil {
-			return r, badRequest("Reminder tanggal tidak memiliki jam; kosongkan dueAt.")
+			return r, badRequest("Pengingat tanggal tidak memiliki jam; kosongkan dueAt.")
 		}
 		r.DueOn = req.DueOn
 	case api.DueInstant:
 		if req.DueAt == nil {
-			return r, badRequest("Isi waktu reminder (dueAt) untuk dueKind \"instant\".")
+			return r, badRequest("Isi waktu pengingat (dueAt) untuk dueKind \"instant\".")
 		}
 		if req.DueOn != nil {
-			return r, badRequest("Reminder berwaktu tidak memakai dueOn.")
+			return r, badRequest("Pengingat berwaktu tidak memakai dueOn.")
 		}
 		at := req.DueAt.UTC()
 		r.DueAt = &at
@@ -98,7 +98,7 @@ func reminderContent(req api.ReminderRequest) (store.Reminder, error) {
 // keeps no personal reminders (PRD §4.1, ACC-12).
 func (s *Server) person(p *principal) error {
 	if p.admin() {
-		return fail(http.StatusForbidden, api.CodeForbidden, "Reminder pribadi hanya untuk akun pengurus, bukan akun admin organisasi.")
+		return fail(http.StatusForbidden, api.CodeForbidden, "Pengingat pribadi hanya untuk akun pengurus, bukan akun admin organisasi.")
 	}
 	return nil
 }
@@ -443,7 +443,7 @@ func (s *Server) shareReminder(w http.ResponseWriter, r *http.Request, p *princi
 		return badRequest("Pilih penerima reminder.")
 	}
 	if req.RecipientID == p.User.ID {
-		return badRequest("Reminder tidak dapat dibagikan kepada diri sendiri.")
+		return badRequest("Pengingat tidak dapat dibagikan kepada diri sendiri.")
 	}
 	var out api.Reminder
 	err = s.reminderWrite(r, p, req.RecipientID, func(q store.Querier) error {
@@ -460,7 +460,7 @@ func (s *Server) shareReminder(w http.ResponseWriter, r *http.Request, p *princi
 			return badRequest("Penerima harus akun pengurus yang aktif.")
 		}
 		if err := s.store.AddReminderShare(ctx, q, rid, req.RecipientID, p.User.ID, now); errors.Is(err, store.ErrConflict) {
-			return conflict("Reminder ini sudah dibagikan kepada akun tersebut.")
+			return conflict("Pengingat ini sudah dibagikan kepada akun tersebut.")
 		} else if err != nil {
 			return err
 		}

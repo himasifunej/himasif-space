@@ -8,7 +8,7 @@ pages: board
 minutes: 3
 order: 40
 ---
-Kadiv dan 45 bisa membuat tugas untuk divisi.
+Kadiv dan Wakil kadiv (45) bisa membuat tugas untuk divisi.
 
 ## Membuat tugas
 

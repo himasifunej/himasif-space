@@ -65,9 +65,10 @@ func (s *Server) send(ctx context.Context, m mail.Message) error {
 	return errMailFailed
 }
 
-// wib is how an email shows an instant: "16 Des 2026 08.52 WIB".
+// wib is how an email shows an instant: "16 Des 2026 · 08.52 WIB", as
+// every notification does (timeutil.Full).
 func wib(t time.Time) string {
-	return timeutil.Format(t, timeutil.Zone(timeutil.DefaultZoneName), "2 Jan 2006 15.04 MST")
+	return timeutil.Full(t, timeutil.Zone(timeutil.DefaultZoneName))
 }
 
 // invitationMail is the invitation's email. as names what accepting makes

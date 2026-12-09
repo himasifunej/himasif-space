@@ -83,6 +83,7 @@ func (a *App) taskSheetPanel(c *ui.Context, tid id.ID) {
 		panel.Width(max(float32(360), min(float32(taskSheetWidth), w-380))).BorderWidth(0, 0, 0, 1).BorderColor(th.Border).
 			Transition(ui.ElementTransition{Duration: 220 * time.Millisecond, Size: true, Position: true, Enter: &ui.Motion{X: 24, Opacity: 0}, Exit: &ui.Motion{X: 24, Opacity: 0}})
 	}
+	a.chrome.sheetShown = true
 	a.ensureSheetTasks()
 	t := a.taskByID(tid)
 	if t != nil {
@@ -123,7 +124,7 @@ func (a *App) taskSheetPanel(c *ui.Context, tid id.ID) {
 	}
 	// The toasts a save leaves, here too where no board shows them.
 	if a.tasks.errToast != "" {
-		c.AddToast(ui.Toast{Title: a.tasks.errToast, Type: "error"})
+		a.toastError(a.tasks.errToast)
 		a.tasks.errToast = ""
 	}
 	if a.router.Path() == PathUntukTask {
@@ -389,7 +390,7 @@ func (a *App) taskStateBox(c *ui.Context, t api.Task) {
 		box("state-review", "clock", "Perlu tinjauanmu", th.Warning, func() {
 			muted(c, "Diserahkan "+latest.SubmittedBy.DisplayName+" · "+taskTimestamp(latest.SubmittedAt, t.TimeZone)+". Cocokkan bukti dengan Hasil yang diminta.").FontSize(12)
 			if t.Permissions.ReviewSide != "" {
-				muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PIC tidak meng-ACC karyanya sendiri.").FontSize(11)
+				muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PJ desain tidak meng-ACC karyanya sendiri.").FontSize(11)
 			}
 			a.taskEvidenceReview(c, t, *latest)
 		})
@@ -406,6 +407,7 @@ func (a *App) taskStateBox(c *ui.Context, t api.Task) {
 			if latest != nil && t.Permissions.Review && a.selfReviewBlocked(t, *latest) {
 				muted(c, a.reviewWaitText(t)).FontSize(12)
 			}
+			a.taskWithdrawView(c, t)
 		})
 	case latest != nil && latest.MatchStatus == api.MatchRejected:
 		box("state-fix", "refresh", "Perlu perbaikan", th.Danger, func() {

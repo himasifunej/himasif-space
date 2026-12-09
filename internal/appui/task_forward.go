@@ -96,7 +96,7 @@ func (a *App) taskForwardLinks(c *ui.Context, t api.Task) {
 	}
 	ui.Column(c.Key("forward-links")).FillWidth().Gap(4).Children(func() {
 		if f := t.ForwardedTo; f != nil {
-			muted(c, "Diteruskan ke "+forwardRef(f)+". Tugas ini dibekukan, hanya baca: PJ dan progres di sini tetap seperti semula; lanjutkan, dan Reminder berjalan, di tugas lanjutannya.").FontSize(12)
+			muted(c, "Diteruskan ke "+forwardRef(f)+". Tugas ini dibekukan, hanya baca: PJ dan progres di sini tetap seperti semula; lanjutkan, dan Pengingat berjalan, di tugas lanjutannya.").FontSize(12)
 		}
 		if f := t.ForwardedFrom; f != nil {
 			muted(c, "Diteruskan dari "+forwardRef(f)+".").FontSize(12)
@@ -226,7 +226,7 @@ func (a *App) saveForward() {
 	}
 	dd, dt, err := parseTaskDate(d.deadline, d.deadlineTime, zone, true)
 	if err != nil {
-		d.err = "Deadline: " + err.Error()
+		d.err = "Tenggat: " + err.Error()
 		return
 	}
 	req := api.TaskForwardRequest{TargetSpaceID: d.spaceID, AssigneeID: d.assignee, DeadlineDate: dd, DeadlineAt: dt, Reason: strings.TrimSpace(d.reason)}
@@ -253,7 +253,7 @@ func (a *App) saveForward() {
 		if n := saved.Numbers[req.TargetSpaceID.String()]; n > 0 {
 			ref = fmt.Sprintf("#T%d (periode %s)", n, label)
 		}
-		a.tasks.notice = "Tugas “" + saved.Title + "” diteruskan ke " + ref + "."
+		a.tasks.notice, a.tasks.noticeDone = "Tugas “"+saved.Title+"” diteruskan ke "+ref+".", true
 	}, func(msg string) {
 		d.err = msg
 	})
@@ -340,8 +340,8 @@ func (a *App) taskForwardForm(c *ui.Context, d *taskForwardDraft) {
 				}
 			})
 		})
-		formSection(c, "Deadline", "Deadline tugas lama disalin; ubah bila perlu. Zona "+zone+".", func() {
-			a.whenField(c, "fw-deadline", "Deadline *", &d.deadline, &d.deadlineTime, true)
+		formSection(c, "Tenggat", "Tenggat tugas lama disalin; ubah bila perlu. Zona "+zone+".", func() {
+			a.whenField(c, "fw-deadline", "Tenggat *", &d.deadline, &d.deadlineTime, true)
 			taskInputHint(c, "fw-reason", "Catatan penerusan", "Dicatat di riwayat kedua tugas", &d.reason)
 		})
 	})

@@ -400,7 +400,7 @@ func (p *islandPresenter) ensureWindow() {
 	}
 	p.forget()
 	w, h := islandEnvelope[0], islandEnvelope[1]
-	p.win = mygo.NewWindow(mygo.WindowOptions{Title: "Dynamic Island · Space", Width: w, Height: h, Hidden: true, Frameless: true, Transparent: true, AlwaysOnTop: true, SkipTaskbar: true, DisableResize: true, Panel: true, Content: ui.View(p.view)})
+	p.win = mygo.NewWindow(mygo.WindowOptions{Title: "Ace · Space", Width: w, Height: h, Hidden: true, Frameless: true, Transparent: true, AlwaysOnTop: true, SkipTaskbar: true, DisableResize: true, Panel: true, Content: ui.View(p.view)})
 	islandPrepareWindow(p.win.NativeHandle())
 	islandClearBackdrop(p.win.NativeHandle())
 	if p.spikeBlur {
@@ -1567,7 +1567,7 @@ func (p *islandPresenter) restDetails(c *ui.Context, now time.Time, inbox int) {
 			if p.islandAction(c, "Buka Space", nil, true) {
 				p.act("")
 			}
-			if p.islandAction(c, "Pengaturan island", nil, false) {
+			if p.islandAction(c, "Pengaturan pulau Ace", nil, false) {
 				p.d.win.Update(func() {
 					p.d.win.Show()
 					p.d.win.Focus()

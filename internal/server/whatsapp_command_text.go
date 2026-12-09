@@ -12,7 +12,7 @@ import (
 // waWhen is how bot messages show an instant, in the space's zone (WIB
 // when it has none): "16 Des 2026 · 08.52 WIB", as meeting notices do.
 func waWhen(t time.Time, zone string) string {
-	return timeutil.Format(t, zoneOrWIB(zone), "2 Jan 2006 · 15.04 MST")
+	return timeutil.Full(t, zoneOrWIB(zone))
 }
 
 // waDue is a task's Deadline in a bot message: its date ("16 Des 2026")

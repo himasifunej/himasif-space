@@ -345,7 +345,7 @@ func (a *App) remindBeforeDeadline(t api.Task) {
 			}
 			a.replaceReminder(r)
 			rid := r.ID
-			a.toast("Pengingat dibuat: "+what+" · lihat di Reminder pribadi", func() {
+			a.toast("Pengingat dibuat: "+what+" · lihat di Pengingat pribadi", func() {
 				a.reminders.selected = rid
 				a.deleteReminder()
 			})

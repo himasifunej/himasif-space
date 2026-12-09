@@ -225,7 +225,7 @@ func settleReminders(t *testing.T, h *harness) {
 		case apply := <-h.queue:
 			apply()
 		case <-time.After(5 * time.Second):
-			t.Fatalf("%d reminder calls did not settle", h.app.inflight)
+			t.Fatalf("%d pengingat calls did not settle", h.app.inflight)
 		}
 	}
 }
@@ -246,23 +246,23 @@ func TestReminderPreferenceOnlyChangesFutureReminderIntent(t *testing.T) {
 	h, f := reminderHarness(t)
 	old := h.app.reminders.items[0].ID
 	if h.app.reminders.prefs.DefaultShare || h.app.reminders.items[0].Shared {
-		t.Fatal("private reminder or preference did not start private")
+		t.Fatal("private pengingat or preference did not start private")
 	}
 	h.app.setReminderDefaultShare(true)
 	settleReminders(t, h)
 	if !h.app.reminders.prefs.DefaultShare || h.app.reminderByID(old).Shared {
-		t.Fatal("future preference changed an existing reminder")
+		t.Fatal("future preference changed an existing pengingat")
 	}
 	h.app.beginReminder()
 	d := h.app.reminders.draft
-	d.title, d.date, d.clock = "Reminder baru", "2026-11-02", ""
+	d.title, d.date, d.clock = "Pengingat baru", "2026-11-02", ""
 	h.app.saveReminder()
 	settleReminders(t, h)
 	if len(f.createRequests) != 1 || f.createRequests[0].DueKind != api.DueDate || f.createRequests[0].DueOn == nil || f.createRequests[0].DueAt != nil {
-		t.Fatal("date-only reminder was converted into a fabricated time")
+		t.Fatal("date-only pengingat was converted into a fabricated time")
 	}
 	if h.app.reminderByID(old).Shared || !h.app.reminderByID(h.app.reminders.selected).Shared {
-		t.Fatal("new preference was applied to the wrong reminder")
+		t.Fatal("new preference was applied to the wrong pengingat")
 	}
 }
 
@@ -280,7 +280,7 @@ func TestReminderSaveWaitsForAcknowledgementAndKeepsFailedDraft(t *testing.T) {
 		t.Fatal("save was not dispatched")
 	}
 	if !h.app.reminders.busy || h.app.reminders.notice != "" || len(h.app.reminders.items) != 1 {
-		t.Fatal("pending write pretended to save a reminder")
+		t.Fatal("pending write pretended to save a pengingat")
 	}
 	close(f.writeGate)
 	settleReminders(t, h)
@@ -342,7 +342,7 @@ func TestReminderEditingTextPreservesTheOriginalInstant(t *testing.T) {
 		t.Fatal("editing the title rounded the stored deadline's seconds or precision")
 	}
 	if h.app.reminderByID(rid).Title != "Judul diperjelas" || h.app.reminderByID(rid).ID != rid {
-		t.Fatal("acknowledged update did not preserve the reminder's identity")
+		t.Fatal("acknowledged update did not preserve the pengingat's identity")
 	}
 	h.app.reminders.draft.clock = "16:31"
 	h.app.saveReminder()
@@ -355,7 +355,7 @@ func TestReminderEditingTextPreservesTheOriginalInstant(t *testing.T) {
 	h.app.saveReminder()
 	settleReminders(t, h)
 	if len(f.updateRequests) != 3 || f.updateRequests[2].DueAt != nil || f.updateRequests[2].DueKind != api.DueDate || f.updateRequests[2].DueOn == nil || f.updateRequests[2].DueOn.String() != "2026-11-03" {
-		t.Fatal("clearing the clock did not deliberately convert the reminder to a date-only deadline")
+		t.Fatal("clearing the clock did not deliberately convert the pengingat to a date-only deadline")
 	}
 }
 
@@ -379,7 +379,7 @@ func TestReminderDetailsRefreshesCleanDraftButPreservesUnsavedEdits(t *testing.T
 	h.app.loadReminderDetails()
 	settleReminders(t, h)
 	if h.app.reminderByID(rid).Title != "Judul dari perangkat lain" || h.app.reminderByID(rid).DueOn.String() != "2026-11-03" {
-		t.Fatal("detail refresh did not publish the fresh canonical reminder")
+		t.Fatal("detail refresh did not publish the fresh canonical pengingat")
 	}
 	if h.app.reminders.draft != draft || draft.title != "Perubahan lokal belum disimpan" || draft.notes != "Catatan terbaru" || draft.date != "2026-11-02" {
 		t.Fatal("background detail refresh replaced actual unsaved edits")
@@ -427,7 +427,7 @@ func TestReminderOwnerCanRevokeDormantGrantAndCompleteOrDelete(t *testing.T) {
 	h.app.deleteReminder()
 	settleReminders(t, h)
 	if h.app.reminderByID(rid) != nil || h.app.reminders.selected != id.Nil || h.app.reminders.draft != nil {
-		t.Fatal("delete retained the reminder or editor")
+		t.Fatal("delete retained the pengingat or editor")
 	}
 	if f.writeCalls != writes {
 		t.Fatal("delete reached the server before Urungkan's time was over")
@@ -450,7 +450,7 @@ func TestReminderDataSurvivesPeriodChangeButRecipientDirectoryDoesNot(t *testing
 	settleReminders(t, h)
 	h.app.ensureReminders()
 	if !h.app.reminders.loaded || h.app.reminderByID(rid) == nil || h.app.reminders.selected != rid || h.app.reminders.draft == nil {
-		t.Fatal("period change discarded an account-owned reminder")
+		t.Fatal("period change discarded an account-owned pengingat")
 	}
 	if h.app.reminders.candidatesLoaded || len(h.app.reminders.candidates) != 0 {
 		t.Fatal("old period's candidate directory survived the switch")
@@ -485,7 +485,7 @@ func TestReminderRepliesCannotSurviveAccountReset(t *testing.T) {
 			close(gate)
 			settleReminders(t, h)
 			if h.app.screen != screenLogin || h.app.reminders.loaded || len(h.app.reminders.items) != 0 || h.app.reminders.selected != id.Nil || h.app.reminders.draft != nil || h.app.reminders.notice != "" || len(h.app.reminders.recipients) != 0 {
-				t.Fatal("old account's reminder reply populated the new session")
+				t.Fatal("old account's pengingat reply populated the new session")
 			}
 		})
 	}

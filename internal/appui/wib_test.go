@@ -20,7 +20,7 @@ func TestTimesShowWIBWhateverTheDevice(t *testing.T) {
 	sent := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC) // 9 Des 03.00 WIB
 	inv := api.Invitation{Status: api.InvitationPending, CreatedAt: sent, ExpiresAt: at}
 	a := &App{}
-	if got, want := inviteStatus(inv, a.homeZone()), "dikirim 9 Des · berlaku hingga 16 Des 08.52"; got != want {
+	if got, want := inviteStatus(inv, a.homeZone()), "dikirim 9 Des · berlaku hingga Rab, 16 Des · 08.52"; got != want {
 		t.Errorf("pending invite = %q, want %q", got, want)
 	}
 	inv.Status = api.InvitationExpired

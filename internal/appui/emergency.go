@@ -267,7 +267,7 @@ func (a *App) emergencyLegacy(c *ui.Context) {
 		if st.notice != "" {
 			muted(c, st.notice)
 		}
-		pageSection(c, "Salinan tugas", "Pilih Space yang berizin. CSV mencatat waktu snapshot, ID tugas, hasil yang diminta, PJ, deadline dan status terakhir.", func() {
+		pageSection(c, "Salinan tugas", "Pilih Space yang berizin. CSV mencatat waktu snapshot, ID tugas, hasil yang diminta, PJ, tenggat dan status terakhir.", func() {
 			ui.Row(c).Wrap().Gap(5).Children(func() {
 				for _, space := range a.access.spaces {
 					if spaceButton(c.Key(space.ID.String()), space.Name, "", st.space == space.ID).Disabled(st.busy).Clicked() {
@@ -387,7 +387,7 @@ func (a *App) emergencyResults(c *ui.Context) {
 			a.reconcileEmergency(resolution.action)
 		}
 	}
-	muted(c, "Penyerahan hasil, approval, perubahan PJ/deadline dan catatan lain ditangani pada tugas masing-masing. Waktu laporan sheet tidak mengganti waktu bukti atau pencatatan server.")
+	muted(c, "Penyerahan hasil, approval, perubahan PJ/tenggat dan catatan lain ditangani pada tugas masing-masing. Waktu laporan sheet tidak mengganti waktu bukti atau pencatatan server.")
 }
 
 func emergencySelectable(result api.EmergencyReconcileResult) bool {

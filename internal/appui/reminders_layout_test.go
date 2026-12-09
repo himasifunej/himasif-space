@@ -30,14 +30,14 @@ func TestReminderCardAndDialogFit(t *testing.T) {
 		h.click("Ubah")
 		h.tt.Advance(400 * time.Millisecond)
 		h.tt.Frame()
-		for _, label := range []string{"Simpan", "Batal", "Judul reminder", "Tanggal reminder: Jum, 30 Okt", "Tutup reminder"} {
+		for _, label := range []string{"Simpan pengingat", "Batal", "Judul pengingat", "Tanggal pengingat: Jum, 30 Okt", "Tutup pengingat"} {
 			r, ok := h.tt.Find(label)
 			if !ok || r.W <= 0 || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Fatalf("%dx%d: %s clipped: %+v exists=%v", size[0], size[1], label, r, ok)
 			}
 		}
 		// Always WIB: no zone to choose.
-		h.dontWant("Zona waktu reminder")
+		h.dontWant("Zona waktu pengingat")
 		h.want("WIB")
 		captureNativeUI(t, h, "reminder-edit-"+map[int]string{1440: "large", 880: "minimum"}[size[0]])
 		h.click("Batal")
@@ -58,24 +58,24 @@ func TestReminderNativeFormAndReadOnlyRecipient(t *testing.T) {
 	h.app.router.Replace(PathReminder)
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
-	h.click("Reminder baru")
+	h.click("Pengingat baru")
 	// A new reminder starts on today's date, so the picker would open on
 	// the current month; pin the draft to a fixed day so "Tanggal
 	// 2026-11-02" is on the page whatever the wall clock says.
 	h.app.reminders.draft.date = "2026-11-01"
 	h.tt.Frame()
 	first := h.app.reminders.placeholder
-	h.click("Buat reminder")
+	h.click("Buat pengingat")
 	h.tt.Frame()
 	h.want("Isi dulu mau diingatkan soal apa.")
 	if len(f.createRequests) != 0 {
 		t.Fatal("an empty title was sent")
 	}
-	h.click("Judul reminder")
-	h.tt.Type("Ingat notulensi rapat")
+	h.click("Judul pengingat")
+	h.tt.Type("Ingat notulen rapat")
 	h.tt.Frame()
-	h.want("Ingat notulensi rapat")
-	h.click("Tanggal reminder: " + strings.SplitN(reminderDraftWhen(h.app.reminders.draft), " · ", 2)[0])
+	h.want("Ingat notulen rapat")
+	h.click("Tanggal pengingat: " + strings.SplitN(reminderDraftWhen(h.app.reminders.draft), " · ", 2)[0])
 	h.tt.Advance(400 * time.Millisecond)
 	h.click("Tanggal 2026-11-02")
 	h.click("Tanpa jam")
@@ -83,7 +83,7 @@ func TestReminderNativeFormAndReadOnlyRecipient(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
 	h.want("(tanpa jam)")
-	h.click("Buat reminder")
+	h.click("Buat pengingat")
 	settleReminders(t, h)
 	h.tt.Frame()
 	if len(f.createRequests) != 1 || f.createRequests[0].DueKind != api.DueDate || f.createRequests[0].DueAt != nil || f.createRequests[0].TimeZone != "Asia/Jakarta" || h.app.reminders.selected == id.Nil || h.app.reminders.dialog {
@@ -139,7 +139,7 @@ func TestReminderPickSeveralAndFinish(t *testing.T) {
 			t.Fatalf("%q not finished", r.Title)
 		}
 	}
-	h.want("2 reminder ditandai selesai")
+	h.want("2 pengingat ditandai selesai")
 	h.click("Urungkan")
 	settleReminders(t, h)
 	for _, r := range h.app.reminders.items {

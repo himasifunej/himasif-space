@@ -146,7 +146,7 @@ func (a *App) monitorMeetingsView(c *ui.Context) {
 	if !a.monitoring.meetingsLoaded && !a.monitoring.meetingsLoading && a.monitoring.meetingsErr == "" {
 		a.loadMonitorMeetings()
 	}
-	muted(c, "Jadwal rapat semua divisi dalam satu garis waktu, empat minggu ke belakang sampai delapan minggu ke depan. Notulensi divisi lain dapat dibuka; pembukaannya tercatat di log admin.")
+	muted(c, "Jadwal rapat semua divisi dalam satu garis waktu, empat minggu ke belakang sampai delapan minggu ke depan. Notulen divisi lain dapat dibuka; pembukaannya tercatat di log admin.")
 	ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
 		for _, f := range []struct{ key, label string }{{"", "Semua"}, {"bph", "Rapat BPH"}, {"pengurus", "Rapat pengurus"}, {"divisi", "Divisi"}} {
 			if spaceButton(c.Key("filter-"+f.key), f.label, "filter", a.monitoring.meetingFilter == f.key).Clicked() {

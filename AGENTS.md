@@ -24,7 +24,7 @@ Decisions that are easy to get wrong (details in the register):
 - **Bot number:** the Space bot shares Reo's number (Reo = the owner's Hermes agent) with a group allowlist on both sides; groups move to Space one at a time, never served by both. Tests use the "Test" group.
 - **Mobile:** no Flutter; a PWA of the same web build until MyGo supports mobile.
 - **Privacy:** BPH monitors may see NIMs of every division they monitor; the shared admin account may read tasks and meetings (ADR 0002).
-- **Terms:** "Hasil yang diharapkan", "Reminder", "Deadline", "Command", "Ace (Dynamic Island)", "Notulensi" (the notes) and "notulen" (the note-taker) in new text.
+- **Terms (glossary since 1.0.5, `internal/appui/glossary.go`, enforced by `TestGlossary`):** "Hasil yang diharapkan", "Pengingat" (personal reminders), "Ping" (nudging members), "tenggat", "perintah bot", "Ace" on the "pulau Ace", "notulen", "Catatan", "tindak lanjut", "Wakil kadiv (45)" on first mention, "Terhubung"/"Luring", "Space" (never "ruang"). Product words kept: Space, Ping, Ace, Medhum, Board, Jobdesk, ACC (Medhum only).
 
 Lead developer and maintainer: Ahimsa Jenar Bramsaifstyo Kusuma (Tiyoouw), [@Tiyouw](https://github.com/Tiyouw), <https://tiyoouw.com>.
 

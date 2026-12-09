@@ -35,7 +35,7 @@ func TestShellFitsMinimumWindow(t *testing.T) {
 			// A narrow topbar has the search behind an icon button.
 			search = "Buka pencarian"
 		}
-		for _, label := range []string{"Menu profil", "Tampilan", sidebarToggle, "Tersambung", "Notifikasi", search} {
+		for _, label := range []string{"Menu profil", "Tampilan", sidebarToggle, "Terhubung", "Notifikasi", search} {
 			r, ok := h.tt.Find(label)
 			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Errorf("%dx%d: %s out of window: %+v, exists=%v", size[0], size[1], label, r, ok)
@@ -49,7 +49,7 @@ func TestShellFitsWithCustomTitleBar(t *testing.T) {
 	h.tt.SetSize(880, 640)
 	h.tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
 	h.tt.Frame()
-	for _, label := range []string{"Menu profil", "Tersambung", "Notifikasi"} {
+	for _, label := range []string{"Menu profil", "Terhubung", "Notifikasi"} {
 		r, ok := h.tt.Find(label)
 		if !ok || r.Y < 32 || r.Y+r.H > 640 {
 			t.Fatalf("%s outside content area with title bar: %+v exists=%v", label, r, ok)
@@ -64,10 +64,10 @@ func TestSettingsTabsReachableAtDesktopWidths(t *testing.T) {
 	for _, size := range [][2]int{{1440, 900}, {880, 1000}, {390, 1000}} {
 		h.tt.SetSize(size[0], size[1])
 		for _, tab := range []struct{ name, label, heading string }{
-			{"Sinkronisasi", "Offline dan sinkronisasi", "Sinkronisasi perangkat"}, {"Darurat", "Pusat darurat", "Pusat darurat"},
-			{"Status layanan", "Status layanan", "Status layanan"}, {"Perangkat", "Notifikasi dan Dynamic Island", "Halaman perangkat"},
-			{"WhatsApp", "Tautan dan bot WhatsApp", "WhatsApp divisi"}, {"Pengingat", "Pengingat dan ping", "Pengingat dan ping"},
-			{"Command", "Command bot", "Command bot"}, {"Aktivitas", "Aktivitas WhatsApp", "Aktivitas WhatsApp"}, {"Akun", "Profil dan keamanan", "Akun dan aplikasi"},
+			{"Sinkronisasi", "Sinkronisasi perangkat", "Sinkronisasi perangkat"}, {"Darurat", "Pusat darurat", "Pusat darurat"},
+			{"Status layanan", "Status layanan", "Status layanan"}, {"Perangkat", "Notifikasi dan pulau Ace", "Halaman perangkat"},
+			{"WhatsApp", "WhatsApp divisi", "WhatsApp divisi"}, {"Pengingat", "Pengingat dan ping", "Pengingat dan ping"},
+			{"Command", "Perintah bot", "Perintah bot"}, {"Aktivitas", "Aktivitas WhatsApp", "Aktivitas WhatsApp"}, {"Akun", "Akun dan aplikasi", "Akun dan aplikasi"},
 		} {
 			h.tt.Frame()
 			if size[0] < 900 && h.app.chrome.settingsDetail {
@@ -224,7 +224,7 @@ func TestPhoneShellUsesBottomTabsAndFullScreenPanels(t *testing.T) {
 	}
 	h.click("Lainnya")
 	h.tt.Frame()
-	h.want("Reminder pribadi")
+	h.want("Pengingat pribadi")
 	h.want("Pengaturan")
 	h.click("Board")
 	h.tt.Frame()

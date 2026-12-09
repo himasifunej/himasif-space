@@ -9,6 +9,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/emergency/sheet"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // emergencyView is Pusat darurat (canvas dcb4562af51c, option B): Buka
@@ -123,7 +124,7 @@ func (a *App) sheetPrepareView(c *ui.Context) {
 			SettingSection(c, "Kesiapan", "Link disimpan di perangkat ini. Bagikan ke pengelola lain selagi server hidup.", func() {
 				SettingRow(c, "Link publish (dibaca Space)", shortLink(st.cfg.Publish), func() {
 					if !st.cfg.Tested.IsZero() {
-						statusPill(c, "Teruji "+showAt(st.cfg.Tested, a.sheetZone(), "2 Jan 15.04"), c.Theme().Success)
+						statusPill(c, "Teruji "+timeutil.DateClock(st.cfg.Tested, a.sheetZone()), c.Theme().Success)
 					}
 				})
 				SettingRow(c, "Link edit (untuk tim)", shortLink(st.cfg.Edit), func() {})
@@ -143,7 +144,7 @@ func (a *App) sheetPrepareView(c *ui.Context) {
 			})
 			SettingSection(c, "Yang masuk ke sheet", "Saat gangguan, pengelola mengisi sheet dari cache perangkat.", func() {
 				SettingRow(c, "Tugas aktif", "Judul, PJ, Space, tenggat, progres; ID tersembunyi untuk mencocokkan baris.", func() {})
-				SettingRow(c, "Tidak pernah", "Kontak, catatan, lampiran, reminder pribadi. Link sheet bersifat publik bagi yang memegangnya.", func() {})
+				SettingRow(c, "Tidak pernah", "Kontak, catatan, lampiran, pengingat pribadi. Link sheet bersifat publik bagi yang memegangnya.", func() {})
 			})
 		})
 		a.sheetShareCard(c)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -131,11 +130,11 @@ func (a *App) membersPage(c *ui.Context) {
 				}
 				titles.Children(func() {
 					ui.Text(c, "Anggota").FontSize(20).Bold()
-					sub := "Beban kerja terlihat oleh semua anggota. Hanya kadiv yang mengatur role, undangan, dan 45."
+					sub := "Beban kerja terlihat oleh semua anggota. Hanya kadiv yang mengatur role, undangan, dan Wakil kadiv (45); minta ke kadiv bila perlu diubah."
 					if m.loaded && len(m.members) > 0 {
 						sub = fmt.Sprintf("%d anggota · %s", len(m.members), sub)
 						if shared && divName != "" {
-							sub = fmt.Sprintf("%d anggota %s di tabel ini. %s adalah ruang bersama; tiap divisi mengatur anggotanya di Space divisinya.", len(m.members), divName, s.Name)
+							sub = fmt.Sprintf("%d anggota %s di tabel ini. %s adalah Space bersama; tiap divisi mengatur anggotanya di Space divisinya.", len(m.members), divName, s.Name)
 						}
 					}
 					ui.Text(c, sub).FontSize(13).TextColor(t.TextMuted)
@@ -191,12 +190,15 @@ func (a *App) membersPage(c *ui.Context) {
 				muted(c, "Memuat anggota dan kewenangan…")
 				return
 			}
-			if m.err != "" {
+			// An invite's failure shows in its sheet, not behind it.
+			if m.err != "" && !m.inviteOpen {
 				pageNotice(c, "alert", "Permintaan belum berhasil", m.err)
 			}
 			if m.notice != "" {
 				// A toast, so the table below does not move.
-				c.AddToast(ui.Toast{Title: "Perubahan tersimpan", Description: m.notice, Type: "success", Timeout: 5 * time.Second})
+				// The toast says what happened ("Undangan dikirim ke …"),
+				// not "Perubahan tersimpan" (audit F36).
+				a.toast(m.notice, nil)
 				m.notice = ""
 			}
 			if !m.loaded {
@@ -394,8 +396,9 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 	})
 }
 
+// memberInviteForm is Undang anggota in the one create/edit sheet (audit
+// F-01, F25), no longer a panel above the table.
 func (a *App) memberInviteForm(c *ui.Context) {
-	t := c.Theme()
 	m := &a.access.members
 	div := api.Division{}
 	if d := a.memberDivisionInfo(); d != nil {
@@ -408,17 +411,31 @@ func (a *App) memberInviteForm(c *ui.Context) {
 			kadiv = member.DisplayName
 		}
 	}
-	ui.Column(c.Key("invite-form")).FillWidth().MinWidth(0).Padding(14, 16).Gap(10).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, "Undang anggota").FontSize(13).Bold()
-		muted(c, "Ketik NIM mahasiswa; undangan dikirim ke email kampusnya. Akun baru memverifikasi email sebelum bergabung.")
-		if req := inviteFormView(c, &m.email, &m.inviteChoice, choices, div.Name, kadiv, m.busy); req != nil {
-			sent := *req
-			email := inviteTarget(m.email).email
+	target := inviteTarget(m.email)
+	a.sideSheet(c, formSheet{
+		key: "invite-sheet", title: "Undang anggota", context: div.Name + " · Anggota",
+		dirty: strings.TrimSpace(m.email) != "", discard: "Buang undangan yang belum dikirim?",
+		busy: m.busy, err: m.err, state: "Dikirim ke email kampus. Berlaku 7 hari.",
+		submit: inviteSubmitLabel(choices, m.inviteChoice), icon: "send", blocked: target.req == nil,
+		onSubmit: func() {
+			target := inviteTarget(m.email)
+			if target.req == nil {
+				return
+			}
+			sent := inviteRequestFor(*target.req, m.inviteChoice)
+			email := target.email
 			a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ke "+email+".", func(s WorkspaceAPI, p, d id.ID) error {
 				_, err := s.Invite(context.Background(), p, d, sent)
 				return err
 			})
-		}
+		},
+		onClose: func() { m.inviteOpen, m.err = false, "" },
+	}, func() {
+		formSection(c, "Penerima", "Ketik NIM mahasiswa; undangan dikirim ke email kampusnya. Akun baru memverifikasi email sebelum bergabung.", func() {
+			ui.Column(c).FillWidth().MinWidth(0).Gap(10).Children(func() {
+				inviteFormFields(c, &m.email, &m.inviteChoice, choices, div.Name, kadiv, m.busy)
+			})
+		})
 	})
 }
 
@@ -488,7 +505,7 @@ func (a *App) memberInvitations(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("%d undangan", len(open))).FontSize(11).TextColor(faint(t))
 		})
 		if len(open) == 0 {
-			muted(c, "Tidak ada undangan yang menunggu.")
+			emptyState(c, "send", "Tidak ada undangan yang menunggu", "Undangan yang belum diterima muncul di sini sampai diterima, dicabut, atau kedaluwarsa.", "", nil)
 		}
 		for _, inv := range open {
 			row := ui.Column(c.Key(inv.ID)).FillWidth().MinWidth(0).Gap(6).Padding(6, 0)

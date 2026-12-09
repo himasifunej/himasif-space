@@ -204,8 +204,8 @@ func TestNoteDocumentExtractionCopiesOnlyChosenTextAndNeverEditsReader(t *testin
 			t.Fatalf("a reader received %q", label)
 		}
 	}
-	revealDocumentControl(t, tt, "Jadikan reminder dari blok 1", 1000, 900)
-	if err := tt.Click("Jadikan reminder dari blok 1"); err != nil {
+	revealDocumentControl(t, tt, "Jadikan pengingat dari blok 1", 1000, 900)
+	if err := tt.Click("Jadikan pengingat dari blok 1"); err != nil {
 		t.Fatal(err)
 	}
 	if text != noteBlockText(content[0]) || target != api.NoteLinkReminder || e.TakeChanged() {
@@ -214,8 +214,8 @@ func TestNoteDocumentExtractionCopiesOnlyChosenTextAndNeverEditsReader(t *testin
 	e.ExtractTask = true
 	tt.Frame()
 	revealDocumentControl(t, tt, "Jadikan tugas dari blok 1", 1000, 900)
-	revealDocumentControl(t, tt, "Jadikan reminder dari baris 1 blok 2", 1000, 900)
-	if err := tt.Click("Jadikan reminder dari baris 1 blok 2"); err != nil {
+	revealDocumentControl(t, tt, "Jadikan pengingat dari baris 1 blok 2", 1000, 900)
+	if err := tt.Click("Jadikan pengingat dari baris 1 blok 2"); err != nil {
 		t.Fatal(err)
 	}
 	if text != "2026-11-20 | 19.00 | Bima (PJ)" || target != api.NoteLinkReminder || e.TakeChanged() || !reflect.DeepEqual(e.Content(), content) {

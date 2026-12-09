@@ -184,13 +184,17 @@ func (a *App) medhumHeader(c *ui.Context, phone bool) {
 		}
 		titles.Children(func() {
 			ui.Text(c, "Medhum").FontSize(26).Bold()
-			muted(c, "Ruang bersama Humas–Mediatek. Tanggal Humas adalah jadwal posting; deadline desain otomatis H-2 sekali.")
+			muted(c, "Space bersama Humas–Mediatek. Tanggal Humas adalah jadwal posting; tenggat desain otomatis H-2 sekali.")
 		})
 		ui.Row(c).Gap(8).Wrap().Shrink(0).Children(func() {
 			if canPing(a.selectedSpace()) && spaceButton(c, "Ping Medhum", "bell", a.chrome.pingOpen).Border(1, c.Theme().Border).Clicked() {
 				a.chrome.pingOpen = true
 			}
-			if primarySpaceButton(c, "Konten baru", "plus").Disabled(len(a.medhum.humans) == 0 || a.medhum.busy || a.offlineMode()).Clicked() {
+			b := primarySpaceButton(c, "Konten baru", "plus").Disabled(len(a.medhum.humans) == 0 || a.medhum.busy || a.offlineMode())
+			if a.medhum.loaded && len(a.medhum.humans) == 0 {
+				b.Tooltip("Hanya kadiv, Wakil kadiv (45) atau pendamping Humas yang bisa menambah konten")
+			}
+			if b.Clicked() {
 				a.beginMedhum(nil)
 			}
 		})
@@ -254,9 +258,9 @@ func (a *App) medhumTabs(c *ui.Context, phone bool) {
 			pending++
 		}
 	}
-	inbox := "Inbox broadcast"
+	inbox := "Broadcast masuk"
 	if pending > 0 {
-		inbox = fmt.Sprintf("Inbox broadcast · %d", pending)
+		inbox = fmt.Sprintf("Broadcast masuk · %d", pending)
 	}
 	tabs := []struct{ key, label, icon string }{
 		{medhumTabList, "Daftar konten", "task"},
@@ -342,7 +346,7 @@ func (a *App) medhumList(c *ui.Context) {
 				for _, h := range []struct {
 					label string
 					width float32
-				}{{"Posting", 130}, {"Konten", 0}, {"Tahap", 160}, {"PJ Humas", 120}, {"PJ desain", 120}, {"Deadline desain", 130}, {"Bukti", 100}} {
+				}{{"Posting", 130}, {"Konten", 0}, {"Tahap", 160}, {"PJ Humas", 120}, {"PJ desain", 120}, {"Tenggat desain", 130}, {"Bukti", 100}} {
 					cell := muted(c, h.label).FontSize(11).Bold()
 					if h.width == 0 {
 						cell.Grow(1).MinWidth(0)
@@ -454,7 +458,7 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 				for _, k := range []string{"post", "design", "follow"} {
 					ui.Row(c.Key(k)).Gap(5).AlignItems(ui.Center).Children(func() {
 						ui.Box(c).Size(8, 8).Radius(2).Background(kindColor[k])
-						muted(c, map[string]string{"post": "Jadwal posting", "design": "Deadline desain H-2", "follow": "Follow-up H-4"}[k]).FontSize(11)
+						muted(c, map[string]string{"post": "Jadwal posting", "design": "Tenggat desain H-2", "follow": "Follow-up H-4"}[k]).FontSize(11)
 					})
 				}
 			})
@@ -521,7 +525,7 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 	list := entries[day.Format(time.DateOnly)]
 	pageSection(c.Key("medhum-day"), whenText(day.Format(time.DateOnly), ""), "Agenda konten pada hari ini.", func() {
 		if len(list) == 0 {
-			muted(c, "Tidak ada posting, deadline desain, atau follow-up.")
+			muted(c, "Tidak ada posting, tenggat desain, atau follow-up.")
 		}
 		for j, e := range list {
 			e := e
@@ -546,15 +550,15 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 	})
 }
 
-// clockModalField edits HH:MM with the analog clock dialog used by every
-// time input. Empty means not set.
+// clockModalField edits a 24-hour clock with the clock dialog used by
+// every time input. Empty means not set.
 func (a *App) clockModalField(c *ui.Context, key, label string, value *string, disabled bool) bool {
 	t := c.Theme()
 	st := a.when(key)
 	before := *value
 	text := "Belum ditetapkan"
-	if at, err := time.Parse("15:04", *value); err == nil {
-		text = at.Format("15.04")
+	if h, m, ok := timeutil.ParseClock(*value); ok {
+		text = timeutil.ClockText(h, m)
 	}
 	b := ui.ButtonBase(c.Key(key)).Label(label+": "+text).Row().Gap(8).AlignItems(ui.Center).MinHeight(38).Padding(0, 12).Radius(9).Background(t.Background).Border(1, t.Border).Disabled(disabled)
 	if st.open || b.Hovered() && !disabled {
@@ -571,7 +575,7 @@ func (a *App) clockModalField(c *ui.Context, key, label string, value *string, d
 		st.open, st.minutes = true, false
 	}
 	a.whenDialog(c, key, label, st, func(bool) {
-		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() { analogClock(c, key, value, &st.minutes) })
+		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() { clockPicker(c, key, value) })
 	}, func() {
 		if spaceButton(c, "Kosongkan", "close", false).Clicked() {
 			*value = ""
@@ -615,7 +619,7 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 				a.medhum.policyDirty = true
 			}
 		})
-		rule("Deadline desain Mediatek", "H-2 dari jadwal posting (SOP 7.11) · dihitung sekali, tidak dihitung ulang. Jamnya diatur Mediatek.", func() {
+		rule("Tenggat desain Mediatek", "H-2 dari jadwal posting (SOP 7.11) · dihitung sekali, tidak dihitung ulang. Jamnya diatur Mediatek.", func() {
 			if a.clockModalField(c, "medhum-design-clock", "Batas penyerahan desain", &a.medhum.designClock, !canDesign || off) {
 				a.medhum.policyDirty = true
 			}
@@ -628,25 +632,27 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 				a.navigate(PathEvaluasi)
 			}
 		})
-		muted(c, "Humas mengubah jam posting, Mediatek mengubah deadline desain. Tanggal asli dari sumber tetap disimpan tanpa jam; riwayat perubahan disimpan.")
+		muted(c, "Humas mengubah jam posting, Mediatek mengubah tenggat desain. Tanggal asli dari sumber tetap disimpan tanpa jam; riwayat perubahan disimpan.")
 		ui.Row(c).Gap(8).Children(func() {
-			if primarySpaceButton(c, "Simpan aturan jam", "check").Disabled(off || !a.medhum.policyDirty || !canPost && !canDesign).Clicked() {
+			save := primarySpaceButton(c, "Simpan aturan jam", "check").Disabled(off || !a.medhum.policyDirty || !canPost && !canDesign)
+			if !canPost && !canDesign {
+				save.Tooltip("Hanya pengelola tugas Humas (jam posting) atau Mediatek (tenggat desain) yang bisa mengubah aturan jam")
+			}
+			if save.Clicked() {
 				a.saveMedhumPolicy(canPost, canDesign)
 			}
 		})
 	})
 }
 
-// medhumDialog shows a content item and its form. Desktop: a centered
-// modal; phones: a full-height sheet.
+// medhumDialog shows a content item and its form in the one create/edit
+// sheet (audit F-01): beside the page on a desktop, the whole screen on a
+// phone.
 func (a *App) medhumDialog(c *ui.Context) {
 	d := a.medhum.draft
 	if d == nil {
 		return
 	}
-	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
 	loc := a.medhumZone()
 	var item *api.MedhumContent
 	for i := range a.medhum.items {
@@ -654,56 +660,40 @@ func (a *App) medhumDialog(c *ui.Context) {
 			item = &a.medhum.items[i]
 		}
 	}
-	title := "Konten baru"
+	title, where := "Konten baru", "Medhum"
 	if item != nil {
 		title = item.Title
+		stage, _ := a.medhumStageOf(*item)
+		where = "Medhum · " + medhumStageNames[stage]
 	}
 	open := true
-	ui.DialogBase(c.Key("medhum-dialog"), &open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, .45))
-		if phone {
-			backdrop.Justify(ui.End)
-			panel.Width(w).MaxHeight(h-24).Radius(18, 18, 0, 0)
-		} else {
-			panel.Width(min(float32(720), w-48)).MaxHeight(h - 64).Radius(16)
-		}
-		panel.Column().Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Row(c).FillWidth().Padding(14, 18).Gap(10).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-				ui.Text(c, title).FontSize(17).Bold().Grow(1).MinWidth(0).MaxLines(1)
-				if item != nil {
-					stage, _ := a.medhumStageOf(*item)
-					medhumChip(c, stage)
-				}
-				if spaceIconButton(c, "Tutup konten", "close").Clicked() {
-					open = false
-				}
-			})
-			ui.Scroll(c.Key("medhum-dialog-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Padding(18).Gap(14).Children(func() {
-					if a.medhum.err != "" {
-						pageNotice(c, "alert", "Belum tersimpan", a.medhum.err)
-					}
-					if item != nil {
-						a.medhumFacts(c, *item, loc, &open)
-					}
-					a.medhumFields(c, d)
-				})
-			})
-			ui.Row(c).FillWidth().Padding(12, 18).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-				ui.Box(c).Grow(1)
-				if spaceButton(c, "Batal", "", false).Disabled(a.medhum.busy).Clicked() {
-					open = false
-				}
-				editable := d.calendar || d.assignment
-				if primarySpaceButton(c, "Simpan konten", "check").Disabled(!editable || a.medhum.busy || a.offlineMode()).Clicked() {
-					a.medhum.err = ""
-					a.saveMedhum()
-				}
-			})
+	editable := d.calendar || d.assignment
+	a.sideSheet(c, formSheet{
+		key: "medhum-sheet", title: title, closeLabel: "Tutup konten", context: where,
+		dirty: *d != a.medhum.draftStart, discard: "Buang perubahan konten yang belum disimpan?",
+		busy: a.medhum.busy, submit: "Simpan konten", icon: "check",
+		blocked: !editable || a.offlineMode(),
+		onSubmit: func() {
+			a.medhum.err = ""
+			a.saveMedhum()
+		},
+		onClose: func() {
+			a.medhum.draft = nil
+			a.medhum.err = ""
+		},
+	}, func() {
+		ui.Column(c).FillWidth().Padding(20, 0).Gap(14).Children(func() {
+			if a.medhum.err != "" {
+				pageNotice(c, "alert", "Belum tersimpan", a.medhum.err)
+			}
+			if item != nil {
+				a.medhumFacts(c, *item, loc, &open)
+			}
+			a.medhumFields(c, d)
 		})
 	})
-	if !open && !a.medhum.busy {
+	// Buka tugas leaves the sheet for the task.
+	if !open {
 		a.medhum.draft = nil
 		a.medhum.err = ""
 	}
@@ -718,7 +708,7 @@ func (a *App) medhumFacts(c *ui.Context, item api.MedhumContent, loc *time.Locat
 	}
 	facts := [][2]string{
 		{"Jadwal posting", medhumShort(item.PostingDate, item.PostingAt, loc)},
-		{"Deadline desain", medhumShort(item.DesignDate, item.DesignAt, loc)},
+		{"Tenggat desain", medhumShort(item.DesignDate, item.DesignAt, loc)},
 		{"PJ Humas", item.HumasPJName},
 		{"PJ desain", design},
 		{"Bukti desain", evidence},
@@ -765,7 +755,7 @@ func (a *App) medhumFields(c *ui.Context, d *medhumDraft) {
 		}
 		taskInput(c, "medhum-title", "Judul konten *", &d.title)
 		a.whenField(c, "medhum-posting", "Jadwal posting", &d.date, &d.clock, true)
-		muted(c, "Tanpa jam bila sumber hanya punya tanggal. Deadline desain H-2 dihitung sekali dari tanggal ini.").FontSize(11)
+		muted(c, "Tanpa jam bila sumber hanya punya tanggal. Tenggat desain H-2 dihitung sekali dari tanggal ini.").FontSize(11)
 		taskInput(c, "medhum-concept", "Tautan konsep", &d.concept)
 		taskLongInput(c, "medhum-caption", "Caption", &d.caption)
 		taskInput(c, "medhum-trello", "Kartu Trello · opsional", &d.trello)

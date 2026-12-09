@@ -26,7 +26,7 @@ type roleCapChoice struct{ cap, label, icon, desc string }
 var roleCapChoices = []roleCapChoice{
 	{api.CapTasksManage, "Kelola tugas", "task", "Membuat, mengubah, dan membagi tugas."},
 	{api.CapResultsReview, "Tinjau hasil", "check", "Menerima hasil kerja atau meminta revisi."},
-	{api.CapPingSend, "Kirim ping", "bell", "Mengingatkan anggota lewat WhatsApp."},
+	{api.CapPingSend, "Kirim ping", "bell", "Ping: colek anggota di Space dan (opsional) WhatsApp."},
 	{api.CapWhatsAppManage, "Kelola WhatsApp", "whatsapp", "Mengatur bot dan grup WhatsApp divisi."},
 	{api.CapNotesManage, "Kelola catatan", "note", "Menulis dan merapikan catatan rapat."},
 	{api.CapSOPRead, "Baca evaluasi SOP", "book", "Melihat hasil evaluasi SOP divisi."},
@@ -86,7 +86,9 @@ func (a *App) roleUsers(rid id.ID) int {
 	return n
 }
 
-// memberRolesDialog is the Role kustom dialog.
+// memberRolesDialog is Role kustom in the one create/edit sheet (audit
+// F-01): the list of roles, or one role's form with its save in the
+// sheet's foot.
 func (a *App) memberRolesDialog(c *ui.Context) {
 	m := &a.access.members
 	if !m.roleDialog.open {
@@ -96,50 +98,52 @@ func (a *App) memberRolesDialog(c *ui.Context) {
 		m.roleDialog.open = false
 		return
 	}
-	t := c.Theme()
-	w, h := c.Size()
+	w, _ := c.Size()
 	phone := w < mobileMaxWidth
-	ui.DialogBase(c.Key("roles-dialog"), &m.roleDialog.open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(min(float32(620), w-32)).MaxHeight(h-48).Radius(14).Background(t.Surface).Border(1, t.Border).Label("Dialog role kustom").Children(func() {
-			ui.Row(c).FillWidth().Padding(18, 20, 12, 20).Gap(12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-				ui.Box(c).Size(36, 36).Shrink(0).Radius(10).Center().Background(accentSoft(t)).Children(func() {
-					ui.Icon(c, spaceIcon("shield")).Size(18, 18).TextColor(t.Accent)
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					title := "Role kustom"
-					switch {
-					case m.roleDialog.editing && m.roleEditing != id.Nil:
-						title = "Ubah role"
-					case m.roleDialog.editing:
-						title = "Role baru"
-					}
-					ui.Text(c, title).FontSize(16).Bold()
-					ui.Text(c, "Izin tambahan untuk anggota tertentu, di atas role dasarnya.").FontSize(12).TextColor(t.TextMuted)
-				})
-				if spaceIconButton(c, "Tutup role kustom", "close").Clicked() {
-					m.roleDialog.open = false
-				}
-			})
-			ui.Scroll(c.Key("roles-body")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Padding(16, 20).Gap(14).Children(func() {
-					if m.err != "" {
-						ui.Text(c, m.err).FontSize(12).TextColor(t.Danger)
-					}
-					switch {
-					case m.roleDialog.deleting != id.Nil:
-						a.roleList(c)
-						a.roleDeleteAsk(c)
-					case m.roleDialog.editing:
-						a.roleForm(c, phone)
-					default:
-						a.roleList(c)
-					}
-				})
-			})
-			if m.roleDialog.editing && m.roleDialog.deleting == id.Nil {
-				a.roleFormFooter(c)
+	title := "Role kustom"
+	editing := m.roleDialog.editing && m.roleDialog.deleting == id.Nil
+	f := formSheet{
+		key: "roles-sheet", title: title, closeLabel: "Tutup role kustom",
+		context: "Izin tambahan untuk anggota tertentu, di atas role dasarnya.",
+		busy:    m.busy, err: m.err,
+		onClose: func() { m.roleDialog.open, m.roleDialog.editing = false, false },
+	}
+	if editing {
+		f.title, f.submit, f.icon = "Role baru", "Buat role", "check"
+		if m.roleEditing != id.Nil {
+			f.title, f.submit = "Ubah role", "Simpan role"
+		}
+		f.closeLabel = "Tutup role kustom"
+		f.dirty = m.roleDirty()
+		f.discard = "Buang isian role yang belum disimpan?"
+		f.state = fmt.Sprintf("%d izin dipilih", len(m.roleCaps))
+		switch {
+		case strings.TrimSpace(m.roleName) == "":
+			f.state = "Beri nama role dulu"
+		case len(m.roleCaps) == 0:
+			f.state = "Pilih minimal satu izin"
+		}
+		f.blocked = strings.TrimSpace(m.roleName) == "" || len(m.roleCaps) == 0
+		f.onSubmit = a.saveRole
+		f.onClose = func() {
+			// Batal on a form goes back to the list, or closes the sheet
+			// when there is no list yet.
+			if len(m.roles) == 0 {
+				m.roleDialog.open = false
+			}
+			m.roleDialog.editing = false
+		}
+	}
+	a.sideSheet(c, f, func() {
+		ui.Column(c).FillWidth().Padding(20, 0).Gap(14).Children(func() {
+			switch {
+			case m.roleDialog.deleting != id.Nil:
+				a.roleList(c)
+				a.roleDeleteAsk(c)
+			case m.roleDialog.editing:
+				a.roleForm(c, phone)
+			default:
+				a.roleList(c)
 			}
 		})
 	})
@@ -243,7 +247,7 @@ func (a *App) roleForm(c *ui.Context, phone bool) {
 	}
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, spaceIcon("lock")).Size(13, 13).TextColor(faint(t)).Shrink(0)
-		ui.Text(c, "Mengatur anggota, role, dan 45 tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
+		ui.Text(c, "Mengatur anggota, role, dan Wakil kadiv (45) tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
 	})
 }
 
@@ -279,44 +283,39 @@ func roleCapCard(c *ui.Context, ch roleCapChoice, on bool) ui.Element {
 	return b
 }
 
-// roleFormFooter counts what the role allows and saves it.
-func (a *App) roleFormFooter(c *ui.Context) {
-	t := c.Theme()
+// saveRole saves the role of the form and goes back to the list.
+func (a *App) saveRole() {
 	m := &a.access.members
-	ui.Row(c).FillWidth().Padding(12, 20).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-		hint := fmt.Sprintf("%d izin dipilih", len(m.roleCaps))
-		switch {
-		case strings.TrimSpace(m.roleName) == "":
-			hint = "Beri nama role dulu"
-		case len(m.roleCaps) == 0:
-			hint = "Pilih minimal satu izin"
+	if strings.TrimSpace(m.roleName) == "" || len(m.roleCaps) == 0 || m.busy {
+		return
+	}
+	req := api.RoleRequest{Name: strings.TrimSpace(m.roleName), Capabilities: append([]string{}, m.roleCaps...)}
+	rid := m.roleEditing
+	m.roleDialog.editing = false
+	a.memberWrite(api.CapRolesManage, "Role "+req.Name+" disimpan.", func(s WorkspaceAPI, p, d id.ID) error {
+		if rid == id.Nil {
+			_, err := s.CreateRole(context.Background(), p, d, req)
+			return err
 		}
-		ui.Text(c, hint).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-		if spaceButton(c, "Batal", "", false).Clicked() {
-			if len(m.roles) == 0 {
-				m.roleDialog.open = false
-			}
-			m.roleDialog.editing = false
-		}
-		label := "Buat role"
-		if m.roleEditing != id.Nil {
-			label = "Simpan role"
-		}
-		ready := strings.TrimSpace(m.roleName) != "" && len(m.roleCaps) > 0
-		if primarySpaceButton(c, label, "check").Disabled(m.busy || !ready).Clicked() {
-			req := api.RoleRequest{Name: strings.TrimSpace(m.roleName), Capabilities: append([]string{}, m.roleCaps...)}
-			rid := m.roleEditing
-			m.roleDialog.editing = false
-			a.memberWrite(api.CapRolesManage, "Role "+req.Name+" disimpan.", func(s WorkspaceAPI, p, d id.ID) error {
-				if rid == id.Nil {
-					_, err := s.CreateRole(context.Background(), p, d, req)
-					return err
-				}
-				_, err := s.UpdateRole(context.Background(), p, d, rid, req)
-				return err
-			})
-		}
+		_, err := s.UpdateRole(context.Background(), p, d, rid, req)
+		return err
 	})
+}
+
+// roleDirty is whether the role form differs from the role it opened on.
+func (m *memberManagementState) roleDirty() bool {
+	if m.roleEditing == id.Nil {
+		return strings.TrimSpace(m.roleName) != "" || len(m.roleCaps) > 0
+	}
+	for _, r := range m.roles {
+		if r.ID == m.roleEditing {
+			a, b := slices.Clone(r.Capabilities), slices.Clone(m.roleCaps)
+			slices.Sort(a)
+			slices.Sort(b)
+			return r.Name != m.roleName || !slices.Equal(a, b)
+		}
+	}
+	return false
 }
 
 // roleDeleteAsk asks before deleting a role, saying who loses it, in the

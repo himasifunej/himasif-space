@@ -152,7 +152,7 @@ func (a *App) untukMeetingView(c *ui.Context) {
 			grid.Children(func() {
 				ui.Column(c.Key("mt-main")).Grow(1).MinWidth(0).FillWidth().Gap(18).Children(func() {
 					detailBox(c, "facts", func() {
-						factRow(c, "when", "Waktu", func() { ui.Text(c, meetingSpan(meeting)).Font(FontMono).FontSize(13) })
+						factRow(c, "when", "Waktu", func() { ui.Text(c, meetingSpan(meeting)).FontSize(13) })
 						factRow(c, "place", "Tempat", func() {
 							place := meetingPlace(meeting)
 							if place == "" {

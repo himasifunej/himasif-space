@@ -28,7 +28,7 @@ type noteDocumentPage struct{ items, rows, columns int }
 type noteDocumentEditor struct {
 	OnExtract func(text string, target string)
 	// ExtractTask allows "Jadikan tugas"; a reader without the right to
-	// create tasks gets only "Jadikan reminder" (owner decision 9 Nov).
+	// create tasks gets only "Jadikan pengingat" (owner decision 9 Nov).
 	ExtractTask bool
 	blocks      []api.NoteBlock
 	editable    bool

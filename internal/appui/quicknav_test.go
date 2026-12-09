@@ -148,13 +148,13 @@ func TestQuicknavMatching(t *testing.T) {
 		"pengaturn":     "Pengaturan", // a typo
 		"setting":       "Pengaturan", // English
 		"tema gelap":    "Tema gelap",
-		"maskot":        "Notifikasi dan Dynamic Island",
+		"maskot":        "Notifikasi dan pulau Ace",
 		"selalu tampil": "Selalu tampil",
 		"volume":        "Volume bel",
 		"logout":        "Keluar akun",
 		"sandi":         "Kata sandi",
 		"balasan grup":  "Balasan perintah di grup",
-		"island":        "Notifikasi dan Dynamic Island",
+		"pulau ace":     "Pulau Ace",
 	} {
 		if it := first(q); it.title != want {
 			t.Errorf("%q → %q (%s), want %q", q, it.title, it.trail, want)
@@ -181,7 +181,7 @@ func TestQuicknavPalette(t *testing.T) {
 	h.dontWant("Navigasi cepat")
 	h.tt.Key(ui.Ctrl, ui.KeyK)
 	h.tt.Type("Ace")
-	h.want("Notifikasi dan Dynamic Island")
+	h.want("Notifikasi dan pulau Ace")
 	h.want("Pengaturan › Perangkat")
 	h.want("Ace ikut capek")
 	h.tt.Key(0, ui.KeyDown)

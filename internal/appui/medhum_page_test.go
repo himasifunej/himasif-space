@@ -38,7 +38,7 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.tt.SetSize(size[0], size[1])
 		h.app.medhum.tab = ""
 		h.tt.Frame()
-		for _, label := range []string{"Daftar konten", "Kalender posting", "Inbox broadcast · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
+		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
 			h.want(label)
 		}
 		// On phones the sub-tabs wrap; open them directly there.
@@ -56,7 +56,18 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.want("Jam posting bawaan bila kosong")
 		h.click("Jam posting bawaan: Belum ditetapkan")
 		h.tt.Frame()
-		h.want("Jam analog")
+		// One 24-hour clock: hours 00–23, no AM/PM (audit F26).
+		h.want("Jam, 24 jam")
+		h.click("Jam 16")
+		h.click("Menit 30")
+		h.dontWant("PM")
+		if got := h.app.medhum.postingClock; got != "16.30" {
+			t.Fatalf("posting clock %q", got)
+		}
+		if got := wirePolicyClock(h.app.medhum.postingClock); got != "16:30" {
+			t.Fatalf("sent as %q", got)
+		}
+		h.click("Kosongkan")
 		h.click("Selesai")
 		h.tt.Frame()
 		if h.app.chrome.whens["medhum-posting-clock"].open {
@@ -65,6 +76,9 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		open("Daftar konten", medhumTabList)
 		h.click("Buka konten Poster open recruitment")
 		h.tt.Frame()
+		// The one create/edit sheet (audit F-01).
+		assertSheet(t, h, "Poster open recruitment", size[0])
+		captureNativeUI(t, h, map[int]string{1440: "sheet-medhum-1440", 390: "sheet-medhum-390"}[size[0]])
 		h.want("Simpan konten")
 		h.want("Jadwal posting")
 		h.click("Tutup konten")

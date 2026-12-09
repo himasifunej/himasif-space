@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.5",
+    "date": "2026-12-09",
+    "title": "Satu pola untuk dialog, sheet dan teks",
+    "notes": [
+      "Hasil yang belum ditinjau kadiv bisa ditarik kembali lewat Tarik kembali di detail tugas.",
+      "Lepas tautan WhatsApp dan aksi penting lain bertanya lewat satu dialog konfirmasi yang sama.",
+      "Jam diisi 24 jam di semua form, dan tanggal serta jam tampil dalam satu format WIB.",
+      "Tombol atau halaman yang tidak bisa dibuka menyebut siapa yang bisa dan ke siapa minta izin.",
+      "Pengingat, Medhum, role, profil, undangan dan catatan baru terbuka di satu sheet buat/ubah."
+    ]
+  },
+  {
     "version": "1.0.4",
     "date": "2026-12-09",
     "title": "Siapkan divisi bersama Ace",

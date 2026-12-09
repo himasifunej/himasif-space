@@ -12,6 +12,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Siapkan divisi (canvas 41d6f8ca44ca #6, option B), guided by Ace: whoever
@@ -231,7 +232,7 @@ func (a *App) setupSteps(d api.DivisionSetup) []setupStep {
 	group := d.GroupID != nil
 	testDetail := "Satu pesan dari bot ke grup; cek pesannya muncul."
 	if d.TestMessageSentAt != nil {
-		testDetail = "Terkirim " + showAt(*d.TestMessageSentAt, homeLoc(), "2 Jan 15.04")
+		testDetail = "Terkirim " + timeutil.DateClock(*d.TestMessageSentAt, homeLoc())
 		if words, _ := waOutboxStatus(d.TestMessageStatus); words != "" && d.TestMessageStatus != "" {
 			testDetail += " · " + words
 		}
@@ -511,7 +512,7 @@ func (a *App) setupBanner(c *ui.Context, phone bool) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, "Bot WhatsApp "+d.DivisionName+" terputus").FontSize(13).FontWeight(600).MaxLines(1)
 				if !phone {
-					muted(c, setupAlertLine(d.DivisionName).text+" Sejak "+showAt(al.RaisedAt, homeLoc(), "2 Jan 15.04")+".").FontSize(12).MaxLines(2)
+					muted(c, setupAlertLine(d.DivisionName).text+" Sejak "+timeutil.DateClock(al.RaisedAt, homeLoc())+".").FontSize(12).MaxLines(2)
 				}
 			})
 			if onbPrimary(c, "Pindai ulang QR bot "+d.DivisionName, "Pindai ulang", true).Clicked() {
@@ -791,7 +792,7 @@ func (a *App) adminAlertBanner(c *ui.Context, phone bool) {
 		setupStrip(c, "admin-alert-"+al.ID.String(), spaceMix(t.Danger, t.Surface, .88), spaceMix(t.Danger, t.Surface, .55), phone, func() {
 			ui.Icon(c, spaceIcon("alert")).Size(18, 18).TextColor(t.Danger).Shrink(0)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, "Bot WhatsApp "+al.DivisionName+" terputus sejak "+showAt(al.RaisedAt, homeLoc(), "2 Jan 15.04")).FontSize(13).FontWeight(600).MaxLines(1)
+				ui.Text(c, "Bot WhatsApp "+al.DivisionName+" terputus sejak "+timeutil.DateClock(al.RaisedAt, homeLoc())).FontSize(13).FontWeight(600).MaxLines(1)
 				muted(c, "Kadiv "+al.DivisionName+" sudah diberi tahu dan perlu memindai ulang QR di Bot WhatsApp; admin tidak bisa menampilkan QR divisi.").FontSize(12).MaxLines(2)
 			})
 			if setupClose(c, "Tutup peringatan bot "+al.DivisionName).Clicked() {

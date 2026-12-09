@@ -56,7 +56,7 @@ func validateLocalNoteDraft(userID, noteID id.ID, draft appui.LocalNoteDraft) er
 	}
 	for _, link := range draft.PendingLinks {
 		if link.TargetID == id.Nil || (link.TargetType != api.NoteLinkTask && link.TargetType != api.NoteLinkReminder) {
-			return errors.New("rujukan tugas atau reminder tertunda pada draf perangkat tidak valid")
+			return errors.New("rujukan tugas atau pengingat tertunda pada draf perangkat tidak valid")
 		}
 	}
 	return nil

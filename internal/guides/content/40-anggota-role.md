@@ -25,7 +25,7 @@ anggota
 ## Undangan sebagai Kadiv atau jabatan BPH
 
 - Kadiv hanya mengundang **Anggota** di divisinya.
-- Admin organisasi bisa mengundang langsung sebagai **Kadiv** divisi mana pun (tab Anggota atau Organisasi › Kadiv). Saat diterima, kadiv lama jadi Anggota; bila divisi masih punya 45 aktif, undangan Kadiv ditolak sampai 45 dicopot.
+- Admin organisasi bisa mengundang langsung sebagai **Kadiv** divisi mana pun (tab Anggota atau Organisasi › Kadiv). Saat diterima, kadiv lama jadi Anggota; bila divisi masih punya Wakil kadiv (45) aktif, undangan Kadiv ditolak sampai 45 dicopot.
 - Di **BPH**, undangan bisa membawa jabatan: **Ketua Umum** (kadiv BPH + izin pemantauan, hanya admin), **Sekretaris** (catatan, rapat dan tugas BPH) atau **Bendahara** (tugas dan tinjauan hasil BPH). Kadiv BPH bisa mengundang Sekretaris dan Bendahara. Jabatan adalah role kustom BPH dengan nama yang sama, jadi bisa dilihat dan diubah di **Role kustom**.
 
 ## Siapa yang bisa melihat NIM dan nomor WhatsApp

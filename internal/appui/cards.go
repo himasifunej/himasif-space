@@ -11,6 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Card links (0.4.6). A WhatsApp message about a task or a meeting links
@@ -146,7 +147,7 @@ func (a *App) cardPage(c *ui.Context, r *ui.Route, kind string) {
 				muted(c, "Memuat…")
 			case st.denied:
 				ui.Text(c, "Kamu tidak punya akses ke "+map[string]string{"task": "tugas", "meeting": "rapat"}[kind]+" ini").FontSize(20).FontWeight(600)
-				muted(c, "Mungkin ini milik divisi lain, kamu belum bergabung di Space-nya, atau sudah dihapus. Minta pengirim pesan menambahkanmu bila perlu.").FontSize(14)
+				muted(c, "Mungkin ini milik divisi lain, kamu belum bergabung di Space-nya, atau sudah dihapus. Yang bisa menambahkanmu: kadiv atau Wakil kadiv (45) divisi pemiliknya; minta ke mereka, atau ke pengirim pesan.").FontSize(14)
 				if spaceButton(c, "Ke Untukku", "arrow", false).Border(1, t.Border).Clicked() {
 					a.router.Replace(PathUntukku)
 				}
@@ -231,7 +232,7 @@ func (a *App) cardDetails(c *ui.Context) {
 			due := taskDue(t)
 			label := taskTimestamp(due, t.TimeZone)
 			if t.DeadlineAt == nil {
-				label = t.DeadlineDate.String()
+				label = timeutil.DateText(*t.DeadlineDate) + " · tanpa jam"
 			}
 			facts = append(facts, [2]string{"Tenggat", label})
 		}

@@ -404,7 +404,7 @@ func memberCapLabels(caps []string) string {
 	return strings.Join(out, ", ")
 }
 
-// memberAccess45 is the "Wakil operasional (45)" switch. Turning it on
+// memberAccess45 is the "Wakil kadiv (45)" switch. Turning it on
 // while another member is the 45 asks first: there is one 45 a division.
 func (a *App) memberAccess45(c *ui.Context, member api.Member) {
 	t := c.Theme()
@@ -412,9 +412,9 @@ func (a *App) memberAccess45(c *ui.Context, member api.Member) {
 	was45 := slices.Contains(member.Roles, api.Role45)
 	ui.Column(c.Key("section-45")).FillWidth().MinWidth(0).Gap(8).Children(func() {
 		ui.Row(c).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Wakil operasional (45)").FontSize(14).Bold().Grow(1).MinWidth(0)
+			ui.Text(c, "Wakil kadiv (45)").FontSize(14).Bold().Grow(1).MinWidth(0)
 			on := m.on45
-			ui.Switch(c.Key("switch-45"), &on).Label("Wakil operasional (45) " + member.DisplayName).Disabled(m.busy)
+			ui.Switch(c.Key("switch-45"), &on).Label("Wakil kadiv (45) " + member.DisplayName).Disabled(m.busy)
 			if on != m.on45 {
 				other := a.member45()
 				if on && !was45 && other != nil && other.UserID != member.UserID {
@@ -465,7 +465,6 @@ func (a *App) memberAccess45(c *ui.Context, member api.Member) {
 
 // memberReplace45Dialog asks before the switch replaces the current 45.
 func (a *App) memberReplace45Dialog(c *ui.Context, member api.Member) {
-	t := c.Theme()
 	m := &a.access.members
 	other := a.member45()
 	if other == nil {
@@ -473,22 +472,13 @@ func (a *App) memberReplace45Dialog(c *ui.Context, member api.Member) {
 		m.on45 = true
 		return
 	}
-	ui.DialogBase(c.Key("replace-45"), &m.replaceAsk, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(min(float32(420), mustWidth(c)-32)).Padding(20).Gap(12).Radius(14).Background(t.Surface).Border(1, t.Border).Label("Dialog ganti 45").Children(func() {
-			ui.Text(c, "Ganti 45 dari "+other.DisplayName+" ke "+member.DisplayName+"?").FontSize(16).Bold()
-			ui.Text(c, "Satu divisi hanya punya satu 45. Saat kamu menyimpan, "+other.DisplayName+" kehilangan kewenangan 45 dan "+member.DisplayName+" mendapatkannya.").FontSize(13).TextColor(t.TextMuted).LineHeight(1.5)
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if spaceButton(c, "Batal ganti 45", "", false).Clicked() {
-					m.replaceAsk = false
-				}
-				if primarySpaceButton(c, "Ganti 45", "check").Clicked() {
-					m.on45, m.replace45, m.replaceAsk = true, true, false
-				}
-			})
-		})
-	})
+	if confirmDialogView(c, &m.replaceAsk, confirmDialog{
+		key: "replace-45", title: "Ganti 45 dari " + other.DisplayName + " ke " + member.DisplayName + "?",
+		body:   "Satu divisi hanya punya satu 45. Saat kamu menyimpan, " + other.DisplayName + " kehilangan kewenangan 45 dan " + member.DisplayName + " mendapatkannya.",
+		action: "Ganti 45", icon: "check", safe: true,
+	}) {
+		m.on45, m.replace45, m.replaceAsk = true, true, false
+	}
 }
 
 func mustWidth(c *ui.Context) float32 {
@@ -529,7 +519,7 @@ func (a *App) memberAccessSummaryView(c *ui.Context, member api.Member, first st
 		}
 		ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("lock")).Size(14, 14).TextColor(faint(t)).Shrink(0)
-			ui.Text(c, "Atur role, undangan dan 45 · hanya kadiv").FontSize(12).TextColor(faint(t))
+			ui.Text(c, "Atur role, undangan dan Wakil kadiv (45) · hanya kadiv").FontSize(12).TextColor(faint(t))
 		})
 	})
 }
@@ -672,11 +662,12 @@ func (a *App) memberRemoveDialog(c *ui.Context, member api.Member, first, divisi
 	t := c.Theme()
 	m := &a.access.members
 	check := a.memberRemoveState(member)
-	ui.DialogBase(c.Key("remove-member"), &m.removeAsk, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(min(float32(440), mustWidth(c)-32)).Padding(20).Gap(12).Radius(14).Background(t.Surface).Border(1, t.Border).Label("Dialog keluarkan anggota").Children(func() {
-			ui.Text(c, "Keluarkan "+member.DisplayName+" dari "+division+"?").FontSize(16).Bold()
+	if confirmDialogView(c, &m.removeAsk, confirmDialog{
+		key: "remove-member", title: "Keluarkan " + member.DisplayName + " dari " + division + "?",
+		// The one danger button (design 9): readable on both themes,
+		// where white on the dark theme's red was 2.21:1 (audit A-04).
+		action: "Keluarkan anggota", icon: "logout", busy: m.busy, blocked: !check.allowed,
+		extra: func() {
 			for _, l := range []string{"Akses ke board, catatan dan Bot WhatsApp divisi dicabut segera.", "Riwayat komentar dan hasil kerjanya tetap ada."} {
 				ui.Text(c.Key(l), "· "+l).FontSize(13).TextColor(t.TextMuted).LineHeight(1.5)
 			}
@@ -720,29 +711,13 @@ func (a *App) memberRemoveDialog(c *ui.Context, member api.Member, first, divisi
 					ui.Text(c, reason).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).LineHeight(1.4)
 				})
 			}
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if spaceButton(c, "Batal keluarkan", "", false).Disabled(m.busy).Clicked() {
-					m.removeAsk = false
-				}
-				if !check.allowed {
-					memberBlockedButton(c, "Keluarkan anggota", memberRemoveBlockedReason(check, first))
-					return
-				}
-				// The one danger button (design 9): readable on both themes,
-				// where white on the dark theme's red was 2.21:1 (audit A-04).
-				b := dangerDisabled(c, dangerButton(c, "Keluarkan anggota", "logout"), m.busy)
-				if m.busy {
-					b.Tooltip("Mengeluarkan…")
-				}
-				if b.Clicked() && check.allowed && !m.busy {
-					uid := member.UserID
-					a.memberWrite(api.CapMembersManage, member.DisplayName+" dikeluarkan dari "+division+".", func(s WorkspaceAPI, p, d id.ID) error {
-						return s.RemoveMember(context.Background(), p, d, uid)
-					})
-				}
-			})
+		},
+	}) && check.allowed && !m.busy {
+		uid := member.UserID
+		a.memberWrite(api.CapMembersManage, member.DisplayName+" dikeluarkan dari "+division+".", func(s WorkspaceAPI, p, d id.ID) error {
+			return s.RemoveMember(context.Background(), p, d, uid)
 		})
-	})
+	}
 }
 
 // memberRemoveBlockedReason says why removal is not possible yet, or ""
@@ -757,20 +732,6 @@ func memberRemoveBlockedReason(check memberRemoveCheck, first string) string {
 		return fmt.Sprintf("Belum bisa dikeluarkan: %s masih PJ %d tugas aktif.", first, check.count)
 	}
 	return "Belum bisa dikeluarkan."
-}
-
-// memberBlockedButton is a button that cannot be used, drawn so in both
-// themes: a muted fill, faint text and a lock instead of the action's
-// icon; it does nothing when clicked.
-func memberBlockedButton(c *ui.Context, label, reason string) ui.Element {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key("blocked-"+label)).Label(label).Tooltip(reason).Row().Gap(6).Height(36).Padding(0, 14).Radius(8).AlignItems(ui.Center).
-		Background(spaceMix(t.Surface, t.Background, .5)).Border(1, spaceMix(t.Border, t.Background, .5)).TextColor(faint(t)).Cursor(ui.CursorNotAllowed).Disabled(true)
-	b.Children(func() {
-		ui.Icon(c, spaceIcon("lock")).Size(14, 14)
-		ui.Text(c, label).FontSize(13)
-	})
-	return b
 }
 
 // memberRadioCard is a base-role choice: a radio, its name and meaning.

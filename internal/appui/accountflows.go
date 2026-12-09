@@ -12,6 +12,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // AccountAPI is optional so a service without account-management endpoints can
@@ -33,7 +34,10 @@ var _ AccountAPI = (*client.Client)(nil)
 // seq changes whenever the flow is replaced; gen additionally binds requests to
 // the current session. A late response cannot populate another account's form.
 type accountFlowState struct {
-	seq                         uint64
+	seq uint64
+	// fieldErr are the new account form's errors by field ("name",
+	// "password", "confirm"), each under its field (audit F23).
+	fieldErr                    map[string]string
 	mode                        string
 	active, busy, awaitingLogin bool
 	token, verification         string
@@ -312,17 +316,16 @@ func (a *App) acceptInvitation() {
 			a.account.err = "Keluar dari akun saat ini sebelum membuat akun undangan."
 			return
 		}
-		if strings.TrimSpace(a.account.name) == "" {
-			a.account.err = "Isi nama lengkapmu."
-			return
-		}
 		if a.account.verification == "" {
 			a.account.err = "Buka tautan verifikasi email terlebih dahulu."
 			return
 		}
-		if !a.validateAccountPassword(a.account.password, a.account.confirm) {
+		// Every field at once, under the field (audit F23).
+		if errs := newAccountErrors(a.account.name, a.account.password, a.account.confirm); len(errs) > 0 {
+			a.account.fieldErr, a.account.err = errs, ""
 			return
 		}
+		a.account.fieldErr = nil
 		req.VerificationToken, req.DisplayName, req.Password = a.account.verification, strings.TrimSpace(a.account.name), a.account.password
 	} else if a.screen != screenShell || a.user.Kind != api.AccountPerson || !a.user.EmailVerified || !strings.EqualFold(a.user.Email, p.Email) {
 		a.account.err = "Masuk dengan akun pribadi terverifikasi yang diundang."
@@ -349,6 +352,22 @@ func (a *App) acceptInvitation() {
 			a.loadPeriods()
 		}
 	})
+}
+
+// newAccountErrors checks the new account form: a name, a password of
+// at least 10 characters, the same password twice.
+func newAccountErrors(name, password, confirm string) map[string]string {
+	errs := map[string]string{}
+	if strings.TrimSpace(name) == "" {
+		errs["name"] = "Isi nama lengkapmu."
+	}
+	if len([]rune(password)) < 10 {
+		errs["password"] = "Gunakan kata sandi minimal 10 karakter."
+	}
+	if confirm != password || confirm == "" {
+		errs["confirm"] = "Ketik ulang kata sandi yang sama."
+	}
+	return errs
 }
 
 func (a *App) validateAccountPassword(password, confirm string) bool {
@@ -510,7 +529,7 @@ func (a *App) invitationView(c *ui.Context) {
 		}
 		return
 	}
-	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", showAt(p.ExpiresAt, homeLoc(), "2 Jan 2006 15.04 MST")}})
+	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", timeutil.Full(p.ExpiresAt, homeLoc())}})
 	if p.AccountExists {
 		if a.screen != screenShell || !strings.EqualFold(a.user.Email, p.Email) || a.user.Kind != api.AccountPerson {
 			muted(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")
@@ -542,9 +561,27 @@ func (a *App) invitationView(c *ui.Context) {
 		return
 	}
 	muted(c, "Bukti email diterima dari tautan. Server akan memeriksa keabsahannya saat akun dibuat.")
+	// An error goes as its field is fixed; none appears before the
+	// first try.
+	if fe := a.account.fieldErr; len(fe) > 0 {
+		now := newAccountErrors(a.account.name, a.account.password, a.account.confirm)
+		for k := range fe {
+			if _, ok := now[k]; !ok {
+				delete(fe, k)
+			}
+		}
+	}
+	fe := a.account.fieldErr
 	a.accountInput(c, "Nama lengkap", &a.account.name, false, a.account.busy)
+	fieldError(c, fe["name"])
 	a.accountInput(c, "Kata sandi akun baru", &a.account.password, true, a.account.busy)
+	if fe["password"] != "" {
+		fieldError(c, fe["password"])
+	} else {
+		formHint(c, "Minimal 10 karakter.")
+	}
 	a.accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy)
+	fieldError(c, fe["confirm"])
 	if spaceButton(c, "Buat akun dan terima undangan", "check", false).Disabled(a.account.busy).Clicked() {
 		a.acceptInvitation()
 	}

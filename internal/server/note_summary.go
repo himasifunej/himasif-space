@@ -247,7 +247,7 @@ func (s *Server) noteWASummary(w http.ResponseWriter, r *http.Request, p *princi
 		case err != nil:
 			return err
 		case decisions == nil && actions == nil:
-			out.Problem = "Belum ada keputusan atau action item (dengan PJ atau tenggat) di catatan ini."
+			out.Problem = "Belum ada keputusan atau tindak lanjut (dengan PJ atau tenggat) di catatan ini."
 		case status != "connected":
 			out.Warning = "Bot WhatsApp sedang tidak tersambung; ringkasan terkirim begitu tersambung lagi."
 		case public && !usedPublic:

@@ -179,7 +179,8 @@ func (a *App) memberWrite(cap, label string, work func(WorkspaceAPI, id.ID, id.I
 			a.loadMembers(d)
 			a.access.members.notice = label
 			if strings.HasPrefix(label, "Undangan dikirim ke ") {
-				a.access.members.email = "" // ready for the next NIM
+				// Sent: the sheet closes, ready for the next NIM.
+				a.access.members.email, a.access.members.inviteOpen = "", false
 			}
 			a.loadSpaces()
 		}

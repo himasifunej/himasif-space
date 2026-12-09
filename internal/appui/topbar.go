@@ -163,7 +163,7 @@ func (a *App) headerBell(c *ui.Context) {
 
 // syncState is what the sync pill and the phone's status dot show.
 type syncState struct {
-	// text is the pill's, as "Tersinkron · 07.15" or "Offline · 3 antre";
+	// text is the pill's, as "Tersinkron · 07.15" or "Luring · 3 antre";
 	// label names the connection for assistive technology.
 	text, label, tip string
 	color            ui.Color
@@ -174,7 +174,7 @@ type syncState struct {
 }
 
 func (a *App) syncState(t *ui.Theme) syncState {
-	s := syncState{text: "Tersinkron", label: "Tersambung", color: t.Success}
+	s := syncState{text: "Tersinkron", label: "Terhubung", color: t.Success}
 	var last time.Time
 	syncing, errText, offline := false, a.offlineSync.err, a.conn == connOffline
 	if cl := a.offlineClient(); cl != nil {
@@ -205,14 +205,14 @@ func (a *App) syncState(t *ui.Theme) syncState {
 	}
 	switch {
 	case offline:
-		s.text, s.label, s.color = strings.TrimSuffix("Offline · "+queued, " · "), "Tidak ada koneksi", t.Danger
+		s.text, s.label, s.color = strings.TrimSuffix("Luring · "+queued, " · "), "Tidak ada koneksi", t.Danger
 		s.tip = "Tidak ada koneksi. Perubahan yang bisa diantrekan tersimpan di perangkat. Klik untuk mencoba lagi."
 	case a.conn == connConnecting:
 		s.text, s.label, s.color = "Menyambungkan…", "Menyambungkan…", t.Warning
 	case syncing && s.queued > 0:
 		s.text, s.color = "Menyinkronkan…", t.Warning
 	case s.review:
-		s.text, s.color = "Perlu ditinjau", t.Danger
+		s.text, s.color = "Ada bentrok", t.Danger
 		s.tip = "Ada perubahan perangkat yang bentrok atau ditolak. Klik untuk meninjau."
 	case errText != "":
 		s.text, s.color, s.review = "Gagal sinkron", t.Danger, true

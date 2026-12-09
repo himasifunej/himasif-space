@@ -55,9 +55,9 @@ func TestSettingsRedesignPages(t *testing.T) {
 		{"Akun", []string{"Akun dan aplikasi", "Akunmu", "Jenis akun", "Keamanan akun", "Kata sandi", "Aplikasi ini", "Keluar dari akun"}},
 		{"Tampilan", []string{"Tema", "Mode", "Palet Copper", "Warna aksen", "Board tugas", "Pratinjau tampilan"}},
 		{"Sinkronisasi", []string{"Sinkronisasi perangkat"}},
-		{"Space", []string{"Identitas space", "Jenis", "Ruang divisi", "Akses", "Diatur di tempat lain", "Kelola anggota dan akses"}},
+		{"Space", []string{"Identitas space", "Jenis", "Space divisi", "Akses", "Diatur di tempat lain", "Kelola anggota dan akses"}},
 		{"Pengingat", []string{"Jadwal pengingat tugas", "Hari pengingat", "H-3", "H-2", "Hari H", "Jam kirim", "Lewat tenggat", "Contoh", "Simpan jadwal divisi"}},
-		{"Command", []string{"Command bot", "!halo", "!stiker", "Perintah inti, mengikuti izin tugas:", "Buat perintah baru"}},
+		{"Command", []string{"Perintah bot", "!halo", "!stiker", "Perintah inti, mengikuti izin tugas:", "Buat perintah baru"}},
 		{"Aktivitas", []string{"Aktivitas WhatsApp", "Semua 4", "Bermasalah 2", "Dibaca", "Terkirim", "Hasil belum pasti", "Gagal", "Bridge tidak tersambung."}},
 		{"Tentang", []string{"Tentang Space", "Versi", "Server", "Riwayat perubahan"}},
 	} {

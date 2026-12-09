@@ -59,7 +59,7 @@ func TestSettingsPagesStackTheirSections(t *testing.T) {
 				left, top = r.X, r.Y
 			}
 			if tab == "Perangkat" {
-				if page != "Notifikasi dan Dynamic Island" || len(sections) != 2 || sections[0] != "Notifikasi browser" || sections[1] != "Aplikasi desktop" {
+				if page != "Notifikasi dan pulau Ace" || len(sections) != 2 || sections[0] != "Notifikasi browser" || sections[1] != "Aplikasi desktop" {
 					t.Errorf("%s: page %q, sections %q", name, page, sections)
 				}
 				// Two sections are not a long page: no jump row either.
@@ -79,13 +79,13 @@ func TestSettingsPagesStackTheirSections(t *testing.T) {
 // page scrolled to it.
 func TestSettingsJumpRowAndSearch(t *testing.T) {
 	settingsPage.query, settingsPage.words, settingsPage.outline = "", nil, nil
-	titles := []string{"Dynamic Island", "Ace", "Notifikasi Windows", "Suara bel", "Pembaruan aplikasi"}
+	titles := []string{"Pulau Ace", "Ace", "Notifikasi Windows", "Suara bel", "Pembaruan aplikasi"}
 	view := func(c *ui.Context) {
 		var nav []SettingsNavItem
 		for _, s := range titles {
 			nav = append(nav, SettingsNavItem{Title: s, Icon: "bell"})
 		}
-		SettingsLayout(c, "Notifikasi dan Dynamic Island", "Laptop ini.", nav, nil, func() {
+		SettingsLayout(c, "Notifikasi dan pulau Ace", "Laptop ini.", nav, nil, func() {
 			for _, s := range titles {
 				SettingSection(c, s, "", func() {
 					for i := 0; i < 4; i++ {
@@ -104,8 +104,8 @@ func TestSettingsJumpRowAndSearch(t *testing.T) {
 	if !ok {
 		t.Fatalf("no jump row: %q", tt.Texts())
 	}
-	head, _ := tt.Find("Notifikasi dan Dynamic Island")
-	first, _ := tt.Find("Dynamic Island")
+	head, _ := tt.Find("Notifikasi dan pulau Ace")
+	first, _ := tt.Find("Pulau Ace")
 	if jump.Y <= head.Y || jump.Y >= first.Y {
 		t.Fatalf("the jump row at %+v is not between the title %+v and the first section %+v", jump, head, first)
 	}
@@ -122,12 +122,12 @@ func TestSettingsJumpRowAndSearch(t *testing.T) {
 	// The search of Pengaturan finds a section of the device page (the
 	// desktop's, as the Ctrl K index of this build has it) and opens the
 	// page scrolled to it, with no column to pick it from.
-	device := []string{"Dynamic Island", "Ace", "Notifikasi Windows", "Mulai bersama Windows", "Suara bel", "Pembaruan aplikasi"}
+	device := []string{"Pulau Ace", "Ace", "Notifikasi Windows", "Mulai bersama Windows", "Suara bel", "Pembaruan aplikasi"}
 	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
 		h := redesignHarness(t)
 		h.tt.SetSize(size[0], size[1])
 		h.app.DeviceSettings = func(c *ui.Context) {
-			SettingsLayout(c, "Notifikasi dan Dynamic Island", "Laptop ini.", nil, nil, func() {
+			SettingsLayout(c, "Notifikasi dan pulau Ace", "Laptop ini.", nil, nil, func() {
 				for _, s := range device {
 					SettingSection(c, s, "", func() {
 						for i := 0; i < 4; i++ {
@@ -150,7 +150,7 @@ func TestSettingsJumpRowAndSearch(t *testing.T) {
 		h.tt.Frame()
 		h.app.chrome.settingsFind = "jalankan saat masuk"
 		h.tt.Frame()
-		h.click("Jalankan saat masuk Windows — Notifikasi dan Dynamic Island › Mulai bersama Windows")
+		h.click("Jalankan saat masuk Windows — Notifikasi dan pulau Ace › Mulai bersama Windows")
 		for i := 0; i < 4; i++ {
 			h.tt.Advance(100 * time.Millisecond)
 			h.tt.Frame()

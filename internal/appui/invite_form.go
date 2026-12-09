@@ -100,8 +100,33 @@ func privacyNotice(c *ui.Context, key, text string) {
 // division names the division ("PSDM"); kadiv is its current kadiv's name,
 // for the warning that they become Anggota.
 func inviteFormView(c *ui.Context, input, choice *string, choices []inviteChoice, division, kadiv string, busy bool) *api.InviteRequest {
-	t := c.Theme()
+	inviteFormFields(c, input, choice, choices, division, kadiv, busy)
+	target := inviteTarget(*input)
 	var out *api.InviteRequest
+	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		muted(c, "Dikirim ke email kampus. Berlaku 7 hari.").FontSize(12).Grow(1).MinWidth(0)
+		if primarySpaceButton(c, inviteSubmitLabel(choices, *choice), "send").Disabled(busy || target.req == nil).Clicked() && target.req != nil {
+			req := inviteRequestFor(*target.req, *choice)
+			out = &req
+		}
+	})
+	return out
+}
+
+// inviteSubmitLabel is the invite's action: "Kirim undangan", or with
+// the role when there is a choice.
+func inviteSubmitLabel(choices []inviteChoice, choice string) string {
+	if len(choices) > 0 {
+		return "Kirim undangan sebagai " + inviteChoiceLabel(choices, choice)
+	}
+	return "Kirim undangan"
+}
+
+// inviteFormFields are the invite form's fields without its button, for
+// a sheet whose foot sends it: the NIM or email with where it goes (or
+// what is wrong with it) under it, the role, and who sees the NIM.
+func inviteFormFields(c *ui.Context, input, choice *string, choices []inviteChoice, division, kadiv string, busy bool) {
+	t := c.Theme()
 	// Anggota until another role is picked.
 	if len(choices) > 0 && !inviteChoiceValid(choices, *choice) {
 		*choice = inviteChoiceMember
@@ -110,7 +135,7 @@ func inviteFormView(c *ui.Context, input, choice *string, choices []inviteChoice
 	ui.TextInput(c.Key("invite-email"), input).Label("NIM atau email").Placeholder("232410101090").FillWidth().MinWidth(0).Disabled(busy)
 	switch {
 	case target.problem != "":
-		ui.Text(c, target.problem).FontSize(12).TextColor(t.Danger)
+		fieldError(c, target.problem)
 	case target.email != "":
 		ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 			ui.Icon(c, spaceIcon("send")).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
@@ -156,18 +181,6 @@ func inviteFormView(c *ui.Context, input, choice *string, choices []inviteChoice
 		}
 	}
 	privacyNotice(c, "invite", privacyInviteText)
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		muted(c, "Dikirim ke email kampus. Berlaku 7 hari.").FontSize(12).Grow(1).MinWidth(0)
-		label := "Kirim undangan"
-		if len(choices) > 0 {
-			label = "Kirim undangan sebagai " + inviteChoiceLabel(choices, *choice)
-		}
-		if primarySpaceButton(c, label, "send").Disabled(busy || target.req == nil).Clicked() && target.req != nil {
-			req := inviteRequestFor(*target.req, *choice)
-			out = &req
-		}
-	})
-	return out
 }
 
 func inviteChoiceValid(choices []inviteChoice, key string) bool {

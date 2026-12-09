@@ -88,7 +88,7 @@ func TestMembersTableOpensAccessDrawer(t *testing.T) {
 	openMemberAccessMenu(h, "Aruna Desain")
 	h.tt.Frame()
 	h.want("Keluarkan Aruna…")
-	h.want("Wakil operasional (45) Aruna Desain")
+	h.want("Wakil kadiv (45) Aruna Desain")
 }
 
 func TestArchiveShowsHandoverOnlyForAdmin(t *testing.T) {

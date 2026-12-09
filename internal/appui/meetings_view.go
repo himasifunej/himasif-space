@@ -17,11 +17,11 @@ var meetingTabs = [...]string{"Ringkasan", "Kehadiran", "Notulen"}
 func (a *App) meetingsView(c *ui.Context) {
 	a.ensureMeetings()
 	if a.meetings.toast != "" {
-		c.AddToast(ui.Toast{Title: a.meetings.toast, Type: "success", Timeout: 4 * time.Second})
+		a.toast(a.meetings.toast, nil)
 		a.meetings.toast = ""
 	}
 	if st := &a.notes.summary; st.toast != "" && !a.notes.summary.open {
-		c.AddToast(ui.Toast{Title: st.toast, Type: "success", Timeout: 5 * time.Second})
+		a.toast(st.toast, nil)
 		st.toast = ""
 	}
 	ui.Column(c).Fill().MinWidth(0).Children(func() { a.meetingsPage(c) })
@@ -169,17 +169,17 @@ func (a *App) meetingsPage(c *ui.Context) {
 	})
 }
 
+// meetingsEmpty is the one empty state of Rapat: in the detail pane on a
+// desktop, the list staying blank (audit F33), in the list on a phone.
 func (a *App) meetingsEmpty(c *ui.Context) {
-	ui.Column(c).FillWidth().Gap(8).Padding(40, 0).Children(func() {
-		ui.Text(c, "Belum ada rapat").FontSize(16).Bold()
-		if a.meetings.mine {
-			muted(c, "Tidak ada rapat yang mengundang kamu. Pilih Semua untuk melihat rapat lain di Space ini.").FontSize(13)
-		} else if a.canCreateMeeting() {
-			muted(c, "Buat rapat pertama: tanggal, peserta, dan pengingat. Notulennya bisa ditautkan dari Catatan.").FontSize(13)
-		} else {
-			muted(c, "Rapat yang dibuat pengurus Space ini akan muncul di sini.").FontSize(13)
-		}
-	})
+	switch {
+	case a.meetings.mine:
+		emptyState(c, "calendar", "Belum ada rapat", "Tidak ada rapat yang mengundang kamu. Pilih Semua untuk melihat rapat lain di Space ini.", "", nil)
+	case a.canCreateMeeting():
+		emptyState(c, "calendar", "Belum ada rapat", "Buat rapat pertama: tanggal, peserta, dan pengingat. Notulennya bisa ditautkan dari Catatan.", "Buat rapat", func() { a.beginMeeting(nil) })
+	default:
+		emptyState(c, "calendar", "Belum ada rapat", "Rapat yang dibuat pengurus Space ini akan muncul di sini.", "", nil)
+	}
 }
 
 // The Rapat page's list is dragged between meetingListNarrow, the dates
@@ -254,8 +254,6 @@ func (a *App) meetingList(c *ui.Context, mobile, narrow bool) {
 	if a.meetings.loaded && len(items) == 0 {
 		if mobile {
 			ui.Column(c).Padding(0, 8).Children(func() { a.meetingsEmpty(c) })
-		} else {
-			muted(c, "Belum ada rapat.").Padding(8)
 		}
 		return
 	}
@@ -546,25 +544,13 @@ func (a *App) meetingMoreMenu(c *ui.Context, m api.Meeting) {
 }
 
 func (a *App) meetingCancelDialog(c *ui.Context, m api.Meeting) {
-	t := c.Theme()
-	ui.DialogBase(c.Key("meeting-cancel"), &a.meetings.confirmOpen, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(min(float32(440), mustWidth(c)-32)).Padding(20).Gap(12).Radius(14).Background(t.Surface).Border(1, t.Border).Label("Batalkan rapat").Children(func() {
-			ui.Text(c, "Batalkan rapat ini?").FontSize(16).Bold()
-			ui.Text(c, m.Title+" · "+meetingWhen(m)).FontSize(13).TextColor(t.TextMuted)
-			ui.Text(c, "Rapat tetap ada di daftar dengan tanda Dibatalkan, dan bisa diaktifkan kembali dari menu yang sama.").FontSize(13).LineHeight(1.45)
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if spaceButton(c.Key("cancel-back"), "Kembali", "", false).Border(1, t.Border).Clicked() {
-					a.meetings.confirmOpen = false
-				}
-				b := dangerDisabled(c, dangerButton(c, "Batalkan rapat", ""), a.meetings.busy)
-				if b.Clicked() && !a.meetings.busy {
-					a.setMeetingCancelled(m, true)
-				}
-			})
-		})
-	})
+	if confirmDialogView(c, &a.meetings.confirmOpen, confirmDialog{
+		key: "meeting-cancel", title: "Batalkan " + m.Title + "?",
+		body:   meetingWhen(m) + ". Rapat tetap ada di daftar dengan tanda Dibatalkan, dan bisa diaktifkan kembali dari menu yang sama.",
+		action: "Batalkan rapat", busy: a.meetings.busy,
+	}) {
+		a.setMeetingCancelled(m, true)
+	}
 }
 
 // meetingTimerBar shows the shared timer while it runs: the running time,
@@ -1026,12 +1012,12 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 					if outlineButton(c.Key("link-note"), "Tautkan notulen", "link", false).Disabled(a.conn != connOnline).Clicked() {
 						a.beginMeeting(&m)
 					}
-					if outlineButton(c.Key("new-note"), "Buat notulensi di Catatan", "plus", false).Clicked() {
+					if outlineButton(c.Key("new-note"), "Buat notulen di Catatan", "plus", false).Clicked() {
 						a.chrome.tab = "Catatan"
 						a.ensureNotes()
 						a.beginNote()
 						a.notes.templateKind = api.TemplateMeeting
-						a.notes.newTitle = "Notulensi · " + m.Title
+						a.notes.newTitle = "Notulen · " + m.Title
 						// Linked to this meeting, not the next one (createNote).
 						a.notes.share.meetingID = m.ID
 					}
@@ -1048,7 +1034,7 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 			ui.Icon(c, spaceIcon("note")).Size(18, 18)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, title).FontSize(14).FontWeight(500).MaxLines(1)
-				muted(c, "Agenda dengan durasi, keputusan, dan action item ditulis di sini.").FontSize(12)
+				muted(c, "Agenda dengan durasi, keputusan, dan tindak lanjut ditulis di sini.").FontSize(12)
 			})
 			if outlineButton(c.Key("open-note"), "Buka", "note", false).Height(30).Clicked() {
 				a.openMeetingNote(m)
@@ -1059,7 +1045,7 @@ func (a *App) meetingNotes(c *ui.Context, m api.Meeting) {
 				if outlineButton(c.Key("wa-summary"), "Kirim ringkasan ke WhatsApp", "whatsapp", false).Disabled(a.notes.summary.busy).Clicked() {
 					a.summarizeMeeting(m)
 				}
-				muted(c, "Keputusan dan action item (PJ + tenggat) dikirim bot ke grup WhatsApp divisi. Kamu melihat pesannya dulu.").FontSize(12).Grow(1).Basis(0).MinWidth(200)
+				muted(c, "Keputusan dan tindak lanjut (PJ + tenggat) dikirim bot ke grup WhatsApp divisi. Kamu melihat pesannya dulu.").FontSize(12).Grow(1).Basis(0).MinWidth(200)
 			})
 		}
 	})

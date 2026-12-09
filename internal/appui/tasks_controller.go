@@ -53,11 +53,18 @@ type tasksUIState struct {
 	draft                           *taskDraft
 	// draftStart is the draft as opened, to tell whether closing loses
 	// anything.
-	draftStart                                               taskDraft
-	members                                                  map[id.ID][]api.Member
-	membersBusy                                              map[id.ID]bool
-	memberErrors                                             map[id.ID]string
-	ownerOpen, assigneeOpen, createOpen                      bool
+	draftStart                          taskDraft
+	members                             map[id.ID][]api.Member
+	membersBusy                         map[id.ID]bool
+	memberErrors                        map[id.ID]string
+	ownerOpen, assigneeOpen, createOpen bool
+	// fieldErr are the task form's errors by field ("title", "output",
+	// "assignee", "deadline", "start", "posting"), each under its field
+	// (audit F24).
+	fieldErr map[string]string
+	// noticeDone marks notice as an action's result (a success toast),
+	// not guidance (an info toast).
+	noticeDone                                               bool
 	filter, comment, help, evidenceURL, evidenceNote, reason string
 	cancelID                                                 id.ID
 	cancelOpen                                               bool
@@ -85,9 +92,11 @@ type tasksUIState struct {
 	statusOpen, moreOpen, labelOpen, pjOpen bool
 	evidenceOpen, helpOpen, reminderOpen    bool
 	detailMoreOpen                          bool
-	files                                   taskFileState
-	labelDraft, pjReason, descDraft         string
-	checklistRef                            ui.Handle
+	// withdrawOpen asks before "Tarik kembali" (task_withdraw.go).
+	withdrawOpen                    bool
+	files                           taskFileState
+	labelDraft, pjReason, descDraft string
+	checklistRef                    ui.Handle
 	// evidenceFor opens the evidence form when a drag to Perlu tinjauan
 	// opens the task.
 	evidenceFor                            id.ID
@@ -233,7 +242,7 @@ func taskDate(date *timeutil.Date, at *time.Time, zone string) string {
 		if err != nil {
 			loc = homeLoc()
 		}
-		return showAt(*at, loc, "2 Jan 2006 · 15.04 MST")
+		return timeutil.Full(*at, loc)
 	}
 	return "—"
 }
@@ -363,7 +372,7 @@ func (a *App) mutateTaskOr(action string, work func(TasksAPI) error, after func(
 				return
 			}
 			a.conn = connOnline
-			a.tasks.notice = action + " tersimpan di server."
+			a.tasks.notice, a.tasks.noticeDone = taskDoneText(action), true
 			a.tasks.historyLoaded = false
 			a.tasks.historySeq++
 			a.tasks.historyBusy = false
@@ -434,6 +443,7 @@ func (a *App) beginTask() {
 		return
 	}
 	a.tasks.draft = &taskDraft{owner: ds[0].ID, shared: map[id.ID]bool{}}
+	a.tasks.fieldErr = nil
 	a.tasks.detailMoreOpen = false
 	if s := a.selectedSpace(); s != nil && s.Kind == api.SpaceShared {
 		a.tasks.draft.shared[s.ID] = true
@@ -455,7 +465,7 @@ func (a *App) editTask(t api.Task) {
 	d.plannedStart, d.plannedStartTime = draftDate(t.PlannedStartDate, t.PlannedStartAt, t.TimeZone)
 	d.deadline, d.deadlineTime = draftDate(t.DeadlineDate, t.DeadlineAt, t.TimeZone)
 	d.posting, d.postingTime = draftDate(t.PostingDate, t.PostingAt, t.TimeZone)
-	a.tasks.draft = d
+	a.tasks.draft, a.tasks.fieldErr = d, nil
 	a.loadTaskMembers(d.owner)
 	a.taskDraftKeep()
 }
@@ -468,7 +478,7 @@ func draftDate(d *timeutil.Date, at *time.Time, zone string) (string, string) {
 		if loc == nil {
 			loc = homeLoc()
 		}
-		return at.In(loc).Format(time.DateOnly), at.In(loc).Format("15:04")
+		return at.In(loc).Format(time.DateOnly), timeutil.Clock(*at, loc)
 	}
 	return "", ""
 }
@@ -491,41 +501,79 @@ func parseTaskDate(date, clock, zone string, required bool) (*timeutil.Date, *ti
 	if err != nil {
 		return nil, nil, err
 	}
-	at, err := time.ParseInLocation("2006-01-02 15:04", date+" "+clock, loc)
+	at, err := parseDateClock(date, clock, loc)
 	if err != nil {
-		return nil, nil, fmt.Errorf("jam harus HH:MM (contoh 16:30)")
+		return nil, nil, fmt.Errorf("jam harus 24 jam, JJ.MM (contoh 16.30)")
 	}
 	utc := at.UTC()
 	return nil, &utc, nil
 }
+
+// taskZone is the zone the task form's dates are in.
+func (a *App) taskZone() string {
+	if p := a.period(); p != nil && p.TimeZone != "" {
+		return p.TimeZone
+	}
+	return timeutil.DefaultZoneName
+}
+
+// taskDraftErrors checks every field of the task form at once, by the
+// field's own name (audit F24: not one at a time, not "Tenggat" for a
+// field labelled Jadwal).
+func taskDraftErrors(d *taskDraft, zone string) map[string]string {
+	errs := map[string]string{}
+	if strings.TrimSpace(d.title) == "" {
+		errs["title"] = "Isi judul tugas."
+	}
+	if strings.TrimSpace(d.output) == "" {
+		errs["output"] = "Isi hasil yang diharapkan."
+	}
+	if d.assignee == id.Nil {
+		errs["assignee"] = "Pilih PJ utama."
+	}
+	if _, _, err := parseTaskDate(d.deadline, d.deadlineTime, zone, true); err != nil {
+		errs["deadline"] = "Tenggat di Jadwal: " + err.Error() + "."
+	}
+	if _, _, err := parseTaskDate(d.plannedStart, d.plannedStartTime, zone, false); err != nil {
+		errs["start"] = "Mulai di Jadwal: " + err.Error() + "."
+	}
+	if _, _, err := parseTaskDate(d.posting, d.postingTime, zone, false); err != nil {
+		errs["posting"] = "Jadwal posting: " + err.Error() + "."
+	}
+	return errs
+}
+
+// refreshTaskFieldErrors drops the errors of fields fixed since the last
+// save, without showing new ones before the next.
+func (a *App) refreshTaskFieldErrors() {
+	if len(a.tasks.fieldErr) == 0 || a.tasks.draft == nil {
+		return
+	}
+	now := taskDraftErrors(a.tasks.draft, a.taskZone())
+	for k := range a.tasks.fieldErr {
+		if msg, ok := now[k]; ok {
+			a.tasks.fieldErr[k] = msg
+		} else {
+			delete(a.tasks.fieldErr, k)
+		}
+	}
+}
+
 func (a *App) saveTask() {
 	d := a.tasks.draft
 	if d == nil {
 		return
 	}
-	zone := timeutil.DefaultZoneName
-	if p := a.period(); p != nil {
-		zone = p.TimeZone
-	}
-	dd, dt, err := parseTaskDate(d.deadline, d.deadlineTime, zone, true)
-	if err != nil {
-		a.tasks.err = "Tenggat: " + err.Error()
+	zone := a.taskZone()
+	if errs := taskDraftErrors(d, zone); len(errs) > 0 {
+		a.tasks.fieldErr = errs
+		a.tasks.err = ""
 		return
 	}
-	sd, st, err := parseTaskDate(d.plannedStart, d.plannedStartTime, zone, false)
-	if err != nil {
-		a.tasks.err = "Mulai: " + err.Error()
-		return
-	}
-	pd, pt, err := parseTaskDate(d.posting, d.postingTime, zone, false)
-	if err != nil {
-		a.tasks.err = "Posting: " + err.Error()
-		return
-	}
-	if strings.TrimSpace(d.title) == "" || strings.TrimSpace(d.output) == "" || d.assignee == id.Nil {
-		a.tasks.err = "Isi judul, hasil yang diharapkan, dan penanggung jawab utama."
-		return
-	}
+	a.tasks.fieldErr = nil
+	dd, dt, _ := parseTaskDate(d.deadline, d.deadlineTime, zone, true)
+	sd, st, _ := parseTaskDate(d.plannedStart, d.plannedStartTime, zone, false)
+	pd, pt, _ := parseTaskDate(d.posting, d.postingTime, zone, false)
 	req := api.TaskWriteRequest{OwnerDivisionID: d.owner, Title: d.title, Description: d.description, ExpectedOutput: d.output, Category: d.category, AssigneeID: d.assignee, PlannedStartDate: sd, PlannedStartAt: st, DeadlineDate: dd, DeadlineAt: dt, PostingDate: pd, PostingAt: pt, Reason: d.reason, ExpectedVersion: d.version}
 	for sid, on := range d.shared {
 		if on {
@@ -545,9 +593,39 @@ func (a *App) saveTask() {
 	}, func() {
 		a.tasks.draft = nil
 		a.tasks.inspected = id.Nil
-		a.tasks.notice = "Tugas “" + saved.Title + "” tersimpan di server."
+		a.tasks.notice, a.tasks.noticeDone = "Tugas diperbarui: “"+saved.Title+"”", true
+		if tid == id.Nil {
+			a.tasks.notice = "Tugas dibuat: “" + saved.Title + "”"
+		}
 	})
 }
+
+// taskDoneText is the toast after a task change: what happened, without
+// "tersimpan di server" (audit F36).
+func taskDoneText(action string) string {
+	switch action {
+	case "Checklist":
+		return "Checklist diperbarui"
+	case "Komentar":
+		return "Komentar terkirim"
+	case "Lampiran":
+		return "Lampiran disimpan"
+	case "Pembukaan tugas":
+		return "Tugas dibuka kembali"
+	case "Pencocokan bukti":
+		return "Tinjauan bukti disimpan"
+	case "Perpindahan tugas":
+		return "Status tugas diperbarui"
+	case "Pengajuan bantuan":
+		return "Permintaan bantuan terkirim"
+	case "Keputusan bantuan":
+		return "Keputusan bantuan disimpan"
+	case "Tugas":
+		return "Tugas diperbarui"
+	}
+	return action + " disimpan"
+}
+
 func (a *App) loadTaskMembers(did id.ID) {
 	if a.tasks.members == nil {
 		a.tasks.members = map[id.ID][]api.Member{}

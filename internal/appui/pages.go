@@ -39,7 +39,7 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 		r.Title("Panduan")
 		a.guideView(c)
 	case r.Match(PathReminder):
-		r.Title("Reminder pribadi")
+		r.Title("Pengingat pribadi")
 		a.remindersView(c)
 	case r.Match(PathSpaces):
 		a.spaces(c, r)
@@ -66,6 +66,8 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 		a.monitoringPage(c, r)
 	case r.Match(PathOrganisasi) && a.isAdmin():
 		a.organizationPage(c, r)
+	case r.Match(PathOrganisasi):
+		a.noAccessPage(c, r, "Organisasi", organizationDeniedText, nil)
 	case a.screen == screenShell && isAccountLinkPath(a.router.Path()):
 		// A link opened while signed in: the account flow shows above
 		// Untukku, never above a missing page.
@@ -185,7 +187,7 @@ func (a *App) spacePage(c *ui.Context, r *ui.Route, shared bool) {
 		if s := a.selectedSpace(); s != nil && s.ReadOnly {
 			pageNotice(c, "lock", "Hanya baca", "Periode atau akses arsip ini tidak mengizinkan perubahan.")
 		} else if s != nil && s.Access == api.AccessMonitor {
-			pageNotice(c, "eye", "Mode pemantauan", "Kamu membuka divisi ini lewat izin pemantauan: tugas, bukti, komentar dan notulensi dapat dibaca. Divisi tidak diberi tahu; pembukaan ini tercatat di log admin.")
+			pageNotice(c, "eye", "Mode pemantauan", "Kamu membuka divisi ini lewat izin pemantauan: tugas, bukti, komentar dan notulen dapat dibaca. Divisi tidak diberi tahu; pembukaan ini tercatat di log admin.")
 		}
 
 		switch a.chrome.tab {
@@ -280,12 +282,10 @@ func pageNotice(c *ui.Context, icon, title, description string) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() { ui.Text(c, title).FontSize(12).Bold(); muted(c, description) })
 	})
 }
+
+// pageEmpty is emptyState without an action (audit F34: one look).
 func pageEmpty(c *ui.Context, icon, title, description string) {
-	ui.Column(c).FillWidth().MinWidth(0).Gap(9).Padding(12, 0).Children(func() {
-		ui.Icon(c, spaceIcon(icon)).Size(24, 24).TextColor(c.Theme().TextMuted)
-		ui.Text(c, title).FontSize(14).Bold()
-		muted(c, description)
-	})
+	emptyState(c, icon, title, description, "", nil)
 }
 func pageUnavailable(c *ui.Context, icon, title, description string) {
 	pageSection(c, title, description, func() { ui.Icon(c, spaceIcon(icon)).Size(28, 28).TextColor(c.Theme().TextMuted) })
@@ -298,7 +298,7 @@ func pagePeriodCard(c *ui.Context, p api.Period) {
 		} else if p.Status == api.PeriodClosed {
 			status = "Ditutup"
 		}
-		info(c, [][2]string{{"Status", status}, {"Mulai", p.StartsOn.String()}, {"Berakhir", p.EndsOn.String()}, {"Zona waktu", p.TimeZone}})
+		info(c, [][2]string{{"Status", status}, {"Mulai", timeutil.DateText(p.StartsOn)}, {"Berakhir", timeutil.DateText(p.EndsOn)}, {"Zona waktu", p.TimeZone}})
 	})
 }
 func pageDivisionMark(c *ui.Context, d api.Division) {

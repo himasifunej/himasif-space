@@ -53,14 +53,14 @@ func onOff(on bool) string {
 func (d *desktopDevice) settings(c *ui.Context) {
 	d.saveVolumeAtRest(c)
 	nav := []appui.SettingsNavItem{
-		{Title: "Dynamic Island", Icon: "spark", Status: d.prefs.islandSummary()},
+		{Title: "Pulau Ace", Icon: "spark", Status: d.prefs.islandSummary()},
 		{Title: "Ace", Icon: "eye", Status: d.prefs.aceSummary()},
 		{Title: "Notifikasi Windows", Icon: "bell", Status: d.prefs.toastSummary()},
 		{Title: "Mulai bersama Windows", Icon: "monitor", Status: onOff(d.prefs.Autostart)},
 		{Title: "Suara bel", Icon: "play", Status: d.prefs.bellSummary()},
 		{Title: "Pembaruan aplikasi", Icon: "refresh", Status: d.updater.navStatus()},
 	}
-	appui.SettingsLayout(c, "Notifikasi dan Dynamic Island", "Laptop ini · Space untuk Windows. Tidak ikut ke perangkat lain.", nav, func() { appui.SettingsSaved(c, d.savedAt) }, func() {
+	appui.SettingsLayout(c, "Notifikasi dan pulau Ace", "Laptop ini · Space untuk Windows. Tidak ikut ke perangkat lain.", nav, func() { appui.SettingsSaved(c, d.savedAt) }, func() {
 		if d.err != "" {
 			ui.Text(c, d.err).FontSize(13).TextColor(c.Theme().Danger)
 		}
@@ -86,9 +86,9 @@ func (d *desktopDevice) settings(c *ui.Context) {
 }
 
 func (d *desktopDevice) islandSettings(c *ui.Context) {
-	appui.SettingSection(c, "Dynamic Island", "Ace di atas tengah layar: kabar tugas, ping, dan rapat.", func() {
+	appui.SettingSection(c, "Pulau Ace", "Ace di atas tengah layar: kabar tugas, ping, dan rapat.", func() {
 		appui.SettingPreview(c, 120, func() { d.islandPreview(c) })
-		if appui.SettingSwitch(c, "Tampilkan Dynamic Island", "Saat mati, kabar muncul sebagai toast Windows.", &d.prefs.IslandEnabled) {
+		if appui.SettingSwitch(c, "Tampilkan pulau Ace", "Saat mati, kabar muncul sebagai toast Windows.", &d.prefs.IslandEnabled) {
 			d.save()
 			if !d.prefs.IslandEnabled {
 				d.island.reset(true)
@@ -107,14 +107,14 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 				d.island.win.Update(func() {})
 			}
 		}
-		if appui.SettingSwitch(c, "Gantikan toast Windows", "Kabar cukup muncul di island. Saat layar penuh, presentasi, atau Focus Assist, Windows tetap menampilkan toast.", &d.prefs.IslandReplaceToast) {
+		if appui.SettingSwitch(c, "Gantikan toast Windows", "Kabar cukup muncul di pulau Ace. Saat layar penuh, presentasi, atau Focus Assist, Windows tetap menampilkan toast.", &d.prefs.IslandReplaceToast) {
 			d.save()
 		}
 		motion := 0
 		if d.prefs.IslandReduceMotion {
 			motion = 1
 		}
-		appui.SettingRow(c, "Kurangi gerak", "Ikut pengaturan animasi Windows, atau selalu kurangi gerak island.", func() {
+		appui.SettingRow(c, "Kurangi gerak", "Ikut pengaturan animasi Windows, atau selalu kurangi gerak pulau Ace.", func() {
 			if i := appui.Segmented(c, "Kurangi gerak", []string{"Ikut Windows", "Kurangi"}, motion); i >= 0 && i != motion {
 				d.prefs.IslandReduceMotion = i == 1
 				d.save()
@@ -133,7 +133,7 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 		case a < .48 || a > .52:
 			where = "Digeser dari tengah."
 		}
-		appui.SettingRow(c, "Posisi island", where+" Tarik island ke kiri atau kanan di sepanjang tepi atas layar.", func() {
+		appui.SettingRow(c, "Posisi pulau Ace", where+" Tarik pulau Ace ke kiri atau kanan di sepanjang tepi atas layar.", func() {
 			if appui.SettingButton(c, "Ke tengah", "").Disabled(d.prefs.IslandAnchor == .5).Clicked() {
 				d.prefs.IslandAnchor = .5
 				d.save()
@@ -142,9 +142,9 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 				}
 			}
 		})
-		appui.SettingRow(c, "Coba Dynamic Island", "Kirim kabar percobaan. Arahkan kursor 300 ms atau klik untuk membuka detail.", func() {
-			if appui.SettingButton(c, "Coba island", "play").Clicked() {
-				_ = d.app.Notifier.Present(appui.Notice{Kind: appui.NoticeTest, Title: "Dynamic Island siap", Body: "Arahkan kursor selama 300 ms atau klik untuk membuka detail.", Tag: "island-test"})
+		appui.SettingRow(c, "Coba Ace", "Kirim kabar percobaan. Arahkan kursor 300 ms atau klik untuk membuka detail.", func() {
+			if appui.SettingButton(c, "Coba Ace", "play").Clicked() {
+				_ = d.app.Notifier.Present(appui.Notice{Kind: appui.NoticeTest, Title: "Pulau Ace siap", Body: "Arahkan kursor selama 300 ms atau klik untuk membuka detail.", Tag: "island-test"})
 			}
 		})
 	})
@@ -158,13 +158,13 @@ func (d *desktopDevice) islandPreview(c *ui.Context) {
 	ui.Column(c).Fill().AlignItems(ui.Center).Padding(16, 16).Gap(12).Children(func() {
 		if !d.prefs.IslandEnabled {
 			ui.Column(c).Grow(1).Justify(ui.Center).Children(func() {
-				ui.Text(c, "Island mati · kabar tampil sebagai toast Windows").FontSize(13).TextColor(t.TextMuted)
+				ui.Text(c, "Pulau Ace mati · kabar tampil sebagai toast Windows").FontSize(13).TextColor(t.TextMuted)
 			})
 			return
 		}
 		pal := islandPaletteFor(d.prefs, d.app.IslandTheme(t.Dark))
 		fg := pal.text
-		pill := ui.Row(c.Key("pill")).Size(112, 30).Radius(15).Background(pal.ink).Border(1, pal.ring).Center().Gap(6).Label("Pratinjau Dynamic Island")
+		pill := ui.Row(c.Key("pill")).Size(112, 30).Radius(15).Background(pal.ink).Border(1, pal.ring).Center().Gap(6).Label("Pratinjau Ace")
 		if !d.prefs.IslandAlwaysOn {
 			pill.Background(ui.RGBA(0, 0, 0, 0)).Border(1, t.Border)
 			fg = t.TextMuted
@@ -176,14 +176,14 @@ func (d *desktopDevice) islandPreview(c *ui.Context) {
 		})
 		caption := "Ace beristirahat di atas tengah layar"
 		if !d.prefs.IslandAlwaysOn {
-			caption = "Island muncul hanya saat ada kabar"
+			caption = "Pulau Ace muncul hanya saat ada kabar"
 		}
 		ui.Text(c, caption).FontSize(12).TextColor(t.TextMuted)
 	})
 }
 
 func (d *desktopDevice) notificationSettings(c *ui.Context) {
-	appui.SettingSection(c, "Notifikasi Windows", "Jalur cadangan island, dan jalur utama saat island mati.", func() {
+	appui.SettingSection(c, "Notifikasi Windows", "Jalur cadangan pulau Ace, dan jalur utama saat pulau Ace mati.", func() {
 		d.quietSettings(c)
 		appui.SettingRow(c, "Pengaturan notifikasi Windows", "Izinkan Space dan periksa mode Jangan Ganggu bila notifikasi tidak terlihat.", func() {
 			if appui.SettingButton(c, "Buka pengaturan Windows", "link").Clicked() {
@@ -196,7 +196,7 @@ func (d *desktopDevice) notificationSettings(c *ui.Context) {
 		})
 		status := d.notificationTest
 		if status == "" {
-			status = "Mengirim satu notifikasi lewat Windows, bukan lewat island."
+			status = "Mengirim satu notifikasi lewat Windows, bukan lewat pulau Ace."
 		}
 		appui.SettingRow(c, "Coba notifikasi perangkat", status, func() {
 			if appui.SettingButton(c, "Kirim percobaan", "send").Clicked() && !d.testingNotification {
@@ -285,11 +285,11 @@ func (d *desktopDevice) islandStyleSettings(c *ui.Context) {
 	desc := map[string]string{
 		islandThemeFollow: "Mengikuti tema terang/gelap dan aksen Space.",
 		islandThemeBlack:  "Pil hitam, sama di semua tema.",
-		islandThemeGlass:  "Tembus pandang, tanpa blur Windows: blur Windows menutupi kotak di sekitar island.",
+		islandThemeGlass:  "Tembus pandang, tanpa blur Windows: blur Windows menutupi kotak di sekitar pulau Ace.",
 		islandThemeCustom: "Warna dan transparansi pilihanmu; teks dan mata menyesuaikan agar terbaca.",
 	}[d.prefs.IslandTheme]
 	appui.SettingRow(c, "Gaya", desc, func() {
-		if i := appui.Segmented(c, "Gaya island", labels, sel); i >= 0 && i != sel {
+		if i := appui.Segmented(c, "Gaya pulau Ace", labels, sel); i >= 0 && i != sel {
 			d.prefs.IslandTheme = islandThemes[i].key
 			if d.prefs.IslandTheme == islandThemeCustom && d.prefs.IslandColor == "" {
 				d.prefs.IslandColor, d.prefs.IslandOpacity = "#2b2d31", 1
@@ -317,7 +317,7 @@ func (d *desktopDevice) islandStyleSettings(c *ui.Context) {
 			if d.islandHex == "" {
 				d.islandHex = d.prefs.IslandColor
 			}
-			in := ui.TextInput(c.Key("island-hex"), &d.islandHex).Width(96).Label("Kode warna island").Placeholder("#2b2d31")
+			in := ui.TextInput(c.Key("island-hex"), &d.islandHex).Width(96).Label("Kode warna pulau Ace").Placeholder("#2b2d31")
 			if _, ok := parseIslandHex(d.islandHex); ok && !strings.EqualFold(d.islandHex, d.prefs.IslandColor) {
 				d.prefs.IslandColor = "#" + strings.ToLower(strings.TrimPrefix(strings.TrimSpace(d.islandHex), "#"))
 				d.saveIslandLook()
@@ -331,7 +331,7 @@ func (d *desktopDevice) islandStyleSettings(c *ui.Context) {
 	}
 	appui.SettingRow(c, "Transparansi", "0% pekat, 60% paling tembus.", func() {
 		before := d.islandClear
-		ui.StepSlider(c.Key("island-clear"), &d.islandClear, 0, 60, 5).Width(180).Label("Transparansi island")
+		ui.StepSlider(c.Key("island-clear"), &d.islandClear, 0, 60, 5).Width(180).Label("Transparansi pulau Ace")
 		if d.islandClear != before {
 			d.prefs.IslandOpacity = 1 - d.islandClear/100
 			d.saveIslandLook()

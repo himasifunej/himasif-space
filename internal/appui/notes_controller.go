@@ -515,7 +515,7 @@ func (a *App) createNote() {
 		}
 	}
 	if (title == "" && meeting == nil) || utf8.RuneCountInString(title) > 200 {
-		a.notes.err = "Isi judul note, maksimal 200 karakter."
+		a.notes.err = "Isi judul catatan, maksimal 200 karakter."
 		return
 	}
 	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind}
@@ -547,7 +547,7 @@ func (a *App) createNote() {
 			a.openNote(n.ID)
 			// The creator writes at once, without "Ambil editor" (F07).
 			a.notes.autoEdit = n.ID
-			a.notes.notice = "Note tersimpan di server."
+			a.notes.notice = "Catatan dibuat"
 		}, err
 	})
 }
@@ -1423,7 +1423,7 @@ func (a *App) saveNoteConversion() {
 	} else if c.kind == api.NoteLinkReminder {
 		service, ok := a.reminderService()
 		if !ok {
-			c.err = "Layanan reminder belum tersedia."
+			c.err = "Layanan pengingat belum tersedia."
 			return
 		}
 		req := api.ReminderRequest{Title: strings.TrimSpace(c.title), Notes: c.text, DueKind: api.DueDate, DueOn: date, DueAt: at, TimeZone: c.zone}

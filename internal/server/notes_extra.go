@@ -388,7 +388,7 @@ func (s *Server) addNoteLink(w http.ResponseWriter, r *http.Request, p *principa
 				return err
 			}
 			if !owned {
-				return badRequest("Reminder tujuan tidak ditemukan atau bukan milik Anda.")
+				return badRequest("Pengingat tujuan tidak ditemukan atau bukan milik Anda.")
 			}
 		}
 		out = api.NoteLink{ID: id.New(), TargetType: req.TargetType, TargetID: req.TargetID,

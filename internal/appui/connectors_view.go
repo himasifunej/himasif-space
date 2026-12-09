@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"strconv"
 	"strings"
 )
@@ -411,7 +412,7 @@ func (a *App) connectorPreview(c *ui.Context) {
 		ui.Column(c.Key(item.ID)).FillWidth().Padding(12).Gap(7).Border(1, c.Theme().Border).Radius(8).Children(func() {
 			ui.Text(c, item.Source.Title).Bold()
 			if item.Source.PostingDate != nil {
-				muted(c, "Posting: "+item.Source.PostingDate.String())
+				muted(c, "Posting: "+timeutil.DateText(*item.Source.PostingDate))
 			}
 			muted(c, "PJ sumber: "+item.Source.HumasName+" · desain lama: "+item.Source.DesignName)
 			muted(c, "Status pratinjau: "+item.State)
