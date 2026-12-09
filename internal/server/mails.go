@@ -70,13 +70,21 @@ func wib(t time.Time) string {
 	return timeutil.Format(t, timeutil.Zone(timeutil.DefaultZoneName), "2 Jan 2006 15.04 MST")
 }
 
-func invitationMail(s *Server, to, division, period, token string, expires time.Time) mail.Message {
+// invitationMail is the invitation's email. as names what accepting makes
+// ("Kadiv", "Ketua Umum"); "" for a member, whose text is as before 1.0.4.
+func invitationMail(s *Server, to, division, period, as, token string, expires time.Time) mail.Message {
+	heading := fmt.Sprintf("Kamu diundang ke divisi %s", division)
+	body := fmt.Sprintf("Kamu diundang bergabung ke divisi %s HIMASIF periode %s di Space, ruang kerja pengurus untuk tugas, rapat dan catatan.", division, period)
+	if as != "" {
+		heading = fmt.Sprintf("Kamu diundang sebagai %s %s", as, division)
+		body = fmt.Sprintf("Kamu diundang bergabung ke divisi %s HIMASIF periode %s di Space sebagai %s. Space adalah ruang kerja pengurus untuk tugas, rapat dan catatan.", division, period, as)
+	}
 	return mail.Letter{
 		To:         to,
 		Subject:    fmt.Sprintf("Undangan Space — %s %s", division, period),
 		Preheader:  fmt.Sprintf("Bergabung ke divisi %s HIMASIF periode %s.", division, period),
-		Heading:    fmt.Sprintf("Kamu diundang ke divisi %s", division),
-		Paragraphs: []string{fmt.Sprintf("Kamu diundang bergabung ke divisi %s HIMASIF periode %s di Space, ruang kerja pengurus untuk tugas, rapat dan catatan.", division, period)},
+		Heading:    heading,
+		Paragraphs: []string{body},
 		Button:     &mail.Button{Label: "Terima undangan", URL: s.link(pageInvitation, url.Values{"token": {token}})},
 		Notes: []string{
 			fmt.Sprintf("Undangan ini berlaku sampai %s dan hanya untuk alamat email %s. Tautannya boleh dibagikan lewat WhatsApp, tetapi akun baru tetap harus memverifikasi email ini.", wib(expires), to),

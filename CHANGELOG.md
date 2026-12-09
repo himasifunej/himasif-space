@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Undangan dengan peran: Kadiv dan jabatan BPH**: admin organisasi bisa mengundang seseorang langsung sebagai **Kadiv** divisi mana pun; saat diterima berlaku aturan Organisasi › Kadiv (ditolak bila masih ada 45 aktif, kadiv lama jadi Anggota). Di BPH undangan bisa membawa jabatan **Ketua Umum** (kadiv BPH + izin pemantauan, hanya admin), **Sekretaris** atau **Bendahara** (admin atau kadiv BPH). Jabatan adalah role kustom BPH bernama sama, dibuat otomatis saat pertama dibutuhkan; Kadiv lain tetap hanya mengundang Anggota. Email undangan menyebut perannya; Kirim ulang dan Cabut tidak mengubahnya. Undangan yang dibuat sebelum pembaruan ini tetap menjadikan Anggota. Migrasi aditif `0042` (kolom `invitations.role`, `invitations.jabatan`).
+
 ## 1.0.3 — 2026-12-09 · Batch 1 audit UI/UX
 
 Perbaikan batch 1 audit UI/UX 1.0.1 dan opsi canvas yang dipilih owner (detail tugas satu sheet, Untukku Lewat tenggat / Minggu ini / Nanti, Urungkan + dialog untuk aksi permanen, presensi di halaman rapat). Server (presensi), web dan aplikasi desktop berubah; tanpa migrasi, bridge WhatsApp tidak berubah.

@@ -27,6 +27,11 @@ type Invitation struct {
 	// complaint for the address after the last sending.
 	BouncedAt    *time.Time
 	BounceReason string
+	// Role (api.RoleMember or api.RoleKadiv) and Jabatan (a BPH title or
+	// "") are what accepting it gives (migration 0042); invitations made
+	// before it are member ones.
+	Role    string
+	Jabatan string
 }
 
 // Status returns the status of the invitation at now.
@@ -46,7 +51,16 @@ func (i Invitation) Status(now time.Time) string {
 func (i Invitation) API(now time.Time) api.Invitation {
 	return api.Invitation{ID: i.ID, PeriodID: i.PeriodID, DivisionID: i.DivisionID, Email: i.Email,
 		Status: i.Status(now), ExpiresAt: i.ExpiresAt.UTC(), CreatedAt: i.CreatedAt.UTC(),
-		NIM: api.StudentNIM(i.Email), BouncedAt: utcPtr(i.BouncedAt), BounceReason: i.BounceReason}
+		NIM: api.StudentNIM(i.Email), BouncedAt: utcPtr(i.BouncedAt), BounceReason: i.BounceReason,
+		Role: i.role(), Jabatan: i.Jabatan}
+}
+
+// role is the invitation's role, api.RoleMember when unset.
+func (i Invitation) role() string {
+	if i.Role == "" {
+		return api.RoleMember
+	}
+	return i.Role
 }
 
 func utcPtr(t *time.Time) *time.Time {
@@ -57,11 +71,11 @@ func utcPtr(t *time.Time) *time.Time {
 	return &u
 }
 
-const invitationColumns = `id, period_id, division_id, email, invited_by, created_at, sent_at, expires_at, revoked_at, accepted_at, bounced_at, bounce_reason`
+const invitationColumns = `id, period_id, division_id, email, invited_by, created_at, sent_at, expires_at, revoked_at, accepted_at, bounced_at, bounce_reason, role, jabatan`
 
 func scanInvitation(r pgx.CollectableRow) (Invitation, error) {
 	var i Invitation
-	err := r.Scan(&i.ID, &i.PeriodID, &i.DivisionID, &i.Email, &i.InvitedBy, &i.CreatedAt, &i.SentAt, &i.ExpiresAt, &i.RevokedAt, &i.AcceptedAt, &i.BouncedAt, &i.BounceReason)
+	err := r.Scan(&i.ID, &i.PeriodID, &i.DivisionID, &i.Email, &i.InvitedBy, &i.CreatedAt, &i.SentAt, &i.ExpiresAt, &i.RevokedAt, &i.AcceptedAt, &i.BouncedAt, &i.BounceReason, &i.Role, &i.Jabatan)
 	return i, err
 }
 
@@ -80,8 +94,8 @@ func oneInvitation(rows pgx.Rows, err error) (Invitation, error) {
 // ErrConflict when the email has an open (pending or expired) invitation
 // to the scope.
 func (s *Store) CreateInvitation(ctx context.Context, q Querier, i Invitation, tokenHash []byte) error {
-	_, err := q.Exec(ctx, `insert into invitations (id, period_id, division_id, email, token_hash, invited_by, created_at, sent_at, expires_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $7, $8)`, i.ID, i.PeriodID, i.DivisionID, i.Email, tokenHash, i.InvitedBy, i.CreatedAt, i.ExpiresAt)
+	_, err := q.Exec(ctx, `insert into invitations (id, period_id, division_id, email, token_hash, invited_by, created_at, sent_at, expires_at, role, jabatan)
+		values ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10)`, i.ID, i.PeriodID, i.DivisionID, i.Email, tokenHash, i.InvitedBy, i.CreatedAt, i.ExpiresAt, i.role(), i.Jabatan)
 	if isUniqueViolation(err) {
 		return ErrConflict
 	}
@@ -95,6 +109,13 @@ func (s *Store) Invitations(ctx context.Context, q Querier, pid, did id.ID) ([]I
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scanInvitation)
+}
+
+// PendingKadivInvitation returns the kadiv invitation of a scope still
+// waiting at now, if any.
+func (s *Store) PendingKadivInvitation(ctx context.Context, q Querier, pid, did id.ID, now time.Time) (Invitation, error) {
+	return oneInvitation(q.Query(ctx, `select `+invitationColumns+` from invitations where period_id = $1 and division_id = $2
+		and role = 'kadiv' and revoked_at is null and accepted_at is null and expires_at > $3 order by created_at desc limit 1`, pid, did, now))
 }
 
 // InvitationInScope returns an invitation of a scope, locked as lock says.
