@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Pergantian periode membawa pengaturan divisi**: begitu admin menulis periode penerus di Serah terima (atau mengaktifkannya), pengaturan bot WhatsApp (tanpa sesi/nomor; kadiv memindai QR lagi), grup tiap Space, role kustom termasuk jabatan BPH (tanpa pemegangnya), template catatan, dan jadwal pengingat ikut ke periode baru; menjalankannya lagi tidak membuat salinan ganda. Server juga punya pesan uji ke grup divisi dan peringatan saat bot divisi terputus (migrasi 0043).
+
 ## 1.0.3 — 2026-12-09 · Batch 1 audit UI/UX
 
 Perbaikan batch 1 audit UI/UX 1.0.1 dan opsi canvas yang dipilih owner (detail tugas satu sheet, Untukku Lewat tenggat / Minggu ini / Nanti, Urungkan + dialog untuk aksi permanen, presensi di halaman rapat). Server (presensi), web dan aplikasi desktop berubah; tanpa migrasi, bridge WhatsApp tidak berubah.

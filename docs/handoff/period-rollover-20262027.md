@@ -24,17 +24,31 @@ Perbaikannya:
 - Perubahannya aditif: server lama tidak mengirim penanda itu dan aplikasi berperilaku seperti dulu. Tidak ada migrasi.
 
 ## Risiko / tidak terbawa ke periode baru (harus disiapkan ulang)
-- **Bot WhatsApp per periode**: `wa_connections`, grup, perintah kustom, template dan `wa_identities` terikat ke periode. Di 2026/2027 bot harus dipasangkan ulang lewat QR (namespace sesi baru), grup dipilih lagi, dan **setiap anggota menautkan nomornya lagi** (status WA di halaman Anggota akan kosong). Koneksi lama tetap `enabled` dan sesinya tetap memakai satu slot perangkat tertaut; matikan setelah penutupan.
-- Role kustom, kebijakan notifikasi, kebijakan SOP + evaluator, konektor Drive/Medhum, dan template catatan per divisi tidak disalin.
+- **Bot WhatsApp per periode**: `wa_connections`, grup, perintah kustom, template dan `wa_identities` terikat ke periode. Sesi bot (nomor, kredensial Baileys) **tidak pernah** dibawa: di periode baru kadiv memindai QR lagi (namespace sesi baru), dan **setiap anggota menautkan nomornya lagi** (status WA di halaman Anggota akan kosong). Koneksi lama tetap `enabled` dan sesinya tetap memakai satu slot perangkat tertaut; matikan sebelum kadiv baru memindai, supaya satu grup tidak dilayani dua bot.
+- Kebijakan SOP + evaluator, konektor Drive/Medhum, perintah kustom bot (dan medianya) tidak disalin.
+
+## Dibawa otomatis ke periode penerus (1.0.4)
+Sejak 1.0.4 server menyalin **pengaturan divisi** dari periode lama ke periode penerus (`store.CarryOverPeriod`). Pemicunya:
+- admin menyimpan **Serah terima** periode lama dengan *periode penerus* terisi (langsung disalin, jadi kadiv baru sudah melihatnya selagi periode baru masih disiapkan);
+- periode penerus itu **diaktifkan** (disalin lagi; tidak ada yang ganda);
+- atau admin memanggil `POST /api/periods/{periodeBaru}/carry-over` dengan `{"fromPeriodId": "<periodeLama>"}`.
+
+Yang disalin, per divisi yang ada di kedua periode:
+- **Bot WhatsApp**: nama, bahasa, sapaan dan template pesan, sebagai koneksi baru yang **mati dan terputus** (tanpa nomor, sesi, atau kredensial). Kadiv baru memindai QR di *Siapkan divisi*.
+- **Pemetaan grup** tiap Space (dicocokkan lewat kode Space). Nomor bot baru tetap harus dimasukkan ke grupnya; *Kirim pesan uji* membuktikan bot sampai ke grup. Status pesan uji tidak dibawa.
+- **Role kustom** (termasuk jabatan BPH seperti Ketua Umum/Sekretaris/Bendahara) dengan izinnya, **tanpa** pemegangnya.
+- **Template catatan** tiap Space dan **jadwal pengingat** divisi.
+
+Idempoten: yang sudah ada di periode baru (koneksi bot divisi, grup sebuah Space, role atau template bernama sama, jadwal pengingat) dibiarkan. Orang, tugas, tautan WA anggota, perintah kustom dan medianya tidak disalin. Dicatat di log audit sebagai `period.carry_over`. Tes: `TestPeriodCarryOver`.
 - Urutan tab Space per akun (0025) dikunci per `spaceId`, jadi kembali ke bawaan di Space baru.
 - Penutupan tidak memeriksa apakah serah terima sudah diisi, dan tidak bisa dibatalkan. Salah tutup berarti restore DB.
 - Tanggal: 2025/2026 berakhir 30 Nov, tetapi pergantian ~6 Des. Tidak ada penutupan otomatis, jadi aman, tetapi tanggal periode baru sebaiknya mulai 1 Des.
 
 ## Checklist hari H (admin, berurutan)
 1. H-1: backup `pg_dump -Fc` + tar lampiran, cek `pg_restore -l`. Deploy rilis yang memuat perbaikan `member` sebelum hari H.
-2. Buat 2026/2027 (1 Des 2026 – 30 Nov 2027, Asia/Jakarta, semua divisi). Jangan aktifkan dulu.
+2. Buat 2026/2027 (1 Des 2026 – 30 Nov 2027, Asia/Jakarta, semua divisi). Jangan aktifkan dulu. Isi **Serah terima** 2025/2026 dengan periode penerus 2026/2027 (boleh sebagian dulu): pengaturan divisi langsung disalin (lihat di atas).
 3. Undang kadiv baru per divisi lalu angkat jadi kadiv. Kadiv baru mengundang anggotanya.
-4. Kadiv baru: role kustom, kebijakan notifikasi, SOP + evaluator, konektor, pasang bot WA (QR, grup, anggota `!link`).
+4. Matikan bot 2025/2026 per divisi. Kadiv baru mengikuti *Siapkan divisi* (Ace memandu): tautkan WhatsApp sendiri, pindai QR bot, pastikan grup, kirim pesan uji; lalu periksa role kustom dan jadwal pengingat yang terbawa, SOP + evaluator, konektor.
 5. Aktifkan 2026/2027.
 6. Inventaris tugas `todo`/`doing` 2025/2026 per divisi (`GET /api/periods/{id}/remaining-tasks` menandai yang sudah diteruskan). Kadiv/45 baru meneruskan yang masih perlu lewat **Teruskan ke periode baru** di detail tugas lama; sisanya cukup dicatat di serah terima.
 7. Isi serah terima 2025/2026: pengurus baru, admin, bot, rencana arsip, pekerjaan tersisa.

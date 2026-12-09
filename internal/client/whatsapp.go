@@ -81,3 +81,33 @@ func (c *Client) PreviewWA(ctx context.Context, pid, did id.ID, req api.WAPrevie
 	err := c.do(ctx, "POST", divisionPath(pid, did)+"/whatsapp/preview", req, &out)
 	return out, err
 }
+
+// DivisionSetup is a division's setup in a period (Siapkan divisi), as the
+// server derives it.
+func (c *Client) DivisionSetup(ctx context.Context, pid, did id.ID) (api.DivisionSetup, error) {
+	var out api.DivisionSetup
+	err := c.do(ctx, "GET", divisionPath(pid, did)+"/setup", nil, &out)
+	return out, err
+}
+
+// SendWATestMessage has the division's bot send the fixed test text to its
+// group (GroupID empty: the division Space's group).
+func (c *Client) SendWATestMessage(ctx context.Context, cid id.ID, req api.WATestMessageRequest) (api.WATestMessage, error) {
+	var out api.WATestMessage
+	err := c.do(ctx, "POST", waPath(cid)+"/test-message", req, &out)
+	return out, err
+}
+
+// WAAlerts lists the open bot alerts of a period, for the org admin.
+func (c *Client) WAAlerts(ctx context.Context, pid id.ID) ([]api.WAAlert, error) {
+	var out api.List[api.WAAlert]
+	err := c.do(ctx, "GET", "/api/periods/"+pid.String()+"/whatsapp-alerts", nil, &out)
+	return out.Items, err
+}
+
+// CarryOverPeriod copies the division setup of an earlier period into pid.
+func (c *Client) CarryOverPeriod(ctx context.Context, pid id.ID, req api.CarryOverRequest) (api.CarryOver, error) {
+	var out api.CarryOver
+	err := c.do(ctx, "POST", "/api/periods/"+pid.String()+"/carry-over", req, &out)
+	return out, err
+}

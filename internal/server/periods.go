@@ -139,6 +139,13 @@ func (s *Server) changePeriodStatus(w http.ResponseWriter, r *http.Request, p *p
 		if out, err = s.store.SetPeriodStatus(r.Context(), q, pid, status, s.now()); err != nil {
 			return err
 		}
+		if status == api.PeriodActive {
+			// The successor named in the old period's handover gets its
+			// division setup carried over (idempotent).
+			if err := s.carryOverOnActivate(r, q, p, pid); err != nil {
+				return err
+			}
+		}
 		if status == api.PeriodClosed {
 			// org.monitor is per period (OPEN-15 decision 6).
 			if err := s.revokeMonitorsOnClose(r, q, p, pid); err != nil {
@@ -237,6 +244,18 @@ func (s *Server) putHandover(w http.ResponseWriter, r *http.Request, p *principa
 		}
 		if err := s.store.PutHandover(r.Context(), q, h, p.User.ID, s.now()); err != nil {
 			return err
+		}
+		// Naming the successor carries the division setup over to it at
+		// once, so the new kadiv finds it while preparing (idempotent; the
+		// successor's activation runs it again).
+		if h.SuccessorPeriodID != nil {
+			out, err := s.store.CarryOverPeriod(r.Context(), q, pid, *h.SuccessorPeriodID, p.User.ID, s.now())
+			if err != nil {
+				return err
+			}
+			if err := s.record(r, q, p, store.AuditEvent{Action: "period.carry_over", PeriodID: h.SuccessorPeriodID, TargetType: "period", TargetID: h.SuccessorPeriodID, After: out}); err != nil {
+				return err
+			}
 		}
 		if h, err = s.store.Handover(r.Context(), q, pid); err != nil {
 			return err

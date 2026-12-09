@@ -40,7 +40,7 @@ func (s *Store) WAConnections(ctx context.Context, q Querier, pid, did id.ID) ([
 	return out, rows.Err()
 }
 func (s *Store) WAGroups(ctx context.Context, q Querier, cid id.ID) ([]api.WAGroup, error) {
-	rows, err := q.Query(ctx, `select id,space_id,jid,name,commands_enabled from wa_groups where connection_id=$1 order by name,id`, cid)
+	rows, err := q.Query(ctx, `select id,space_id,jid,name,commands_enabled,test_message_sent_at from wa_groups where connection_id=$1 order by name,id`, cid)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (s *Store) WAGroups(ctx context.Context, q Querier, cid id.ID) ([]api.WAGro
 	out := []api.WAGroup{}
 	for rows.Next() {
 		var g api.WAGroup
-		if err := rows.Scan(&g.ID, &g.SpaceID, &g.JID, &g.Name, &g.CommandsEnabled); err != nil {
+		if err := rows.Scan(&g.ID, &g.SpaceID, &g.JID, &g.Name, &g.CommandsEnabled, &g.TestMessageSentAt); err != nil {
 			return nil, err
 		}
 		out = append(out, g)
