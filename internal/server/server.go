@@ -261,7 +261,6 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE "+div+"/roles/{roleId}", s.handle(s.deleteRole))
 	mux.Handle("POST "+div+"/roles/jabatan", s.handle(s.ensureJabatan))
 	mux.Handle("PUT "+div+"/members/{userId}/jabatan", s.handle(s.setJabatan))
-	mux.Handle("GET "+div+"/setup-status", s.handle(s.divisionSetupStatus))
 	mux.Handle("PUT "+div+"/45", s.handle(s.appoint45))
 	mux.Handle("DELETE "+div+"/45", s.handle(s.remove45))
 	mux.Handle("GET "+div+"/archives", s.handle(s.listArchives))

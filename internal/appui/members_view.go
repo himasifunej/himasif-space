@@ -211,6 +211,11 @@ func (a *App) membersPage(c *ui.Context) {
 			if m.confirmAction != "" {
 				a.memberConfirmation(c)
 			}
+			if a.access.openInvite {
+				// Siapkan divisi's Undang step lands on the open form.
+				a.access.openInvite = false
+				m.inviteOpen = a.memberCan(api.CapInvitationsManage) && !m.access.ReadOnly
+			}
 			if m.inviteOpen && a.memberCan(api.CapInvitationsManage) {
 				a.memberInviteForm(c)
 			}

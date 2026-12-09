@@ -420,6 +420,7 @@ func (a *App) doSetupStep(key string) {
 	case api.SetupStepInvite:
 		a.selectSpace(sp.ID)
 		a.chrome.tab = "Anggota"
+		a.access.openInvite = true
 		a.navigate(PathSpaces)
 	}
 }

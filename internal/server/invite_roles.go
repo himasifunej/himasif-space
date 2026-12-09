@@ -376,29 +376,3 @@ func (s *Server) listDivisionStatus(w http.ResponseWriter, r *http.Request, p *p
 	writeJSON(w, http.StatusOK, api.DivisionStatusList{PeriodID: pid, Items: items})
 	return nil
 }
-
-// divisionSetupStatus is one division's setup status
-// (GET …/divisions/{divisionId}/setup-status), for its kadiv's Siapkan
-// divisi checklist: whoever holds invitations.manage or whatsapp.manage
-// there, and the admin.
-func (s *Server) divisionSetupStatus(w http.ResponseWriter, r *http.Request, p *principal) error {
-	q := s.store.DB()
-	sc, err := s.loadScope(r.Context(), q, r, p, store.LockNone)
-	if err != nil {
-		return err
-	}
-	if sc.monitor || (!slices.Contains(sc.caps, api.CapInvitationsManage) && !slices.Contains(sc.caps, api.CapWhatsAppManage)) {
-		return errForbidden
-	}
-	items, err := s.divisionStatuses(r.Context(), q, sc.period)
-	if err != nil {
-		return err
-	}
-	for _, st := range items {
-		if st.DivisionID == sc.division.ID {
-			writeJSON(w, http.StatusOK, st)
-			return nil
-		}
-	}
-	return errNotFound
-}

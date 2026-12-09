@@ -203,7 +203,7 @@ func TestOrganizationDivisionStatus(t *testing.T) {
 	now := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)
 	kadiv := &api.PersonRef{ID: id.New(), DisplayName: "Pengurus A"}
 	statuses := []api.DivisionStatus{
-		{DivisionID: id.New(), DivisionName: "BPH", DivisionSlug: "bph", Kadiv: kadiv, KadivJabatan: api.JabatanKetuaUmum, KadivWelcomeAt: &now, BotStatus: "connected", Groups: 1, TestMessageSentAt: &now, Members: 5, MembersWhatsApp: 4},
+		{DivisionID: id.New(), DivisionName: "BPH", DivisionSlug: "bph", Kadiv: kadiv, KadivJabatan: api.JabatanKetuaUmum, KadivWelcomeAt: &now, KadivOnboarded: true, BotStatus: "connected", Groups: 1, TestMessageSentAt: &now, Members: 5, MembersWhatsApp: 4},
 		{DivisionID: id.New(), DivisionName: "Humas", DivisionSlug: "humas", Kadiv: &api.PersonRef{ID: id.New(), DisplayName: "Kadiv Humas"}, BotStatus: "needs_pairing", Members: 8, MembersWhatsApp: 5, InvitationsPending: 1},
 		{DivisionID: id.New(), DivisionName: "PSDM", DivisionSlug: "psdm", BotStatus: api.BotNone, PendingKadivInvite: true, InvitationsPending: 1},
 		{DivisionID: id.New(), DivisionName: "Litbang", DivisionSlug: "litbang", BotStatus: api.BotNone},
@@ -216,7 +216,9 @@ func TestOrganizationDivisionStatus(t *testing.T) {
 	h.tt.Frame()
 	h.settle()
 	h.tt.Frame()
-	for _, s := range []string{"Pengurus A · Ketua Umum", "Selesai", "Perlu pindai ulang", "Bot terputus: pindai ulang", "Tunggu kadiv menerima undangan", "Belum ada", "4/5", "1 tertunda · 0 diterima"} {
+	// Kadiv siap and Pesan uji come from the kadiv's Siapkan divisi
+	// (KadivOnboarded, wa_groups.test_message_sent_at).
+	for _, s := range []string{"Kadiv siap", "Pesan uji", "Siap", "9 Des", "Pengurus A · Ketua Umum", "Selesai", "Perlu pindai ulang", "Bot terputus: pindai ulang", "Tunggu kadiv menerima undangan", "Belum ada", "4/5", "1 tertunda · 0 diterima"} {
 		h.want(s)
 	}
 	h.dontWant("QR:")
@@ -235,6 +237,8 @@ func TestOrganizationDivisionStatus(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
 	h.want("WA 4/5")
+	h.want("Kadiv: Pengurus A · Ketua Umum · Kadiv siap: Siap · Bot: Terhubung · Pesan uji: 9 Des · 0 tertunda · 0 diterima")
+	h.want("Kadiv: Kadiv Humas · Kadiv siap: Belum · Bot: Perlu pindai ulang · Pesan uji: Belum · 1 tertunda · 0 diterima")
 	captureNativeUI(t, h, "status-divisi-390")
 }
 

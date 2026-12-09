@@ -356,7 +356,8 @@ func TestBPHJabatanEnsureAndSet(t *testing.T) {
 	}
 }
 
-// Design #10 A: the admin's status table; a kadiv reads their own row.
+// Design #10 A: the admin's status table; a kadiv reads their own division
+// as Siapkan divisi (…/setup), the one source of the kadiv's setup.
 func TestDivisionStatus(t *testing.T) {
 	o := newOrg(t)
 	kTok, kid := o.kadiv("humas", "kadivhumas@himasif.test")
@@ -390,15 +391,19 @@ func TestDivisionStatus(t *testing.T) {
 			t.Fatalf("person reads the admin table = %d", c)
 		}
 	}
-	// A kadiv reads their own division's row, not another's; a member none.
-	var own api.DivisionStatus
-	if c := o.call("GET", o.scope(o.period.ID, "humas")+"/setup-status", kTok, nil, &own); c != 200 || own.DivisionID != o.div["humas"].ID || own.Members != 2 {
-		t.Fatalf("kadiv own status = %d %+v", c, own)
+	// A kadiv reads their own division's setup, not another's; a member
+	// none. The old per-division setup-status route is gone.
+	var own api.DivisionSetup
+	if c := o.call("GET", o.scope(o.period.ID, "humas")+"/setup", kTok, nil, &own); c != 200 || own.DivisionID != o.div["humas"].ID || own.Members != 1 || own.KadivOnboarded != h.KadivOnboarded {
+		t.Fatalf("kadiv own setup = %d %+v", c, own)
 	}
-	if c, _ := o.errCode("GET", o.scope(o.period.ID, "psdm")+"/setup-status", kTok, nil); c != 403 {
+	if c, _ := o.errCode("GET", o.scope(o.period.ID, "humas")+"/setup-status", kTok, nil); c != 404 && c != 405 {
+		t.Fatalf("setup-status still served = %d", c)
+	}
+	if c, _ := o.errCode("GET", o.scope(o.period.ID, "psdm")+"/setup", kTok, nil); c != 403 {
 		t.Fatalf("kadiv reads another division = %d", c)
 	}
-	if c, _ := o.errCode("GET", o.scope(o.period.ID, "humas")+"/setup-status", mTok, nil); c != 403 {
+	if c, _ := o.errCode("GET", o.scope(o.period.ID, "humas")+"/setup", mTok, nil); c != 403 {
 		t.Fatalf("member reads setup status = %d", c)
 	}
 	// A BPH monitor does not read it through org.monitor either.
@@ -406,7 +411,7 @@ func TestDivisionStatus(t *testing.T) {
 	if c := o.call("PUT", o.scope(o.period.ID, "bph")+"/members/"+bid.String()+"/jabatan", o.admin, api.SetJabatanRequest{Jabatan: api.JabatanKetuaUmum}, nil); c != 200 {
 		t.Fatalf("Ketua Umum = %d", c)
 	}
-	if c, _ := o.errCode("GET", o.scope(o.period.ID, "humas")+"/setup-status", bTok, nil); c != 403 {
+	if c, _ := o.errCode("GET", o.scope(o.period.ID, "humas")+"/setup", bTok, nil); c != 403 {
 		t.Fatalf("monitor reads setup status = %d", c)
 	}
 	o.call("GET", statusPath, o.admin, nil, &list)

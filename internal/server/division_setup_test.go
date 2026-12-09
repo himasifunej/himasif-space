@@ -65,6 +65,22 @@ func newSetupFixture(t *testing.T) (*waMediaFixture, *setupBridge) {
 	return f, b
 }
 
+// divisionStatus is the admin's Status divisi row of a division.
+func (f *waMediaFixture) divisionStatus(slug string) api.DivisionStatus {
+	f.t.Helper()
+	var list api.DivisionStatusList
+	if c := f.call("GET", "/api/periods/"+f.period.ID.String()+"/division-status", f.admin, nil, &list); c != 200 {
+		f.t.Fatalf("division-status = %d", c)
+	}
+	for _, st := range list.Items {
+		if st.DivisionSlug == slug {
+			return st
+		}
+	}
+	f.t.Fatalf("no %s in division-status", slug)
+	return api.DivisionStatus{}
+}
+
 func (f *waMediaFixture) setup(tok string) (int, api.DivisionSetup) {
 	f.t.Helper()
 	var out api.DivisionSetup
@@ -87,6 +103,9 @@ func TestWATestMessageEndpoint(t *testing.T) {
 	}
 	if !before.OwnWhatsAppLinked || !before.KadivWhatsAppLinked {
 		t.Fatalf("kadiv's own link not seen: %+v", before)
+	}
+	if st := f.divisionStatus("mediatek"); st.TestMessageSentAt != nil || st.KadivOnboarded {
+		t.Fatalf("admin status before the test message %+v", st)
 	}
 	f.wantStatus(403, "POST", path, f.member, nil)
 	f.wantStatus(403, "POST", path, f.admin, nil)
@@ -116,6 +135,10 @@ func TestWATestMessageEndpoint(t *testing.T) {
 	// The admin reads the same status, without a caller's own link.
 	if c, adm := f.setup(f.admin); c != 200 || adm.TestMessageSentAt == nil || adm.OwnWhatsAppLinked || !adm.KadivOnboarded {
 		t.Fatalf("admin setup = %d %+v", c, adm)
+	}
+	// Organisasi › Status divisi reports the same: Pesan uji and Kadiv siap.
+	if st := f.divisionStatus("mediatek"); st.TestMessageSentAt == nil || !st.TestMessageSentAt.Equal(*after.TestMessageSentAt) || !st.KadivOnboarded || st.NextStep().Key != api.SetupFinished {
+		t.Fatalf("admin status after the test message %+v (next %+v)", st, st.NextStep())
 	}
 
 	// Rate limit: three per connection in ten minutes.

@@ -30,10 +30,3 @@ func (c *Client) DivisionStatuses(ctx context.Context, p id.ID) (api.DivisionSta
 	err := c.do(ctx, http.MethodGet, periodPath(p)+"/division-status", nil, &r)
 	return r, err
 }
-
-// DivisionSetupStatus is one division's setup status, for its kadiv.
-func (c *Client) DivisionSetupStatus(ctx context.Context, p, d id.ID) (api.DivisionStatus, error) {
-	var r api.DivisionStatus
-	err := c.do(ctx, http.MethodGet, divisionPath(p, d)+"/setup-status", nil, &r)
-	return r, err
-}

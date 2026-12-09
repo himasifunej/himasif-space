@@ -10,8 +10,9 @@ import (
 // 41d6f8ca44ca, design #10 A): its kadiv, the kadiv's onboarding, the
 // division's WhatsApp bot, its members and invitations. Status only: no
 // QR, no phone number, no group ID. The admin reads every division's
-// (GET /api/periods/{p}/division-status); a kadiv, or who holds
-// whatsapp.manage, reads their own (GET …/divisions/{d}/setup-status).
+// (GET /api/periods/{p}/division-status). A kadiv reads their own
+// division's setup as DivisionSetup (GET …/divisions/{d}/setup), the one
+// source the setup facts here are taken from.
 type DivisionStatus struct {
 	DivisionID   id.ID  `json:"divisionId"`
 	DivisionName string `json:"divisionName"`
@@ -37,9 +38,14 @@ type DivisionStatus struct {
 	BotStatus string `json:"botStatus"`
 	// Groups counts the division's Spaces mapped to a WhatsApp group.
 	Groups int `json:"groups"`
-	// TestMessageSentAt is when a test message last went to the division's
-	// group. Absent until the server records one (Siapkan divisi, P1b).
+	// TestMessageSentAt is when the test message went to the group of the
+	// division's own Space (wa_groups.test_message_sent_at), as
+	// DivisionSetup reports it.
 	TestMessageSentAt *time.Time `json:"testMessageSentAt,omitempty"`
+	// KadivOnboarded is DivisionSetup.KadivOnboarded: the kadiv's mandatory
+	// Siapkan divisi steps are done (own WhatsApp, bot, group, test
+	// message). The table's "Kadiv siap".
+	KadivOnboarded bool `json:"kadivOnboarded"`
 	// Members counts the active members, kadiv included; MembersWhatsApp
 	// those who linked a WhatsApp number in the period.
 	Members         int `json:"members"`

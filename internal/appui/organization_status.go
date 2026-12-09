@@ -13,9 +13,10 @@ import (
 )
 
 // Organisasi › Status divisi (canvas 41d6f8ca44ca, design #10 A): one row
-// per division of the period with its kadiv, the kadiv's onboarding, the
-// WhatsApp bot, its group, the test message, members' WhatsApp links and
-// invitations, and the next step. Status only: no QR, no number. On a
+// per division of the period with its kadiv, whether the kadiv is set up
+// (Kadiv siap, from the kadiv's Siapkan divisi), the WhatsApp bot, its
+// group, the test message, members' WhatsApp links and invitations, and
+// the next step. Status only: no QR, no number. On a
 // phone each division is a short card.
 
 // DivisionStatusAPI reads the admin's status table.
@@ -103,13 +104,15 @@ func divisionKadivLabel(st api.DivisionStatus) string {
 	return st.Kadiv.DisplayName
 }
 
-// divisionOnboardingLabel is whether the kadiv went through onboarding.
-func divisionOnboardingLabel(st api.DivisionStatus) string {
+// divisionKadivReadyLabel is "Kadiv siap": the kadiv finished the
+// mandatory steps of Siapkan divisi (KadivOnboarded, the same facts as the
+// kadiv's own checklist).
+func divisionKadivReadyLabel(st api.DivisionStatus) string {
 	switch {
 	case st.Kadiv == nil:
 		return "—"
-	case st.KadivWelcomeAt != nil:
-		return "Sudah"
+	case st.KadivOnboarded:
+		return "Siap"
 	}
 	return "Belum"
 }
@@ -200,7 +203,7 @@ func (a *App) organizationStatusView(c *ui.Context) {
 				if wide {
 					a.divisionStatusRow(c, it, i > 0, zone)
 				} else {
-					a.divisionStatusCard(c, it, i > 0)
+					a.divisionStatusCard(c, it, i > 0, zone)
 				}
 			}
 		})
@@ -212,7 +215,7 @@ func (a *App) organizationStatusView(c *ui.Context) {
 
 // divisionStatusColumns are the table's columns after Divisi.
 var divisionStatusColumns = []memberColumn{
-	{"Kadiv", 160}, {"Onboarding", 80}, {"Bot WA", 112}, {"Grup", 44}, {"Pesan uji", 68}, {"WA anggota", 80}, {"Undangan", 140},
+	{"Kadiv", 160}, {"Kadiv siap", 80}, {"Bot WA", 112}, {"Grup", 44}, {"Pesan uji", 68}, {"WA anggota", 80}, {"Undangan", 140},
 }
 
 func divisionStatusHeader(c *ui.Context) {
@@ -253,7 +256,7 @@ func (a *App) divisionStatusRow(c *ui.Context, st api.DivisionStatus, border boo
 		ui.Text(c, st.DivisionName).FontSize(13).FontWeight(600).Width(96).Shrink(0).MaxLines(1)
 		w := divisionStatusColumns
 		divisionStatusText(c, "kadiv", divisionKadivLabel(st), st.Kadiv != nil, st.Kadiv == nil && !st.PendingKadivInvite, w[0].width)
-		divisionStatusText(c, "onboarding", divisionOnboardingLabel(st), st.KadivWelcomeAt != nil, false, w[1].width)
+		divisionStatusText(c, "ready", divisionKadivReadyLabel(st), st.KadivOnboarded, false, w[1].width)
 		divisionStatusText(c, "bot", divisionBotLabel(st), st.BotConnected(), st.BotStatus == "needs_pairing" || st.BotStatus == "disconnected", w[2].width)
 		divisionStatusText(c, "group", map[bool]string{true: "Ya", false: "Belum"}[st.Groups > 0], st.Groups > 0, false, w[3].width)
 		divisionStatusText(c, "test", divisionTestLabel(st, zone), st.TestMessageSentAt != nil, false, w[4].width)
@@ -263,7 +266,7 @@ func (a *App) divisionStatusRow(c *ui.Context, st api.DivisionStatus, border boo
 	})
 }
 
-func (a *App) divisionStatusCard(c *ui.Context, st api.DivisionStatus, border bool) {
+func (a *App) divisionStatusCard(c *ui.Context, st api.DivisionStatus, border bool, zone string) {
 	t := c.Theme()
 	card := ui.Column(c.Key(st.DivisionID)).FillWidth().MinWidth(0).Padding(12, 14).Gap(6)
 	if border {
@@ -274,7 +277,7 @@ func (a *App) divisionStatusCard(c *ui.Context, st api.DivisionStatus, border bo
 			ui.Text(c, st.DivisionName).FontSize(14).FontWeight(600).Grow(1).MinWidth(0).MaxLines(1)
 			ui.Text(c, fmt.Sprintf("WA %d/%d", st.MembersWhatsApp, st.Members)).FontSize(12).Font(FontMono).TextColor(t.TextMuted)
 		})
-		muted(c, "Kadiv: "+divisionKadivLabel(st)+" · Bot: "+divisionBotLabel(st)+" · "+divisionInviteLabel(st)).FontSize(12)
+		muted(c, "Kadiv: "+divisionKadivLabel(st)+" · Kadiv siap: "+divisionKadivReadyLabel(st)+" · Bot: "+divisionBotLabel(st)+" · Pesan uji: "+divisionTestLabel(st, zone)+" · "+divisionInviteLabel(st)).FontSize(12)
 		a.divisionNextStep(c, st)
 	})
 }

@@ -9,10 +9,11 @@ import (
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
-// DivisionStatuses returns, by division, the setup facts of every division of
-// period pid at now (api.DivisionStatus without the division's name and
-// the kadiv's title, which the server adds). Status only: it never reads a
-// QR, a number or a group ID.
+// DivisionStatuses returns, by division, the setup facts of every division
+// of period pid at now (api.DivisionStatus without the kadiv's title, which
+// the server adds). The test message and whether the kadiv is set up come
+// from DivisionSetups, the kadiv's own checklist, so both read the same.
+// Status only: it never reads a QR, a number or a group ID.
 func (s *Store) DivisionStatuses(ctx context.Context, q Querier, pid id.ID, now time.Time) (map[id.ID]*api.DivisionStatus, error) {
 	ds, err := s.PeriodDivisions(ctx, q, pid)
 	if err != nil {
@@ -131,7 +132,17 @@ func (s *Store) DivisionStatuses(ctx context.Context, q Querier, pid id.ID, now 
 		st.InvitationsPending, st.InvitationsExpired, st.InvitationsAccepted, st.PendingKadivInvite = pending, expired, accepted, kadiv
 	}
 	rows.Close()
-	// TODO(P1b merge): fill TestMessageSentAt from where Siapkan divisi
-	// records the group test message.
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// The test message and the kadiv's setup, as Siapkan divisi derives them.
+	setups, err := s.DivisionSetups(ctx, q, pid)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range setups {
+		st := get(d.DivisionID)
+		st.TestMessageSentAt, st.KadivOnboarded = d.TestMessageSentAt, d.KadivOnboarded
+	}
+	return out, nil
 }

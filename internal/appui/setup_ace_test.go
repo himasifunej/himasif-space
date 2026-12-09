@@ -2,6 +2,7 @@ package appui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -348,4 +349,58 @@ func TestSetupAdminAlertBanner(t *testing.T) {
 	h.click("Tutup peringatan bot Humas")
 	h.tt.Frame()
 	h.dontWant("Bot WhatsApp Humas terputus sejak 9 Des 14.05")
+}
+
+// setupMembersFake adds the Anggota tab to setupFake: the kadiv's access
+// with invitations.manage, no members yet.
+type setupMembersFake struct {
+	*setupFake
+	WorkspaceAPI
+	spaces []api.Space
+}
+
+func (f *setupMembersFake) Spaces(context.Context, id.ID) ([]api.Space, error) {
+	return f.spaces, nil
+}
+func (f *setupMembersFake) DivisionAccess(context.Context, id.ID, id.ID) (api.Access, error) {
+	return api.Access{Roles: []string{api.RoleKadiv}, Capabilities: []string{api.CapMembersRead, api.CapInvitationsManage, api.CapWhatsAppManage}}, nil
+}
+func (f *setupMembersFake) Members(context.Context, id.ID, id.ID) ([]api.Member, error) {
+	return []api.Member{}, nil
+}
+func (f *setupMembersFake) Roles(context.Context, id.ID, id.ID) ([]api.CustomRole, error) {
+	return []api.CustomRole{}, nil
+}
+func (f *setupMembersFake) Invitations(context.Context, id.ID, id.ID) ([]api.Invitation, error) {
+	return []api.Invitation{}, nil
+}
+
+// Siapkan divisi's Undang step lands on the Anggota tab with its invite
+// form open: the form of 1.0.4 that picks the role (Anggota or Kadiv for
+// the admin, Anggota for a kadiv).
+func TestSetupInviteStepOpensInviteForm(t *testing.T) {
+	h, sf, _ := setupHarness(t, false)
+	sp := &h.app.access.spaces[0]
+	sp.Roles[0].Capabilities = append(sp.Roles[0].Capabilities, api.CapMembersRead)
+	sp.Capabilities = append(sp.Capabilities, api.CapMembersRead, api.CapInvitationsManage)
+	h.app.api = &setupMembersFake{setupFake: sf, spaces: slices.Clone(h.app.access.spaces)}
+	h.app.doSetupStep(api.SetupStepInvite)
+	for range 3 {
+		h.tt.Frame()
+		h.settle()
+	}
+	if h.app.chrome.tab != "Anggota" || !h.app.access.members.inviteOpen || h.app.access.openInvite {
+		t.Fatalf("tab %q, invite form open %v, pending %v; texts %q", h.app.chrome.tab, h.app.access.members.inviteOpen, h.app.access.openInvite, h.tt.Texts())
+	}
+	h.want("Kirim undangan")
+	h.want(privacyInviteText)
+	if _, ok := h.tt.Find("NIM atau email"); !ok {
+		t.Fatalf("no invite input; texts %q", h.tt.Texts())
+	}
+	// Leaving the Space drops a request not yet served.
+	h.app.access.openInvite = true
+	h.app.selectSpace(id.Nil)
+	if h.app.access.openInvite {
+		t.Fatal("openInvite kept after leaving the Space")
+	}
 }
