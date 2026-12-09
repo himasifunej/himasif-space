@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.4",
+    "date": "2026-12-09",
+    "title": "Siapkan divisi bersama Ace",
+    "notes": [
+      "Kadiv dipandu Ace menyiapkan divisinya: hubungkan bot, pilih grup, kirim pesan uji, lalu undang anggota.",
+      "Admin bisa mengundang langsung sebagai Kadiv; di BPH undangan membawa jabatan Ketua Umum, Sekretaris, atau Bendahara.",
+      "Organisasi › Status divisi: kadiv siap, bot, grup, pesan uji, dan undangan tiap divisi dalam satu tabel.",
+      "Bot divisi yang terputus memunculkan peringatan dengan tombol Pindai ulang.",
+      "Pergantian periode membawa pengaturan bot, grup, role, dan template ke periode baru."
+    ]
+  },
+  {
     "version": "1.0.3",
     "date": "2026-12-09",
     "title": "Lebih jelas dan aman",
