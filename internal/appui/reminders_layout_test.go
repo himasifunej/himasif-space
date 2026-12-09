@@ -30,7 +30,7 @@ func TestReminderCardAndDialogFit(t *testing.T) {
 		h.click("Ubah")
 		h.tt.Advance(400 * time.Millisecond)
 		h.tt.Frame()
-		for _, label := range []string{"Simpan reminder", "Batal", "Judul reminder", "Tanggal reminder: Jum, 30 Okt", "Tutup pengingat"} {
+		for _, label := range []string{"Simpan pengingat", "Batal", "Judul pengingat", "Tanggal pengingat: Jum, 30 Okt", "Tutup pengingat"} {
 			r, ok := h.tt.Find(label)
 			if !ok || r.W <= 0 || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > float32(size[1])+1 {
 				t.Fatalf("%dx%d: %s clipped: %+v exists=%v", size[0], size[1], label, r, ok)
