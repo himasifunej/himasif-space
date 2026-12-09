@@ -232,6 +232,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"WhatsApp", "Koordinasi H-4 (Medhum)", "Pengaturan lanjutan", "field", ""},
 	{"WhatsApp", "Simpan pengaturan", "Pengaturan lanjutan", "button", ""},
 	{"WhatsApp", "Perintah khusus", "Pengaturan lanjutan", "button", ""},
+	{"WhatsApp", "Siapa yang bisa melihat", "", "heading", ""},
 	{"WhatsApp", "Yang dilakukan bot", "", "heading", ""},
 	{"WhatsApp", "Nomor anggota", "", "heading", ""},
 }

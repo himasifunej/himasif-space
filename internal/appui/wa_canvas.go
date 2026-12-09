@@ -692,7 +692,10 @@ func (a *App) unlinkOwnWA(cl *client.Client) {
 
 func (a *App) waOwnLinkPanel(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c.Key("wa-own")).FillWidth().MinWidth(0).Padding(16, 20).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() { a.waOwnLink(c) })
+	ui.Column(c.Key("wa-own")).FillWidth().MinWidth(0).Padding(16, 20).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+		a.waOwnLink(c)
+		privacyNotice(c, "whatsapp", privacyWhatsAppText)
+	})
 }
 
 // waWhatPanel is "Yang dilakukan bot".

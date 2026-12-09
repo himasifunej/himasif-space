@@ -66,7 +66,7 @@ func (a *App) memberWork(uid id.ID, now time.Time) (active, late int, ok bool) {
 // memberMatches tells whether a member passes the search text and a filter.
 func (a *App) memberMatches(m api.Member, query, filter string, now time.Time) bool {
 	if q := strings.ToLower(strings.TrimSpace(query)); q != "" {
-		hay := strings.ToLower(m.DisplayName + " " + m.NIM + " " + strings.Join(m.Groups, " ") + " " + memberRoleBadge(m))
+		hay := strings.ToLower(m.DisplayName + " " + m.NIM + " " + strings.Join(m.Groups, " ") + " " + memberTitle(m))
 		if !strings.Contains(hay, q) {
 			return false
 		}
@@ -201,17 +201,23 @@ func memberRoleChip(c *ui.Context, m api.Member, roles []api.CustomRole) {
 	t := c.Theme()
 	ui.Row(c).Gap(4).Wrap().MinWidth(0).Children(func() {
 		label := memberRoleBadge(m)
+		jabatan, titled := api.JabatanByKey(m.Jabatan)
 		b := ui.Row(c.Key("role")).Gap(4).AlignItems(ui.Center).Height(22).Padding(0, 8).Radius(6).Shrink(0)
 		var text ui.Color
-		switch label {
-		case "Kadiv":
+		switch {
+		case titled:
+			// A BPH title replaces Kadiv/Anggota, in the accent.
+			label = jabatan.Name
+			b.Background(t.Accent)
+			text = t.Background
+		case label == "Kadiv":
 			b.Background(t.Text)
 			text = t.Background
-		case "45":
+		case label == "45":
 			b.Background(accentSoft(t)).Border(1, spaceMix(t.Accent, t.Background, .55))
 			text = t.Accent
 			label = "45 · Anggota"
-		case "Pendamping":
+		case label == "Pendamping":
 			b.Border(1, t.Border).Background(t.Surface)
 			text = t.Text
 			label = "Pendamping kadiv"
@@ -220,12 +226,15 @@ func memberRoleChip(c *ui.Context, m api.Member, roles []api.CustomRole) {
 			text = t.TextMuted
 		}
 		b.Children(func() {
-			if label == "Kadiv" {
+			if label == "Kadiv" || (titled && jabatan.Role == api.RoleKadiv) {
 				ui.Icon(c, spaceIcon("shield")).Size(12, 12).TextColor(text)
 			}
 			ui.Text(c, label).FontSize(12).TextColor(text).MaxLines(1)
 		})
 		for _, r := range roles {
+			if j, ok := api.JabatanByRoleName(r.Name); titled && ok && j.Key == jabatan.Key {
+				continue // already the chip above
+			}
 			if slices.Contains(m.CustomRoleIDs, r.ID) {
 				ui.Row(c.Key(r.ID)).Height(22).Padding(0, 8).Radius(6).AlignItems(ui.Center).Background(t.SurfacePressed).Children(func() {
 					ui.Text(c, r.Name).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
