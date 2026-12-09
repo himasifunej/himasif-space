@@ -412,6 +412,7 @@ func (a *App) noteMoreMenu(c *ui.Context) {
 			})
 		})
 	})
+	a.noteDeleteDialogs(c)
 }
 
 // notePanel is the right panel (or the phone's sheet): the tabs, then the
@@ -640,7 +641,7 @@ func (a *App) notePanelAttachments(c *ui.Context) {
 					ui.Text(c, at.Name+" · pending").FontSize(13).MaxLines(1)
 				}
 			})
-			if n.Permissions.Manage && spaceIconButton(c.Key("rm"), "Hapus lampiran "+at.Name, "close").Disabled(a.notesWriteBlocked()).Clicked() {
+			if n.Permissions.Manage && trashIconButton(c.Key("rm"), "Hapus lampiran "+at.Name).Disabled(a.notesWriteBlocked()).Clicked() {
 				a.removeNoteAttachment(at.ID)
 			}
 		})

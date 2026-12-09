@@ -141,21 +141,21 @@ func (a *App) formSheetFoot(c *ui.Context, f formSheet, phone bool) {
 			ui.Text(c, f.err).FontSize(12).TextColor(t.Danger).LineHeight(1.5)
 		}
 		if formSheetDiscard == f.key {
+			// Discarding is permanent: the one ConfirmDialog (design 9),
+			// "Lanjut mengisi" as strong as the red Buang perubahan.
 			question := f.discard
 			if question == "" {
 				question = "Buang isian yang belum disimpan?"
 			}
-			ui.Text(c, question).FontSize(13).Bold().LineHeight(1.5)
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Wrap().Children(func() {
-				if spaceButton(c, "Lanjut mengisi", "", false).Clicked() {
-					formSheetDiscard = ""
-				}
-				if primarySpaceButton(c, "Buang perubahan", "close").Clicked() {
-					formSheetDiscard = ""
-					f.onClose()
-				}
-			})
-			return
+			open := true
+			if confirmDialogView(c, &open, confirmDialog{key: "discard-" + f.key, title: question, body: "Isian yang belum disimpan akan hilang dan tidak bisa dikembalikan.", action: "Buang perubahan", cancel: "Lanjut mengisi"}) {
+				formSheetDiscard = ""
+				f.onClose()
+				return
+			}
+			if !open {
+				formSheetDiscard = ""
+			}
 		}
 		ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			state, color := f.state, t.TextMuted

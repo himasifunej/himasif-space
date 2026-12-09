@@ -555,11 +555,11 @@ func (a *App) meetingCancelDialog(c *ui.Context, m api.Meeting) {
 			ui.Text(c, m.Title+" · "+meetingWhen(m)).FontSize(13).TextColor(t.TextMuted)
 			ui.Text(c, "Rapat tetap ada di daftar dengan tanda Dibatalkan, dan bisa diaktifkan kembali dari menu yang sama.").FontSize(13).LineHeight(1.45)
 			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if spaceButton(c.Key("cancel-back"), "Kembali", "", false).Clicked() {
+				if spaceButton(c.Key("cancel-back"), "Kembali", "", false).Border(1, t.Border).Clicked() {
 					a.meetings.confirmOpen = false
 				}
-				b := outlineButton(c.Key("cancel-yes"), "Batalkan rapat", "close", false).TextColor(t.Danger).BorderColor(t.Danger).Disabled(a.meetings.busy)
-				if b.Clicked() {
+				b := dangerDisabled(c, dangerButton(c, "Batalkan rapat", ""), a.meetings.busy)
+				if b.Clicked() && !a.meetings.busy {
 					a.setMeetingCancelled(m, true)
 				}
 			})

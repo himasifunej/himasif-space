@@ -279,7 +279,7 @@ func (a *App) offlineRow(c *ui.Context, p client.PendingMutation) {
 			if p.State == "rejected" && SettingButton(c, "Coba lagi setelah akses diperbaiki", "refresh").Clicked() {
 				a.offlineSync.confirm, a.offlineSync.action = false, "retry"
 			}
-			if SettingButton(c, "Buang antrean ini dan gunakan server", "close").Clicked() {
+			if SettingButton(c, "Buang antrean ini dan gunakan server", "trash").Clicked() {
 				a.offlineSync.confirm, a.offlineSync.action = false, "discard"
 			}
 		})
@@ -294,8 +294,12 @@ func (a *App) offlineRow(c *ui.Context, p client.PendingMutation) {
 				a.resolveOffline(mid, true)
 			}
 		case a.offlineSync.action == "discard":
-			if SettingButton(c, "Konfirmasi buang perubahan perangkat", "close").TextColor(t.Danger).Clicked() {
+			open := true
+			if confirmDialogView(c, &open, confirmDialog{key: "offline-discard", title: "Buang perubahan di perangkat ini?", body: "Antrean perubahan yang belum tersinkron dihapus dan versi server dipakai. Perubahan itu tidak bisa dikembalikan.", action: "Buang perubahan perangkat"}) {
 				a.resolveOffline(mid, false)
+			}
+			if !open {
+				a.offlineSync.action = ""
 			}
 		}
 	})

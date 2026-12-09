@@ -50,7 +50,9 @@ func (a *App) organizationAdminView(c *ui.Context) {
 		if spaceButton(c, "Muat ulang administrasi", "refresh", false).Disabled(a.organization.loading || a.organization.busy).Clicked() {
 			a.loadOrganization()
 		}
-		if a.organization.confirm != nil {
+		if cf := a.organization.confirm; cf != nil && cf.action == "close" {
+			a.organizationCloseDialog(c)
+		} else if cf != nil {
 			a.organizationConfirmationView(c)
 		}
 		switch a.organization.tab {
@@ -82,15 +84,65 @@ func (a *App) organizationPeriodsView(c *ui.Context) {
 			case api.PeriodClosed:
 				pageNotice(c, "lock", "Periode ditutup", "Data periode ini hanya dapat dibaca. Periode baru tetap dapat disiapkan melalui formulir di bawah.")
 			}
-			if p.Status != api.PeriodClosed {
-				if spaceButton(c, "Tutup periode", "archive", false).FillWidth().Disabled(a.organizationWriteBlocked()).Clicked() {
-					a.requestOrganizationAction("close", id.Nil)
-				}
-			}
 		})
 	} else if !a.periodsLoading && a.periodsErr == "" {
 		pageEmpty(c, "calendar", "Belum ada periode", "Siapkan periode pertama untuk mulai menyusun kepengurusan.")
 	}
+	a.organizationPeriodCreate(c)
+	a.organizationDangerZone(c)
+}
+
+// organizationDangerZone is the bottom of Periode: Tutup periode, apart
+// from Buat periode (audit F09), behind a dialog that asks for the
+// period's label.
+func (a *App) organizationDangerZone(c *ui.Context) {
+	p := a.period()
+	if p == nil || p.Status == api.PeriodClosed {
+		return
+	}
+	t := c.Theme()
+	ui.Column(c.Key("danger-zone")).FillWidth().MinWidth(0).Margin(12, 0, 0, 0).Radius(12).Border(1, spaceMix(t.Danger, t.Border, .45)).Label("Zona bahaya").Children(func() {
+		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(12, 16).BorderWidth(0, 0, 1, 0).BorderColor(spaceMix(t.Danger, t.Border, .45)).Children(func() {
+			ui.Icon(c, spaceIcon("alert")).Size(16, 16).TextColor(t.Danger)
+			ui.Text(c, "Zona bahaya").FontSize(13).FontWeight(600).TextColor(t.Danger)
+		})
+		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Padding(14, 16).Children(func() {
+			ui.Column(c).Grow(1).Basis(240).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(c, "Tutup periode "+p.Label).FontSize(14).Bold()
+				muted(c, "Semua Space periode ini menjadi hanya baca. Tidak bisa dibuka kembali.").FontSize(12)
+			})
+			if outlineButton(c.Key("close-period"), "Tutup periode…", "archive", false).Disabled(a.organizationWriteBlocked()).Clicked() {
+				a.requestOrganizationAction("close", id.Nil)
+			}
+		})
+	})
+}
+
+// organizationCloseDialog asks once before Tutup periode: Batal, or type
+// the period's label to enable the red button.
+func (a *App) organizationCloseDialog(c *ui.Context) {
+	cf := a.organization.confirm
+	label := a.organizationPeriodName(cf.period)
+	ok := confirmDialogView(c, &cf.open, confirmDialog{
+		key:         "close-period",
+		title:       "Tutup periode " + label + "?",
+		body:        "Semua Space periode ini menjadi hanya baca dan periode tidak bisa dibuka kembali. Data dan riwayat tetap tersimpan di Arsip.",
+		action:      "Tutup periode",
+		confirmText: label,
+		typed:       &cf.typed,
+		busy:        a.organization.busy,
+		blocked:     a.organizationWriteBlocked(),
+	})
+	if ok {
+		a.applyOrganizationConfirmation()
+		return
+	}
+	if !cf.open && !a.organization.busy {
+		a.organization.confirm = nil
+	}
+}
+
+func (a *App) organizationPeriodCreate(c *ui.Context) {
 	if a.organization.create == nil {
 		if spaceButton(c, "Buat periode", "plus", true).FillWidth().Disabled(a.organizationWriteBlocked() || a.divisionsLoading || a.divisionsErr != "").Clicked() {
 			a.beginPeriod()

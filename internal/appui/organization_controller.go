@@ -69,6 +69,10 @@ type organizationConfirmation struct {
 	action                 string
 	period, division, user id.ID
 	reveal                 bool
+	// open and typed are the Tutup periode dialog's: the period's label
+	// has to be typed before it closes.
+	open  bool
+	typed string
 }
 type organizationUIState struct {
 	seq, memberSeq                uint64
@@ -414,7 +418,7 @@ func (a *App) requestOrganizationAction(action string, user id.ID) {
 	default:
 		return
 	}
-	a.organization.confirm = &organizationConfirmation{action: action, period: a.periodID, division: a.organization.division, user: user, reveal: true}
+	a.organization.confirm = &organizationConfirmation{action: action, period: a.periodID, division: a.organization.division, user: user, reveal: true, open: action == "close"}
 }
 func (a *App) cancelOrganizationConfirmation() {
 	if !a.organization.busy {

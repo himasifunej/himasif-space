@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Aksi berbahaya: Urungkan untuk hapus, satu dialog untuk yang permanen**: menghapus lampiran catatan atau reminder langsung menghilangkannya dengan pesan "… dihapus · Urungkan" selama 8 detik; Urungkan mengembalikannya tanpa menyentuh server, dan penghapusan baru dikirim setelah waktunya habis (atau saat keluar akun/menutup aplikasi). Tombol hapus kini berikon tempat sampah, × tinggal untuk "tutup". Aksi permanen (Tutup periode, Keluarkan anggota, Hapus catatan, Hapus template, Hapus role, Buang perubahan, buang antrean perangkat, Keluarkan akun bot, Hapus command) memakai satu dialog: judul, akibatnya, **Batal** dan satu tombol merah berkata kerja aksinya, dengan kontras terbaca di kedua tema (sebelumnya "Keluarkan anggota" putih di merah 2,21:1). **Tutup periode** pindah dari samping Buat periode ke **Zona bahaya** di bawah Organisasi › Periode dan baru aktif setelah label periode (mis. 2025/2026) diketik. Pesan gagal di toast kini berikon peringatan merah, bukan centang hijau ("Pengingat belum dibuat: …").
+
 ## 1.0.2 — 2026-12-09 · Perbaikan cepat undangan
 
 - **Terima undangan tidak lagi berakhir di "Halaman tidak ditemukan"**: web menyimpan rute `#/undangan` di alamat setelah membaca tautannya, sehingga anggota baru yang selesai membuat akun mendarat di halaman yang tidak ada. Sesudah masuk, Space kini membuka Untukku; tautan undangan, pemulihan dan serah terima admin yang dibuka saat sudah masuk juga tampil di atas Untukku. Tautan undangan yang masih tertunda tetap berlaku. Hanya web dan server; aplikasi desktop tidak terdampak.
