@@ -74,14 +74,14 @@ func (s *Server) buildMonitorDigest(ctx context.Context, q store.Querier, period
 		return nil
 	}, `select dv.name,
 			count(t.id) filter (where t.progress = 'done' and t.updated_at >= $2 and t.updated_at < $3),
-			count(t.id) filter (where t.progress in ('todo','doing') and (t.deadline_at < $4 or t.deadline_date < $5::date))
+			count(t.id) filter (where t.progress in ('todo','doing') and (t.deadline_at < $4 or t.deadline_date < $5::date) and `+store.TaskNotForwarded+`)
 		from period_divisions pd join divisions dv on dv.id = pd.division_id
 		left join tasks t on t.period_id = pd.period_id and t.owner_division_id = pd.division_id
 		where pd.period_id = $1 group by dv.name order by dv.name`, period.ID, from, to, s.now(), today)
 	if err != nil {
 		return d, err
 	}
-	if err := q.QueryRow(ctx, `select count(*) from tasks where period_id = $1 and progress = 'submitted' and match_status = 'pending'`, period.ID).Scan(&d.AwaitingReview); err != nil {
+	if err := q.QueryRow(ctx, `select count(*) from tasks t where t.period_id = $1 and t.progress = 'submitted' and t.match_status = 'pending' and `+store.TaskNotForwarded, period.ID).Scan(&d.AwaitingReview); err != nil {
 		return d, err
 	}
 	if err := q.QueryRow(ctx, `select count(*), count(*) filter (where note_id is null) from meetings

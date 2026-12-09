@@ -342,7 +342,7 @@ func (a *App) spaceCount(s api.Space) string {
 	}
 	active := 0
 	for _, task := range a.tasks.items {
-		if task.Progress != api.TaskDone && task.Progress != api.TaskCancelled {
+		if taskCountsActive(task) {
 			active++
 		}
 	}

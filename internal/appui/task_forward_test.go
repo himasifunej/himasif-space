@@ -130,3 +130,24 @@ func TestTaskForwardLinksShown(t *testing.T) {
 	h.tt.Frame()
 	h.want("Diteruskan dari #T7 (periode 2025/2026).")
 }
+
+// A forwarded task is not counted as active work in the old period: not
+// in a member's load, not in the Space's count (owner's decision, 9 Dec
+// 2026).
+func TestTaskForwardedNotCountedActive(t *testing.T) {
+	h, _, task := forwardHarness(t)
+	uid := task.Assignee.ID
+	if n, ok := h.app.memberLoad(uid); !ok || n != 1 {
+		t.Fatalf("load before forwarding = %d %v, want 1", n, ok)
+	}
+	task.ForwardedTo = &api.TaskForwardLink{TaskID: id.New(), PeriodLabel: "2026/2027", Number: 1}
+	task.Permissions = api.TaskPermissions{}
+	h.app.tasks.items = []api.Task{task}
+	h.app.projectTasks()
+	if n, _ := h.app.memberLoad(uid); n != 0 {
+		t.Errorf("load counts a forwarded task: %d", n)
+	}
+	if taskCountsActive(task) {
+		t.Error("forwarded task counts as active")
+	}
+}

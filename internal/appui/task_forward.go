@@ -346,3 +346,10 @@ func (a *App) taskForwardForm(c *ui.Context, d *taskForwardDraft) {
 		})
 	})
 }
+
+// taskCountsActive reports whether t is still work here: not done, not
+// cancelled, and not forwarded to a newer period, where its work goes on
+// (PER-06; owner's decision, 9 Dec 2026). The server counts the same way.
+func taskCountsActive(t api.Task) bool {
+	return t.Progress != api.TaskDone && t.Progress != api.TaskCancelled && t.ForwardedTo == nil
+}

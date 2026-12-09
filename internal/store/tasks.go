@@ -22,6 +22,14 @@ type TaskRow struct {
 }
 
 // TaskPeriod is a nonlocking peek. Callers must lock the period before Task.
+// TaskNotForwarded is the SQL condition, on a task aliased t, that it was
+// not forwarded to a newer period (PER-06). A forwarded task is frozen
+// where it was and counts as active nowhere (owner's decision, 9 Dec
+// 2026): not in !tugas, !hari, !pending, !rekap, the monitor's figures,
+// the digest or a member's active tasks; its work goes on in the new copy.
+// tasks_forwarded_once serves the lookup.
+const TaskNotForwarded = `not exists (select 1 from tasks fw where fw.forwarded_from_task_id = t.id)`
+
 func (s *Store) TaskPeriod(ctx context.Context, q Querier, tid id.ID) (id.ID, error) {
 	var pid id.ID
 	err := q.QueryRow(ctx, `select period_id from tasks where id=$1`, tid).Scan(&pid)

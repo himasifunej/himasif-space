@@ -13,7 +13,7 @@ func (s *Server) waReportCommand(r *http.Request, q store.Querier, p *principal,
 	reply := whatsapp.SendRequest{}
 	if command == "summary" {
 		var active, pending, done int
-		err := q.QueryRow(r.Context(), `select count(*) filter(where t.progress in ('todo','doing')),count(*) filter(where t.match_status='pending'),count(*) filter(where t.progress='done') from tasks t join task_spaces ts on ts.task_id=t.id where ts.space_id=$1`, group.SpaceID).Scan(&active, &pending, &done)
+		err := q.QueryRow(r.Context(), `select count(*) filter(where t.progress in ('todo','doing') and `+store.TaskNotForwarded+`),count(*) filter(where t.match_status='pending' and `+store.TaskNotForwarded+`),count(*) filter(where t.progress='done') from tasks t join task_spaces ts on ts.task_id=t.id where ts.space_id=$1`, group.SpaceID).Scan(&active, &pending, &done)
 		if err != nil {
 			return reply, err
 		}
