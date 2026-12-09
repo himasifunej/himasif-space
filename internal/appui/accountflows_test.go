@@ -318,3 +318,42 @@ func TestInvitationLinkNoLongerValid(t *testing.T) {
 	h.want("Periksa lagi")
 	h.dontWant("Memeriksa undangan dan alamat email…")
 }
+
+// F01 (audit 1.0.1): the web keeps "#/undangan" after it consumes the link,
+// so the new member's first page after joining was "Halaman tidak
+// ditemukan". Joining lands on Untukku, and the pending link still works.
+func TestNewInvitationLandsOnUntukkuNotMissingPage(t *testing.T) {
+	h, f := accountHarness(t, api.AccountPerson, false)
+	h.app.router.Replace("/undangan")
+	h.settle()
+	if err := h.app.HandleAccountLink("#/undangan?token=invite&verification=proof"); err != nil {
+		t.Fatal(err)
+	}
+	h.app.inspectInvitation()
+	h.settle()
+	h.app.account.name = "Anggota Baru"
+	h.app.account.password, h.app.account.confirm = "new-password", "new-password"
+	h.app.acceptInvitation()
+	h.settle()
+	if len(f.accepts) != 1 || h.app.screen != screenShell {
+		t.Fatal("invitation not accepted and logged in")
+	}
+	if p := h.app.router.Path(); p != PathUntukku {
+		t.Fatalf("after joining the route is %q, want %q", p, PathUntukku)
+	}
+	h.dontWant("Halaman tidak ditemukan")
+}
+
+// A signed-in member who opens an account link sees the flow above
+// Untukku, and Untukku stays when the flow is closed.
+func TestAccountLinkRouteWhileSignedInShowsUntukku(t *testing.T) {
+	for _, route := range []string{"/undangan", "/pemulihan"} {
+		h, _ := accountHarness(t, api.AccountPerson, true)
+		h.app.router.Replace(route)
+		h.settle()
+		h.dontWant("Halaman tidak ditemukan")
+		if p := h.app.router.Path(); p != PathUntukku {
+			t.Fatalf("%s: route %q, want %q", route, p, PathUntukku)
+		}
+	}
+}

@@ -59,6 +59,12 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 		a.monitoringPage(c, r)
 	case r.Match(PathOrganisasi) && a.isAdmin():
 		a.organizationPage(c, r)
+	case a.screen == screenShell && isAccountLinkPath(a.router.Path()):
+		// A link opened while signed in: the account flow shows above
+		// Untukku, never above a missing page.
+		r.Title("Untukku")
+		a.leaveAccountLinkRoute()
+		a.untukkuView(c)
 	default:
 		r.Title("Tidak ditemukan")
 		pageBody(c, "Halaman tidak ditemukan", func() {

@@ -8,8 +8,8 @@ import (
 // Every version's notes fit a signed manifest (update.MaxNotes, 600), one
 // bullet a line, and read back as the same lines.
 func TestChangelogFitsTheManifest(t *testing.T) {
-	if len(Changelog) == 0 || Changelog[0].Version != "1.0.1" {
-		t.Fatalf("newest first, 1.0.1 on top: %+v", Changelog)
+	if len(Changelog) == 0 || Changelog[0].Version != "1.0.2" {
+		t.Fatalf("newest first, 1.0.2 on top: %+v", Changelog)
 	}
 	for _, r := range Changelog {
 		notes := FormatNotes(r.Notes)
