@@ -206,6 +206,12 @@ type TaskEvidenceRequest struct {
 	AttachmentIDs   []id.ID `json:"attachmentIds,omitempty"`
 	ExpectedVersion int64   `json:"expectedVersion"`
 }
+
+// TaskEvidenceWithdrawRequest takes back a submission before it is
+// reviewed (1.0.5, "Tarik kembali"); the server answers with the task.
+type TaskEvidenceWithdrawRequest struct {
+	ExpectedVersion int64 `json:"expectedVersion"`
+}
 type TaskEvidenceReviewRequest struct {
 	Matched         bool   `json:"matched"`
 	Reason          string `json:"reason"`

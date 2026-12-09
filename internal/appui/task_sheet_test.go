@@ -20,6 +20,8 @@ type sheetFake struct {
 	submitted []api.TaskEvidenceRequest
 	// checklistDeletes are the checklist items deleted on the server.
 	checklistDeletes []id.ID
+	// withdrawn are the submissions taken back.
+	withdrawn []id.ID
 }
 
 func (f *sheetFake) MyTasks(context.Context, id.ID, api.TaskFilter) ([]api.Task, error) {
@@ -266,5 +268,80 @@ func TestTaskSheetChecklistDeleteUndo(t *testing.T) {
 	h.settle()
 	if len(f.checklistDeletes) != 1 || f.checklistDeletes[0] != item.ID {
 		t.Fatalf("checklist deletes %v, want [%v]", f.checklistDeletes, item.ID)
+	}
+}
+
+// WithdrawTaskEvidence takes back the pending submission, as the server
+// does: Dikerjakan again, the submission gone.
+func (f *sheetFake) WithdrawTaskEvidence(_ context.Context, tid, eid id.ID, req api.TaskEvidenceWithdrawRequest) (api.Task, error) {
+	f.withdrawn = append(f.withdrawn, eid)
+	for i := range f.app.tasks.items {
+		if t := &f.app.tasks.items[i]; t.ID == tid {
+			t.Progress, t.MatchStatus, t.Version = api.TaskDoing, api.MatchNone, t.Version+1
+			t.Evidence = t.Evidence[:len(t.Evidence)-1]
+			return *t, nil
+		}
+	}
+	return api.Task{}, nil
+}
+
+// "Tarik kembali" (1.0.5): while the kadiv has not reviewed it, the PJ
+// takes the submission back after one question, and may hand in again.
+func TestTaskSheetWithdrawSubmission(t *testing.T) {
+	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
+		h, f, task := taskSheetHarness(t, size[0], size[1])
+		openFromList(h, PathUntukku, task.Title, task)
+		h.click("Serahkan hasil")
+		h.click("Tautan hasil (https://…)")
+		h.tt.Type("https://drive.google.com/rekap")
+		h.tt.Frame()
+		h.click("Serahkan hasil")
+		h.settle()
+		h.settle()
+		h.tt.Frame()
+		h.want("Menunggu tinjauan kadiv")
+		h.click("Tarik kembali hasil yang diserahkan")
+		h.tt.Frame()
+		h.want("Tarik kembali hasil ini?")
+		name := map[int]string{1440: "1440", 390: "390"}[size[0]]
+		captureNativeUI(t, h, "sheet-withdraw-confirm-"+name)
+		// Batal does nothing.
+		h.click("Batal")
+		h.tt.Frame()
+		if len(f.withdrawn) != 0 {
+			t.Fatalf("%v: Batal withdrew %v", size, f.withdrawn)
+		}
+		h.click("Tarik kembali hasil yang diserahkan")
+		h.tt.Frame()
+		h.click("Ya, tarik kembali")
+		h.settle()
+		h.settle()
+		h.tt.Frame()
+		if len(f.withdrawn) != 1 {
+			t.Fatalf("%v: withdrawn %v", size, f.withdrawn)
+		}
+		if got := h.app.taskByID(task.ID); got == nil || got.Progress != api.TaskDoing || len(got.Evidence) != 0 {
+			t.Fatalf("%v: after withdraw %+v", size, got)
+		}
+		h.want("Status: Dikerjakan")
+		h.dontWant("Menunggu tinjauan kadiv")
+		h.dontWant("Tarik kembali hasil ini?")
+		if _, ok := h.tt.Find("Serahkan hasil"); !ok {
+			t.Fatalf("%v: Serahkan hasil not offered after withdrawing", size)
+		}
+		captureNativeUI(t, h, "sheet-withdrawn-"+name)
+	}
+}
+
+// The kadiv reviewing another's submission has nothing to take back.
+func TestTaskSheetWithdrawOnlyForSubmitter(t *testing.T) {
+	h, _, task := taskSheetHarness(t, 1440, 900)
+	pj := api.PersonRef{ID: id.New(), DisplayName: "Anggota A"}
+	task.Assignee, task.Progress, task.MatchStatus = pj, api.TaskSubmitted, api.MatchPending
+	task.Permissions = api.TaskPermissions{Progress: true, Manage: true, Review: true, Comment: true}
+	task.Evidence = []api.TaskEvidence{{ID: id.New(), URL: "https://drive.google.com/rekap", MatchStatus: api.MatchPending, SubmittedBy: pj, SubmittedAt: time.Date(2026, 12, 9, 8, 5, 0, 0, time.UTC)}}
+	openOnBoard(h, task)
+	if _, ok := h.tt.Find("Tarik kembali hasil yang diserahkan"); ok {
+		t.Fatal("the kadiv may withdraw another's submission")
 	}
 }

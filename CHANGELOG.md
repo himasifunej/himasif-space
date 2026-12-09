@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Tarik kembali hasil sebelum ditinjau**: selama kadiv belum meninjau, yang menyerahkan hasil (atau PJ tugas) bisa menekan **Tarik kembali** di kotak *Menunggu tinjauan kadiv* pada detail tugas. Setelah satu konfirmasi, tugas kembali ke *Dikerjakan*, berkasnya tetap di tugas dan bisa diserahkan lagi, dan notifikasi "perlu tinjauan" yang belum dibaca kadiv hilang. Hasil yang sudah ditinjau tidak bisa ditarik. Endpoint baru `POST /api/tasks/{id}/evidence/{evidenceId}/withdraw`; tanpa migrasi.
+
 ## 1.0.4 — 2026-12-09 · Onboarding dipandu Ace dan undangan dengan peran
 
 Kadiv baru dipandu Ace menyiapkan divisinya (bot WhatsApp, grup, pesan uji, undang anggota), admin mengundang langsung sebagai Kadiv atau dengan jabatan BPH, dan Organisasi › Status divisi menunjukkan sejauh mana tiap divisi siap. Server, web dan aplikasi desktop berubah; migrasi aditif `0042` (peran di undangan) dan `0043` (pesan uji grup dan peringatan bot), bridge WhatsApp tidak berubah.

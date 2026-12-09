@@ -85,9 +85,11 @@ type tasksUIState struct {
 	statusOpen, moreOpen, labelOpen, pjOpen bool
 	evidenceOpen, helpOpen, reminderOpen    bool
 	detailMoreOpen                          bool
-	files                                   taskFileState
-	labelDraft, pjReason, descDraft         string
-	checklistRef                            ui.Handle
+	// withdrawOpen asks before "Tarik kembali" (task_withdraw.go).
+	withdrawOpen                    bool
+	files                           taskFileState
+	labelDraft, pjReason, descDraft string
+	checklistRef                    ui.Handle
 	// evidenceFor opens the evidence form when a drag to Perlu tinjauan
 	// opens the task.
 	evidenceFor                            id.ID

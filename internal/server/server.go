@@ -287,6 +287,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/tasks/{taskId}/help/{helpId}/decide", s.handle(s.decideTaskHelp))
 	mux.Handle("POST /api/tasks/{taskId}/evidence", s.handle(s.submitTaskEvidence))
 	mux.Handle("POST /api/tasks/{taskId}/evidence/{evidenceId}/review", s.handle(s.reviewTaskEvidence))
+	mux.Handle("POST /api/tasks/{taskId}/evidence/{evidenceId}/withdraw", s.handle(s.withdrawTaskEvidence))
 	mux.Handle("GET /api/tasks/{taskId}/history", s.handle(s.taskHistory))
 	mux.Handle("GET /api/notifications", s.handle(s.listTaskNotifications))
 	mux.Handle("POST /api/notifications/{notificationId}/read", s.handle(s.readTaskNotification))

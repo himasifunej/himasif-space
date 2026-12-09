@@ -406,6 +406,7 @@ func (a *App) taskStateBox(c *ui.Context, t api.Task) {
 			if latest != nil && t.Permissions.Review && a.selfReviewBlocked(t, *latest) {
 				muted(c, a.reviewWaitText(t)).FontSize(12)
 			}
+			a.taskWithdrawView(c, t)
 		})
 	case latest != nil && latest.MatchStatus == api.MatchRejected:
 		box("state-fix", "refresh", "Perlu perbaikan", th.Danger, func() {
