@@ -692,6 +692,7 @@ func onbSecondary(c *ui.Context, label, text string, small bool) ui.Element {
 	if small {
 		b.Height(30).Padding(0, 10)
 	}
+	touchTarget(c, b)
 	if b.Hovered() {
 		b.Background(t.SurfaceHover)
 	}
@@ -711,5 +712,6 @@ func onbLink(c *ui.Context, label, text string) ui.Element {
 		b.Background(t.SurfaceHover).TextColor(t.Text)
 	}
 	b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, text).FontSize(12) })
+	touchTarget(c, b)
 	return onbPress(b)
 }

@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -215,37 +216,53 @@ func (a *App) noteTemplatesView(c *ui.Context) {
 				if spaceButton(c, "Pilih template "+template.Name+" untuk diperbarui", "edit", a.notes.templateEditing == template.ID).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
 					a.notes.templateEditing, a.notes.templateName = template.ID, template.Name
 				}
-				if a.notes.templateDeleteConfirm != template.ID {
-					if spaceButton(c, "Hapus template "+template.Name, "close", false).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
-						a.notes.templateDeleteConfirm = template.ID
-					}
-				} else {
-					muted(c, "Hapus template tersimpan ini? Catatan yang pernah dibuat darinya tetap ada.").FontSize(11)
-					if spaceButton(c, "Konfirmasi hapus template "+template.Name, "close", true).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
-						a.deleteNoteTemplate(template.ID)
-					}
-					if spaceButton(c, "Batal hapus template "+template.Name, "arrow", false).FillWidth().Disabled(a.notes.busy).Clicked() {
-						a.notes.templateDeleteConfirm = id.Nil
-					}
+				if spaceButton(c, "Hapus template "+template.Name, "trash", false).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
+					a.notes.templateDeleteConfirm, a.notes.moreOpen = template.ID, false
 				}
 			})
 		}
 	})
 }
 
+// noteDeleteView is Hapus catatan; its question is noteDeleteDialogs,
+// drawn outside the Lainnya popover that this closes.
 func (a *App) noteDeleteView(c *ui.Context) {
-	if !a.notes.deleteConfirm {
-		if spaceButton(c, "Hapus catatan", "close", false).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
-			a.notes.deleteConfirm = true
+	if spaceButton(c, "Hapus catatan", "trash", false).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
+		a.notes.deleteConfirm, a.notes.moreOpen = true, false
+	}
+}
+
+// noteDeleteDialogs asks once before Hapus catatan or Hapus template
+// (design 9).
+func (a *App) noteDeleteDialogs(c *ui.Context) {
+	if a.notes.deleteConfirm && a.notes.note != nil {
+		title := "Hapus catatan ini?"
+		if n := strings.TrimSpace(a.notes.note.Title); n != "" {
+			title = "Hapus “" + n + "”?"
 		}
+		if confirmDialogView(c, &a.notes.deleteConfirm, confirmDialog{
+			key: "note-delete", title: title,
+			body:   "Isi resmi, komentar, dan rujukan dalam catatan akan dihapus permanen. Tugas atau reminder yang sudah dibuat tetap menjadi objek tersendiri.",
+			action: "Hapus catatan", busy: a.notes.busy, blocked: a.notesWriteBlocked(),
+		}) {
+			a.deleteNote()
+		}
+	}
+	tid := a.notes.templateDeleteConfirm
+	i := slices.IndexFunc(a.notes.templates, func(t api.NoteTemplate) bool { return t.ID == tid })
+	if tid == id.Nil || i < 0 {
 		return
 	}
-	pageNotice(c, "alert", "Hapus catatan ini?", "Isi resmi, komentar, dan rujukan dalam catatan akan dihapus. Tugas atau reminder yang sudah dibuat tetap menjadi objek tersendiri.")
-	if spaceButton(c, "Konfirmasi hapus catatan", "close", true).FillWidth().Disabled(a.notesWriteBlocked()).Clicked() {
-		a.deleteNote()
+	open := true
+	if confirmDialogView(c, &open, confirmDialog{
+		key: "note-template", title: "Hapus template " + a.notes.templates[i].Name + "?",
+		body:   "Template tersimpan ini hilang dari daftar. Catatan yang pernah dibuat darinya tetap ada.",
+		action: "Hapus template", busy: a.notes.busy, blocked: a.notesWriteBlocked(),
+	}) {
+		a.deleteNoteTemplate(tid)
 	}
-	if spaceButton(c, "Batal hapus catatan", "arrow", false).FillWidth().Disabled(a.notes.busy).Clicked() {
-		a.notes.deleteConfirm = false
+	if !open && !a.notes.busy {
+		a.notes.templateDeleteConfirm = id.Nil
 	}
 }
 

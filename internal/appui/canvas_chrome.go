@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
@@ -22,7 +23,39 @@ var canvasTileColors = []string{"#dfcba8", "#a9c4dd", "#b8c9a3", "#e3a383", "#cd
 var canvasInk = ui.Hex("#24221c")
 
 // faint is the canvas' third text color, between muted text and the page.
-func faint(t *ui.Theme) ui.Color { return spaceMix(t.TextMuted, t.Background, .32) }
+//
+// It was TextMuted 32 % into the Background, 2.3–3.7:1 and unreadable at
+// 11 px (audit A-01); now it fades only as far as text stays readable
+// (textContrastMin on every ground), which on most light themes is not at
+// all.
+func faint(t *ui.Theme) ui.Color {
+	key := faintKey{t.TextMuted, t.Background, t.Surface, t.SurfaceHover}
+	faintMu.Lock()
+	defer faintMu.Unlock()
+	if c, ok := faintCache[key]; ok {
+		return c
+	}
+	out := t.TextMuted
+	for amount := .02; amount <= .32+1e-9; amount += .02 {
+		c := spaceMix(t.TextMuted, t.Background, amount)
+		if worstContrast(c, t) < textContrastMin {
+			break
+		}
+		out = c
+	}
+	if len(faintCache) > 64 {
+		clear(faintCache) // custom accents never change these; a bound anyway
+	}
+	faintCache[key] = out
+	return out
+}
+
+type faintKey struct{ muted, background, surface, hover ui.Color }
+
+var (
+	faintMu    sync.Mutex
+	faintCache = map[faintKey]ui.Color{}
+)
 
 // accentSoft is the canvas' selected row: the accent at 12 %.
 func accentSoft(t *ui.Theme) ui.Color { return ui.RGBA(t.Accent.R, t.Accent.G, t.Accent.B, .12) }

@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/himasifunej/himasif-space/internal/api"
-	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 // PathLainnya lists, on phones, what the desktop sidebar and Space tabs hold.
@@ -49,7 +48,8 @@ func (a *App) mobileShell(c *ui.Context) {
 		a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinHeight(0).FillWidth().MinWidth(0)
 		a.mobileNav(c)
 	})
-	overlay := a.chrome.appearance || (a.taskBoardVisible() && (a.tasks.draft != nil || a.tasks.forward != nil || (a.workspace != nil && a.workspace.SelectedID() != id.Nil)))
+	tid, sheet := a.sheetTask()
+	overlay := a.chrome.appearance || sheet || (a.taskFormsVisible() && (a.tasks.draft != nil || a.tasks.forward != nil))
 	if overlay {
 		ui.Overlay(c, func() {
 			ui.Column(c.Key("mobile-panel")).Absolute().Left(0).Top(0).Width(w).Height(h).Background(t.Background).Children(func() {
@@ -61,7 +61,9 @@ func (a *App) mobileShell(c *ui.Context) {
 				case a.tasks.forward != nil:
 					a.taskForwardSheet(c)
 				default:
-					a.workspace.Inspector(c)
+					// The task's sheet takes the whole screen, over the tab
+					// bar; its close button leads back.
+					a.taskSheetPanel(c, tid)
 				}
 			})
 		})
@@ -157,11 +159,11 @@ func (a *App) mobileTopBar(c *ui.Context) {
 			}
 		})
 		ui.Box(c).Grow(1)
-		a.helpButton(c, 36)
+		a.helpButton(c, touchMin)
 		// The phone canvas keeps the sync state to a dot; a tap syncs, and
 		// opens the queue when changes wait or conflict.
 		sync := a.syncState(t)
-		dot := ui.ButtonBase(c.Key("mobile-sync")).Label(sync.label).Tooltip(sync.text).Size(28, 44).Center()
+		dot := ui.ButtonBase(c.Key("mobile-sync")).Label(sync.label).Tooltip(sync.text).Size(touchMin, touchMin).Center()
 		dot.FocusRing(dot.FocusVisible()).Children(func() {
 			ui.Box(c).Size(8, 8).Radius(4).Background(sync.color)
 		})

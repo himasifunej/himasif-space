@@ -477,7 +477,7 @@ func (a *App) spaceTabMenu(c *ui.Context, sp *api.Space, tabs []spaceTabDef, mob
 	st := &a.spaceTabs
 	b := ui.ButtonBase(c.Key("space-tab-menu")).Label("Atur tab").Tooltip("Atur tab").Row().AlignItems(ui.Center).Gap(8).Height(34).Padding(0, 12).Margin(0, 16, 0, 4).Radius(8).Shrink(0).TextColor(t.TextMuted)
 	if mobile {
-		b.Width(34).Padding(0).Center().Margin(0, 8, 0, 0)
+		b.Size(touchMin, touchMin).Padding(0).Center().Margin(0, 8, 0, 0)
 	}
 	if b.Hovered() || st.menuOpen {
 		b.Background(t.SurfaceHover).TextColor(t.Text)

@@ -47,6 +47,10 @@ type noteDocumentEditor struct {
 	// Stage C3: block interactions.
 	// Compact: phone layout, no hover; handles show on the selected block.
 	Compact bool
+	// OnReadOnlyClick runs when a click lands in the read-only document's
+	// text: the page answers "Ambil editor untuk menulis" instead of
+	// ignoring the click (audit F07). nil: clicks do nothing.
+	OnReadOnlyClick func()
 	// Attendance gives the lines of a "Kehadiran" block ("Demo — hadir"),
 	// from the note's meeting; nil without one.
 	Attendance func() []string
@@ -592,7 +596,7 @@ func (e *noteDocumentEditor) blockEditor(c *ui.Context) {
 			if spaceIconButton(c, "Turunkan blok", "arrow").Disabled(e.selected >= len(e.blocks)-1).Clicked() {
 				e.moveBlock(1)
 			}
-			if spaceButton(c, "Hapus blok", "close", false).Clicked() {
+			if spaceButton(c, "Hapus blok", "trash", false).Clicked() {
 				e.deleteBlock()
 			}
 		})
@@ -625,7 +629,7 @@ func (e *noteDocumentEditor) blockEditor(c *ui.Context) {
 				if spaceIconButton(c, "Turunkan butir", "arrow").Disabled(e.item >= len(b.Items)-1).Clicked() {
 					e.moveItem(1)
 				}
-				if spaceButton(c, "Hapus butir", "close", false).Disabled(len(b.Items) <= 1).Clicked() {
+				if spaceButton(c, "Hapus butir", "trash", false).Disabled(len(b.Items) <= 1).Clicked() {
 					e.deleteItem()
 				}
 			})
@@ -642,7 +646,7 @@ func (e *noteDocumentEditor) blockEditor(c *ui.Context) {
 				if spaceButton(c, "Tambah baris", "plus", false).Disabled(len(b.Rows) >= api.NoteMaxTableRows).Clicked() {
 					e.addRow()
 				}
-				if spaceButton(c, "Hapus baris", "close", false).Disabled(len(b.Rows) == 0).Clicked() {
+				if spaceButton(c, "Hapus baris", "trash", false).Disabled(len(b.Rows) == 0).Clicked() {
 					e.deleteRow()
 				}
 				if spaceIconButton(c, "Naikkan baris", "arrow").Disabled(e.row <= 0).Clicked() {
@@ -654,7 +658,7 @@ func (e *noteDocumentEditor) blockEditor(c *ui.Context) {
 				if spaceButton(c, "Tambah kolom", "plus", false).Disabled(len(b.Columns) >= api.NoteMaxTableCols).Clicked() {
 					e.addColumn()
 				}
-				if spaceButton(c, "Hapus kolom", "close", false).Disabled(len(b.Columns) <= 1).Clicked() {
+				if spaceButton(c, "Hapus kolom", "trash", false).Disabled(len(b.Columns) <= 1).Clicked() {
 					e.deleteColumn()
 				}
 			})
@@ -696,7 +700,7 @@ func (e *noteDocumentEditor) spansEditor(c *ui.Context, spans *[]api.Span) {
 		if spaceButton(c, "Tebal", "edit", span.Bold).Clicked() {
 			span.Bold, e.changed = !span.Bold, true
 		}
-		if spaceButton(c, "Hapus bagian teks", "close", false).Clicked() {
+		if spaceButton(c, "Hapus bagian teks", "trash", false).Clicked() {
 			e.deleteSpan()
 		}
 	})

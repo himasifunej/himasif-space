@@ -83,6 +83,9 @@ type MeetingRequest struct {
 	ExpectedVersion int64  `json:"expectedVersion"`
 }
 
+// AttendanceRequest records one participant. ArrivedAt is for present
+// only; left out, the server takes when the meeting began (Mulai rapat or
+// its scheduled start, the earlier one past) and refuses before either.
 type AttendanceRequest struct {
 	Status          string     `json:"status"`
 	ArrivedAt       *time.Time `json:"arrivedAt,omitempty"`

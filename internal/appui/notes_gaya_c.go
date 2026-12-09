@@ -90,6 +90,7 @@ func (a *App) noteDetail(c *ui.Context) {
 		ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 			a.noteTimerPill(c, phone)
 			a.noteDocumentScroll(c, phone)
+			a.noteTakePrompt(c)
 			if a.noteEditing() && phone && a.notes.editor != nil {
 				ui.Column(c).FillWidth().BorderWidth(1, 0, 0, 0).BorderColor(c.Theme().Border).Background(c.Theme().Surface).Children(func() { a.notes.editor.MobileBar(c) })
 			}
@@ -152,6 +153,10 @@ func (a *App) noteDocumentScroll(c *ui.Context, phone bool) {
 						}
 					}
 					a.wireNoteEditor(c, e)
+					e.OnReadOnlyClick = nil
+					if n := a.notes.note; n != nil && n.Permissions.Manage && !a.notesCanEdit() && !a.isAdmin() {
+						e.OnReadOnlyClick = func() { a.notes.takePrompt = true }
+					}
 					e.View(c)
 					if e.TakeChangedAt(c.Now()) {
 						a.markNoteChanged()
@@ -170,7 +175,7 @@ func (a *App) noteChips(c *ui.Context) {
 	}
 	t := c.Theme()
 	chip := func(key, icon, label string, accent bool) ui.Element {
-		b := ui.ButtonBase(c.Key(key)).Label(label).Row().Height(26).Padding(0, 10).Gap(6).AlignItems(ui.Center).Radius(13).Border(1, t.Border).TextColor(t.TextMuted)
+		b := touchTarget(c, ui.ButtonBase(c.Key(key)).Label(label).Row().Height(26).Padding(0, 10).Gap(6).AlignItems(ui.Center).Radius(13).Border(1, t.Border).TextColor(t.TextMuted))
 		if accent {
 			b.Background(accentSoft(t)).BorderColor(spaceMix(t.Accent, t.Border, .5)).TextColor(t.Accent)
 		}
@@ -412,6 +417,7 @@ func (a *App) noteMoreMenu(c *ui.Context) {
 			})
 		})
 	})
+	a.noteDeleteDialogs(c)
 }
 
 // notePanel is the right panel (or the phone's sheet): the tabs, then the
@@ -640,7 +646,7 @@ func (a *App) notePanelAttachments(c *ui.Context) {
 					ui.Text(c, at.Name+" · pending").FontSize(13).MaxLines(1)
 				}
 			})
-			if n.Permissions.Manage && spaceIconButton(c.Key("rm"), "Hapus lampiran "+at.Name, "close").Disabled(a.notesWriteBlocked()).Clicked() {
+			if n.Permissions.Manage && trashIconButton(c.Key("rm"), "Hapus lampiran "+at.Name).Disabled(a.notesWriteBlocked()).Clicked() {
 				a.removeNoteAttachment(at.ID)
 			}
 		})
@@ -781,4 +787,41 @@ func (a *App) notePanelHistory(c *ui.Context) {
 			}
 		})
 	}
+}
+
+// noteTakePrompt is the one line under the document after a click in the
+// text of a note this session does not edit: what to do to write, with
+// the button, instead of a click that silently does nothing (F07).
+func (a *App) noteTakePrompt(c *ui.Context) {
+	n := a.notes.note
+	if !a.notes.takePrompt || n == nil || !n.Permissions.Manage || a.notesCanEdit() {
+		return
+	}
+	t := c.Theme()
+	who := a.noteLiveEditor(a.noteNow())
+	held := who != "" && !n.Lock.HeldByCaller
+	text := "Ambil editor untuk menulis"
+	if held {
+		text = who + " sedang mencatat. Ambil alih editor untuk menulis."
+	}
+	if a.notesWriteBlocked() {
+		text = "Catatan ini belum bisa ditulis sekarang (offline, periode ditutup, atau sedang memuat)."
+	}
+	ui.Row(c.Key("note-take-prompt")).FillWidth().MinWidth(0).Padding(8, 8, 8, 16).Gap(10).AlignItems(ui.Center).Background(t.Surface).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Label("Ajakan ambil editor").Children(func() {
+		ui.Icon(c, spaceIcon("edit")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+		ui.Text(c, text).FontSize(13).Grow(1).MinWidth(0).MaxLines(2)
+		if !a.notesWriteBlocked() {
+			if held {
+				if outlineButton(c.Key("prompt-takeover"), "Ambil alih editor", "edit", false).Clicked() {
+					a.notes.takeoverConfirm = true
+					a.notes.takePrompt = false
+				}
+			} else if outlineButton(c.Key("prompt-take"), "Ambil editor", "edit", true).Label("Ambil editor dan mulai menulis").Disabled(a.notes.busy).Clicked() {
+				a.beginNoteEditing()
+			}
+		}
+		if spaceIconButton(c.Key("prompt-close"), "Tutup ajakan ambil editor", "close").Clicked() {
+			a.notes.takePrompt = false
+		}
+	})
 }

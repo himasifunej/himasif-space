@@ -115,7 +115,10 @@ func TestChromeProfileSettingsAndLogout(t *testing.T) {
 	if h.app.router.Path() != PathPengaturan || h.app.chrome.profileOpen {
 		t.Fatal("profile settings action did not navigate and close the menu")
 	}
-	h.want("WhatsApp divisi")
+	// Pengaturan opens on Profil dan keamanan, not on a division page
+	// that has no Space to show (audit F10).
+	h.want("Akun dan aplikasi")
+	h.dontWant("Pilih Space")
 	h.click("Profil dan keamanan")
 	h.want("Akun dan aplikasi")
 	h.want("ani@himasif.id")
@@ -212,7 +215,7 @@ func TestChromeSessionStateCleared(t *testing.T) {
 			preferences := Preferences{Theme: "light", Accent: "rose", Compact: true}
 			h := newChromeHarness(t, &fakePreferences{value: preferences})
 			h.app.chrome.tab = "Catatan"
-			h.app.chrome.settingsTab = "Akun"
+			h.app.chrome.settingsTab = "Command"
 			h.app.chrome.search = "private search from previous session"
 			h.app.chrome.customAccent = "#123456"
 			h.app.chrome.divisionID = h.api.divisions[0].ID
@@ -235,7 +238,7 @@ func TestChromeSessionStateCleared(t *testing.T) {
 			}
 			h.settle()
 			state := h.app.chrome
-			if state.search != "" || state.customAccent != "" || state.divisionID != id.Nil || state.appearance || state.periodOpen || state.profileOpen || state.notificationsOpen || state.searchOpen || state.tab != "Beranda" || state.settingsTab != "WhatsApp" {
+			if state.search != "" || state.customAccent != "" || state.divisionID != id.Nil || state.appearance || state.periodOpen || state.profileOpen || state.notificationsOpen || state.searchOpen || state.tab != "Beranda" || state.settingsTab != "Akun" {
 				t.Fatalf("per-session chrome state survived %s: %+v", ending, state)
 			}
 			if state.preferences != preferences {
@@ -281,11 +284,13 @@ func TestChromeBoardRouteDistinguishesUnloadedAndConfirmedSnapshots(t *testing.T
 		t.Fatal("task did not open its inspector")
 	}
 	h.want(task.Description)
-	// Desktop opens the task as a modal over the board, which keeps its size.
+	// Desktop opens the task as a sheet at the right (canvas 53ef1346e34e,
+	// design 2): the board stays in view on its left, narrower.
 	close := chromeRect(t, h.tt, "Tutup detail tugas")
 	after := chromeRect(t, h.tt, "Kolom board")
-	if after.W != before.W || close.W == 0 {
-		t.Fatalf("detail modal should overlay the board: before=%+v after=%+v close=%+v", before, after, close)
+	sheet := chromeRect(t, h.tt, "Sheet detail tugas")
+	if close.W == 0 || after.W == 0 || after.W > before.W || after.X+after.W > sheet.X+1 {
+		t.Fatalf("detail sheet should sit beside the board: before=%+v after=%+v sheet=%+v", before, after, sheet)
 	}
 }
 

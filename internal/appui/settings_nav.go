@@ -1,10 +1,12 @@
 package appui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 type settingsEntry struct{ key, label, detail, icon string }
@@ -17,16 +19,7 @@ type settingsGroup struct {
 // then the selected division. Keys stay the tab names other pages link to.
 func (a *App) settingsGroups() []settingsGroup {
 	division := "Divisi"
-	sp := a.selectedSpace()
-	if sp == nil {
-		for i := range a.access.spaces {
-			if a.access.spaces[i].Kind != api.SpaceShared {
-				sp = &a.access.spaces[i]
-				break
-			}
-		}
-	}
-	if sp != nil {
+	if sp := a.settingsSpace(); sp != nil {
 		division = "Divisi " + sp.Name
 		if strings.HasPrefix(strings.ToLower(sp.Name), "divisi") {
 			division = sp.Name
@@ -69,9 +62,55 @@ func (a *App) settingsGroups() []settingsGroup {
 	return groups
 }
 
+// settingsDivisionTabs are the pages under "Divisi …", set per Space.
+var settingsDivisionTabs = []string{"Space", "WhatsApp", "Pengingat", "Command", "Aktivitas"}
+
+// settingsSpace is the Space the "Divisi …" pages are about: the one
+// open, else the one opened last, else the first division the person
+// manages (a kadiv has one), else their first division (audit F10).
+func (a *App) settingsSpace() *api.Space {
+	if sp := a.selectedSpace(); sp != nil {
+		return sp
+	}
+	spaces := a.access.spaces
+	for i := range spaces {
+		if spaces[i].ID == a.access.lastSpace && a.access.lastSpace != id.Nil {
+			return &spaces[i]
+		}
+	}
+	manages := func(s api.Space) bool {
+		for _, r := range s.Roles {
+			if slices.Contains(r.Capabilities, api.CapWhatsAppManage) || slices.Contains(r.Capabilities, api.CapTasksManage) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, pick := range []func(api.Space) bool{
+		func(s api.Space) bool { return s.Kind != api.SpaceShared && manages(s) },
+		func(s api.Space) bool { return s.Kind != api.SpaceShared },
+	} {
+		for i := range spaces {
+			if pick(spaces[i]) {
+				return &spaces[i]
+			}
+		}
+	}
+	return nil
+}
+
 func (a *App) settings(c *ui.Context, r *ui.Route) {
 	r.Title("Pengaturan")
 	t := c.Theme()
+	// The "Divisi …" pages open on the division the menu names, not on
+	// "Pilih Space".
+	if slices.Contains(settingsDivisionTabs, a.chrome.settingsTab) && a.selectedSpace() == nil {
+		if sp := a.settingsSpace(); sp != nil {
+			tab := a.chrome.tab
+			a.selectSpace(sp.ID)
+			a.chrome.tab = tab
+		}
+	}
 	groups := a.settingsGroups()
 	content := func() {
 		switch a.chrome.settingsTab {

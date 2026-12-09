@@ -68,6 +68,7 @@ func forwardHarness(t *testing.T) (*harness, *forwardFake, api.Task) {
 func TestTaskForwardSheet(t *testing.T) {
 	h, f, task := forwardHarness(t)
 	h.click("Tugas " + task.Title)
+	h.click("Menu tugas")
 	h.click("Teruskan ke periode baru")
 	h.settle()
 	h.want("Mediatek 26/27")

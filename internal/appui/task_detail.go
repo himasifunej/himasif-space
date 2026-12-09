@@ -11,9 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/himasifunej/himasif-space/internal/api"
-	"github.com/himasifunej/himasif-space/internal/emergency/sheet"
 	"github.com/himasifunej/himasif-space/internal/id"
-	"github.com/himasifunej/himasif-space/internal/workspaceui"
 )
 
 // checklistAPI is optional on TasksAPI so test doubles without checklists
@@ -67,7 +65,7 @@ func detailIcon(name string) *ui.SVG {
 // button. primary fills it with the accent, as "Serahkan hasil".
 func outlineButton(c *ui.Context, label, icon string, primary bool) ui.Element {
 	t := c.Theme()
-	b := ui.ButtonBase(c).Label(label).Row().AlignItems(ui.Center).Gap(8).Height(34).Padding(0, 12).Radius(8).Border(1, t.Border).TextColor(t.Text).Shrink(0)
+	b := touchTarget(c, ui.ButtonBase(c).Label(label).Row().AlignItems(ui.Center).Gap(8).Height(34).Padding(0, 12).Radius(8).Border(1, t.Border).TextColor(t.Text).Shrink(0))
 	switch {
 	case primary:
 		b.Background(t.Accent).BorderColor(t.Accent).TextColor(t.AccentText)
@@ -94,12 +92,12 @@ func labelChip(c *ui.Context, key any, name string) ui.Element {
 	return ui.Text(c.Key(key), name).FontSize(11).Bold().Padding(4, 9).Radius(6).Background(tagColor(name)).TextColor(ui.Hex("#24221c")).MaxLines(1)
 }
 
-func sectionTitle(c *ui.Context, icon, title, note string) {
+// sectionTitle is a heading of the task sheet, with a note such as "2/2".
+func sectionTitle(c *ui.Context, title, note string) {
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, detailIcon(icon)).Size(16, 16).Shrink(0)
 		ui.Text(c, title).FontSize(14).Bold()
 		if note != "" {
-			ui.Text(c, note).FontSize(11).TextColor(c.Theme().TextMuted)
+			ui.Text(c, note).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
 		}
 	})
 }
@@ -161,22 +159,24 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 		return
 	}
 	edit := (t.Permissions.Manage || t.Permissions.Progress) && t.Progress != api.TaskCancelled
-	if len(t.Checklist) == 0 && !edit {
+	// An item deleted a moment ago stays hidden while it can be undone.
+	checklist := slices.DeleteFunc(slices.Clone(t.Checklist), func(x api.TaskChecklistItem) bool { return a.deletePending(taskChecklistKey(x.ID)) })
+	if len(checklist) == 0 && !edit {
 		return
 	}
 	done := 0
-	for _, item := range t.Checklist {
+	for _, item := range checklist {
 		if item.Done {
 			done++
 		}
 	}
 	ui.Column(c.Key("checklist")).FillWidth().Gap(8).Children(func() {
 		note := ""
-		if len(t.Checklist) > 0 {
-			note = fmt.Sprintf("%d/%d", done, len(t.Checklist))
+		if len(checklist) > 0 {
+			note = fmt.Sprintf("%d/%d", done, len(checklist))
 		}
-		sectionTitle(c, "checklist", "Checklist", note)
-		if len(t.Checklist) > 0 {
+		sectionTitle(c, "Checklist", note)
+		if len(checklist) > 0 {
 			track := ui.Row(c).FillWidth().Height(6).Radius(3).Background(th.SurfaceHover)
 			width := track.Bounds().W
 			if width == 0 {
@@ -184,11 +184,11 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 			}
 			track.Children(func() {
 				if width > 0 && done > 0 {
-					ui.Box(c).Width(width * float32(done) / float32(len(t.Checklist))).FillHeight().Radius(3).Background(th.Success)
+					ui.Box(c).Width(width * float32(done) / float32(len(checklist))).FillHeight().Radius(3).Background(th.Success)
 				}
 			})
 		}
-		for _, item := range t.Checklist {
+		for _, item := range checklist {
 			item := item
 			ui.Row(c.Key(item.ID)).FillWidth().Gap(10).AlignItems(ui.Center).MinHeight(34).Children(func() {
 				box := ui.ButtonBase(c.Key("tick")).Label("Centang "+item.Body).Size(20, 20).Radius(5).Border(1, th.Border).Center().Disabled(!edit || a.taskWriteBlocked())
@@ -210,10 +210,8 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 				if item.Done {
 					label.TextColor(th.TextMuted).Strikethrough()
 				}
-				if edit && spaceIconButton(c, "Hapus "+item.Body, "close").Size(26, 26).Disabled(a.taskWriteBlocked()).Clicked() {
-					a.mutateTask("Checklist", func(TasksAPI) error {
-						return cl.DeleteTaskChecklist(context.Background(), t.ID, item.ID)
-					}, nil)
+				if edit && touchTarget(c, trashIconButton(c, "Hapus "+item.Body).Disabled(a.taskWriteBlocked())).Clicked() {
+					a.deleteTaskChecklistWithUndo(cl, t, item)
 				}
 			})
 		}
@@ -246,137 +244,6 @@ func (a *App) quickUpdateTask(t api.Task, action string, change func(*api.TaskWr
 	change(&req)
 	tid := t.ID
 	a.mutateTask(action, func(s TasksAPI) error { _, err := s.UpdateTask(context.Background(), tid, req); return err }, after)
-}
-
-// taskDetailMain is the task's own content, as the canvas's modal: title,
-// actions, PJ/label/deadline/output, description, checklist, attachments
-// and evidence. taskDetailSide holds comments and activity.
-func (a *App) taskDetailMain(c *ui.Context, t *api.Task) {
-	th := c.Theme()
-	task := *t
-	if !a.tasks.inModal {
-		// The phone's inspector has no modal header: status and code here.
-		ui.Row(c.Key("status-row")).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-			a.taskStatusPill(c, task)
-			muted(c, a.taskCode(task)).FontSize(12)
-		})
-	}
-	ui.Text(c, t.Title).FontSize(23).Bold()
-	if t.LocalPending {
-		muted(c, "Tersimpan di perangkat — belum tersinkron. Isi resmi server belum berubah.")
-	}
-	if a.sheetLocked(t.ID) {
-		line := "Mode darurat: progres tugas ini diatur dari sheet darurat. Ubah di sheet."
-		if r, ok := a.sheetFromSheet(t.ID); ok {
-			line = "Mode darurat: progres " + strings.ToLower(progressLabel(r.Progress)) + " dari sheet (" + sheet.Lag(a.sheet.sess.Follow.Clock, time.Now()) + "). Ubah di sheet; server berubah setelah rekonsiliasi."
-		}
-		muted(c, line)
-	}
-	a.taskForwardLinks(c, task)
-	a.taskActionRow(c, task)
-	a.taskFieldGrid(c, task)
-	if len(t.Participants) > 0 {
-		names := make([]string, 0, len(t.Participants))
-		for _, p := range t.Participants {
-			names = append(names, p.DisplayName)
-		}
-		muted(c, "Delegasi tambahan: "+strings.Join(names, ", ")).FontSize(12)
-	}
-	muted(c, "Mulai "+taskDate(t.PlannedStartDate, t.PlannedStartAt, t.TimeZone)+" · Posting "+taskDate(t.PostingDate, t.PostingAt, t.TimeZone)+" · "+matchLabel(t.MatchStatus)).FontSize(12)
-
-	ui.Column(c.Key("description")).FillWidth().Gap(8).Children(func() {
-		sectionTitle(c, "lines", "Deskripsi", "")
-		if t.Permissions.Manage && !a.offlineMode() {
-			ui.TextArea(c.Key("task-desc"), &a.tasks.descDraft).Label("Deskripsi tugas").Placeholder("Tambahkan deskripsi…").FillWidth().Height(90)
-			if a.tasks.descDraft != t.Description {
-				ui.Row(c).Gap(8).Children(func() {
-					if primarySpaceButton(c, "Simpan deskripsi", "check").Disabled(a.taskWriteBlocked()).Clicked() {
-						desc := a.tasks.descDraft
-						a.quickUpdateTask(task, "Deskripsi", func(r *api.TaskWriteRequest) { r.Description = desc }, nil)
-					}
-					if spaceButton(c, "Batal", "", false).Clicked() {
-						a.tasks.descDraft = t.Description
-					}
-				})
-			}
-		} else {
-			desc := t.Description
-			box := ui.Column(c).FillWidth().Padding(12).Radius(8).Border(1, th.Border)
-			box.Children(func() {
-				if desc == "" {
-					muted(c, "Belum ada deskripsi.").FontSize(13)
-				} else {
-					ui.Text(c, desc).FontSize(13)
-				}
-			})
-		}
-	})
-	a.taskChecklistView(c, task)
-	a.taskEvidenceView(c, task)
-	a.taskFilesView(c, task)
-	a.taskHelpView(c, task)
-	a.taskReopenView(c, task)
-	if t.Permissions.Manage && a.notificationClient() != nil {
-		ui.Column(c.Key("reminder")).FillWidth().Gap(8).Padding(10, 12).Radius(8).Border(1, th.Border).Children(func() {
-			ui.Collapsible(c, "Pengaturan pengingat tugas ini", &a.tasks.reminderOpen, func() {
-				ui.Column(c).FillWidth().Gap(8).Padding(8, 0, 0, 0).Children(func() { a.taskNotificationControls(c, task) })
-			})
-		})
-	}
-}
-
-// taskActionRow is the canvas's row of actions under the title. Only
-// actions the API and the user's permissions support are shown.
-func (a *App) taskActionRow(c *ui.Context, t api.Task) {
-	open := t.Progress != api.TaskCancelled && t.Progress != api.TaskDone
-	canSubmit := (t.Permissions.Progress || t.Permissions.Manage) && open && t.MatchStatus != api.MatchPending && !a.offlineMode()
-	_, hasChecklist := a.checklistService()
-	ui.Row(c.Key("actions")).FillWidth().Wrap().Gap(8).Disabled(a.taskWriteBlocked()).Children(func() {
-		if canSubmit && outlineButton(c.Key("act-submit"), "Serahkan hasil", "submit", true).Clicked() {
-			a.tasks.evidenceOpen = !a.tasks.evidenceOpen
-		}
-		if t.Permissions.Manage {
-			b := outlineButton(c.Key("act-label"), "Label", "tag", false)
-			if b.Clicked() {
-				a.tasks.labelDraft = t.Category
-				a.tasks.labelOpen = !a.tasks.labelOpen
-			}
-			a.taskLabelPopover(c, b, t)
-		}
-		if hasChecklist && (t.Permissions.Manage || t.Permissions.Progress) && t.Progress != api.TaskCancelled {
-			if outlineButton(c.Key("act-checklist"), "Checklist", "checklist", false).Clicked() {
-				a.tasks.checklistRef.Focus(c)
-			}
-		}
-		if t.Permissions.Manage {
-			b := outlineButton(c.Key("act-pj"), "PJ", "userplus", false)
-			if b.Clicked() {
-				a.tasks.pjReason = ""
-				a.tasks.pjOpen = !a.tasks.pjOpen
-				a.loadTaskMembers(t.OwnerDivisionID)
-			}
-			a.taskPJPopover(c, b, t)
-		}
-		if canSubmit && outlineButton(c.Key("act-attach"), "Lampiran", "clip", false).Clicked() {
-			a.tasks.evidenceOpen = true
-		}
-		if a.taskRemindable(t) {
-			label, ready := a.pingRemindLabel(t.ID, firstName(t.Assignee.DisplayName), c.Now())
-			b := outlineButton(c.Key("act-ping"), label, "ping", false).Tooltip("Kirim ping tentang tugas ini ke " + t.Assignee.DisplayName).Disabled(!ready || a.conn != connOnline)
-			if !ready {
-				c.After(pingRemindGap)
-			}
-			if b.Clicked() {
-				a.remindTask(t)
-			}
-		}
-		if t.Permissions.Help && outlineButton(c.Key("act-help"), "Ajukan bantuan", "help", false).Clicked() {
-			a.tasks.helpOpen = !a.tasks.helpOpen
-		}
-		if t.Permissions.Forward && !a.offlineMode() && outlineButton(c.Key("act-forward"), "Teruskan ke periode baru", "forward", false).Tooltip("Buat tugas lanjutan dengan PJ baru di periode berikutnya").Clicked() {
-			a.beginForward(t)
-		}
-	})
 }
 
 func (a *App) taskLabelPopover(c *ui.Context, anchor ui.Element, t api.Task) {
@@ -428,58 +295,6 @@ func (a *App) taskPJPopover(c *ui.Context, anchor ui.Element, t api.Task) {
 			})
 		})
 	}).AttachTo(anchor, ui.AnchorBottomLeft, ui.AnchorTopLeft)
-}
-
-// taskFieldGrid is the canvas's PJ · Label · Tenggat · Hasil yang diminta.
-func (a *App) taskFieldGrid(c *ui.Context, t api.Task) {
-	th := c.Theme()
-	cell := func(key, label string, body func()) {
-		ui.Column(c.Key(key)).MinWidth(140).Gap(6).Children(func() {
-			ui.Text(c, label).FontSize(11).TextColor(th.TextMuted)
-			body()
-		})
-	}
-	ui.Row(c.Key("fields")).FillWidth().Wrap().Gap(28).Children(func() {
-		cell("pj", "PJ", func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if t.Assignee.DisplayName == "" {
-					muted(c, "Belum ada PJ")
-					return
-				}
-				avatar(c, t.Assignee.DisplayName, 24)
-				ui.Text(c, t.Assignee.DisplayName).FontSize(13)
-			})
-		})
-		cell("label", "Label", func() {
-			ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				labels := taskLabels(t.Category)
-				if len(labels) == 0 {
-					muted(c, "—")
-				}
-				for i, l := range labels {
-					labelChip(c, i, l)
-				}
-			})
-		})
-		cell("due", "Tenggat", func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 10).Radius(7).Background(th.SurfaceHover).Children(func() {
-				ui.Text(c, taskDate(t.DeadlineDate, t.DeadlineAt, t.TimeZone)).FontSize(13)
-				switch {
-				case taskLate(t, c.Now()):
-					ui.Text(c, "Lewat").FontSize(11).Bold().Padding(2, 8).Radius(5).Background(th.Danger).TextColor(ui.Hex("#ffffff"))
-				case t.Progress == api.TaskDone:
-					ui.Text(c, "Selesai").FontSize(11).Bold().Padding(2, 8).Radius(5).Background(th.Success).TextColor(ui.Hex("#24221c"))
-				}
-			})
-		})
-		cell("output", "Hasil yang diminta", func() {
-			out := t.ExpectedOutput
-			if out == "" {
-				out = "—"
-			}
-			ui.Text(c, out).FontSize(13).MaxWidth(320)
-		})
-	})
 }
 
 // taskReopenView reopens a finished or cancelled task with a reason.
@@ -575,81 +390,12 @@ func (a *App) taskEvidenceReview(c *ui.Context, t api.Task, e api.TaskEvidence) 
 	})
 }
 
-func (a *App) taskEvidenceView(c *ui.Context, t api.Task) {
-	th := c.Theme()
-	canSubmit := (t.Permissions.Progress || t.Permissions.Manage) && t.Progress != api.TaskCancelled && t.Progress != api.TaskDone && t.MatchStatus != api.MatchPending && !a.offlineMode()
-	ui.Column(c.Key("evidence")).FillWidth().Gap(10).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			sectionTitle(c, "clip", "Lampiran dan bukti", "")
-			ui.Box(c).Grow(1)
-			if canSubmit && !a.tasks.evidenceOpen && spaceButton(c, "Tambah", "", false).Border(1, th.Border).Clicked() {
-				a.tasks.evidenceOpen = true
-			}
-		})
-		if len(t.Evidence) == 0 && !a.tasks.evidenceOpen {
-			muted(c, "Belum ada. PJ menyerahkan tautan atau catatan hasil lewat “Serahkan hasil”.").FontSize(13)
-		}
-		for i, e := range t.Evidence {
-			ui.Row(c.Key(e.ID)).FillWidth().Gap(12).Padding(10).Radius(8).Border(1, th.Border).AlignItems(ui.Start).Children(func() {
-				kind := "CATATAN"
-				switch {
-				case e.URL != "":
-					kind = "TAUTAN"
-				case len(e.Files) > 0:
-					kind = "BERKAS"
-				}
-				ui.Text(c, kind).FontSize(9).Bold().TextColor(th.Accent).Padding(10, 6).Radius(6).Background(th.SurfaceHover).Shrink(0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					if e.URL != "" {
-						ui.Link(c, e.URL, e.URL).FontSize(13).TextColor(th.Text).MaxLines(1)
-					}
-					if e.Note != "" {
-						ui.Text(c, e.Note).FontSize(13)
-					}
-					for _, f := range e.Files {
-						a.evidenceFileRow(c, t, f, nil)
-					}
-					status := ui.Text(c, matchLabel(e.MatchStatus)).FontSize(11)
-					switch e.MatchStatus {
-					case api.MatchPending:
-						status.TextColor(th.Warning)
-					case api.MatchVerified:
-						status.TextColor(th.Success)
-					case api.MatchRejected:
-						status.TextColor(th.Danger)
-					}
-					muted(c, "Diserahkan "+e.SubmittedBy.DisplayName+" · "+taskTimestamp(e.SubmittedAt, t.TimeZone)).FontSize(11)
-					if e.ReviewSide != "" && e.ReviewedBy != nil && e.ReviewedAt != nil {
-						verb := "ACC oleh "
-						if e.MatchStatus == api.MatchRejected {
-							verb = "Perbaikan diminta "
-						}
-						muted(c, verb+e.ReviewedBy.DisplayName+" · "+medhumSide(e.ReviewSide)+" · "+taskTimestamp(*e.ReviewedAt, t.TimeZone)).FontSize(11)
-					}
-					if e.ReviewReason != "" {
-						muted(c, "Alasan: "+e.ReviewReason).FontSize(11)
-					}
-					if t.Permissions.ReviewSide != "" && t.Permissions.Review && i == len(t.Evidence)-1 && e.MatchStatus == api.MatchPending {
-						muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PIC tidak meng-ACC karyanya sendiri.").FontSize(11)
-					}
-					if t.Permissions.Review && i == len(t.Evidence)-1 && t.Progress != api.TaskCancelled {
-						a.taskEvidenceReview(c, t, e)
-					}
-				})
-			})
-		}
-		if canSubmit && a.tasks.evidenceOpen {
-			a.taskEvidenceForm(c, t)
-		}
-	})
-}
-
 func (a *App) taskHelpView(c *ui.Context, t api.Task) {
 	if len(t.HelpRequests) == 0 && !(t.Permissions.Help && a.tasks.helpOpen) {
 		return
 	}
 	ui.Column(c.Key("help")).FillWidth().Gap(8).Children(func() {
-		sectionTitle(c, "help", "Bantuan", "")
+		sectionTitle(c, "Bantuan", "")
 		for _, h := range t.HelpRequests {
 			ui.Column(c.Key(h.ID)).FillWidth().Gap(5).Children(func() {
 				ui.Text(c, h.User.DisplayName+" · "+taskHelpLabel(h.Status)).FontSize(12)
@@ -735,173 +481,6 @@ func (a *App) taskActivity(t api.Task) []activity {
 	return out
 }
 
-// taskDetailSide is the canvas's "Komentar dan aktivitas" column.
-func (a *App) taskDetailSide(c *ui.Context, t *api.Task) {
-	th := c.Theme()
-	tid := t.ID
-	sectionTitle(c, "comment", "Komentar dan aktivitas", "")
-	if t.Permissions.Comment {
-		a.commentComposer(c, *t, "Tulis komentar… ketik @ untuk menandai")
-	}
-	for _, item := range a.taskActivity(*t) {
-		ui.Row(c.Key(item.key)).FillWidth().Gap(10).AlignItems(ui.Start).Children(func() {
-			avatar(c, item.who, 24)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, item.who).FontSize(13).Bold()
-				if item.comment {
-					ui.Column(c).FillWidth().Padding(8, 10).Radius(8).Background(th.Surface).Border(1, th.Border).Children(func() { commentBody(c, item.cm) })
-				} else {
-					ui.Text(c, item.text).FontSize(13)
-				}
-				if item.note != "" {
-					muted(c, item.note).FontSize(12)
-				}
-				muted(c, taskTimestamp(item.at, t.TimeZone)).FontSize(11)
-			})
-		})
-	}
-	if !a.tasks.historyLoaded {
-		if spaceButton(c, "Muat riwayat lengkap", "refresh", false).Disabled(a.tasks.historyBusy).Clicked() {
-			a.loadTaskHistory(tid)
-		}
-	}
-	if a.tasks.historyErr != "" {
-		ui.Text(c, a.tasks.historyErr).FontSize(12).TextColor(th.Danger)
-	}
-}
-
-// taskDetailModal shows the selected task over the board on tablets and
-// desktops, as canvas A: a header with the status pill, short code and
-// breadcrumb; the task on the left; comments and activity on the right.
-func (a *App) taskDetailModal(c *ui.Context) {
-	tid := a.workspace.SelectedID()
-	t := a.taskByID(tid)
-	if t == nil {
-		return
-	}
-	th := c.Theme()
-	w, h := c.Size()
-	open := true
-	wide := w >= 960
-	ui.DialogBase(c.Key("task-detail"), &open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, .45))
-		panel.Width(min(float32(1080), w-48)).Height(min(float32(820), h-48)).Column().Radius(14).Background(th.Surface).Border(1, th.Border).Children(func() {
-			ui.Row(c).FillWidth().Padding(12, 16).Gap(10).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(th.Border).Children(func() {
-				a.taskStatusPill(c, *t)
-				ui.Text(c, a.taskCode(*t)).FontSize(12).TextColor(th.TextMuted).Tooltip("Nomor tugas di Space ini")
-				crumb := "Board tugas"
-				if s := a.taskSpaceNames(*t); s != "" {
-					crumb = s + " · " + crumb
-				}
-				ui.Text(c, crumb).FontSize(12).TextColor(th.TextMuted).MaxLines(1).MinWidth(0)
-				ui.Box(c).Grow(1)
-				if t.Permissions.Manage {
-					more := spaceIconButton(c.Key("detail-more"), "Menu tugas", "more")
-					if more.Clicked() {
-						a.tasks.moreOpen = !a.tasks.moreOpen
-					}
-					popover(c, more, &a.tasks.moreOpen, 230, func() {
-						if spaceButton(c.Key("m-edit"), "Ubah tugas / delegasi", "edit", false).FillWidth().Disabled(a.taskWriteBlocked()).Clicked() {
-							a.tasks.moreOpen = false
-							a.editTask(*t)
-						}
-						if spaceButton(c.Key("m-dup"), "Duplikat", "plus", false).FillWidth().Disabled(a.taskWriteBlocked()).Clicked() {
-							a.tasks.moreOpen = false
-							a.taskAction(tid, "duplicate")
-						}
-						if t.Progress != api.TaskCancelled && spaceButton(c.Key("m-cancel"), "Batalkan tugas", "archive", false).FillWidth().TextColor(th.Danger).Disabled(a.taskWriteBlocked()).Clicked() {
-							a.tasks.moreOpen = false
-							a.taskAction(tid, "cancel")
-						}
-					})
-				}
-				if spaceIconButton(c, "Tutup detail tugas", "close").Clicked() {
-					open = false
-				}
-			})
-			body := ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch)
-			if !wide {
-				body.Column()
-			}
-			body.Children(func() {
-				if !wide {
-					ui.Scroll(c.Key("detail-all")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-						ui.Column(c).FillWidth().Padding(22).Gap(18).Children(func() {
-							a.tasks.inModal = true
-							a.taskDetails(c, tid)
-							a.tasks.inModal = false
-						})
-					})
-					return
-				}
-				ui.Scroll(c.Key("detail-main")).Grow(1).MinWidth(0).FillHeight().Label("Isi tugas").Children(func() {
-					ui.Column(c).FillWidth().Padding(24, 26).Gap(20).Children(func() {
-						a.tasks.detailSplit, a.tasks.inModal = true, true
-						a.taskDetails(c, tid)
-						a.tasks.detailSplit, a.tasks.inModal = false, false
-					})
-				})
-				ui.Scroll(c.Key("detail-side")).Width(360).Shrink(0).FillHeight().Background(th.Background).BorderWidth(0, 0, 0, 1).BorderColor(th.Border).Label("Komentar dan aktivitas").Children(func() {
-					ui.Column(c).FillWidth().Padding(20).Gap(14).Children(func() {
-						if d := a.tasks.draft; d == nil || d.taskID != tid {
-							a.taskDetailSide(c, t)
-						}
-					})
-				})
-			})
-		})
-	})
-	if !open {
-		a.workspace.Close()
-	}
-}
-
-// taskStatusPill is the header's status with a menu to move the task. Moves
-// go through moveTask, which keeps its rules (submitting needs evidence,
-// finishing goes through review, reopening needs a reason).
-func (a *App) taskStatusPill(c *ui.Context, t api.Task) {
-	th := c.Theme()
-	lane := taskLane(t)
-	color := th.TextMuted
-	switch lane {
-	case workspaceui.Doing:
-		color = th.Accent
-	case workspaceui.Review:
-		color = th.Warning
-	case workspaceui.Done:
-		color = th.Success
-	}
-	if custom := a.chrome.preferences.LaneColors[lane]; custom != "" {
-		color = spaceAccent(custom)
-	}
-	canMove := ((t.Permissions.Progress || t.Permissions.Manage) && !(t.Progress == api.TaskDone || t.Progress == api.TaskCancelled) || t.Permissions.Manage) && !a.sheetLocked(t.ID)
-	pill := ui.ButtonBase(c.Key("status-pill")).Label("Status: "+progressLabel(t.Progress)).Row().AlignItems(ui.Center).Gap(7).Height(30).Padding(0, 10).Radius(8).Background(th.SurfaceHover).Disabled(!canMove || a.tasks.busy || a.tasks.loading)
-	pill.FocusRing(pill.FocusVisible()).Children(func() {
-		ui.Box(c).Size(7, 7).Radius(4).Background(color)
-		ui.Text(c, progressLabel(t.Progress)).FontSize(13).FontWeight(500)
-		if canMove {
-			ui.Icon(c, chromeIcon("down")).Size(14, 14).TextColor(th.TextMuted)
-		}
-	})
-	if pill.Clicked() {
-		a.tasks.statusOpen = !a.tasks.statusOpen
-	}
-	ui.PopoverBase(c, pill, &a.tasks.statusOpen, func(panel ui.Element) {
-		popPanel(panel, 0)
-		panel.Margin(6, 0, 0, 0).Width(220).Padding(8).Gap(3).Radius(10).Background(th.Surface).Border(1, th.Border).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .25))
-		ui.Text(c, "Pindahkan ke").FontSize(11).TextColor(th.TextMuted).Padding(6, 8)
-		for l := workspaceui.Todo; l <= workspaceui.Done; l++ {
-			if spaceButton(c.Key(l), l.String(), "", l == lane).FillWidth().Clicked() {
-				a.tasks.statusOpen = false
-				if l != lane {
-					a.moveTask(workspaceui.MoveRequest{TaskID: t.ID, Destination: l})
-				}
-			}
-		}
-	}).AttachTo(pill, ui.AnchorBottomLeft, ui.AnchorTopLeft)
-}
-
 // evidenceURLProblem is what is wrong with a result link as typed, or ""
 // when it is empty or a usable https:// link.
 func evidenceURLProblem(raw string) string {
@@ -971,7 +550,8 @@ func (a *App) taskEvidenceForm(c *ui.Context, t api.Task) {
 			parts = append(parts, fmt.Sprintf("%d berkas", n))
 		}
 		if len(parts) > 0 {
-			muted(c, "Diserahkan: "+strings.Join(parts, " · ")).FontSize(12)
+			// Not "Diserahkan" before it is (audit F57).
+			muted(c, strings.Join(parts, " · ")+" siap diserahkan").FontSize(12)
 		}
 		taskLongInput(c, "evidence-note", "Catatan hasil", &a.tasks.evidenceNote)
 		if a.tasks.evidenceErr != "" {
@@ -997,5 +577,21 @@ func (a *App) taskEvidenceForm(c *ui.Context, t api.Task) {
 				a.tasks.evidenceOpen, a.tasks.evidenceErr, a.tasks.evidenceMode = false, "", 0
 			}
 		})
+	})
+}
+
+func taskChecklistKey(item id.ID) string { return "task-checklist:" + item.String() }
+
+// deleteTaskChecklistWithUndo hides a checklist item at once and deletes it
+// when its "Urungkan" toast is over (design 9 of the audit's canvas).
+func (a *App) deleteTaskChecklistWithUndo(cl checklistAPI, t api.Task, item api.TaskChecklistItem) {
+	tid, iid := t.ID, item.ID
+	a.deleteWithUndo(taskChecklistKey(iid), "Butir checklist dihapus", item.Body, pendingDelete{
+		what:   "Butir checklist",
+		commit: func(ctx context.Context) error { return cl.DeleteTaskChecklist(ctx, tid, iid) },
+		done: func() {
+			a.tasks.notificationsLoaded = false
+			a.loadTasks()
+		},
 	})
 }

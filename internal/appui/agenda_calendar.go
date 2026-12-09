@@ -293,7 +293,7 @@ func agendaSegmented(c *ui.Context, selected int, labels ...string) int {
 	choice := selected
 	ui.Row(c).Gap(2).Padding(3).Radius(9).Background(t.Surface).Border(1, t.Border).Children(func() {
 		for i, label := range labels {
-			b := ui.ButtonBase(c.Key(label)).Label(label).Height(28).Padding(0, 12).Radius(7).Center().TextColor(t.TextMuted)
+			b := touchTarget(c, ui.ButtonBase(c.Key(label)).Label(label).Height(28).Padding(0, 12).Radius(7).Center().TextColor(t.TextMuted))
 			if i == selected {
 				b.Background(t.Accent).TextColor(t.AccentText)
 			} else if b.Hovered() {

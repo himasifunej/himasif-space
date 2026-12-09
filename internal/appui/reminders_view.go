@@ -570,23 +570,11 @@ func (a *App) reminderCard(c *ui.Context, r api.Reminder) {
 				st.deleteConfirm = false
 			}
 			popover(c, more, &st.menuOpen, 240, func() {
-				if st.deleteConfirm {
-					ui.Text(c, "Hapus reminder ini?").FontSize(13).Bold()
-					muted(c, "Penerima juga tidak lagi dapat membacanya.").FontSize(12)
-					if spaceButton(c, "Hapus permanen", "close", false).FillWidth().TextColor(t.Danger).Disabled(blocked).Clicked() {
-						st.menuOpen = false
-						a.deleteReminder()
-					}
-					if spaceButton(c, "Batal hapus", "left", false).FillWidth().Clicked() {
-						st.deleteConfirm = false
-					}
-					return
-				}
 				if spaceButton(c, "Riwayat reminder", "clock", false).FillWidth().Clicked() {
 					st.menuOpen, st.historyOpen = false, !st.historyOpen
 				}
-				if spaceButton(c, "Hapus reminder", "close", false).FillWidth().TextColor(t.Danger).Disabled(blocked).Clicked() {
-					st.deleteConfirm = true
+				if spaceButton(c, "Hapus reminder", "trash", false).FillWidth().Disabled(blocked).Clicked() {
+					a.deleteReminder()
 				}
 			})
 		})

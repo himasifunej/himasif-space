@@ -117,9 +117,13 @@ func TestUntukTaskMention(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.settle()
 	h.tt.Frame()
-	for _, s := range []string{"Detail tugas", "Deskripsi", "Output yang diharapkan", "Bukti pengerjaan", "Komentar", "Ace memberi tahu Nara Tekno", "Ingatkan aku sebelum tenggat", "Buka di Space", "Orang yang kamu tandai dapat notifikasi dari Ace."} {
+	for _, s := range []string{"Sheet detail tugas", "Deskripsi", "Hasil yang diminta", "Bukti pengerjaan", "Komentar dan aktivitas", "Ace memberi tahu Nara Tekno", "Delegasi tambahan: Nara Tekno", "Orang yang kamu tandai dapat notifikasi dari Ace."} {
 		h.want(s)
 	}
+	// What the old page had at its side is in the sheet's ⋯.
+	h.click("Menu tugas")
+	h.want("Buka di Board tugas")
+	h.click("Menu tugas")
 	h.click("Tulis komentar")
 	h.tt.Type("Sudah aku revisi @")
 	h.tt.Frame()
@@ -197,7 +201,7 @@ func TestUntukMeetingRSVP(t *testing.T) {
 func TestUntukkuFinishReminderUndo(t *testing.T) {
 	h, f := untukPages(t)
 	h.want("Minggu ")
-	h.want("Tugas, rapat, dan pengingatmu dari")
+	h.want("Semua tugas terbuka, rapat, dan pengingatmu dari")
 	h.click("Selesai Bayar kas")
 	h.settle()
 	h.tt.Frame()
@@ -212,7 +216,8 @@ func TestUntukkuFinishReminderUndo(t *testing.T) {
 	if len(f.done) != 2 || h.app.reminders.items[0].Completed {
 		t.Fatal("Urungkan did not open it again")
 	}
-	h.want("Semua, 4")
+	// The task without a deadline counts too (audit F02).
+	h.want("Semua, 5")
 }
 
 // The pages next to the canvas, for review: SPACE_SHOTS.

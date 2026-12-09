@@ -643,7 +643,7 @@ func (a *App) homeWorkload(c *ui.Context, now time.Time) {
 		}
 	})
 	ui.Row(c).Wrap().Gap(14).Children(func() {
-		for i, label := range []string{"Belum mulai", "Dikerjakan", "Diserahkan", "Lewat tenggat"} {
+		for i, label := range []string{"Belum mulai", "Dikerjakan", "Perlu tinjauan", "Lewat tenggat"} {
 			ui.Row(c.Key(label)).Gap(5).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(2).Background(colors[i])
 				muted(c, label).FontSize(11)

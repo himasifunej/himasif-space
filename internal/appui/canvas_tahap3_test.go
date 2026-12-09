@@ -16,7 +16,7 @@ func dateIn(now time.Time, days int) *timeutil.Date {
 }
 
 // Jobdesk saya (canvas 3747dbbac0d0 design 6) groups by progress:
-// Dikerjakan, Belum mulai, Diserahkan, Selesai; by deadline inside, those
+// Dikerjakan, Belum mulai, Perlu tinjauan, Selesai; by deadline inside, those
 // without one last; cancelled ones leave; the Space filter keeps its own.
 func TestJobdeskGroupsFollowCanvas(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
@@ -72,9 +72,11 @@ func TestJobdeskRowOpensDetail(t *testing.T) {
 	if h.app.router.Path() != PathUntukTask || h.app.untuk.task != f.items[0].ID {
 		t.Fatalf("row opened %s %v", h.app.router.Path(), h.app.untuk.task)
 	}
-	h.want("Deskripsi")
+	// The same sheet as the board's, over Jobdesk saya, which stays behind.
+	h.want("Hasil yang diminta")
 	h.want("Bukti pengerjaan")
-	h.click("Kembali ke Jobdesk saya")
+	h.want("Sheet detail tugas")
+	h.click("Tutup detail tugas")
 	if h.app.router.Path() != PathJobdesk {
 		t.Fatalf("back led to %s", h.app.router.Path())
 	}

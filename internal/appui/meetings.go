@@ -61,6 +61,10 @@ type meetingsState struct {
 	// skew is how far the server's clock is ahead of this device's, from
 	// the last shared timer received (stage T2).
 	skew time.Duration
+	// rowNotes is the message line of each attendance row (saved, or why
+	// not), saving the row being saved.
+	rowNotes map[id.ID]meetingRowNote
+	saving   id.ID
 }
 
 // noteSkew reads the server's clock off a meeting's timer received at
@@ -269,33 +273,36 @@ func (a *App) attendance(mid, uid id.ID, version int64, status, arrival, note st
 		return
 	}
 	req := api.AttendanceRequest{Status: status, Note: note, ExpectedVersion: version}
-	if status == "present" {
+	// Hadir without a time: the server takes when the meeting began.
+	if status == "present" && strings.TrimSpace(arrival) != "" {
 		m := slices.IndexFunc(a.meetings.items, func(m api.Meeting) bool { return m.ID == mid })
 		if m < 0 {
 			return
 		}
 		at, err := time.ParseInLocation("2006-01-02 15:04", strings.TrimSpace(arrival), meetingLoc(a.meetings.items[m]))
 		if err != nil {
-			a.meetings.err = "Isi waktu datang: YYYY-MM-DD HH:MM."
+			a.meetings.noteRow(uid, "Isi waktu datang: YYYY-MM-DD HH:MM.", true)
 			return
 		}
 		req.ArrivedAt = &at
 	}
 	gen, sid := a.gen, a.meetings.space
-	a.meetings.busy, a.meetings.err = true, ""
+	a.meetings.busy, a.meetings.saving = true, uid
 	a.async(func() func() {
 		m, err := svc.RecordAttendance(context.Background(), mid, uid, req)
 		return func() {
 			if gen != a.gen || sid != a.selectedSpaceID() {
 				return
 			}
-			a.meetings.busy = false
+			a.meetings.busy, a.meetings.saving = false, id.Nil
 			if err != nil {
-				a.meetings.err = a.failed(err)
+				// Under the row, not above the list: nothing moves.
+				a.meetings.noteRow(uid, "Belum tersimpan: "+a.failed(err), true)
 				a.loadMeetings()
 				return
 			}
 			a.meetings.participant = id.Nil
+			a.meetings.noteRow(uid, "Tersimpan · "+meetingClock(time.Now().In(meetingLoc(m))), false)
 			a.replaceMeeting(m)
 		}
 	})

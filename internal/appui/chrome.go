@@ -54,7 +54,7 @@ func (a *App) resetWorkspace() {
 	a.connectors = connectorUIState{seq: a.connectors.seq + 1}
 	a.medhum = medhumState{seq: a.medhum.seq + 1}
 	p, err := a.chrome.preferences, a.chrome.preferencesErr
-	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "WhatsApp"}
+	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "Akun"}
 	a.workspace = workspaceui.New()
 	a.resetAccess()
 	a.tasksContextChanged()
@@ -122,6 +122,7 @@ func spaceButton(c *ui.Context, label, icon string, active bool) ui.Element {
 		b.Background(t.SurfaceHover).TextColor(t.Text)
 	}
 	b.FocusRing(b.FocusVisible())
+	touchTarget(c, b)
 	b.Children(func() {
 		if icon != "" {
 			ui.Icon(c, spaceIcon(icon)).Size(18, 18).Shrink(0)
@@ -140,6 +141,9 @@ func spaceIconButton(c *ui.Context, label, icon string) ui.Element {
 		b.Background(t.SurfaceHover).TextColor(t.Text)
 	}
 	b.FocusRing(b.FocusVisible())
+	if isMobile(c) {
+		b.Size(touchMin, touchMin)
+	}
 	b.Children(func() { ui.Icon(c, spaceIcon(icon)).Size(18, 18) })
 	return b
 }
@@ -216,25 +220,28 @@ func (a *App) shell(c *ui.Context) {
 				a.emergencyBanner(c)
 				ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 					a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinWidth(0).MinHeight(0)
-					// Keep one inspector at a time so the board remains usable
-					// at the minimum window width.
-					if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
+					// Keep one panel at a time so the page beside it remains
+					// usable at the minimum window width. A task's sheet sits
+					// here, the page staying in view on its left.
+					tid, sheet := a.sheetTask()
+					if sheet {
 						a.chrome.appearance = false
 					}
-					if a.chrome.appearance {
+					switch {
+					case sheet:
+						a.taskSheetPanel(c, tid)
+					case a.chrome.appearance:
 						a.appearance(c)
-					} else if a.guide.panel {
+					case a.guide.panel:
 						a.guidePanel(c)
 					}
 				})
 			})
-			if a.taskBoardVisible() && !a.chrome.appearance {
+			if a.taskFormsVisible() && !a.chrome.appearance {
 				if a.tasks.draft != nil {
 					a.taskSheet(c)
 				} else if a.tasks.forward != nil {
 					a.taskForwardSheet(c)
-				} else if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
-					a.taskDetailModal(c)
 				}
 			}
 		})
@@ -262,8 +269,10 @@ func (a *App) toasts(c *ui.Context) {
 				switch toast.Type {
 				case "success":
 					icon, color = "check", t.Success
-				case "error":
+				case toastError:
 					icon, color = "alert", t.Danger
+				case toastUndo:
+					icon, color = "trash", t.TextMuted
 				}
 				ui.Icon(c, spaceIcon(icon)).Size(18, 18).TextColor(color)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
@@ -273,11 +282,16 @@ func (a *App) toasts(c *ui.Context) {
 					}
 				})
 				if toast.Action != "" {
-					act := parts.ActionButton().Label(toast.Action).Height(28).Padding(0, 8).Radius(6).Center().Shrink(0)
+					act := parts.ActionButton().Label(toast.Action).Height(phoneSize(w < mobileMaxWidth, 44, 32)).Padding(0, 10).Gap(6).Radius(8).Row().AlignItems(ui.Center).Shrink(0).Border(1, t.Border)
 					if act.Hovered() {
 						act.Background(t.SurfaceHover)
 					}
-					act.Children(func() { ui.Text(c, toast.Action).FontSize(13).FontWeight(500).TextColor(t.Accent) })
+					act.FocusRing(act.FocusVisible()).Children(func() {
+						if toast.Type == toastUndo {
+							ui.Icon(c, spaceIcon("undo")).Size(15, 15).TextColor(t.Text)
+						}
+						ui.Text(c, toast.Action).FontSize(13).FontWeight(600).TextColor(t.Text)
+					})
 				}
 				parts.CloseButton().Label("Tutup pesan").Size(26, 26).Center().Children(func() { ui.Icon(c, spaceIcon("close")).Size(14, 14) })
 			})

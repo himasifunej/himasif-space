@@ -546,7 +546,7 @@ func (a *App) memberRemoveBox(c *ui.Context, member api.Member, first, division 
 			return
 		}
 		ui.Text(c, "Akses divisi dicabut. Tugas aktifnya perlu dialihkan dulu.").FontSize(13).TextColor(t.TextMuted).LineHeight(1.5)
-		if spaceButton(c, "Keluarkan "+first+"…", "close", false).TextColor(t.Danger).Border(1, spaceMix(t.Danger, t.Surface, .55)).Disabled(m.busy).Clicked() {
+		if spaceButton(c, "Keluarkan "+first+"…", "logout", false).Border(1, t.Border).Disabled(m.busy).Clicked() {
 			m.removeAsk = true
 			a.loadMemberRemoveTasks(member)
 		}
@@ -728,12 +728,12 @@ func (a *App) memberRemoveDialog(c *ui.Context, member api.Member, first, divisi
 					memberBlockedButton(c, "Keluarkan anggota", memberRemoveBlockedReason(check, first))
 					return
 				}
-				text := "Keluarkan anggota"
+				// The one danger button (design 9): readable on both themes,
+				// where white on the dark theme's red was 2.21:1 (audit A-04).
+				b := dangerDisabled(c, dangerButton(c, "Keluarkan anggota", "logout"), m.busy)
 				if m.busy {
-					text = "Mengeluarkan…"
+					b.Tooltip("Mengeluarkan…")
 				}
-				b := spaceButton(c.Key("remove-confirm"), text, "close", true).Label("Keluarkan anggota").Disabled(m.busy)
-				b.Background(t.Danger).TextColor(ui.RGBA(255, 255, 255, 1))
 				if b.Clicked() && check.allowed && !m.busy {
 					uid := member.UserID
 					a.memberWrite(api.CapMembersManage, member.DisplayName+" dikeluarkan dari "+division+".", func(s WorkspaceAPI, p, d id.ID) error {

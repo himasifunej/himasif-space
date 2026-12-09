@@ -60,7 +60,35 @@ func spaceTheme(dark bool, accent string, compact bool) *ui.Theme {
 	// Canvas A's typeface; app/main registers it (RegisterFonts). Where it
 	// is missing, as in tests, the system's font draws instead.
 	t.Font = FontSans
+	readableMuted(t)
 	return t
+}
+
+// textContrastMin is WCAG AA for body text: the muted and faint text of
+// every theme reaches it on the page, a card, and a hovered row (audit
+// A-01, A-02).
+const textContrastMin = 4.5
+
+// textGrounds are the backgrounds text sits on.
+func textGrounds(t *ui.Theme) [3]ui.Color {
+	return [3]ui.Color{t.Background, t.Surface, t.SurfaceHover}
+}
+
+// worstContrast is the lowest contrast of color on the theme's grounds.
+func worstContrast(color ui.Color, t *ui.Theme) float64 {
+	worst := math.Inf(1)
+	for _, ground := range textGrounds(t) {
+		worst = math.Min(worst, spaceContrast(color, ground))
+	}
+	return worst
+}
+
+// readableMuted moves TextMuted toward Text, a step at a time, until it
+// reads on every ground; a theme that already does keeps its colour.
+func readableMuted(t *ui.Theme) {
+	for i := 0; i < 20 && worstContrast(t.TextMuted, t) < textContrastMin; i++ {
+		t.TextMuted = spaceMix(t.TextMuted, t.Text, .1)
+	}
 }
 
 // spaceLightAccents are the preset accents on the light theme. Canvas A

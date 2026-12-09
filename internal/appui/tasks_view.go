@@ -552,18 +552,6 @@ func (a *App) taskEditor(c *ui.Context) {
 		}
 	})
 }
-func (a *App) taskDetails(c *ui.Context, tid id.ID) {
-	t := a.taskByID(tid)
-	if t == nil {
-		return
-	}
-	a.inspectTask(*t)
-	a.taskDetailMain(c, t)
-	if !a.tasks.detailSplit {
-		a.taskDetailSide(c, t)
-	}
-}
-
 func progressLabel(p string) string {
 	switch p {
 	case api.TaskTodo:
@@ -571,7 +559,7 @@ func progressLabel(p string) string {
 	case api.TaskDoing:
 		return "Dikerjakan"
 	case api.TaskSubmitted:
-		return "Diserahkan"
+		return "Perlu tinjauan"
 	case api.TaskDone:
 		return "Selesai"
 	case api.TaskCancelled:

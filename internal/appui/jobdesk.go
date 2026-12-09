@@ -11,7 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
-// Jobdesk saya, "Semua tugasku" of Untukku (canvas 3747dbbac0d0, design
+// Jobdesk saya, linked from Untukku under the same name (canvas 3747dbbac0d0, design
 // 6): the tasks the user is PJ of, from every Space, grouped by progress,
 // with a Space filter; a row opens Detail tugas. The board stays on the
 // Space's "Board tugas" tab.
@@ -22,7 +22,7 @@ type jobdeskUIState struct {
 }
 
 // jobdeskGroup is one heading of the list: Dikerjakan, Belum mulai,
-// Diserahkan (waiting for review), Selesai.
+// Perlu tinjauan (waiting for review), Selesai.
 type jobdeskGroup struct {
 	label    string
 	progress string
@@ -31,7 +31,7 @@ type jobdeskGroup struct {
 var jobdeskGroupsOrder = []jobdeskGroup{
 	{"Dikerjakan", api.TaskDoing},
 	{"Belum mulai", api.TaskTodo},
-	{"Diserahkan", api.TaskSubmitted},
+	{"Perlu tinjauan", api.TaskSubmitted},
 	{"Selesai", api.TaskDone},
 }
 
@@ -109,6 +109,9 @@ func segmented(c *ui.Context, label string, options []string, selected int) int 
 	ui.Row(c.Key("seg-"+label)).Label(label).Gap(2).Padding(3).Radius(9).Border(1, t.Border).Wrap().Children(func() {
 		for i, o := range options {
 			b := ui.ButtonBase(c.Key(i)).Label(o).Height(30).Padding(0, 12).Radius(7).Center().TextColor(t.TextMuted)
+			if isMobile(c) {
+				b.Height(touchMin)
+			}
 			if i == selected {
 				b.Background(t.Accent).TextColor(t.AccentText)
 			} else if b.Hovered() {

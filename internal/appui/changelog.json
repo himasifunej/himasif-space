@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.3",
+    "date": "2026-12-09",
+    "title": "Lebih jelas dan aman",
+    "notes": [
+      "Detail tugas kini satu panel yang sama dari Board, Untukku dan Jobdesk; setelah menyerahkan hasil statusnya Perlu tinjauan.",
+      "Untukku mengelompokkan tugas: Lewat tenggat, Minggu ini, dan Nanti.",
+      "Hapus bisa diurungkan; aksi permanen seperti Tutup periode minta konfirmasi.",
+      "Presensi dicatat langsung di halaman rapat setelah Mulai rapat.",
+      "Teks lebih terbaca, tombol di HP lebih besar, dan Pengaturan langsung ke divisimu."
+    ]
+  },
+  {
     "version": "1.0.2",
     "date": "2026-12-09",
     "title": "Perbaikan cepat undangan",

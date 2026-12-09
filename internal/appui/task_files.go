@@ -137,11 +137,18 @@ func (a *App) removeTaskFile(t api.Task, f api.TaskAttachment) {
 	if !ok {
 		return
 	}
-	tid := t.ID
-	a.mutateTask("Hapus lampiran", func(TasksAPI) error {
-		return files.RemoveTaskAttachment(context.Background(), tid, f.ID)
-	}, nil)
+	tid, fid := t.ID, f.ID
+	a.deleteWithUndo(taskFileKey(fid), "Lampiran dihapus", f.Name, pendingDelete{
+		what:   "Lampiran",
+		commit: func(ctx context.Context) error { return files.RemoveTaskAttachment(ctx, tid, fid) },
+		done: func() {
+			a.tasks.notificationsLoaded = false
+			a.loadTasks()
+		},
+	})
 }
+
+func taskFileKey(file id.ID) string { return "task-file:" + file.String() }
 
 // taskFileSize is "820 B", "14 KB" or "3,2 MB".
 func taskFileSize(n int64) string {
@@ -176,6 +183,8 @@ func (a *App) taskFilesView(c *ui.Context, t api.Task) {
 	can := a.canAttachTaskFiles(t)
 	// Files given as proof show with their submission, not here.
 	shown := a.generalTaskFiles(t)
+	// A file deleted a moment ago stays hidden while it can be undone.
+	shown = slices.DeleteFunc(slices.Clone(shown), func(f api.TaskAttachment) bool { return a.deletePending(taskFileKey(f.ID)) })
 	if len(shown) == 0 && !can {
 		return
 	}
@@ -199,7 +208,7 @@ func (a *App) taskFilesView(c *ui.Context, t api.Task) {
 					a.downloadTaskFile(t, f)
 				}
 				if (f.AddedBy.ID == a.user.ID || t.Permissions.Manage) && t.Progress != api.TaskCancelled {
-					if spaceIconButton(c.Key("rm"), "Hapus "+f.Name, "close").Disabled(a.taskWriteBlocked()).Clicked() {
+					if touchTarget(c, trashIconButton(c.Key("rm"), "Hapus "+f.Name).Disabled(a.taskWriteBlocked())).Clicked() {
 						a.removeTaskFile(t, f)
 					}
 				}
@@ -298,7 +307,7 @@ func (a *App) evidenceFileRow(c *ui.Context, t api.Task, f api.TaskAttachment, r
 		if f.URL != "" && detailIconButton(c.Key("dl"), "Unduh "+f.Name, "download").Disabled(a.tasks.files.busy || a.offlineMode()).Clicked() {
 			a.downloadTaskFile(t, f)
 		}
-		if remove != nil && spaceIconButton(c.Key("rm"), "Hapus "+f.Name, "close").Disabled(a.tasks.evidenceUploading).Clicked() {
+		if remove != nil && trashIconButton(c.Key("rm"), "Hapus "+f.Name).Disabled(a.tasks.evidenceUploading).Clicked() {
 			remove()
 		}
 	})
