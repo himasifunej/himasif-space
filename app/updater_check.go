@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"github.com/himasifunej/himasif-space/internal/update"
 )
 
@@ -92,11 +93,11 @@ func idleStatus(channel string, checked time.Time, failed bool, noFeed bool) str
 	case checked.IsZero():
 		return "belum diperiksa"
 	case failed:
-		return "pemeriksaan terakhir gagal, " + checked.Format("15.04")
+		return "pemeriksaan terakhir gagal, " + timeutil.Format(checked, nil, "15.04")
 	case noFeed && channel == update.ChannelStable:
-		return "Belum ada versi stabil baru, diperiksa " + checked.Format("15.04")
+		return "Belum ada versi stabil baru, diperiksa " + timeutil.Format(checked, nil, "15.04")
 	case noFeed:
-		return "Belum ada versi baru di Uji coba, diperiksa " + checked.Format("15.04")
+		return "Belum ada versi baru di Uji coba, diperiksa " + timeutil.Format(checked, nil, "15.04")
 	}
-	return "terbaru, diperiksa " + checked.Format("15.04")
+	return "terbaru, diperiksa " + timeutil.Format(checked, nil, "15.04")
 }

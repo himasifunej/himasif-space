@@ -288,7 +288,7 @@ func SettingsSaved(c *ui.Context, at time.Time) {
 	t := c.Theme()
 	text := "Tersimpan otomatis"
 	if !at.IsZero() {
-		text = "Tersimpan · " + at.Format("15.04")
+		text = "Tersimpan · " + showAt(at, homeLoc(), "15.04")
 	}
 	ui.Row(c.Key("saved")).Shrink(0).Gap(6).AlignItems(ui.Center).Label(text).Children(func() {
 		ui.Column(c).Size(8, 8).Radius(4).Background(t.Success)

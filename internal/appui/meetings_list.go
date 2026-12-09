@@ -36,7 +36,7 @@ func meetingLoc(m api.Meeting) *time.Location {
 		loc, _ = timeutil.LoadZone("")
 	}
 	if loc == nil {
-		loc = time.UTC
+		loc = homeLoc()
 	}
 	return loc
 }

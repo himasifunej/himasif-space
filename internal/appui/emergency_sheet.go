@@ -339,7 +339,7 @@ func (a *App) sheetApplied(out sheet.Outcome, issuesBefore int, now time.Time) {
 		if n := len(issues); n > 0 {
 			body += fmt.Sprintf(" · %d baris ditolak", n)
 		}
-		a.sheetSay("read", sheet.Lag(st.sess.Follow.Clock, now), body, "open", "Lihat", nil)
+		a.sheetSay("read", sheet.Lag(st.sess.Follow.Clock.In(a.sheetZone()), now), body, "open", "Lihat", nil)
 	}
 }
 
@@ -491,7 +491,7 @@ func (a *App) sheetSaveLinks() {
 			st.cfg.Publish, st.cfg.Edit = pub, edit
 			st.publishIn, st.editIn = pub, edit
 			st.cfg.Tested = now
-			st.cfg.TestNote = fmt.Sprintf("Terbaca: %d baris tugas, %s.", len(snap.Rows), sheet.Lag(snap.Clock, now))
+			st.cfg.TestNote = fmt.Sprintf("Terbaca: %d baris tugas, %s.", len(snap.Rows), sheet.Lag(snap.Clock.In(a.sheetZone()), now))
 			if now.Sub(snap.Clock) > 10*time.Minute {
 				st.cfg.TestNote += " Jam sheet tertinggal: pastikan Penghitungan \"setiap menit\" dan publikasi ulang otomatis."
 			}
@@ -669,7 +669,7 @@ func (a *App) sheetPrepareReconcile() {
 	}
 	rows := st.sess.Follow.Changed()
 	noID := st.sess.Follow.NoID
-	clock := st.sess.Follow.Clock.Format("2006-01-02 15.04")
+	clock := showAt(st.sess.Follow.Clock, a.sheetZone(), "2006-01-02 15.04")
 	st.busy, st.err = true, ""
 	gen, uid := a.gen, a.user.ID
 	a.async(func() func() {

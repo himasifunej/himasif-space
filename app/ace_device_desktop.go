@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/appui"
 	"github.com/himasifunej/himasif-space/internal/island"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // aceLink is the scheme of the sample notice's actions: Tunda brings it
@@ -115,9 +116,10 @@ func (a aceDevice) SetAutoUpdate(on bool) {
 	a.d.save()
 }
 
-// quietAt tells whether t, local time, falls in the quiet hours.
+// quietAt tells whether t falls in the quiet hours, which are set and
+// shown in WIB as every time in the app, whatever the device's zone.
 func (p devicePreferences) quietAt(t time.Time) bool {
-	return p.QuietHours && appui.QuietAt(t.Local().Hour(), p.QuietFrom, p.QuietTo)
+	return p.QuietHours && appui.QuietAt(t.In(timeutil.Zone(timeutil.DefaultZoneName)).Hour(), p.QuietFrom, p.QuietTo)
 }
 
 // offerHeld offers n to the island to stay for hold, without a Windows

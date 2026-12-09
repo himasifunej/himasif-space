@@ -336,7 +336,7 @@ func (a *App) homeAgenda(c *ui.Context) {
 		shown++
 		loc, _ := timeutil.LoadZone(m.TimeZone)
 		if loc == nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
 		at := m.StartsAt.In(loc)
 		ui.Row(c.Key(m.ID)).FillWidth().Gap(12).AlignItems(ui.Center).MinHeight(40).Children(func() {

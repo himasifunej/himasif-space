@@ -8,6 +8,7 @@ Versi mengikuti aturan sebelum rilis publik:
 ## Belum dirilis
 
 - **Web: layar muat seperti aplikasi desktop**: sejak halaman terbuka, web langsung menampilkan Ace (pil hitam bermata) yang memanjang jadi garis progres unduhan Space dengan persentasenya, menggantikan spinner abu-abu, lalu berganti mulus ke aplikasi. Mengikuti tema terang/gelap yang tersimpan dan pengaturan gerak dikurangi. Kunjungan berikutnya memakai cache browser: berkas WASM dan `wasm_exec.js` disimpan permanen (nama/versi berubah tiap rilis), halaman divalidasi ulang dengan `ETag`, dan server bisa mengirim salinan brotli bila build menyertakannya.
+- **Waktu selalu WIB**: semua waktu kini tampil dalam zona periode (WIB, Asia/Jakarta) dengan nama bulan Indonesia, apa pun zona perangkat atau peramban: undangan tertunda ("berlaku hingga 16 Des 08.52", sebelumnya "16 Dec 01:52" dalam UTC di web), chip Tersinkron, jam di Anggota, Ping, lonceng, WhatsApp, pemantauan, Mode darurat dan pemeriksa pembaruan. Email undangan menulis "16 Des 2026 08.52 WIB". Balasan bot `!cek`, `!tugas`, `!hari` dan `!jadwal` menulis Deadline dan jam rapat sebagai "16 Des 2026 · 08.52 WIB" (sebelumnya `2026-12-16T01:52:00Z` atau `2026-12-16 08:52`). Jam tenang Ace mengikuti WIB.
 
 ## 1.0.0 — 2026-12-08 · Rilis stabil pertama untuk pengurus 2026/2027
 

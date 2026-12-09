@@ -123,7 +123,7 @@ func (a *App) sheetPrepareView(c *ui.Context) {
 			SettingSection(c, "Kesiapan", "Link disimpan di perangkat ini. Bagikan ke pengelola lain selagi server hidup.", func() {
 				SettingRow(c, "Link publish (dibaca Space)", shortLink(st.cfg.Publish), func() {
 					if !st.cfg.Tested.IsZero() {
-						statusPill(c, "Teruji "+st.cfg.Tested.Format("2 Jan 15.04"), c.Theme().Success)
+						statusPill(c, "Teruji "+showAt(st.cfg.Tested, a.sheetZone(), "2 Jan 15.04"), c.Theme().Success)
 					}
 				})
 				SettingRow(c, "Link edit (untuk tim)", shortLink(st.cfg.Edit), func() {})
@@ -213,8 +213,8 @@ func (a *App) sheetDuringView(c *ui.Context) {
 	ui.Row(c.Key("stats")).FillWidth().Gap(16).Wrap().Children(func() {
 		fetched, next := "—", "belum diambil"
 		if !st.lastFetch.IsZero() {
-			fetched = st.lastFetch.Format("15.04")
-			next = "berikutnya ±" + st.nextAt.Format("15.04")
+			fetched = showAt(st.lastFetch, a.sheetZone(), "15.04")
+			next = "berikutnya ±" + showAt(st.nextAt, a.sheetZone(), "15.04")
 		}
 		if st.fetching {
 			next = "mengambil…"
@@ -222,8 +222,8 @@ func (a *App) sheetDuringView(c *ui.Context) {
 		sheetStat(c, "Diambil dari Google", fetched, next, t.Text)
 		clock, lag := "—", "jam sheet belum terbaca"
 		if !f.Clock.IsZero() {
-			clock = f.Clock.Format("15.04")
-			lag = strings.TrimPrefix(sheet.Lag(f.Clock, now), "data sheet per "+clock)
+			clock = showAt(f.Clock, a.sheetZone(), "15.04")
+			lag = strings.TrimPrefix(sheet.Lag(f.Clock.In(a.sheetZone()), now), "data sheet per "+clock)
 			lag = strings.Trim(lag, " ()")
 			if lag == "" {
 				lag = "segar"
@@ -234,12 +234,12 @@ func (a *App) sheetDuringView(c *ui.Context) {
 		sheetStat(c, "Ditolak", fmt.Sprint(len(f.Issues)+len(f.NoID)), "perlu diperbaiki di sheet", t.Danger)
 	})
 	if st.lastErr != "" {
-		pageNotice(c, "alert", st.lastErr, fmt.Sprintf("Data di perangkat tidak berubah. Dicoba lagi sekitar %s.", st.nextAt.Format("15.04")))
+		pageNotice(c, "alert", st.lastErr, fmt.Sprintf("Data di perangkat tidak berubah. Dicoba lagi sekitar %s.", showAt(st.nextAt, a.sheetZone(), "15.04")))
 	}
 	if f.Held != nil {
 		ui.Column(c.Key("held")).FillWidth().Gap(10).Padding(14, 16).Radius(12).Border(1, t.Warning).Children(func() {
 			ui.Text(c, "Salinan ditahan: terlalu banyak baris berubah sekaligus").Bold()
-			muted(c, fmt.Sprintf("Salinan jam %s mengubah lebih dari %d baris. Periksa sheet (dan Riwayat versi Google) sebelum menerapkannya.", f.Held.Clock.Format("15.04"), sheet.MassChange)).FontSize(13)
+			muted(c, fmt.Sprintf("Salinan jam %s mengubah lebih dari %d baris. Periksa sheet (dan Riwayat versi Google) sebelum menerapkannya.", showAt(f.Held.Clock, a.sheetZone(), "15.04"), sheet.MassChange)).FontSize(13)
 			ui.Row(c).Gap(8).Children(func() {
 				if primarySpaceButton(c.Key("accept-held"), "Terapkan salinan ini", "check").Clicked() {
 					out := f.AcceptHeld()
@@ -304,7 +304,7 @@ func sheetStat(c *ui.Context, label, value, line string, color ui.Color) {
 func sheetFeedRow(c *ui.Context, i int, item sheetFeed) {
 	t := c.Theme()
 	ui.Row(c.Key(i)).FillWidth().Padding(12, 16).Gap(14).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-		ui.Text(c, item.At.Format("15.04")).FontSize(12).Font(FontMono).TextColor(t.TextMuted).Width(44).Shrink(0)
+		ui.Text(c, showAt(item.At, homeLoc(), "15.04")).FontSize(12).Font(FontMono).TextColor(t.TextMuted).Width(44).Shrink(0)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, item.Title).FontSize(14).FontWeight(500).MaxLines(2)
 			if item.Detail != "" {
@@ -373,7 +373,7 @@ func (a *App) sheetFillCard(c *ui.Context) {
 		}
 		if a.ExportFile != nil && SettingButton(c, "Simpan .xlsx untuk diimpor", "archive").Disabled(st.busy || n == 0).Clicked() {
 			if b, err := sheet.Workbook(st.fill.tasks, time.Now().In(a.sheetZone())); err == nil {
-				a.sheetExport("space-darurat-"+time.Now().Format("20060102-1504")+".xlsx", b)
+				a.sheetExport("space-darurat-"+time.Now().In(a.sheetZone()).Format("20060102-1504")+".xlsx", b)
 				a.sheetFilled(time.Now())
 			} else {
 				st.err = err.Error()
@@ -399,9 +399,9 @@ func (a *App) sheetAfterView(c *ui.Context) {
 	SettingSection(c, "Rekonsiliasi", "Perubahan sheet masuk server lewat rekonsiliasi yang sudah ada: hanya progres tugas yang versinya tidak berubah di server.", func() {
 		frozen := "Ubah link edit menjadi Pelihat supaya tidak ada perubahan baru."
 		if !st.sess.Frozen.IsZero() {
-			frozen = "Dibekukan " + st.sess.Frozen.Format("15.04") + ". "
+			frozen = "Dibekukan " + showAt(st.sess.Frozen, a.sheetZone(), "15.04") + ". "
 			if final {
-				frozen += "Versi final: " + sheet.Lag(f.Clock, c.Now()) + "."
+				frozen += "Versi final: " + sheet.Lag(f.Clock.In(a.sheetZone()), c.Now()) + "."
 			} else {
 				frozen += "Menunggu salinan sesudah jam itu (Google bisa tertinggal sampai ±30 menit)."
 			}
@@ -489,7 +489,7 @@ func (a *App) emergencyBanner(c *ui.Context) {
 	text := "Server Space tidak terjangkau."
 	switch {
 	case st.sess.Active && down:
-		text = "Mode darurat · progres tugas mengikuti sheet · " + sheet.Lag(st.sess.Follow.Clock, c.Now())
+		text = "Mode darurat · progres tugas mengikuti sheet · " + sheet.Lag(st.sess.Follow.Clock.In(a.sheetZone()), c.Now())
 	case st.sess.Active:
 		text = "Server pulih · bekukan sheet, lalu rekonsiliasi di Pusat darurat"
 	case !st.linked():

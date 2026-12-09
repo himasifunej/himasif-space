@@ -64,7 +64,7 @@ func TestSummarizeCheck(t *testing.T) {
 
 // The status never says "terbaru" after a failed check.
 func TestIdleStatus(t *testing.T) {
-	at := time.Date(2026, 11, 11, 18, 50, 0, 0, time.Local)
+	at := time.Date(2026, 11, 11, 11, 50, 0, 0, time.UTC) // 18.50 WIB
 	if s := idleStatus(update.ChannelStable, at, true, false); strings.Contains(s, "terbaru") || !strings.Contains(s, "gagal") {
 		t.Fatalf("failed: %q", s)
 	}

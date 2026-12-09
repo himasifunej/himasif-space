@@ -6,6 +6,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"github.com/jackc/pgx/v5"
 	"net/http"
 	"net/url"
@@ -361,7 +362,7 @@ func (s *Server) fillMeeting(r *http.Request, q store.Querier, p *principal, m *
 		messageKey = "meeting.cancelled"
 	}
 	eventID := id.New()
-	if err := s.enqueue(r.Context(), q, "meeting-change:"+eventID.String(), "ping", eventID, m.Version, &m.SpaceID, title, meetingWhen(m.StartsAt.In(timeZoneOrUTC(m.TimeZone))), m.TimeZone, s.now(), notify, []string{"device", "whatsapp"}, deliveryMessage{Key: messageKey, Args: []string{m.Title, meetingWhen(m.StartsAt.In(timeZoneOrUTC(m.TimeZone)))}, RelatedKind: "meeting", RelatedID: m.ID}); err != nil {
+	if err := s.enqueue(r.Context(), q, "meeting-change:"+eventID.String(), "ping", eventID, m.Version, &m.SpaceID, title, meetingWhen(m.StartsAt.In(zoneOrWIB(m.TimeZone))), m.TimeZone, s.now(), notify, []string{"device", "whatsapp"}, deliveryMessage{Key: messageKey, Args: []string{m.Title, meetingWhen(m.StartsAt.In(zoneOrWIB(m.TimeZone)))}, RelatedKind: "meeting", RelatedID: m.ID}); err != nil {
 		return err
 	}
 	return s.meetingRead(r, q, p, m)
@@ -564,13 +565,9 @@ func (s *Server) meetingRSVP(w http.ResponseWriter, r *http.Request, p *principa
 	return nil
 }
 
-func timeZoneOrUTC(zone string) *time.Location {
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		return time.UTC
-	}
-	return loc
-}
+// zoneOrWIB is the zone a space's times are shown in: its own, else WIB
+// (Asia/Jakarta), never UTC.
+func zoneOrWIB(zone string) *time.Location { return timeutil.Zone(zone) }
 
 // MeetingCandidates exposes only names and stable account IDs within this
 // shared space, without opening another division's private member directory.

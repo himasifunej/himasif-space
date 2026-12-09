@@ -227,19 +227,21 @@ func (s *Server) runWACommand(r *http.Request, q store.Querier, p *principal, pe
 			return reply, err
 		}
 		today := s.now().In(loc).Format("2006-01-02")
-		rows, err := q.Query(r.Context(), `select t.id,t.title,t.progress,t.match_status,u.display_name,coalesce(t.deadline_date::text,to_char(t.deadline_at at time zone $2,'YYYY-MM-DD HH24:MI')) from tasks t join task_spaces ts on ts.task_id=t.id join users u on u.id=t.assignee_id where ts.space_id=$1 and t.progress not in ('done','cancelled') and `+store.TaskNotForwarded+` and ($3<>'pending' or t.match_status='pending') and ($3<>'hari' or coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date)=$4::date) order by coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date),t.id limit 31`, group.SpaceID, period.TimeZone, command, today)
+		rows, err := q.Query(r.Context(), `select t.id,t.title,t.progress,t.match_status,u.display_name,t.deadline_date::text,t.deadline_at from tasks t join task_spaces ts on ts.task_id=t.id join users u on u.id=t.assignee_id where ts.space_id=$1 and t.progress not in ('done','cancelled') and `+store.TaskNotForwarded+` and ($3<>'pending' or t.match_status='pending') and ($3<>'hari' or coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date)=$4::date) order by coalesce(t.deadline_date,(t.deadline_at at time zone $2)::date),t.id limit 31`, group.SpaceID, period.TimeZone, command, today)
 		if err != nil {
 			return reply, err
 		}
 		lines := []string{}
 		for rows.Next() {
 			var tid id.ID
-			var title, progress, match, name, due string
-			if err := rows.Scan(&tid, &title, &progress, &match, &name, &due); err != nil {
+			var title, progress, match, name string
+			var dueDate *string
+			var dueAt *time.Time
+			if err := rows.Scan(&tid, &title, &progress, &match, &name, &dueDate, &dueAt); err != nil {
 				rows.Close()
 				return reply, err
 			}
-			lines = append(lines, fmt.Sprintf("%s\n%s · %s · %s · %s\nID %s", title, name, due, waProgress(conn.Language, progress), waMatch(conn.Language, match), tid))
+			lines = append(lines, fmt.Sprintf("%s\n%s · %s · %s · %s\nID %s", title, name, waDue(dueDate, dueAt, period.TimeZone), waProgress(conn.Language, progress), waMatch(conn.Language, match), tid))
 		}
 		err = rows.Err()
 		rows.Close()
@@ -255,18 +257,22 @@ func (s *Server) runWACommand(r *http.Request, q store.Querier, p *principal, pe
 			reply.Text = waText(r.Context(), "tasks.empty")
 		}
 	case "jadwal":
-		rows, err := q.Query(r.Context(), `select title,to_char(starts_at at time zone $2,'YYYY-MM-DD HH24:MI'),location from meetings where space_id=$1 and not cancelled and (ends_at>$3 or (ends_at is null and starts_at>$3 - interval '1 day')) order by starts_at,id limit 20`, group.SpaceID, period.TimeZone, s.now())
+		rows, err := q.Query(r.Context(), `select title,starts_at,time_zone,location from meetings where space_id=$1 and not cancelled and (ends_at>$2 or (ends_at is null and starts_at>$2 - interval '1 day')) order by starts_at,id limit 20`, group.SpaceID, s.now())
 		if err != nil {
 			return reply, err
 		}
 		lines := []string{}
 		for rows.Next() {
-			var title, at, location string
-			if err := rows.Scan(&title, &at, &location); err != nil {
+			var title, zone, location string
+			var at time.Time
+			if err := rows.Scan(&title, &at, &zone, &location); err != nil {
 				rows.Close()
 				return reply, err
 			}
-			lines = append(lines, title+" · "+at+" · "+location)
+			if zone == "" {
+				zone = period.TimeZone
+			}
+			lines = append(lines, title+" · "+waWhen(at, zone)+" · "+location)
 		}
 		err = rows.Err()
 		rows.Close()

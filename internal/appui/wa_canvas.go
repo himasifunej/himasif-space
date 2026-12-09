@@ -372,7 +372,7 @@ func (a *App) waSessionStep(c *ui.Context) {
 	switch {
 	case st.qr != nil && st.session.QRExpiresAt != nil && time.Now().Before(*st.session.QRExpiresAt):
 		ui.Image(c, st.qr).Size(220, 220).Fit(ui.Contain)
-		muted(c, "Kode berlaku hingga "+st.session.QRExpiresAt.Local().Format("15.04.05")+". Jangan bagikan kode ini.").FontSize(12)
+		muted(c, "Kode berlaku hingga "+showAt(*st.session.QRExpiresAt, homeLoc(), "15.04.05")+". Jangan bagikan kode ini.").FontSize(12)
 		c.After(time.Second)
 	case !st.pollUntil.IsZero() && c.Now().Before(st.pollUntil):
 		muted(c, "Menunggu kode dari WhatsApp. Biarkan halaman ini terbuka.").FontSize(12)
@@ -517,7 +517,7 @@ func (a *App) waOwnLink(c *ui.Context) {
 			}
 			ui.Text(c, "Tertaut · "+number).FontSize(13).FontWeight(500)
 			if status.LinkedAt != nil {
-				muted(c, "sejak "+status.LinkedAt.Local().Format("2 Jan 2006")).FontSize(12)
+				muted(c, "sejak "+showAt(*status.LinkedAt, homeLoc(), "2 Jan 2006")).FontSize(12)
 			}
 		})
 		if st.unlinkAsk {
@@ -567,7 +567,7 @@ func (a *App) waOwnLink(c *ui.Context) {
 			ui.Text(c, "Nomor itu sudah tertaut ke akun "+pending.ConflictAccount+".").FontSize(13).FontWeight(600)
 			move := "sebelum habis waktunya"
 			if pending.MoveUntil != nil {
-				move = "sebelum " + pending.MoveUntil.Local().Format("15.04")
+				move = "sebelum " + showAt(*pending.MoveUntil, homeLoc(), "15.04")
 			}
 			muted(c, "Balas PINDAH ke bot di WhatsApp "+move+" untuk memindahkannya ke akunmu, atau minta pemilik akun "+pending.ConflictAccount+" melepas tautan di Space lalu kirim kode baru.").FontSize(12)
 		})
@@ -821,7 +821,7 @@ func (a *App) waAdvanced(c *ui.Context, phone bool) {
 				muted(c, fmt.Sprintf("Catatan pengiriman: %d", len(st.outbox))).FontSize(12)
 			})
 			for _, item := range st.outbox[:min(3, len(st.outbox))] {
-				muted(c, item.GroupName+" · "+item.Status+" · "+item.CreatedAt.Local().Format("02 Jan 15.04")).FontSize(12)
+				muted(c, item.GroupName+" · "+item.Status+" · "+showAt(item.CreatedAt, homeLoc(), "2 Jan 15.04")).FontSize(12)
 			}
 		})
 	})

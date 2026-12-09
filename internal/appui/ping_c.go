@@ -70,7 +70,7 @@ func pingUnseen(p api.PingRecord) []id.ID {
 func pingDayLabel(t, now time.Time, zone string) string {
 	loc, err := timeutil.LoadZone(zone)
 	if err != nil || loc == nil {
-		loc = time.Local
+		loc = homeLoc()
 	}
 	day, today := timeutil.DateOf(t.In(loc)), timeutil.DateOf(now.In(loc))
 	label := fmt.Sprintf("%s %d %s", shortDays[t.In(loc).Weekday()], day.Day, monthName(day.Month)[:3])
@@ -486,7 +486,7 @@ func (a *App) pingItem(c *ui.Context, sp *api.Space, p api.PingRecord, phone boo
 	}
 	loc, _ := timeutil.LoadZone(p.TimeZone)
 	if loc == nil {
-		loc = time.Local
+		loc = homeLoc()
 	}
 	ui.Row(c.Key(p.ID)).FillWidth().MinWidth(0).Gap(10).Padding(8, 0).AlignItems(ui.Start).Children(func() {
 		ui.Text(c, p.SentAt.In(loc).Format("15.04")).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Width(44).Shrink(0)

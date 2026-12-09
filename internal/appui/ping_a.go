@@ -599,7 +599,7 @@ func (a *App) pingRemindLabel(target id.ID, who string, now time.Time) (label st
 		return "Mengirim…", false
 	}
 	if at, ok := a.pingUI.reminded[target]; ok && now.Sub(at) < pingRemindGap {
-		return "Diingatkan " + at.Local().Format("15.04"), false
+		return "Diingatkan " + showAt(at, homeLoc(), "15.04"), false
 	}
 	return "Ingatkan " + who, true
 }

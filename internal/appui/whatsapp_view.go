@@ -578,7 +578,7 @@ func (a *App) whatsappActivity(c *ui.Context) {
 					note = "Ditahan setelah restore: " + item.SuppressionReason
 				}
 				ui.Row(c.Key(item.ID.String())).FillWidth().Padding(12, 16).Gap(12).AlignItems(ui.Start).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-					ui.Text(c, item.CreatedAt.Local().Format("02 Jan 15.04")).Font(FontMono).FontSize(12).Grow(cols[0].grow).Basis(0).MinWidth(0)
+					ui.Text(c, showAt(item.CreatedAt, homeLoc(), "2 Jan 15.04")).Font(FontMono).FontSize(12).Grow(cols[0].grow).Basis(0).MinWidth(0)
 					ui.Text(c, item.GroupName).FontSize(13).Grow(cols[1].grow).Basis(0).MinWidth(0).MaxLines(2)
 					ui.Row(c).Grow(cols[2].grow).Basis(0).MinWidth(0).Children(func() {
 						color := t.TextMuted
