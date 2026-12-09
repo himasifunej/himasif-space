@@ -265,8 +265,10 @@ func (a *App) toasts(c *ui.Context) {
 				switch toast.Type {
 				case "success":
 					icon, color = "check", t.Success
-				case "error":
+				case toastError:
 					icon, color = "alert", t.Danger
+				case toastUndo:
+					icon, color = "trash", t.TextMuted
 				}
 				ui.Icon(c, spaceIcon(icon)).Size(18, 18).TextColor(color)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
@@ -276,11 +278,16 @@ func (a *App) toasts(c *ui.Context) {
 					}
 				})
 				if toast.Action != "" {
-					act := parts.ActionButton().Label(toast.Action).Height(28).Padding(0, 8).Radius(6).Center().Shrink(0)
+					act := parts.ActionButton().Label(toast.Action).Height(phoneSize(w < mobileMaxWidth, 44, 32)).Padding(0, 10).Gap(6).Radius(8).Row().AlignItems(ui.Center).Shrink(0).Border(1, t.Border)
 					if act.Hovered() {
 						act.Background(t.SurfaceHover)
 					}
-					act.Children(func() { ui.Text(c, toast.Action).FontSize(13).FontWeight(500).TextColor(t.Accent) })
+					act.FocusRing(act.FocusVisible()).Children(func() {
+						if toast.Type == toastUndo {
+							ui.Icon(c, spaceIcon("undo")).Size(15, 15).TextColor(t.Text)
+						}
+						ui.Text(c, toast.Action).FontSize(13).FontWeight(600).TextColor(t.Text)
+					})
 				}
 				parts.CloseButton().Label("Tutup pesan").Size(26, 26).Center().Children(func() { ui.Icon(c, spaceIcon("close")).Size(14, 14) })
 			})

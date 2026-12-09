@@ -145,7 +145,7 @@ func (a *App) sopPolicyForm(c *ui.Context, ac api.SOPAccess) {
 					ui.TextInput(c, &q.label).Label("Label").Placeholder("Label").Width(160)
 					ui.TextInput(c, &q.from).Label("Mulai · YYYY-MM-DD").Placeholder("Mulai · YYYY-MM-DD").Width(200)
 					ui.TextInput(c, &q.to).Label("Sampai · YYYY-MM-DD").Placeholder("Sampai · YYYY-MM-DD").Width(200)
-					if spaceButton(c, "Hapus rentang", "close", false).Disabled(disabled).Clicked() {
+					if spaceButton(c, "Hapus rentang", "trash", false).Disabled(disabled).Clicked() {
 						remove = index
 					}
 				})

@@ -60,6 +60,8 @@ type whatsappUIState struct {
 	commandText string
 	// activityProblems: Aktivitas shows only what failed or is uncertain.
 	activityProblems bool
+	// deleteCommand asks before Hapus command.
+	deleteCommand bool
 }
 
 func waQRBitmap(value string) *ui.Bitmap {
@@ -469,7 +471,11 @@ func (a *App) commandSettings(c *ui.Context) {
 					})
 				})
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-					if draft.Version > 0 && SettingButton(c, "Hapus command", "trash").Disabled(disabled).TextColor(t.Danger).Clicked() {
+					if draft.Version > 0 && SettingButton(c, "Hapus command", "trash").Disabled(disabled).Clicked() {
+						st.deleteCommand = true
+					}
+					if st.deleteCommand && draft.Version > 0 && confirmDialogView(c, &st.deleteCommand, confirmDialog{key: "wa-command", title: "Hapus command !" + strings.TrimPrefix(draft.Trigger, "!") + "?", body: "Bot berhenti menjawab command ini di semua grup. Command yang dihapus tidak bisa dikembalikan.", action: "Hapus command", blocked: disabled}) {
+						st.deleteCommand = false
 						commandID, version := draft.ID, draft.Version
 						a.waRun(func() error { return cl.DeleteWACommand(context.Background(), conn.ID, commandID, version) })
 					}

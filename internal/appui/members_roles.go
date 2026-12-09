@@ -129,6 +129,7 @@ func (a *App) memberRolesDialog(c *ui.Context) {
 					}
 					switch {
 					case m.roleDialog.deleting != id.Nil:
+						a.roleList(c)
 						a.roleDeleteAsk(c)
 					case m.roleDialog.editing:
 						a.roleForm(c, phone)
@@ -179,7 +180,7 @@ func (a *App) roleList(c *ui.Context) {
 			if spaceIconButton(c, "Edit role "+r.Name, "edit").Disabled(a.access.members.busy).Clicked() {
 				a.editRole(&r)
 			}
-			if spaceIconButton(c, "Hapus role "+r.Name, "close").Disabled(a.access.members.busy).Clicked() {
+			if trashIconButton(c, "Hapus role "+r.Name).Disabled(a.access.members.busy).Clicked() {
 				m.roleDialog.deleting = r.ID
 			}
 		})
@@ -318,9 +319,9 @@ func (a *App) roleFormFooter(c *ui.Context) {
 	})
 }
 
-// roleDeleteAsk asks before deleting a role, saying who loses it.
+// roleDeleteAsk asks before deleting a role, saying who loses it, in the
+// one ConfirmDialog (design 9).
 func (a *App) roleDeleteAsk(c *ui.Context) {
-	t := c.Theme()
 	m := &a.access.members
 	rid := m.roleDialog.deleting
 	i := slices.IndexFunc(m.roles, func(r api.CustomRole) bool { return r.ID == rid })
@@ -329,22 +330,17 @@ func (a *App) roleDeleteAsk(c *ui.Context) {
 		return
 	}
 	r := m.roles[i]
-	ui.Column(c).FillWidth().Gap(10).Padding(14, 16).Radius(10).Border(1, spaceMix(t.Danger, t.Surface, .55)).Background(spaceMix(t.Danger, t.Surface, .9)).Children(func() {
-		ui.Text(c, "Hapus role "+r.Name+"?").FontSize(14).Bold().TextColor(t.Danger)
-		text := "Belum ada anggota yang memakainya."
-		if n := a.roleUsers(r.ID); n > 0 {
-			text = fmt.Sprintf("%d anggota kehilangan izin dari role ini. Role dasar mereka tetap.", n)
-		}
-		ui.Text(c, text).FontSize(13).TextColor(t.TextMuted).LineHeight(1.5)
-		ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-			if spaceButton(c, "Batal hapus", "", false).Clicked() {
-				m.roleDialog.deleting = id.Nil
-			}
-			del := spaceButton(c, "Hapus role", "close", false).Background(t.Danger).TextColor(t.Background).Disabled(m.busy)
-			if del.Clicked() {
-				m.roleDialog.deleting = id.Nil
-				a.memberWrite(api.CapRolesManage, "Role "+r.Name+" dihapus.", func(s WorkspaceAPI, p, d id.ID) error { return s.DeleteRole(context.Background(), p, d, rid) })
-			}
-		})
-	})
+	text := "Belum ada anggota yang memakainya."
+	if n := a.roleUsers(r.ID); n > 0 {
+		text = fmt.Sprintf("%d anggota kehilangan izin dari role ini. Role dasar mereka tetap.", n)
+	}
+	open := true
+	if confirmDialogView(c, &open, confirmDialog{key: "role-delete", title: "Hapus role " + r.Name + "?", body: text, action: "Hapus role", busy: m.busy}) {
+		m.roleDialog.deleting = id.Nil
+		a.memberWrite(api.CapRolesManage, "Role "+r.Name+" dihapus.", func(s WorkspaceAPI, p, d id.ID) error { return s.DeleteRole(context.Background(), p, d, rid) })
+		return
+	}
+	if !open {
+		m.roleDialog.deleting = id.Nil
+	}
 }

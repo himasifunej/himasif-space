@@ -117,7 +117,7 @@ func (a *App) accountPage(c *ui.Context) {
 				label = "Keluar…"
 			}
 			SettingRow(c, "Keluar dari akun", "Perangkat ini lupa sesimu. Perubahan offline yang belum terkirim tetap tersimpan di perangkat.", func() {
-				if SettingButton(c, label, "logout").Disabled(a.loggingOut).TextColor(t.Danger).Clicked() {
+				if SettingButton(c, label, "logout").Disabled(a.loggingOut).Clicked() {
 					a.logout()
 				}
 			})

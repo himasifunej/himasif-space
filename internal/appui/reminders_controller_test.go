@@ -422,16 +422,20 @@ func TestReminderOwnerCanRevokeDormantGrantAndCompleteOrDelete(t *testing.T) {
 	if !h.app.reminderByID(rid).Completed {
 		t.Fatal("completion acknowledgement was not shown")
 	}
-	h.app.deleteReminder()
-	settleReminders(t, h)
-	if h.app.reminderByID(rid) == nil {
-		t.Fatal("delete bypassed its explicit confirmation")
-	}
-	h.app.reminders.deleteConfirm = true
+	// Design 9: gone from view at once, sent once Urungkan's time is over.
+	writes := f.writeCalls
 	h.app.deleteReminder()
 	settleReminders(t, h)
 	if h.app.reminderByID(rid) != nil || h.app.reminders.selected != id.Nil || h.app.reminders.draft != nil {
-		t.Fatal("acknowledged delete retained the reminder or editor")
+		t.Fatal("delete retained the reminder or editor")
+	}
+	if f.writeCalls != writes {
+		t.Fatal("delete reached the server before Urungkan's time was over")
+	}
+	h.app.commitDelete(reminderKey(rid))
+	settleReminders(t, h)
+	if f.writeCalls != writes+1 || len(f.items) != 0 {
+		t.Fatal("expired delete was not sent")
 	}
 }
 

@@ -402,6 +402,7 @@ func (a *App) loadNoteDetail(preserve bool) {
 					a.notes.remoteBy = n.Lock.Editor.DisplayName
 				}
 			}
+			a.hidePendingAttachments(&canonical)
 			a.notes.note = &canonical
 			a.notes.pendingFileErr = ""
 			if pendingErr != nil {
@@ -657,6 +658,7 @@ func (a *App) commitNote(auto bool) {
 			if canonical.Lock == nil && a.notes.note != nil {
 				canonical.Lock = a.notes.note.Lock
 			}
+			a.hidePendingAttachments(&canonical)
 			a.notes.note = &canonical
 			a.replaceNote(canonical)
 			a.notes.baseVersion, a.notes.conflict = n.Version, false
@@ -998,7 +1000,11 @@ func (a *App) deleteNoteLocal() { a.queueNoteDisk(true, a.noteLocalSnapshot(), n
 // FlushNoteDraft is the window-close boundary: persist the last keystrokes
 // synchronously, ordered after queued writes, before the process can exit.
 // Closing may be prevented by the caller when this reports an error.
+//
+// It also sends the deletes still waiting to be undone (FlushPendingDeletes):
+// every caller is a boundary where the window may go away.
 func (a *App) FlushNoteDraft() error {
+	a.FlushPendingDeletes()
 	if a.notes.dirty || len(a.notes.pendingLinks) > 0 {
 		draft := a.noteLocalSnapshot()
 		if draft != nil {
@@ -1186,16 +1192,42 @@ func (a *App) addNoteAttachment() {
 }
 
 func (a *App) removeNoteAttachment(attachment id.ID) {
-	if a.notes.note == nil || !a.notes.note.Permissions.Manage || !slices.ContainsFunc(a.notes.note.Attachments, func(x api.NoteAttachment) bool { return x.ID == attachment }) {
+	n := a.notes.note
+	if n == nil || !n.Permissions.Manage || a.notesWriteBlocked() {
 		return
 	}
-	nid := a.notes.selected
-	a.writeNote(func(service NotesAPI) (func(), error) {
-		err := service.DeleteNoteAttachment(context.Background(), nid, attachment)
-		return func() {
-			a.notes.note.Attachments = slices.DeleteFunc(a.notes.note.Attachments, func(x api.NoteAttachment) bool { return x.ID == attachment })
-		}, err
+	i := slices.IndexFunc(n.Attachments, func(x api.NoteAttachment) bool { return x.ID == attachment })
+	service, ok := a.notesService()
+	if i < 0 || !ok {
+		return
+	}
+	// Gone from view at once; sent when Urungkan's time is over (design 9).
+	at, nid := n.Attachments[i], n.ID
+	n.Attachments = slices.Delete(slices.Clone(n.Attachments), i, i+1)
+	a.deleteWithUndo(noteAttachmentKey(attachment), "Lampiran dihapus", at.Name, pendingDelete{
+		what: "Lampiran",
+		commit: func(ctx context.Context) error {
+			return service.DeleteNoteAttachment(ctx, nid, attachment)
+		},
+		restore: func() {
+			n := a.notes.note
+			if n == nil || n.ID != nid || slices.ContainsFunc(n.Attachments, func(x api.NoteAttachment) bool { return x.ID == attachment }) {
+				return
+			}
+			n.Attachments = slices.Insert(slices.Clone(n.Attachments), min(i, len(n.Attachments)), at)
+		},
 	})
+}
+
+func noteAttachmentKey(attachment id.ID) string { return "note-attachment:" + attachment.String() }
+
+// hidePendingAttachments leaves out of a note from the server the
+// attachments whose delete waits to be undone.
+func (a *App) hidePendingAttachments(n *api.Note) {
+	if len(a.undo.pending) == 0 {
+		return
+	}
+	n.Attachments = slices.DeleteFunc(slices.Clone(n.Attachments), func(x api.NoteAttachment) bool { return a.deletePending(noteAttachmentKey(x.ID)) })
 }
 
 func (a *App) noteTemplateRequest() (api.NoteTemplateRequest, bool) {

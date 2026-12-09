@@ -2,7 +2,6 @@ package appui
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -109,14 +108,4 @@ func acePill(c *ui.Context, key, title, sub string) ui.Element {
 			ui.Text(c, sub).FontSize(11).TextColor(ui.Hex("#aaa294")).MaxLines(1)
 		})
 	})
-}
-
-// toast shows a message on the next frame; with undo, an Urungkan button
-// that runs it.
-func (a *App) toast(title string, undo func()) {
-	tt := ui.Toast{Title: title, Type: "success", Timeout: 6 * time.Second}
-	if undo != nil {
-		tt.Action, tt.OnAction = "Urungkan", undo
-	}
-	a.chrome.toastQueue = append(a.chrome.toastQueue, tt)
 }

@@ -190,11 +190,11 @@ func (a *App) openNoteTask(tid id.ID) {
 				return
 			}
 			if err != nil {
-				a.notes.notice = "Tugas belum dapat dibuka: " + a.failed(err)
+				a.toastError("Tugas belum dapat dibuka: " + a.failed(err))
 				return
 			}
 			if !a.openCanonicalTask(task) {
-				a.notes.notice = "Tugas ada di Space yang tidak dapat kamu buka."
+				a.toastError("Tugas ada di Space yang tidak dapat kamu buka.")
 			}
 		}
 	})

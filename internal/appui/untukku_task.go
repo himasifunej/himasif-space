@@ -340,14 +340,13 @@ func (a *App) remindBeforeDeadline(t api.Task) {
 			}
 			a.reminders.busy = false
 			if err != nil {
-				a.toast("Pengingat belum dibuat: "+a.failed(err), nil)
+				a.toastError("Pengingat belum dibuat: " + a.failed(err))
 				return
 			}
 			a.replaceReminder(r)
 			rid := r.ID
 			a.toast("Pengingat dibuat: "+what+" · lihat di Reminder pribadi", func() {
 				a.reminders.selected = rid
-				a.reminders.deleteConfirm = true
 				a.deleteReminder()
 			})
 		}

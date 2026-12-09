@@ -135,6 +135,7 @@ type App struct {
 	NoteDrafts        NoteDraftStore
 	preferencesLoaded bool
 	chrome            chromeState
+	undo              undoState
 	realtime          realtimeUIState
 	workspace         *workspaceui.State
 	access            workspaceAccessState
@@ -516,8 +517,13 @@ func (a *App) logout() {
 	a.clearAccountFlow()
 	gen := a.gen
 	write := a.tokenWrite()
+	// Deletes still waiting to be undone are sent while the session lasts.
+	deletes := a.takePendingDeletes()
 	a.async(func() func() {
 		ctx, cancel := context.WithTimeout(context.Background(), logoutTimeout)
+		for _, commit := range deletes {
+			_ = commit(ctx)
+		}
 		_ = a.api.Logout(ctx) // best effort: the token is forgotten anyway
 		cancel()
 		write("")

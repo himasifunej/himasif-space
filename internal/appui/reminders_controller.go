@@ -178,6 +178,8 @@ func (a *App) loadReminders() {
 				return
 			}
 			a.conn = connOnline
+			// A delete waiting to be undone stays out of view.
+			items = slices.DeleteFunc(items, func(r api.Reminder) bool { return a.deletePending(reminderKey(r.ID)) })
 			a.reminders.items, a.reminders.loaded = items, true
 			a.reminders.prefsLoaded = prefsErr == nil
 			a.reminders.prefsErr = ""
@@ -549,18 +551,36 @@ func (a *App) setReminderSharing(shared bool) {
 	}, a.replaceReminder)
 }
 
+// deleteReminder takes the selected reminder out of view at once, with
+// "Reminder dihapus · Urungkan"; the server deletes it when that time is
+// over (design 9: a delete that can be undone asks nothing).
 func (a *App) deleteReminder() {
-	if !a.ownsSelectedReminder() || !a.reminders.deleteConfirm {
+	if !a.ownsSelectedReminder() || a.reminderWriteBlocked() {
 		return
 	}
-	rid := a.reminders.selected
-	a.mutateReminder(func(s RemindersAPI) (api.Reminder, error) {
-		return api.Reminder{}, s.DeleteReminder(context.Background(), rid)
-	}, func(api.Reminder) {
-		a.forgetReminder(rid)
-		a.clearReminderSelection()
+	service, ok := a.reminderService()
+	r := a.reminderByID(a.reminders.selected)
+	if !ok || r == nil {
+		return
+	}
+	kept, gen := *r, a.gen
+	a.reminders.deleteConfirm, a.reminders.menuOpen = false, false
+	a.forgetReminder(kept.ID)
+	a.clearReminderSelection()
+	a.deleteWithUndo(reminderKey(kept.ID), "Reminder dihapus", kept.Title, pendingDelete{
+		what: "Reminder",
+		commit: func(ctx context.Context) error {
+			return service.DeleteReminder(ctx, kept.ID)
+		},
+		restore: func() {
+			if gen == a.gen && a.reminderByID(kept.ID) == nil {
+				a.replaceReminder(kept)
+			}
+		},
 	})
 }
+
+func reminderKey(rid id.ID) string { return "reminder:" + rid.String() }
 
 func (a *App) setReminderDefaultShare(shared bool) {
 	service, ok := a.reminderService()

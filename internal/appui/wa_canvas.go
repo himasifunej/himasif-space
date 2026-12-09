@@ -357,17 +357,12 @@ func (a *App) waSessionStep(c *ui.Context) {
 		}
 	})
 	if st.confirmLogout {
-		pageNotice(c, "alert", "Keluarkan akun bot?", "Sambungan dihapus dan nomor divisi perlu dipindai ulang.")
-		ui.Row(c).Gap(8).Children(func() {
-			if spaceButton(c, "Ya, keluarkan", "logout", false).Disabled(!ok).Clicked() {
-				a.waRun(func() error {
-					return cl.WAAction(context.Background(), conn.ID, api.WAActionRequest{Action: "logout", ExpectedVersion: conn.Version, Confirmed: true})
-				})
-			}
-			if spaceButton(c, "Batal", "close", false).Clicked() {
-				st.confirmLogout = false
-			}
-		})
+		if confirmDialogView(c, &st.confirmLogout, confirmDialog{key: "wa-logout", title: "Keluarkan akun bot?", body: "Sambungan dihapus dan nomor divisi perlu dipindai ulang sebelum bot bisa dipakai lagi.", action: "Keluarkan akun bot", icon: "logout", blocked: !ok}) {
+			st.confirmLogout = false
+			a.waRun(func() error {
+				return cl.WAAction(context.Background(), conn.ID, api.WAActionRequest{Action: "logout", ExpectedVersion: conn.Version, Confirmed: true})
+			})
+		}
 	}
 	switch {
 	case st.qr != nil && st.session.QRExpiresAt != nil && time.Now().Before(*st.session.QRExpiresAt):
