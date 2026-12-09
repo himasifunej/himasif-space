@@ -264,7 +264,15 @@ func (a *App) toasts(c *ui.Context) {
 	}
 	a.chrome.toastQueue = nil
 	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Justify(ui.Start).AlignItems(ui.Center).Gap(8).Padding(16)
+		// At the bottom, where no search box, tab or back link is
+		// covered (audit F37): the centre on a phone, the right corner
+		// on a desktop.
+		viewport.Justify(ui.End).Gap(8).Padding(16)
+		if w < mobileMaxWidth {
+			viewport.AlignItems(ui.Center).Padding(16, 16, 80, 16)
+		} else {
+			viewport.AlignItems(ui.End).Padding(16, 24, 24, 16)
+		}
 		for _, toast := range toasts {
 			parts := ui.ToastBase(c, toast)
 			parts.Root.Transition(motionToast).Width(min(float32(330), w-32)).Row().AlignItems(ui.Center).Padding(14).Gap(10).Radius(10).Background(t.Surface).Border(1, t.Border).Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, .2)).Children(func() {

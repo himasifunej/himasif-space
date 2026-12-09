@@ -41,7 +41,13 @@ func (a *App) archiveManagementView(c *ui.Context) {
 			a.loadArchiveAdmin()
 		}
 		if !a.archives.loaded {
-			pageEmpty(c, "archive", "Izin belum dapat ditampilkan", "Daftar izin ditampilkan setelah kewenangan dan data dari server berhasil dimuat.")
+			// A failed load is an error with Coba lagi, never an empty
+			// list (audit F-08).
+			if a.archives.err != "" && !a.archives.loading {
+				errorState(c, "Izin arsip belum dapat dimuat", a.archives.err, a.archives.loading, a.loadArchiveAdmin)
+			} else {
+				muted(c, "Memuat izin arsip…")
+			}
 			return
 		}
 		pageNotice(c, "shield", "Akses baca per Space", "Izin arsip tidak membuka direktori divisi atau objek privat. Reminder pribadi tetap mengikuti izin pemiliknya.")

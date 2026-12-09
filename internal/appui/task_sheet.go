@@ -123,7 +123,7 @@ func (a *App) taskSheetPanel(c *ui.Context, tid id.ID) {
 	}
 	// The toasts a save leaves, here too where no board shows them.
 	if a.tasks.errToast != "" {
-		c.AddToast(ui.Toast{Title: a.tasks.errToast, Type: "error"})
+		a.toastError(a.tasks.errToast)
 		a.tasks.errToast = ""
 	}
 	if a.router.Path() == PathUntukTask {

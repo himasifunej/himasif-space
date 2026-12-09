@@ -94,16 +94,16 @@ func (a *App) taskBoardView(c *ui.Context, personal bool) {
 }
 func (a *App) taskFeedback(c *ui.Context) {
 	if a.tasks.notice != "" {
-		kind := "info"
-		if strings.HasSuffix(a.tasks.notice, "tersimpan di server.") {
-			kind = "success"
+		if a.tasks.noticeDone {
+			a.toast(a.tasks.notice, nil)
+		} else {
+			a.toastInfoText(a.tasks.notice)
 		}
-		c.AddToast(ui.Toast{Title: a.tasks.notice, Type: kind, Timeout: 8 * time.Second})
-		a.tasks.notice = ""
+		a.tasks.notice, a.tasks.noticeDone = "", false
 	}
 	if a.tasks.errToast != "" {
 		// Over the task's dialog too, where the board's line is hidden.
-		c.AddToast(ui.Toast{Title: a.tasks.errToast, Type: "error", Timeout: 10 * time.Second})
+		a.toastError(a.tasks.errToast)
 		a.tasks.errToast = ""
 	}
 	if a.workspace == nil || !a.workspace.Selecting() {

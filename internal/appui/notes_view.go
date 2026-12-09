@@ -62,12 +62,10 @@ func (a *App) notesFeedback(c *ui.Context) {
 		ui.Text(c, a.notes.err).FontSize(12).TextColor(c.Theme().Danger).FillWidth().MinWidth(0).Padding(8, 18)
 	}
 	if a.notes.notice != "" {
-		ui.Row(c).FillWidth().MinWidth(0).Padding(8, 18).Gap(6).Children(func() {
-			ui.Text(c, a.notes.notice).FontSize(12).TextColor(c.Theme().Accent).Grow(1).MinWidth(0)
-			if spaceIconButton(c, "Tutup informasi catatan", "close").Clicked() {
-				a.notes.notice = ""
-			}
-		})
+		// A toast like every other result, not a banner over the list
+		// (audit F-07, F36).
+		a.toast(a.notes.notice, nil)
+		a.notes.notice = ""
 	}
 	if a.notes.busy {
 		muted(c, "Mengirim perubahan ke server…").FontSize(11).Padding(6, 18)

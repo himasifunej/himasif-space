@@ -53,11 +53,14 @@ type tasksUIState struct {
 	draft                           *taskDraft
 	// draftStart is the draft as opened, to tell whether closing loses
 	// anything.
-	draftStart                                               taskDraft
-	members                                                  map[id.ID][]api.Member
-	membersBusy                                              map[id.ID]bool
-	memberErrors                                             map[id.ID]string
-	ownerOpen, assigneeOpen, createOpen                      bool
+	draftStart                          taskDraft
+	members                             map[id.ID][]api.Member
+	membersBusy                         map[id.ID]bool
+	memberErrors                        map[id.ID]string
+	ownerOpen, assigneeOpen, createOpen bool
+	// noticeDone marks notice as an action's result (a success toast),
+	// not guidance (an info toast).
+	noticeDone                                               bool
 	filter, comment, help, evidenceURL, evidenceNote, reason string
 	cancelID                                                 id.ID
 	cancelOpen                                               bool
@@ -363,7 +366,7 @@ func (a *App) mutateTaskOr(action string, work func(TasksAPI) error, after func(
 				return
 			}
 			a.conn = connOnline
-			a.tasks.notice = action + " tersimpan di server."
+			a.tasks.notice, a.tasks.noticeDone = taskDoneText(action), true
 			a.tasks.historyLoaded = false
 			a.tasks.historySeq++
 			a.tasks.historyBusy = false
@@ -545,9 +548,39 @@ func (a *App) saveTask() {
 	}, func() {
 		a.tasks.draft = nil
 		a.tasks.inspected = id.Nil
-		a.tasks.notice = "Tugas “" + saved.Title + "” tersimpan di server."
+		a.tasks.notice, a.tasks.noticeDone = "Tugas diperbarui: “"+saved.Title+"”", true
+		if tid == id.Nil {
+			a.tasks.notice = "Tugas dibuat: “" + saved.Title + "”"
+		}
 	})
 }
+
+// taskDoneText is the toast after a task change: what happened, without
+// "tersimpan di server" (audit F36).
+func taskDoneText(action string) string {
+	switch action {
+	case "Checklist":
+		return "Checklist diperbarui"
+	case "Komentar":
+		return "Komentar terkirim"
+	case "Lampiran":
+		return "Lampiran disimpan"
+	case "Pembukaan tugas":
+		return "Tugas dibuka kembali"
+	case "Pencocokan bukti":
+		return "Tinjauan bukti disimpan"
+	case "Perpindahan tugas":
+		return "Status tugas diperbarui"
+	case "Pengajuan bantuan":
+		return "Permintaan bantuan terkirim"
+	case "Keputusan bantuan":
+		return "Keputusan bantuan disimpan"
+	case "Tugas":
+		return "Tugas diperbarui"
+	}
+	return action + " disimpan"
+}
+
 func (a *App) loadTaskMembers(did id.ID) {
 	if a.tasks.members == nil {
 		a.tasks.members = map[id.ID][]api.Member{}

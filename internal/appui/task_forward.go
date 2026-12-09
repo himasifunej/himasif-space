@@ -253,7 +253,7 @@ func (a *App) saveForward() {
 		if n := saved.Numbers[req.TargetSpaceID.String()]; n > 0 {
 			ref = fmt.Sprintf("#T%d (periode %s)", n, label)
 		}
-		a.tasks.notice = "Tugas “" + saved.Title + "” diteruskan ke " + ref + "."
+		a.tasks.notice, a.tasks.noticeDone = "Tugas “"+saved.Title+"” diteruskan ke "+ref+".", true
 	}, func(msg string) {
 		d.err = msg
 	})

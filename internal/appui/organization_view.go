@@ -232,7 +232,7 @@ func (a *App) organizationKadivView(c *ui.Context) {
 			return
 		}
 		if len(o.members) == 0 {
-			muted(c, "Belum ada anggota atau kadiv pada divisi ini.")
+			emptyState(c, "users", "Belum ada pengurus", "Divisi ini belum punya anggota atau kadiv. Undang pengurus atau tetapkan kadiv di bawah.", "", nil)
 		}
 		for _, member := range o.members {
 			ui.Column(c.Key(member.UserID)).FillWidth().MinWidth(0).Gap(3).Padding(7, 0).Children(func() {

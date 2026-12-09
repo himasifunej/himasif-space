@@ -547,7 +547,7 @@ func (a *App) createNote() {
 			a.openNote(n.ID)
 			// The creator writes at once, without "Ambil editor" (F07).
 			a.notes.autoEdit = n.ID
-			a.notes.notice = "Note tersimpan di server."
+			a.notes.notice = "Catatan dibuat"
 		}, err
 	})
 }

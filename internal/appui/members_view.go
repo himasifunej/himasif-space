@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -196,7 +195,9 @@ func (a *App) membersPage(c *ui.Context) {
 			}
 			if m.notice != "" {
 				// A toast, so the table below does not move.
-				c.AddToast(ui.Toast{Title: "Perubahan tersimpan", Description: m.notice, Type: "success", Timeout: 5 * time.Second})
+				// The toast says what happened ("Undangan dikirim ke …"),
+				// not "Perubahan tersimpan" (audit F36).
+				a.toast(m.notice, nil)
 				m.notice = ""
 			}
 			if !m.loaded {
@@ -488,7 +489,7 @@ func (a *App) memberInvitations(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("%d undangan", len(open))).FontSize(11).TextColor(faint(t))
 		})
 		if len(open) == 0 {
-			muted(c, "Tidak ada undangan yang menunggu.")
+			emptyState(c, "send", "Tidak ada undangan yang menunggu", "Undangan yang belum diterima muncul di sini sampai diterima, dicabut, atau kedaluwarsa.", "", nil)
 		}
 		for _, inv := range open {
 			row := ui.Column(c.Key(inv.ID)).FillWidth().MinWidth(0).Gap(6).Padding(6, 0)

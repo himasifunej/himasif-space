@@ -224,7 +224,8 @@ func (a *App) remindersView(c *ui.Context) {
 
 func (a *App) reminderFeedback(c *ui.Context) {
 	st := &a.reminders
-	if st.err != "" {
+	// Before the list loads, the list's own error state says it.
+	if st.err != "" && st.loaded {
 		pad := phoneSize(isMobile(c), 16, 32)
 		ui.Row(c.Key("rm-err")).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Padding(0, pad, 10, pad).Children(func() {
 			ui.Text(c, st.err).FontSize(12).TextColor(c.Theme().Danger).Grow(1).Basis(200).MinWidth(0)
@@ -240,6 +241,26 @@ func (a *App) reminderFeedback(c *ui.Context) {
 	if a.conn == connOffline {
 		muted(c, "Tidak terhubung. Data terakhir ditampilkan; perubahan belum dikirim ke cloud.").Padding(0, 32, 10, 32)
 	}
+}
+
+// reminderEmpty says the open tab has nothing, once, with Reminder baru
+// where a new one would land there.
+func (a *App) reminderEmpty(c *ui.Context) {
+	st := &a.reminders
+	title, detail := "Belum ada reminder", "Buat pengingat pribadi pertamamu."
+	action := "Reminder baru"
+	switch {
+	case strings.TrimSpace(st.filter) != "":
+		title, detail, action = "Reminder tidak ditemukan", "Coba judul atau catatan lain.", ""
+	case st.tab == reminderTabDone:
+		title, detail, action = "Belum ada yang selesai", "Reminder yang kamu tandai selesai muncul di sini.", ""
+	case st.tab == reminderTabShared:
+		title, detail, action = "Belum ada yang dibagikan kepadamu", "Reminder yang dibagikan pengurus lain muncul di sini, hanya untuk dibaca.", ""
+	}
+	if a.reminderCreateBlocked() || !st.prefsLoaded {
+		action = ""
+	}
+	emptyState(c, "bell", title, detail, action, a.beginReminder)
 }
 
 // reminderListColumn is the left side: search, the tabs, the reminders by
@@ -261,27 +282,22 @@ func (a *App) reminderListColumn(c *ui.Context) {
 	ui.Scroll(c.Key("rm-items")).Grow(1).MinHeight(0).FillWidth().Label("Daftar reminder pribadi").Children(func() {
 		ui.Column(c).FillWidth().MinWidth(0).Padding(0, 10, 16, 10).Children(func() {
 			if !st.loaded {
-				title, detail := "Memuat reminder…", "Mengambil reminder milikmu dan yang dibagikan kepadamu."
 				if st.err != "" {
-					title, detail = "Reminder belum dapat dimuat", "Gunakan Muat ulang untuk mencoba kembali."
+					errorState(c, "Reminder belum dapat dimuat", st.err, st.loading, a.loadReminders)
+					return
 				}
-				pageEmpty(c, "bell", title, detail)
+				ui.Column(c.Key("rm-loading")).FillWidth().Padding(28, 0).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Spinner(c).Label("Memuat reminder…")
+					muted(c, "Memuat reminder…").FontSize(13)
+				})
 				return
 			}
 			if len(items) == 0 {
-				title, detail := "Belum ada reminder", "Buat pengingat pribadi pertamamu."
-				switch {
-				case strings.TrimSpace(st.filter) != "":
-					title, detail = "Reminder tidak ditemukan", "Coba judul atau catatan lain."
-				case st.tab == reminderTabDone:
-					title = "Belum ada yang selesai"
-				case st.tab == reminderTabShared:
-					title, detail = "Belum ada yang dibagikan kepadamu", "Reminder yang dibagikan pengurus lain muncul di sini, hanya untuk dibaca."
+				// One empty state (audit F33): here on a phone, in the
+				// panel beside the list on a desktop.
+				if isMobile(c) {
+					a.reminderEmpty(c)
 				}
-				ui.Column(c.Key("rm-empty")).FillWidth().Padding(40, 8).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, title).FontSize(15).FontWeight(600)
-					muted(c, detail).FontSize(13)
-				})
 				return
 			}
 			last := ""
@@ -460,6 +476,10 @@ func (a *App) reminderPanel(c *ui.Context, phone bool) {
 		ui.Column(c).FillWidth().MaxWidth(780).MinWidth(0).Padding(phoneSize(phone, 16, 28), phoneSize(phone, 16, 36)).Gap(20).Children(func() {
 			if phone && spaceButton(c, "Kembali ke daftar", "left", false).Clicked() {
 				a.closeReminder()
+			}
+			if r == nil && st.loaded && len(a.reminderTabItems(st.tab, st.filter)) == 0 {
+				a.reminderEmpty(c)
+				return
 			}
 			if r == nil {
 				ui.Column(c.Key("rm-pick")).FillWidth().Padding(80, 0).Gap(8).AlignItems(ui.Center).Children(func() {

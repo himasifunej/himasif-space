@@ -17,11 +17,11 @@ var meetingTabs = [...]string{"Ringkasan", "Kehadiran", "Notulen"}
 func (a *App) meetingsView(c *ui.Context) {
 	a.ensureMeetings()
 	if a.meetings.toast != "" {
-		c.AddToast(ui.Toast{Title: a.meetings.toast, Type: "success", Timeout: 4 * time.Second})
+		a.toast(a.meetings.toast, nil)
 		a.meetings.toast = ""
 	}
 	if st := &a.notes.summary; st.toast != "" && !a.notes.summary.open {
-		c.AddToast(ui.Toast{Title: st.toast, Type: "success", Timeout: 5 * time.Second})
+		a.toast(st.toast, nil)
 		st.toast = ""
 	}
 	ui.Column(c).Fill().MinWidth(0).Children(func() { a.meetingsPage(c) })
@@ -169,17 +169,17 @@ func (a *App) meetingsPage(c *ui.Context) {
 	})
 }
 
+// meetingsEmpty is the one empty state of Rapat: in the detail pane on a
+// desktop, the list staying blank (audit F33), in the list on a phone.
 func (a *App) meetingsEmpty(c *ui.Context) {
-	ui.Column(c).FillWidth().Gap(8).Padding(40, 0).Children(func() {
-		ui.Text(c, "Belum ada rapat").FontSize(16).Bold()
-		if a.meetings.mine {
-			muted(c, "Tidak ada rapat yang mengundang kamu. Pilih Semua untuk melihat rapat lain di Space ini.").FontSize(13)
-		} else if a.canCreateMeeting() {
-			muted(c, "Buat rapat pertama: tanggal, peserta, dan pengingat. Notulennya bisa ditautkan dari Catatan.").FontSize(13)
-		} else {
-			muted(c, "Rapat yang dibuat pengurus Space ini akan muncul di sini.").FontSize(13)
-		}
-	})
+	switch {
+	case a.meetings.mine:
+		emptyState(c, "calendar", "Belum ada rapat", "Tidak ada rapat yang mengundang kamu. Pilih Semua untuk melihat rapat lain di Space ini.", "", nil)
+	case a.canCreateMeeting():
+		emptyState(c, "calendar", "Belum ada rapat", "Buat rapat pertama: tanggal, peserta, dan pengingat. Notulennya bisa ditautkan dari Catatan.", "Buat rapat", func() { a.beginMeeting(nil) })
+	default:
+		emptyState(c, "calendar", "Belum ada rapat", "Rapat yang dibuat pengurus Space ini akan muncul di sini.", "", nil)
+	}
 }
 
 // The Rapat page's list is dragged between meetingListNarrow, the dates
@@ -254,8 +254,6 @@ func (a *App) meetingList(c *ui.Context, mobile, narrow bool) {
 	if a.meetings.loaded && len(items) == 0 {
 		if mobile {
 			ui.Column(c).Padding(0, 8).Children(func() { a.meetingsEmpty(c) })
-		} else {
-			muted(c, "Belum ada rapat.").Padding(8)
 		}
 		return
 	}
