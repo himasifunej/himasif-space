@@ -57,7 +57,7 @@ func fieldError(c *ui.Context, msg string) {
 		return
 	}
 	t := c.Theme()
-	ui.Row(c.Key("field-error")).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Start).Padding(4, 0, 0, 0).Label(msg).Children(func() {
+	ui.Row(c.Key("field-error-"+msg)).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Start).Padding(4, 0, 0, 0).Label(msg).Children(func() {
 		ui.Icon(c, spaceIcon("alert")).Size(14, 14).TextColor(t.Danger).Shrink(0).Margin(1, 0, 0, 0)
 		ui.Text(c, msg).FontSize(12).LineHeight(1.4).TextColor(t.Danger).Grow(1).MinWidth(0)
 	})

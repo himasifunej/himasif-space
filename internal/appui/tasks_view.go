@@ -114,7 +114,9 @@ func (a *App) taskFeedback(c *ui.Context) {
 			ui.Text(c, a.tasks.bulkFailed).FontSize(12).TextColor(c.Theme().Danger).Grow(1).MinWidth(0)
 		})
 	}
-	if a.tasks.err != "" {
+	// The form's own errors stay in its sheet, not on the board behind
+	// it (audit F24).
+	if a.tasks.err != "" && a.tasks.draft == nil {
 		ui.Row(c).FillWidth().Padding(10, 22).Gap(8).Children(func() { ui.Text(c, a.tasks.err).FontSize(12).TextColor(c.Theme().Danger).Grow(1).MinWidth(0) })
 	}
 	if a.tasks.busy || a.tasks.loading {
@@ -124,47 +126,54 @@ func (a *App) taskFeedback(c *ui.Context) {
 		muted(c, "Tidak terhubung. Data terakhir ditampilkan; perubahan belum dapat dikirim.").Padding(6, 22)
 	}
 }
+
+// taskCreateSpaces are the open Spaces where the user may create tasks.
+func (a *App) taskCreateSpaces() []api.Space {
+	var out []api.Space
+	for _, s := range a.access.spaces {
+		if !s.ReadOnly && slices.ContainsFunc(s.Roles, func(r api.Access) bool { return slices.Contains(r.Capabilities, api.CapTasksManage) }) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// startTaskIn opens Tugas baru on space's board.
+func (a *App) startTaskIn(space id.ID) {
+	a.selectSpace(space)
+	a.ensureTasks(false)
+	a.beginTask()
+	a.navigate(PathSpaces)
+	a.chrome.tab = "Board tugas"
+	a.tasks.createOpen = false
+}
+
 func (a *App) taskHeaderAction(c *ui.Context) {
 	b := primarySpaceButton(c, "Buat tugas", "plus").Disabled(a.isAdmin())
 	if b.Clicked() {
-		if len(a.manageableDivisions()) > 0 {
+		spaces := a.taskCreateSpaces()
+		switch {
+		case len(a.manageableDivisions()) > 0:
 			a.ensureTasks(false)
 			a.beginTask()
 			a.navigate(PathSpaces)
 			a.chrome.tab = "Board tugas"
-		} else {
+		case len(spaces) == 1:
+			// One Space to choose from: no picker (audit F48).
+			a.startTaskIn(spaces[0].ID)
+		default:
 			a.tasks.createOpen = !a.tasks.createOpen
 		}
 	}
 	popover(c, b, &a.tasks.createOpen, 260, func() {
 		ui.Text(c, "Pilih Space tugas").Bold()
-		count := 0
-		for _, s := range a.access.spaces {
-			if s.ReadOnly {
-				continue
-			}
-			allowed := false
-			for _, r := range s.Roles {
-				for _, cap := range r.Capabilities {
-					if cap == api.CapTasksManage {
-						allowed = true
-					}
-				}
-			}
-			if !allowed {
-				continue
-			}
-			count++
+		spaces := a.taskCreateSpaces()
+		for _, s := range spaces {
 			if spaceButton(c.Key(s.ID), s.Name, "grid", false).FillWidth().Clicked() {
-				a.selectSpace(s.ID)
-				a.ensureTasks(false)
-				a.beginTask()
-				a.navigate(PathSpaces)
-				a.chrome.tab = "Board tugas"
-				a.tasks.createOpen = false
+				a.startTaskIn(s.ID)
 			}
 		}
-		if count == 0 {
+		if len(spaces) == 0 {
 			muted(c, "Kamu belum memiliki kewenangan delegasi tugas pada periode ini.")
 		}
 	})
@@ -401,6 +410,7 @@ func (a *App) taskDirty() bool {
 
 // taskSheet is Tugas baru / Ubah tugas in the side sheet.
 func (a *App) taskSheet(c *ui.Context) {
+	a.refreshTaskFieldErrors()
 	d := a.tasks.draft
 	title, submit, where := "Tugas baru", "Buat tugas", ""
 	for _, div := range a.manageableDivisions() {
@@ -428,11 +438,23 @@ func (a *App) taskSheet(c *ui.Context) {
 	a.sideSheet(c, formSheet{
 		key: "task-sheet", title: title, context: where,
 		dirty: a.taskDirty(), discard: "Buang isian tugas yang belum disimpan?",
-		busy: a.tasks.busy, err: a.tasks.err,
+		busy: a.tasks.busy, err: firstNonEmpty(a.tasks.err, taskFieldErrSummary(len(a.tasks.fieldErr))),
 		submit: submit, icon: "check", blocked: a.taskWriteBlocked(),
 		onSubmit: a.saveTask, extra: extra,
-		onClose: func() { a.tasks.draft, a.tasks.err = nil, "" },
+		onClose: func() { a.tasks.draft, a.tasks.err, a.tasks.fieldErr = nil, "", nil },
 	}, func() { a.taskEditor(c) })
+}
+
+// taskFieldErrSummary is the sheet foot's line beside Buat tugas when
+// fields are marked, so the reason the save did nothing is in view.
+func taskFieldErrSummary(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "Periksa 1 kolom yang ditandai."
+	}
+	return fmt.Sprintf("Periksa %d kolom yang ditandai.", n)
 }
 
 func taskInput(c *ui.Context, key, label string, value *string) {
@@ -482,14 +504,26 @@ func (a *App) taskEditor(c *ui.Context) {
 					})
 				})
 			}
-			taskInputHint(c, "task-title", "Judul tugas *", "Contoh: Desain poster open recruitment", &d.title)
-			taskInputHint(c, "task-output", "Hasil yang diharapkan *", "Contoh: Poster 1080×1350 di folder Drive", &d.output)
+			fe := a.tasks.fieldErr
+			ui.Column(c.Key("f-title")).FillWidth().MinWidth(0).Children(func() {
+				taskInputHint(c, "task-title", "Judul tugas *", "Contoh: Desain poster open recruitment", &d.title)
+				fieldError(c, fe["title"])
+			})
+			ui.Column(c.Key("f-output")).FillWidth().MinWidth(0).Children(func() {
+				taskInputHint(c, "task-output", "Hasil yang diharapkan *", "Contoh: Poster 1080×1350 di folder Drive", &d.output)
+				fieldError(c, fe["output"])
+			})
 		})
 		formSection(c, "Penanggung jawab", "PJ utama diingatkan Ace dan bot WhatsApp sampai tugas diserahkan.", func() {
 			ui.Column(c).FillWidth().Gap(8).Children(func() { a.taskAssigneeChips(c, d) })
+			fieldError(c, a.tasks.fieldErr["assignee"])
 		})
 		formSection(c, "Waktu", "Jadwal pengerjaan dalam zona "+zone+".", func() {
 			a.rangeWhenField(c, "task-schedule", d)
+			ui.Column(c.Key("f-when")).FillWidth().MinWidth(0).Children(func() {
+				fieldError(c, a.tasks.fieldErr["deadline"])
+				fieldError(c, a.tasks.fieldErr["start"])
+			})
 			if d.taskID != id.Nil {
 				taskInputHint(c, "task-change-reason", "Alasan perubahan PJ atau tenggat", "Dicatat di riwayat tugas", &d.reason)
 			}
@@ -535,6 +569,7 @@ func (a *App) taskEditor(c *ui.Context) {
 				if d.posting == "" {
 					d.postingTime = ""
 				}
+				fieldError(c, a.tasks.fieldErr["posting"])
 				formHint(c, "Tanpa jam tetap berupa tanggal. Tenggat dan posting disimpan terpisah.")
 				if len(shared) > 0 {
 					ui.Column(c).FillWidth().Gap(6).Children(func() {
