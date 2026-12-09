@@ -90,6 +90,10 @@ type organizationUIState struct {
 	membersErr                    string
 	userOpen, successorOpen       bool
 	confirm                       *organizationConfirmation
+	// status is the Status divisi tab (organization_status.go).
+	status divisionStatusUIState
+	// inviteInput and inviteChoice are the Kadiv tab's invite form.
+	inviteInput, inviteChoice string
 }
 
 func (a *App) organizationService() (OrganizationAPI, bool) {
@@ -304,6 +308,38 @@ func (a *App) writeOrganization(notice string, work func(OrganizationAPI) (func(
 		}
 	})
 }
+
+// organizationInvite sends the Kadiv tab's invitation to the selected
+// division; the server checks the role again.
+func (a *App) organizationInvite(req api.InviteRequest) {
+	s, ok := a.workspaceService()
+	o := &a.organization
+	if !ok || a.organizationWriteBlocked() || o.division == id.Nil {
+		return
+	}
+	gen, seq, p, d := a.gen, o.seq, a.periodID, o.division
+	email := inviteTarget(o.inviteInput).email
+	o.busy, o.err, o.notice = true, "", ""
+	a.async(func() func() {
+		inv, err := s.Invite(context.Background(), p, d, req)
+		return func() {
+			if gen != a.gen || seq != a.organization.seq || p != a.periodID {
+				return
+			}
+			o := &a.organization
+			o.busy = false
+			if err != nil {
+				a.organizationFailure(err)
+				return
+			}
+			a.conn = connOnline
+			o.inviteInput = ""
+			o.notice = "Undangan sebagai " + invitationRoleLabel(inv) + " " + a.organizationDivisionName(d) + " dikirim ke " + email + ". Kirim ulang atau cabut di tab Anggota Space divisinya."
+			o.status.loaded = false
+		}
+	})
+}
+
 func (a *App) beginPeriod() {
 	if a.organizationWriteBlocked() || a.divisionsLoading || a.divisionsErr != "" {
 		return

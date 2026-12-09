@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/auth"
@@ -58,8 +59,18 @@ func inviteEmail(req api.InviteRequest) (string, error) {
 	return validEmail(req.Email)
 }
 
-// invite invites an email to the division as a member (ACC-02). The token
-// goes only into the email; positions are given separately.
+// inviteAs names, for the email, what an invitation other than a member
+// one makes: "Kadiv", "Ketua Umum"; "" for a member.
+func inviteAs(inv store.Invitation) string {
+	if inv.Jabatan == "" && inv.Role != api.RoleKadiv {
+		return ""
+	}
+	return api.InviteRoleLabel(inv.Role, inv.Jabatan)
+}
+
+// invite invites an email to the division (ACC-02) as a member, or with
+// the role and BPH title the request asks for and the caller may give
+// (inviteGrant). The token goes only into the email.
 func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) error {
 	var req api.InviteRequest
 	if err := readJSON(r, &req); err != nil {
@@ -72,12 +83,34 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) er
 	var out api.Invitation
 	err = s.write(r, p, api.CapInvitationsManage, store.LockShare, func(q store.Querier, sc *scope) error {
 		ctx, now := r.Context(), s.now()
+		role, jabatan, err := inviteGrant(req, sc)
+		if err != nil {
+			return err
+		}
+		if role == api.RoleKadiv {
+			if _, err := s.store.Active45(ctx, q, sc.period.ID, sc.division.ID); err == nil {
+				return conflict("Divisi ini masih memiliki 45 aktif; kadiv asli harus mencopotnya sebelum ada kadiv baru.")
+			} else if !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+			if other, err := s.store.PendingKadivInvitation(ctx, q, sc.period.ID, sc.division.ID, now); err == nil && other.Email != email {
+				return conflict("Divisi ini sudah punya undangan Kadiv yang menunggu (" + other.Email + "); cabut undangan itu dulu.")
+			} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return err
+			}
+		}
 		u, err := s.store.UserByEmailQ(ctx, q, email)
 		switch {
 		case err == nil && u.Kind == api.AccountOrganizationAdmin:
 			return badRequest("Akun admin organisasi tidak dapat menjadi anggota divisi; undang email pribadi.")
 		case err == nil:
 			if _, err := s.store.ActiveMembership(ctx, q, sc.period.ID, sc.division.ID, u.ID); err == nil {
+				switch {
+				case role == api.RoleKadiv:
+					return conflict("Email ini sudah menjadi anggota divisi; jadikan kadiv lewat Organisasi › Kadiv.")
+				case jabatan != "":
+					return conflict("Email ini sudah menjadi anggota BPH; berikan jabatannya lewat Anggota › Ubah akses.")
+				}
 				return conflict("Email ini sudah menjadi anggota divisi pada periode ini.")
 			} else if !errors.Is(err, store.ErrNotFound) {
 				return err
@@ -93,7 +126,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) er
 			return err
 		}
 		inv := store.Invitation{ID: id.New(), PeriodID: sc.period.ID, DivisionID: sc.division.ID, Email: email,
-			InvitedBy: p.User.ID, CreatedAt: now, SentAt: now, ExpiresAt: now.Add(invitationTTL)}
+			InvitedBy: p.User.ID, CreatedAt: now, SentAt: now, ExpiresAt: now.Add(invitationTTL), Role: role, Jabatan: jabatan}
 		if err := s.store.CreateInvitation(ctx, q, inv, hash); errors.Is(err, store.ErrConflict) {
 			return conflict("Email ini sudah memiliki undangan yang belum diterima; kirim ulang undangan tersebut.")
 		} else if err != nil {
@@ -105,7 +138,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) er
 		}
 		// Last, so that nothing after it can fail and roll back an invitation
 		// whose email is already sent.
-		return s.send(ctx, invitationMail(s, email, sc.division.Name, sc.period.Label, token, inv.ExpiresAt))
+		return s.send(ctx, invitationMail(s, email, sc.division.Name, sc.period.Label, inviteAs(inv), token, inv.ExpiresAt))
 	})
 	if err != nil {
 		return err
@@ -153,7 +186,7 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request, p *pri
 		if err := s.record(r, q, p, sc.audit(store.AuditEvent{Action: "invitation.resend", TargetType: "invitation", TargetID: &inv.ID, Before: before, After: out})); err != nil {
 			return err
 		}
-		return s.send(ctx, invitationMail(s, inv.Email, sc.division.Name, sc.period.Label, token, inv.ExpiresAt))
+		return s.send(ctx, invitationMail(s, inv.Email, sc.division.Name, sc.period.Label, inviteAs(inv), token, inv.ExpiresAt))
 	})
 	if err != nil {
 		return err
@@ -245,7 +278,8 @@ func (s *Server) inspectInvitation(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	writeJSON(w, http.StatusOK, api.InvitationPreview{Email: inv.Email, PeriodID: period.ID, PeriodLabel: period.Label,
-		DivisionID: div.ID, DivisionName: div.Name, ExpiresAt: inv.ExpiresAt.UTC(), AccountExists: err == nil})
+		DivisionID: div.ID, DivisionName: div.Name, ExpiresAt: inv.ExpiresAt.UTC(), AccountExists: err == nil,
+		Role: inv.API(s.now()).Role, Jabatan: inv.Jabatan})
 	return nil
 }
 
@@ -299,6 +333,27 @@ func (s *Server) verifyInvitationEmail(w http.ResponseWriter, r *http.Request) e
 	return nil
 }
 
+// acceptRole gives u the membership an invitation makes: a member, as
+// every invitation before 1.0.4 did, or the kadiv through makeKadiv (the
+// rules of setKadiv; an account already in the division is promoted).
+func (s *Server) acceptRole(r *http.Request, q store.Querier, inv store.Invitation, u store.User, now time.Time) error {
+	ctx := r.Context()
+	if inv.Role == api.RoleKadiv {
+		prev, _, err := s.makeKadiv(ctx, q, inv.PeriodID, inv.DivisionID, u, "invitation", &inv.ID, now)
+		if err != nil {
+			return err
+		}
+		return s.record(r, q, nil, store.AuditEvent{ActorUserID: &u.ID, ActorKind: u.Kind, Action: "division.kadiv.set",
+			PeriodID: &inv.PeriodID, ScopeType: "division", ScopeID: &inv.DivisionID, TargetType: "user", TargetID: &u.ID,
+			Before: map[string]any{"kadivUserId": prev}, After: map[string]any{"kadivUserId": u.ID, "invitationId": inv.ID, "invitedBy": inv.InvitedBy}})
+	}
+	if _, err := s.store.CreateMembership(ctx, q, inv.PeriodID, inv.DivisionID, u.ID, api.RoleMember, "invitation", &inv.ID, now); errors.Is(err, store.ErrConflict) {
+		return conflict("Akun ini sudah menjadi anggota divisi pada periode tersebut.")
+	} else {
+		return err
+	}
+}
+
 // acceptInvitation turns an invitation into a membership, once (ACC-03,
 // ACC-04). Without a session it creates the account, with the email proof;
 // with one, the account must be the personal account of the invited email.
@@ -343,7 +398,18 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) error 
 	var out api.InvitationAcceptResponse
 	err := s.store.Tx(r.Context(), func(q store.Querier) error {
 		ctx, now := r.Context(), s.now()
-		inv, _, err := s.usableInvitation(r, q, req.Token, store.LockUpdate)
+		inv, period, err := s.usableInvitation(r, q, req.Token, store.LockUpdate)
+		if err != nil {
+			return err
+		}
+		// A kadiv or a title changes who holds authority in the division:
+		// like setKadiv and role changes, it holds the period for update.
+		if inv.Role == api.RoleKadiv || inv.Jabatan != "" {
+			if period, err = s.store.Period(ctx, q, inv.PeriodID, store.LockUpdate); err != nil {
+				return err
+			}
+		}
+		div, err := s.store.PeriodDivision(ctx, q, inv.PeriodID, inv.DivisionID)
 		if err != nil {
 			return err
 		}
@@ -380,9 +446,7 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) error 
 				return err
 			}
 		}
-		if _, err := s.store.CreateMembership(ctx, q, inv.PeriodID, inv.DivisionID, u.ID, api.RoleMember, "invitation", &inv.ID, now); errors.Is(err, store.ErrConflict) {
-			return conflict("Akun ini sudah menjadi anggota divisi pada periode tersebut.")
-		} else if err != nil {
+		if err := s.acceptRole(r, q, inv, u, now); err != nil {
 			return err
 		}
 		if err := s.store.MarkInvitationAccepted(ctx, q, inv.ID, u.ID, now); err != nil {
@@ -395,10 +459,25 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) error 
 		if err != nil {
 			return err
 		}
-		out = api.InvitationAcceptResponse{User: u.API(), Membership: memberAPI(m, nil, false)}
+		if inv.Jabatan != "" {
+			if err := s.applyJabatan(r, q, nil, &u, period, div, m, inv.Jabatan, inv.InvitedBy); err != nil {
+				return err
+			}
+			if m, err = s.store.ActiveMembership(ctx, q, inv.PeriodID, inv.DivisionID, u.ID); err != nil {
+				return err
+			}
+		}
+		roles, err := s.store.CustomRoles(ctx, q, inv.PeriodID, inv.DivisionID)
+		if err != nil {
+			return err
+		}
+		byID := rolesByID(roles)
+		member := memberAPI(m, byID, false)
+		member.Jabatan = jabatanOf(div, m, byID)
+		out = api.InvitationAcceptResponse{User: u.API(), Membership: member}
 		return s.record(r, q, nil, store.AuditEvent{ActorUserID: &u.ID, ActorKind: u.Kind, Action: "invitation.accept",
 			PeriodID: &inv.PeriodID, ScopeType: "division", ScopeID: &inv.DivisionID, TargetType: "invitation", TargetID: &inv.ID,
-			After: map[string]any{"membershipId": m.ID, "userId": u.ID, "role": m.Role}})
+			After: map[string]any{"membershipId": m.ID, "userId": u.ID, "role": m.Role, "jabatan": inv.Jabatan}})
 	})
 	if err != nil {
 		return err

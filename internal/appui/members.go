@@ -39,6 +39,11 @@ type memberManagementState struct {
 	confirmAction         string
 	confirmID             id.ID
 	inviteOpen            bool
+	// inviteChoice is the role picked in the invite form (invite_form.go).
+	inviteChoice string
+	// revokeOpen is the Cabut dialog of revokeInvite.
+	revokeOpen   bool
+	revokeInvite api.Invitation
 	// query, filter and sort are the table's toolbar (stage A1).
 	query, filter, sort string
 	// pinned keeps the rows where they were after a save, so a row whose
@@ -183,23 +188,10 @@ func (a *App) memberWrite(cap, label string, work func(WorkspaceAPI, id.ID, id.I
 
 var operationalRoleChoices = []struct{ cap, label string }{{api.CapTasksManage, "Kelola tugas"}, {api.CapResultsReview, "Tinjau hasil"}, {api.CapPingSend, "Kirim ping"}, {api.CapWhatsAppManage, "Kelola WhatsApp"}, {api.CapNotesManage, "Kelola catatan"}, {api.CapSOPRead, "Baca evaluasi SOP"}, {api.CapSOPReview, "Tinjau temuan SOP"}}
 
+// memberConfirmation is kept for confirmations other than Cabut, which
+// asks in memberRevokeDialog (a ConfirmDialog); there are none today.
 func (a *App) memberConfirmation(c *ui.Context) {
-	m := &a.access.members
-	action, target := m.confirmAction, m.confirmID
-	// Member access, removal and the 45 are confirmed in the access drawer,
-	// a role's deletion in the Role kustom dialog.
-	text := map[string]string{"revoke-invite": "Cabut undangan ini? Tautan email sebelumnya tidak dapat digunakan."}[action]
-	pageSection(c, "Konfirmasi perubahan", text, func() {
-		if spaceButton(c, "Batal perubahan", "close", false).Disabled(m.busy).Clicked() {
-			m.confirmAction = ""
-		}
-		if spaceButton(c, "Konfirmasi perubahan", "check", true).Disabled(m.busy).Clicked() {
-			switch action {
-			case "revoke-invite":
-				a.memberWrite(api.CapInvitationsManage, "Undangan dicabut.", func(s WorkspaceAPI, p, d id.ID) error { return s.RevokeInvitation(context.Background(), p, d, target) })
-			}
-		}
-	})
+	a.access.members.confirmAction = ""
 }
 func toggleString(values []string, value string) []string {
 	if i := slices.Index(values, value); i >= 0 {

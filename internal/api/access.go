@@ -130,6 +130,9 @@ type Member struct {
 	// monitor (owner decision no. 9, 25 Nov 2026; PRD MON-09, ADR 0002).
 	// It is never on a public page or a card link.
 	NIM string `json:"nim,omitempty"`
+	// Jabatan is the member's BPH title (JabatanKetuaUmum, …), from a custom
+	// role of BPH named after it; empty elsewhere and for plain members.
+	Jabatan string `json:"jabatan,omitempty"`
 }
 
 // MemberActiveTasks are the tasks a member is still the PJ of in the
@@ -189,13 +192,36 @@ type Invitation struct {
 	// was marked as spam (Amazon SES); sending again clears it.
 	BouncedAt    *time.Time `json:"bouncedAt,omitempty"`
 	BounceReason string     `json:"bounceReason,omitempty"`
+	// Role is what accepting it makes: RoleMember or RoleKadiv. Absent from
+	// servers before 1.0.4, whose invitations all make a member.
+	Role string `json:"role,omitempty"`
+	// Jabatan is the BPH title it gives, if any (JabatanKetuaUmum, …).
+	Jabatan string `json:"jabatan,omitempty"`
 }
 
 // InviteRequest invites Email, or, when NIM is set instead, the student
-// address <NIM>@StudentEmailDomain.
+// address <NIM>@StudentEmailDomain. Role (empty: RoleMember) and Jabatan
+// are what the invitation gives on accepting it: a kadiv invitation needs
+// kadiv.manage (the admin); a jabatan exists only in BPH, Ketua Umum needs
+// kadiv.manage and implies RoleKadiv, Sekretaris and Bendahara need
+// roles.manage (the admin or the BPH kadiv).
 type InviteRequest struct {
-	Email string `json:"email,omitempty"`
-	NIM   string `json:"nim,omitempty"`
+	Email   string `json:"email,omitempty"`
+	NIM     string `json:"nim,omitempty"`
+	Role    string `json:"role,omitempty"`
+	Jabatan string `json:"jabatan,omitempty"`
+}
+
+// InviteRoleLabel names what an invitation makes: "Kadiv", "Ketua Umum",
+// "Anggota".
+func InviteRoleLabel(role, jabatan string) string {
+	if j, ok := JabatanByKey(jabatan); ok {
+		return j.Name
+	}
+	if role == RoleKadiv {
+		return "Kadiv"
+	}
+	return "Anggota"
 }
 
 // InvitationTokenRequest carries the token of an invitation link.
@@ -214,6 +240,9 @@ type InvitationPreview struct {
 	DivisionName  string    `json:"divisionName"`
 	ExpiresAt     time.Time `json:"expiresAt"`
 	AccountExists bool      `json:"accountExists"`
+	// Role and Jabatan are what accepting makes (Invitation.Role).
+	Role    string `json:"role,omitempty"`
+	Jabatan string `json:"jabatan,omitempty"`
 }
 
 // InvitationAcceptRequest accepts an invitation. A new account sends the
