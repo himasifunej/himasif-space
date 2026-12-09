@@ -246,7 +246,8 @@ func settingsRowShown(title, description string) bool {
 func settingRow(c *ui.Context, title, description string, stack bool, control func()) (labelClicked bool) {
 	t := c.Theme()
 	var row ui.Element
-	if stack && settingsPage.narrow {
+	stacked := stack && settingsPage.narrow
+	if stacked {
 		row = ui.Column(c.Key("row-"+title)).FillWidth().MinWidth(0).Padding(14, 16).Gap(10)
 	} else {
 		// The label starts from 180 px and takes what the control leaves;
@@ -260,7 +261,14 @@ func settingRow(c *ui.Context, title, description string, stack bool, control fu
 	}
 	settingsPage.first = false
 	row.Children(func() {
-		label := ui.Column(c.Key("label")).Grow(1).Basis(180).MinWidth(0).MaxWidth(600).Gap(2)
+		label := ui.Column(c.Key("label")).MinWidth(0).MaxWidth(600).Gap(2)
+		if stacked {
+			// In a column Basis is a height: 180 px of blank under the
+			// label on a phone (1.0.1).
+			label.FillWidth()
+		} else {
+			label.Grow(1).Basis(180)
+		}
 		labelClicked = label.Clicked()
 		label.Children(func() {
 			ui.Text(c, title).FontSize(14).FontWeight(500)
@@ -268,7 +276,14 @@ func settingRow(c *ui.Context, title, description string, stack bool, control fu
 				muted(c, description).FontSize(13)
 			}
 		})
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(control)
+		controls := ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap()
+		if stacked {
+			// Under the label the controls take the row's width: a
+			// wrapping row sized to its content was as tall as with one
+			// control a line, a blank under the label on a phone (1.0.1).
+			controls.FillWidth().MinWidth(0)
+		}
+		controls.Children(control)
 	})
 	return labelClicked
 }

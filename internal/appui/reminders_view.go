@@ -172,8 +172,18 @@ func (a *App) remindersView(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Column(c).Grow(1).MinHeight(0).FillWidth().MinWidth(0).Children(func() {
-		ui.Row(c.Key("rm-head")).FillWidth().MinWidth(0).Padding(phoneSize(phone, 16, 20), phoneSize(phone, 16, 32), 16, phoneSize(phone, 16, 32)).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+		head := ui.Row(c.Key("rm-head")).FillWidth().MinWidth(0).Padding(phoneSize(phone, 16, 20), phoneSize(phone, 16, 32), 16, phoneSize(phone, 16, 32)).Gap(12).AlignItems(ui.Center)
+		if phone {
+			// The words take the phone's width; the button goes under
+			// them (1.0.1: they were squeezed to a word a line beside it).
+			head.Column().AlignItems(ui.Start)
+		}
+		head.Children(func() {
+			words := ui.Column(c).Grow(1).MinWidth(0).Gap(2)
+			if phone {
+				words.FillWidth()
+			}
+			words.Children(func() {
 				back := "Untukku"
 				if st.from == PathJobdesk {
 					back = "Jobdesk saya"
@@ -215,8 +225,9 @@ func (a *App) remindersView(c *ui.Context) {
 func (a *App) reminderFeedback(c *ui.Context) {
 	st := &a.reminders
 	if st.err != "" {
-		ui.Row(c.Key("rm-err")).FillWidth().Gap(8).AlignItems(ui.Center).Padding(0, 32, 10, 32).Children(func() {
-			ui.Text(c, st.err).FontSize(12).TextColor(c.Theme().Danger).Grow(1).MinWidth(0)
+		pad := phoneSize(isMobile(c), 16, 32)
+		ui.Row(c.Key("rm-err")).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Padding(0, pad, 10, pad).Children(func() {
+			ui.Text(c, st.err).FontSize(12).TextColor(c.Theme().Danger).Grow(1).Basis(200).MinWidth(0)
 			if spaceButton(c, "Muat ulang reminder", "refresh", false).Disabled(st.busy || st.loading).Clicked() {
 				a.loadReminders()
 			}
