@@ -1,0 +1,131 @@
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import patch_web_index as web
+
+# The page MyGo v0.7.1 writes with `mygo build -platform web`.
+SPINNER_LINES = ''.join('        <line y1="-5.5" y2="-10" opacity="%.2f" transform="rotate(%d)" />\n'
+                        % (max(1 - 0.08 * i, 0.2), -30 * i) for i in range(12))
+MYGO_PAGE = '''<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Space</title>
+    <link rel="icon" href="icon.png" />
+    <style>
+      :root { color-scheme: light dark; }
+      html, body { margin: 0; height: 100%; }
+      .error { max-width: 80%; white-space: pre-wrap; font: 12px ui-monospace, Menlo, monospace; }
+    </style>
+  </head>
+  <body>
+    <svg class="spinner" viewBox="0 0 24 24" role="progressbar" aria-label="Loading">
+      <g transform="translate(12 12)">
+''' + SPINNER_LINES + '''      </g>
+    </svg>
+    <script src="wasm_exec.js"></script>
+    <script>
+      const go = new Go()
+      WebAssembly.instantiateStreaming(fetch("space.0123456789ab.wasm"), go.importObject)
+        .then((r) => go.run(r.instance))
+        .catch((e) => {
+          const p = document.createElement("p")
+          p.className = "error"
+          p.textContent = "The app did not load: " + e
+          document.body.replaceChildren(p)
+        })
+    </script>
+  </body>
+</html>
+'''
+
+
+class PatchWebIndex(unittest.TestCase):
+    def test_splash_replaces_the_spinner_at_first_paint(self):
+        page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
+        self.assertNotIn('class="spinner"', page)
+        self.assertNotIn('The app did not load', page)
+        body = page[page.index('<body>'):]
+        # The splash is markup before any script, styled in the head, so
+        # it paints before wasm_exec.js and the WebAssembly arrive.
+        self.assertLess(body.index('id="space-boot"'), body.index('<script'))
+        self.assertLess(page.index('.sb-ace'), page.index('</head>'))
+        self.assertIn('class="sb-eyes"><i></i><i></i>', page)
+        self.assertIn('role="progressbar" aria-label="Memuat Space"', page)
+        for text in ('Memuat Space…', 'Menyiapkan…', 'Menyambungkan…', 'mencoba lagi ('):
+            self.assertIn(text, page)
+        # The splash's colours and sizes.
+        for style in ('#151411', '#f7f5ef', '#2b2821', 'rgb(215 195 160 / .2)', 'width: 320px', 'width: 120px'):
+            self.assertIn(style, page)
+        self.assertIn('@media (prefers-reduced-motion: reduce)', page)
+        self.assertIn('localStorage.getItem("space.appearance")', page)
+
+    def test_download_progress_and_retry(self):
+        page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
+        self.assertIn('const space_wasm = "space.0123456789ab.wasm"', page)
+        self.assertIn('const space_wasm_size = 33384513', page)
+        self.assertIn('pipeThrough(new TransformStream(', page)
+        self.assertIn('WebAssembly.instantiateStreaming(space_fetch(), go.importObject)', page)
+        self.assertIn('if (attempt >= 4) throw e', page)
+        # Without the size, a compressed response's Content-Length is not
+        # the WebAssembly's: the track runs without a number.
+        self.assertIn('!res.headers.get("content-encoding") && Number(res.headers.get("content-length"))', page)
+        self.assertIn('const space_wasm_size = 0', web.patch(MYGO_PAGE, 0, ''))
+        # The app's first frame takes over from the splash.
+        self.assertLess(page.index('space_boot.ran()'), page.index('go.run(r.instance)'))
+        # Once loaded, the next visit hands the browser's own response to
+        # the compiler, which keeps its compiled code only for that one.
+        self.assertIn('localStorage.setItem("space.wasm", space_wasm)', page)
+        self.assertIn('if (space_seen() || !res.body', page)
+        self.assertIn('body > .mygo-window', page)
+        self.assertIn('window.space_pan_hold', page)
+
+    def test_wasm_exec_is_versioned(self):
+        self.assertIn('<script src="wasm_exec.js?v=0c949f4996f9"></script>', web.patch(MYGO_PAGE, 1, '0c949f4996f9'))
+        self.assertIn('<script src="wasm_exec.js"></script>', web.patch(MYGO_PAGE, 1, ''))
+
+    def test_patching_twice_changes_nothing(self):
+        once = web.patch(MYGO_PAGE, 10, 'abc')
+        self.assertEqual(web.patch(once, 10, 'abc'), once)
+        self.assertEqual(once.count('id="space-boot"'), 1)
+
+    def test_unknown_page_is_refused(self):
+        for page in (MYGO_PAGE.replace('const go = new Go()', 'const go = new Go(1)'),
+                     re.sub(r'    <svg class="spinner".*?</svg>\n', '', MYGO_PAGE, flags=re.S)):
+            with self.assertRaises(ValueError):
+                web.patch(page, 1, '')
+
+    def test_main_reads_size_and_version_from_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            index = os.path.join(folder, 'index.html')
+            with open(index, 'w', encoding='utf-8') as f:
+                f.write(MYGO_PAGE)
+            with open(os.path.join(folder, 'space.0123456789ab.wasm'), 'wb') as f:
+                f.write(b'\0asm' + b'\0' * 1000)
+            with open(os.path.join(folder, 'wasm_exec.js'), 'wb') as f:
+                f.write(b'// go')
+            web.main(index)
+            page = open(index, encoding='utf-8').read()
+            self.assertIn('const space_wasm_size = 1004', page)
+            self.assertIn('wasm_exec.js?v=' + hashlib.sha256(b'// go').hexdigest()[:12], page)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_scripts_parse(self):
+        page = web.patch(MYGO_PAGE, 10, 'abc')
+        for script in re.findall(r'<script>\n(.*?)</script>', page, re.S):
+            with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
+                f.write(script)
+            try:
+                subprocess.run(['node', '--check', f.name], check=True, capture_output=True)
+            finally:
+                os.unlink(f.name)
+
+
+if __name__ == '__main__':
+    unittest.main()
