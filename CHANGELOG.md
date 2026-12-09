@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Satu dialog konfirmasi untuk semua aksi**: Batalkan rapat, Batalkan tugas, Keluarkan anggota, Ganti 45, Tetapkan kadiv, Aktifkan periode, Cabut izin arsip, Ping ulang dan Lepas tautan WhatsApp kini bertanya lewat dialog yang sama di atas halaman: kiri selalu "Batal", kanan kata kerja dan objeknya ("Batalkan rapat", "Lepas tautan"); tidak ada lagi kartu konfirmasi yang disisipkan di atas halaman Organisasi, baris "Ya, kirim / Batal", atau tombol "Kembali" / "Batal keluarkan".
+
 ## 1.0.4 — 2026-12-09 · Onboarding dipandu Ace dan undangan dengan peran
 
 Kadiv baru dipandu Ace menyiapkan divisinya (bot WhatsApp, grup, pesan uji, undang anggota), admin mengundang langsung sebagai Kadiv atau dengan jabatan BPH, dan Organisasi › Status divisi menunjukkan sejauh mana tiap divisi siap. Server, web dan aplikasi desktop berubah; migrasi aditif `0042` (peran di undangan) dan `0043` (pesan uji grup dan peringatan bot), bridge WhatsApp tidak berubah.

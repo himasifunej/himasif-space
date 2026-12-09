@@ -546,25 +546,13 @@ func (a *App) meetingMoreMenu(c *ui.Context, m api.Meeting) {
 }
 
 func (a *App) meetingCancelDialog(c *ui.Context, m api.Meeting) {
-	t := c.Theme()
-	ui.DialogBase(c.Key("meeting-cancel"), &a.meetings.confirmOpen, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(min(float32(440), mustWidth(c)-32)).Padding(20).Gap(12).Radius(14).Background(t.Surface).Border(1, t.Border).Label("Batalkan rapat").Children(func() {
-			ui.Text(c, "Batalkan rapat ini?").FontSize(16).Bold()
-			ui.Text(c, m.Title+" · "+meetingWhen(m)).FontSize(13).TextColor(t.TextMuted)
-			ui.Text(c, "Rapat tetap ada di daftar dengan tanda Dibatalkan, dan bisa diaktifkan kembali dari menu yang sama.").FontSize(13).LineHeight(1.45)
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if spaceButton(c.Key("cancel-back"), "Kembali", "", false).Border(1, t.Border).Clicked() {
-					a.meetings.confirmOpen = false
-				}
-				b := dangerDisabled(c, dangerButton(c, "Batalkan rapat", ""), a.meetings.busy)
-				if b.Clicked() && !a.meetings.busy {
-					a.setMeetingCancelled(m, true)
-				}
-			})
-		})
-	})
+	if confirmDialogView(c, &a.meetings.confirmOpen, confirmDialog{
+		key: "meeting-cancel", title: "Batalkan " + m.Title + "?",
+		body:   meetingWhen(m) + ". Rapat tetap ada di daftar dengan tanda Dibatalkan, dan bisa diaktifkan kembali dari menu yang sama.",
+		action: "Batalkan rapat", busy: a.meetings.busy,
+	}) {
+		a.setMeetingCancelled(m, true)
+	}
 }
 
 // meetingTimerBar shows the shared timer while it runs: the running time,

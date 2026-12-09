@@ -534,16 +534,17 @@ func (a *App) pingItem(c *ui.Context, sp *api.Space, p api.PingRecord, phone boo
 					return
 				}
 				if st.resendConfirm == p.ID {
-					ui.Row(c.Key("confirm")).Gap(6).AlignItems(ui.Center).Children(func() {
-						muted(c, fmt.Sprintf("Ping ulang %d orang?", len(unseen))).FontSize(12)
-						if primarySpaceButton(c.Key("yes"), "Ya, kirim", "send").Padding(4, 10).MinHeight(30).Disabled(st.resending).Clicked() {
-							a.resendPing(p, unseen)
-						}
-						if spaceButton(c.Key("no"), "Batal", "", false).Padding(4, 10).MinHeight(30).Clicked() {
-							st.resendConfirm = id.Nil
-						}
-					})
-					return
+					open := true
+					if confirmDialogView(c, &open, confirmDialog{
+						key: "ping-resend", title: fmt.Sprintf("Ping ulang %d orang?", len(unseen)),
+						body:   "Pesan yang sama dikirim lagi lewat saluran yang sama kepada yang belum melihatnya.",
+						action: "Kirim ping ulang", icon: "send", safe: true, busy: st.resending,
+					}) {
+						a.resendPing(p, unseen)
+					}
+					if !open && !st.resending {
+						st.resendConfirm = id.Nil
+					}
 				}
 				if spaceButton(c.Key("again"), fmt.Sprintf("Ping ulang %d", len(unseen)), "refresh", false).Padding(4, 10).MinHeight(30).Disabled(st.resending).Clicked() {
 					st.resendConfirm = p.ID

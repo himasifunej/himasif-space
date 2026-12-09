@@ -174,6 +174,7 @@ func (a *App) takePendingDeletes() []func(context.Context) error {
 func dangerButton(c *ui.Context, label, icon string) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c.Key("danger-"+label)).Label(label).Row().AlignItems(ui.Center).Justify(ui.Center).Gap(8).MinHeight(36).Padding(0, 14).Radius(8).Background(t.Danger).TextColor(t.Background).Border(1, t.Danger).Shrink(0).Transition(motionState)
+	touchTarget(c, b)
 	if b.Hovered() || b.Pressed() {
 		b.Background(spaceMix(t.Danger, t.Text, .85))
 	}
@@ -220,10 +221,17 @@ type confirmDialog struct {
 	// cancel names the way back when "Batal" would read as the action
 	// ("Lanjut mengisi" next to "Buang perubahan").
 	cancel string
+	// safe makes the action the accent's primary button, not the red
+	// one: a confirmation that is not a loss (Tetapkan kadiv, Kirim ping
+	// ulang) asks in the same dialog without looking dangerous.
+	safe bool
 }
 
-// confirmDialogView draws d while *open and reports whether its danger
+// confirmDialogView draws d while *open and reports whether its action
 // button was pressed this frame; Batal and Escape close it and do nothing.
+// It is the one ConfirmDialog (audit F-02, F-04, F50): "Batal" at the
+// left, the verb and its object at the right, never "Ya, …" or
+// "Konfirmasi …".
 func confirmDialogView(c *ui.Context, open *bool, d confirmDialog) bool {
 	t := c.Theme()
 	confirmed := false
@@ -260,7 +268,12 @@ func confirmDialogView(c *ui.Context, open *bool, d confirmDialog) bool {
 				if d.busy {
 					label += "…"
 				}
-				b := dangerDisabled(c, dangerButton(c, d.action, d.icon), !ready)
+				var b ui.Element
+				if d.safe {
+					b = primarySpaceButton(c.Key("confirm-action"), d.action, d.icon).Disabled(!ready)
+				} else {
+					b = dangerDisabled(c, dangerButton(c, d.action, d.icon), !ready)
+				}
 				if label != d.action {
 					b.Tooltip(label)
 				}

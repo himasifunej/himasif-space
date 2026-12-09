@@ -355,48 +355,46 @@ func (a *App) organizationHandoverView(c *ui.Context) {
 	})
 }
 
+// organizationConfirmationView asks once before Aktifkan periode or
+// Tetapkan kadiv, in the one ConfirmDialog over the page, where the click
+// was (audit F50); never a card that scrolls the page.
 func (a *App) organizationConfirmationView(c *ui.Context) {
-	confirmation := a.organization.confirm
-	if confirmation == nil {
+	cf := a.organization.confirm
+	if cf == nil {
 		return
 	}
-	title, detail, label := "Tinjau perubahan", "", "Konfirmasi perubahan"
-	switch confirmation.action {
+	var title, detail, label string
+	switch cf.action {
 	case "activate":
-		title = "Aktifkan periode " + a.organizationPeriodName(confirmation.period) + "?"
+		title = "Aktifkan periode " + a.organizationPeriodName(cf.period) + "?"
 		detail = "Periode ini menjadi aktif. Periode lain tetap mengikuti statusnya sampai ditutup secara terpisah."
 		for _, p := range a.periods {
-			if p.ID == confirmation.period {
+			if p.ID == cf.period {
 				p.Status = api.PeriodActive
 				if warning := periodDateWarning(p, periodToday()); warning != "" {
 					detail += " " + warning
 				}
 			}
 		}
-		label = "Konfirmasi aktivasi"
-	case "close":
-		title = "Tutup periode " + a.organizationPeriodName(confirmation.period) + "?"
-		detail = "Seluruh ruang periode ini menjadi hanya baca. Data dan riwayat tetap tersimpan. Periode yang ditutup tidak dapat dibuka kembali."
-		label = "Konfirmasi penutupan"
+		label = "Aktifkan periode"
 	case "kadiv":
-		title = "Tetapkan " + a.organizationUserName(confirmation.user) + " sebagai kadiv?"
-		detail = "Divisi " + a.organizationDivisionName(confirmation.division) + " · periode " + a.organizationPeriodName(confirmation.period) + ". Kadiv lama tetap menjadi anggota; reminder dan objek privatnya tidak diwariskan."
-		label = "Konfirmasi kadiv"
+		title = "Tetapkan " + a.organizationUserName(cf.user) + " sebagai kadiv?"
+		detail = "Divisi " + a.organizationDivisionName(cf.division) + " · periode " + a.organizationPeriodName(cf.period) + ". Kadiv lama tetap menjadi anggota; reminder dan objek privatnya tidak diwariskan."
+		label = "Tetapkan kadiv"
+	default:
+		return
 	}
-	section := ui.Column(c.Key("organization-confirmation")).FillWidth().MinWidth(0).Label("Konfirmasi administrasi")
-	section.Children(func() {
-		pageSection(c, title, detail, func() {
-			if spaceButton(c, label, "check", true).FillWidth().Disabled(a.organizationWriteBlocked()).Clicked() {
-				a.applyOrganizationConfirmation()
-			}
-			if spaceButton(c, "Batal konfirmasi administrasi", "close", false).FillWidth().Disabled(a.organization.busy).Clicked() {
-				a.cancelOrganizationConfirmation()
-			}
-		})
-	})
-	if confirmation.reveal {
-		section.ScrollIntoView()
-		confirmation.reveal = false
+	cf.open = true
+	if confirmDialogView(c, &cf.open, confirmDialog{
+		key: "organization-" + cf.action, title: title, body: detail,
+		action: label, icon: "check", safe: true,
+		busy: a.organization.busy, blocked: a.organizationWriteBlocked(),
+	}) {
+		a.applyOrganizationConfirmation()
+		return
+	}
+	if !cf.open {
+		a.cancelOrganizationConfirmation()
 	}
 }
 

@@ -810,18 +810,17 @@ func (a *App) cancelTaskDialog(c *ui.Context) {
 		title = "Batalkan “" + t.Title + "”?"
 	}
 	th := c.Theme()
-	w, _ := c.Size()
-	ui.DialogBase(c.Key("cancel-task"), &a.tasks.cancelOpen, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, .45))
-		panel.Width(min(float32(460), w-32)).Column().Padding(20).Gap(12).Radius(14).Background(th.Surface).Border(1, th.Border).Children(func() {
-			ui.Text(c, title).FontSize(17).Bold()
-			muted(c, body+" Riwayat, komentar dan bukti tetap tersimpan untuk evaluasi.")
+	if confirmDialogView(c, &a.tasks.cancelOpen, confirmDialog{
+		key: "cancel-task", title: title, body: body + " Riwayat, komentar dan bukti tetap tersimpan untuk evaluasi.",
+		action: action, icon: "archive", busy: a.tasks.busy,
+		blocked: cancelReasonText(a.tasks.cancelChoice, a.tasks.cancelReason) == "",
+		extra: func() {
 			ui.Text(c, "Alasan pembatalan *").FontSize(12).Bold()
 			ui.Row(c.Key("cancel-reasons")).FillWidth().Gap(6).Wrap().Children(func() {
 				for _, r := range cancelReasons {
 					on := a.tasks.cancelChoice == r
 					b := ui.ButtonBase(c.Key(r)).Label("Alasan: "+r).Height(32).Padding(0, 12).Radius(16).Border(1, th.Border).Center()
+					touchTarget(c, b)
 					switch {
 					case on:
 						b.Background(th.Accent).BorderColor(th.Accent).TextColor(th.AccentText)
@@ -848,18 +847,10 @@ func (a *App) cancelTaskDialog(c *ui.Context) {
 			if reason := cancelReasonText(a.tasks.cancelChoice, a.tasks.cancelReason); reason != "" {
 				muted(c, "Tercatat di riwayat: "+reason).FontSize(12)
 			}
-			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				ui.Box(c).Grow(1)
-				if spaceButton(c, "Kembali", "", false).Clicked() {
-					a.tasks.cancelOpen = false
-				}
-				b := spaceButton(c, action, "archive", false).Background(th.Danger).TextColor(ui.Hex("#ffffff")).Disabled(cancelReasonText(a.tasks.cancelChoice, a.tasks.cancelReason) == "")
-				if b.Clicked() {
-					a.confirmCancelTask()
-				}
-			})
-		})
-	})
+		},
+	}) {
+		a.confirmCancelTask()
+	}
 }
 
 // taskAssigneeMax is how many member chips the PJ row shows before

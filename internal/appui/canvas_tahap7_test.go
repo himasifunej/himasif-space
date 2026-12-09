@@ -241,7 +241,7 @@ func TestPingPagesFilterAndResend(t *testing.T) {
 	h.click("Ping ulang 1")
 	h.tt.Frame()
 	h.want("Ping ulang 1 orang?")
-	h.click("Ya, kirim")
+	h.click("Kirim ping ulang")
 	h.settle()
 	if len(f.sent) != 1 || f.sent[0].Message != "Ping 00" || len(f.sent[0].Recipients) != 1 || f.sent[0].Channels[0] != "device" {
 		t.Fatalf("resend %+v", f.sent)

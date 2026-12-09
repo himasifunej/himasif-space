@@ -68,9 +68,8 @@ func (d *handoverDraft) request() api.HandoverRequest {
 type organizationConfirmation struct {
 	action                 string
 	period, division, user id.ID
-	reveal                 bool
-	// open and typed are the Tutup periode dialog's: the period's label
-	// has to be typed before it closes.
+	// open is whether its ConfirmDialog shows; typed is Tutup periode's:
+	// the period's label has to be typed before it closes.
 	open  bool
 	typed string
 }
@@ -454,7 +453,7 @@ func (a *App) requestOrganizationAction(action string, user id.ID) {
 	default:
 		return
 	}
-	a.organization.confirm = &organizationConfirmation{action: action, period: a.periodID, division: a.organization.division, user: user, reveal: true, open: action == "close"}
+	a.organization.confirm = &organizationConfirmation{action: action, period: a.periodID, division: a.organization.division, user: user, open: true}
 }
 func (a *App) cancelOrganizationConfirmation() {
 	if !a.organization.busy {
