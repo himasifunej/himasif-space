@@ -131,7 +131,7 @@ func (a *App) membersPage(c *ui.Context) {
 				}
 				titles.Children(func() {
 					ui.Text(c, "Anggota").FontSize(20).Bold()
-					sub := "Beban kerja terlihat oleh semua anggota. Hanya kadiv yang mengatur role, undangan, dan 45."
+					sub := "Beban kerja terlihat oleh semua anggota. Hanya kadiv yang mengatur role, undangan, dan Wakil kadiv (45); minta ke kadiv bila perlu diubah."
 					if m.loaded && len(m.members) > 0 {
 						sub = fmt.Sprintf("%d anggota · %s", len(m.members), sub)
 						if shared && divName != "" {

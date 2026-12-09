@@ -297,22 +297,33 @@ func (a *App) lainnyaPage(c *ui.Context) {
 			a.navigate(PathSpaces)
 		}
 	}
-	entries := []entry{
-		{"Reminder pribadi", "Privat, hanya ke perangkatmu", "bell", func() { a.navigate(PathReminder) }},
-		{"Kirim ping", "Ingatkan anggota divisi", "send", func() {
+	// What only some roles may do shows only to them, or says what the
+	// others find there (audit F44).
+	members, bot := "Siapa saja di divisimu", "Tautkan WhatsApp-mu"
+	if a.anySpaceCap(api.CapMembersManage) || a.anySpaceCap(api.CapInvitationsManage) {
+		members = "Role dan undangan"
+	}
+	if a.anySpaceCap(api.CapWhatsAppManage) {
+		bot = "Bot WhatsApp dan pengingat"
+	}
+	entries := []entry{{"Reminder pribadi", "Privat, hanya ke perangkatmu", "bell", func() { a.navigate(PathReminder) }}}
+	if a.anySpaceCap(api.CapPingSend) {
+		entries = append(entries, entry{"Kirim ping", "Colek anggota divisi", "send", func() {
 			if a.selectedSpace() == nil {
 				a.openMobileTab("home")
 			}
 			a.chrome.pingOpen = true
-		}},
+		}})
+	}
+	entries = append(entries, []entry{
 		{"Agenda", "Rapat dan kehadiran", "calendar", space("Agenda")},
 		{"Catatan", "Catatan dan template", "note", space("Catatan")},
-		{"Anggota", "Role dan undangan", "users", space("Anggota")},
-		{"Bot WhatsApp", "Bot WhatsApp dan pengingat", "whatsapp", space("Bot WhatsApp")},
+		{"Anggota", members, "users", space("Anggota")},
+		{"Bot WhatsApp", bot, "whatsapp", space("Bot WhatsApp")},
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},
 		{"Tampilan", "Tema, aksen, kepadatan", "palette", func() { a.chrome.appearance = true }},
-	}
+	}...)
 	if a.sopMenuVisible() {
 		entries = append(entries, entry{"Evaluasi SOP", "Temuan dan laporan", "shield", func() { a.navigate(PathEvaluasi) }})
 	}

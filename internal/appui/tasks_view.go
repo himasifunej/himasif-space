@@ -126,6 +126,10 @@ func (a *App) taskFeedback(c *ui.Context) {
 }
 func (a *App) taskHeaderAction(c *ui.Context) {
 	b := primarySpaceButton(c, "Buat tugas", "plus").Disabled(a.isAdmin())
+	if a.isAdmin() {
+		// The admin reads tasks but makes none (authz.AdminCaps).
+		b.Tooltip("Akun admin hanya membaca tugas. " + whoMay(api.CapTasksManage) + " yang bisa membuat tugas.")
+	}
 	if b.Clicked() {
 		if len(a.manageableDivisions()) > 0 {
 			a.ensureTasks(false)

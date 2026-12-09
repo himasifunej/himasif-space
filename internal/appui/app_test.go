@@ -403,7 +403,10 @@ func TestAdminSeesOrganization(t *testing.T) {
 				// Nor does the path open it.
 				h.app.router.Push(PathOrganisasi)
 				h.tt.Frame()
-				h.want("Halaman tidak ditemukan")
+				// A known page says who may open it (audit F47).
+				h.want("Tidak punya akses")
+				h.want("Hanya admin organisasi yang bisa membuka halaman ini. Minta ke admin organisasi.")
+				h.dontWant("Halaman tidak ditemukan")
 			}
 		})
 	}

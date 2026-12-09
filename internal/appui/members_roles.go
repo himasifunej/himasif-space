@@ -243,7 +243,7 @@ func (a *App) roleForm(c *ui.Context, phone bool) {
 	}
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, spaceIcon("lock")).Size(13, 13).TextColor(faint(t)).Shrink(0)
-		ui.Text(c, "Mengatur anggota, role, dan 45 tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
+		ui.Text(c, "Mengatur anggota, role, dan Wakil kadiv (45) tetap hanya kadiv.").FontSize(12).TextColor(faint(t))
 	})
 }
 

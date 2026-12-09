@@ -190,7 +190,11 @@ func (a *App) medhumHeader(c *ui.Context, phone bool) {
 			if canPing(a.selectedSpace()) && spaceButton(c, "Ping Medhum", "bell", a.chrome.pingOpen).Border(1, c.Theme().Border).Clicked() {
 				a.chrome.pingOpen = true
 			}
-			if primarySpaceButton(c, "Konten baru", "plus").Disabled(len(a.medhum.humans) == 0 || a.medhum.busy || a.offlineMode()).Clicked() {
+			b := primarySpaceButton(c, "Konten baru", "plus").Disabled(len(a.medhum.humans) == 0 || a.medhum.busy || a.offlineMode())
+			if a.medhum.loaded && len(a.medhum.humans) == 0 {
+				b.Tooltip("Hanya kadiv, Wakil kadiv (45) atau pendamping Humas yang bisa menambah konten")
+			}
+			if b.Clicked() {
 				a.beginMedhum(nil)
 			}
 		})
@@ -630,7 +634,11 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 		})
 		muted(c, "Humas mengubah jam posting, Mediatek mengubah deadline desain. Tanggal asli dari sumber tetap disimpan tanpa jam; riwayat perubahan disimpan.")
 		ui.Row(c).Gap(8).Children(func() {
-			if primarySpaceButton(c, "Simpan aturan jam", "check").Disabled(off || !a.medhum.policyDirty || !canPost && !canDesign).Clicked() {
+			save := primarySpaceButton(c, "Simpan aturan jam", "check").Disabled(off || !a.medhum.policyDirty || !canPost && !canDesign)
+			if !canPost && !canDesign {
+				save.Tooltip("Hanya pengelola tugas Humas (jam posting) atau Mediatek (tenggat desain) yang bisa mengubah aturan jam")
+			}
+			if save.Clicked() {
 				a.saveMedhumPolicy(canPost, canDesign)
 			}
 		})

@@ -120,7 +120,7 @@ func (a *App) whatsappSettings(c *ui.Context) {
 						a.waAdvanced(c, phone)
 					} else {
 						a.waOwnLinkPanel(c)
-						pageNotice(c, "shield", "Pengaturan bot", "Bot diatur oleh kadiv atau pemegang izin WhatsApp divisi.")
+						pageNotice(c, "shield", "Pengaturan bot", deniedText(api.CapWhatsAppManage, "mengatur bot dan grupnya"))
 					}
 				})
 				right := ui.Column(c).FillWidth().MinWidth(0).Gap(16)
@@ -144,6 +144,10 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 	switch s.state {
 	case "off":
 		title, text, tone = "Bot belum terhubung", "Bot belum bisa mengirim apa pun. Mulai dari langkah 1; butuh sekitar 2 menit.", t.Danger
+		if !s.canWrite {
+			// Only who may manage WhatsApp connects it (audit F44).
+			text = "Bot belum bisa mengirim apa pun. " + deniedText(api.CapWhatsAppManage, "menyambungkan bot") + " Sambil menunggu, tautkan WhatsApp-mu di bawah."
+		}
 	case "partial":
 		tone = t.Warning
 		if !s.group {

@@ -529,7 +529,7 @@ func (a *App) memberAccessSummaryView(c *ui.Context, member api.Member, first st
 		}
 		ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("lock")).Size(14, 14).TextColor(faint(t)).Shrink(0)
-			ui.Text(c, "Atur role, undangan dan 45 · hanya kadiv").FontSize(12).TextColor(faint(t))
+			ui.Text(c, "Atur role, undangan dan Wakil kadiv (45) · hanya kadiv").FontSize(12).TextColor(faint(t))
 		})
 	})
 }
