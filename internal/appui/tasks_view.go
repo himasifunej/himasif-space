@@ -364,7 +364,7 @@ func taskDue(t api.Task) time.Time {
 	if t.DeadlineDate != nil {
 		loc, _ := timeutil.LoadZone(t.TimeZone)
 		if loc == nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
 		return t.DeadlineDate.At(23, 59, loc)
 	}
@@ -595,9 +595,9 @@ func matchLabel(m string) string {
 func taskTimestamp(t time.Time, zone string) string {
 	loc, _ := timeutil.LoadZone(zone)
 	if loc == nil {
-		loc = time.UTC
+		loc = homeLoc()
 	}
-	return t.In(loc).Format("02 Jan 2006 · 15:04 MST")
+	return showAt(t, loc, "2 Jan 2006 · 15.04 MST")
 }
 func (a *App) openTaskNotification(n api.Notification) {
 	s, ok := a.taskService()
@@ -679,7 +679,7 @@ func (a *App) taskAgenda(c *ui.Context) {
 	}
 	loc, _ := timeutil.LoadZone(zone)
 	if loc == nil {
-		loc = time.UTC
+		loc = homeLoc()
 	}
 	now := c.Now().In(loc)
 	start := now.AddDate(0, 0, -(int(now.Weekday())+6)%7+7*a.tasks.weekOffset)
@@ -690,7 +690,7 @@ func (a *App) taskAgenda(c *ui.Context) {
 			if spaceButton(c, "Minggu sebelumnya", "arrow", false).Clicked() {
 				a.tasks.weekOffset--
 			}
-			ui.Text(c, start.Format("02 Jan")+" – "+start.AddDate(0, 0, 6).Format("02 Jan 2006")).Bold().Grow(1)
+			ui.Text(c, showAt(start, loc, "2 Jan")+" – "+showAt(start.AddDate(0, 0, 6), loc, "2 Jan 2006")).Bold().Grow(1)
 			if spaceButton(c, "Minggu ini", "calendar", false).Clicked() {
 				a.tasks.weekOffset = 0
 			}
@@ -735,7 +735,7 @@ func (a *App) taskAgenda(c *ui.Context) {
 											ui.Text(c, task.Title).FontSize(12).Bold()
 											clock := "Tanpa jam"
 											if event.at != nil {
-												clock = event.at.In(loc).Format("15:04 MST")
+												clock = showAt(*event.at, loc, "15.04 MST")
 											}
 											muted(c, clock).FontSize(10)
 											muted(c, task.Assignee.DisplayName).FontSize(10)

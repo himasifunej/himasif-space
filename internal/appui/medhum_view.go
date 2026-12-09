@@ -105,7 +105,7 @@ func (a *App) loadMedhum() {
 	})
 }
 func (a *App) beginMedhum(item *api.MedhumContent) {
-	draft := &medhumDraft{date: time.Now().Format("2006-01-02")}
+	draft := &medhumDraft{date: time.Now().In(a.medhumZone()).Format("2006-01-02")}
 	if len(a.medhum.humans) > 0 {
 		draft.humas = a.medhum.humans[0].UserID
 	}

@@ -38,12 +38,16 @@ func (s *Server) waTaskCommand(r *http.Request, q store.Querier, p *principal, p
 	}
 	switch command {
 	case "cek":
-		due := ""
-		if t.DeadlineDate != nil {
-			due = t.DeadlineDate.String()
-		} else if t.DeadlineAt != nil {
-			due = t.DeadlineAt.Format("2006-01-02T15:04:05Z07:00")
+		zone := t.TimeZone
+		if zone == "" {
+			zone = period.TimeZone
 		}
+		var date *string
+		if t.DeadlineDate != nil {
+			s := t.DeadlineDate.String()
+			date = &s
+		}
+		due := waDue(date, t.DeadlineAt, zone)
 		reply.Text = waText(r.Context(), "task.details", t.Title, t.Assignee.DisplayName, due, waProgress(waLanguage(r.Context()), t.Progress), waMatch(waLanguage(r.Context()), t.MatchStatus), t.ID)
 		if link := s.cardLink("task", t.ID); link != "" {
 			reply.Text += "\n" + waText(r.Context(), "card.link", link)

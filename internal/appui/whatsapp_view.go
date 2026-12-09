@@ -366,7 +366,11 @@ func (a *App) commandSettings(c *ui.Context) {
 		})
 		w, _ := c.Size()
 		list := func() {
-			ui.Column(c.Key("command-list")).Width(220).Shrink(0).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+			l := ui.Column(c.Key("command-list")).Width(220).Shrink(0)
+			if commandPanesStacked(w) {
+				l.Width(0).FillWidth()
+			}
+			l.Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
 				for i, command := range st.commands {
 					on := st.command != nil && st.command.ID == command.ID
 					// Looking at a command needs no connection; saving does.
@@ -416,7 +420,11 @@ func (a *App) commandSettings(c *ui.Context) {
 			box := ui.Column(c.Key("command-editor")).Grow(1).MinWidth(0).Padding(16).Gap(14).Radius(12).Background(t.Surface).Border(1, t.Border)
 			box.Children(func() {
 				if draft == nil {
-					pageEmpty(c, "terminal", "Pilih perintah", "Pilih perintah di kiri untuk mengubahnya, atau buat perintah baru.")
+					where := "di kiri"
+					if commandPanesStacked(w) {
+						where = "di atas"
+					}
+					pageEmpty(c, "terminal", "Pilih perintah", "Pilih perintah "+where+" untuk mengubahnya, atau buat perintah baru.")
 					return
 				}
 				ui.Field(c, "Nama perintah", func() {
@@ -476,8 +484,13 @@ func (a *App) commandSettings(c *ui.Context) {
 			})
 		}
 		// Three columns where the window allows; else the preview goes under
-		// the editor.
-		ui.Row(c.Key("command-panes")).FillWidth().Gap(16).AlignItems(ui.Start).Children(func() {
+		// the editor; on a phone the list goes above them too (1.0.1: the
+		// editor was squeezed to a word a line beside it).
+		panes := ui.Row(c.Key("command-panes")).FillWidth().Gap(16).AlignItems(ui.Start)
+		if commandPanesStacked(w) {
+			panes.Column().AlignItems(ui.Stretch)
+		}
+		panes.Children(func() {
 			list()
 			if w >= 1600 {
 				editor()
@@ -490,6 +503,13 @@ func (a *App) commandSettings(c *ui.Context) {
 			})
 		})
 	})
+}
+
+// commandPanesStacked reports whether Command bot puts its list of
+// commands above the editor: on a phone, and where the settings
+// navigation (from 900 px) leaves the page under about 600 px.
+func commandPanesStacked(w float32) bool {
+	return w < mobileMaxWidth || w >= 900 && w < 1280
 }
 
 func boolBorder(b bool) float32 {
@@ -560,7 +580,54 @@ func (a *App) whatsappActivity(c *ui.Context) {
 			title string
 			grow  float32
 		}{{"WAKTU", .9}, {"TUJUAN", 1.6}, {"STATUS", 1.1}, {"PERCOBAAN", .7}, {"CATATAN", 2.4}}
+		// A phone has no room for five columns (1.0.1: the dates broke a
+		// letter a line, the status ran into the note): each job is a
+		// small card of lines instead.
+		w, _ := c.Size()
+		phone := w < mobileMaxWidth
 		ui.Column(c.Key("activity")).FillWidth().Radius(12).Background(t.Surface).Border(1, t.Border).Clip().Children(func() {
+			if phone {
+				shown := 0
+				for _, item := range st.outbox {
+					status, bad := waOutboxStatus(item.Status)
+					if st.activityProblems && !bad && item.SuppressedAt == nil {
+						continue
+					}
+					note := item.LastError
+					if item.SuppressedAt != nil {
+						note = "Ditahan setelah restore: " + item.SuppressionReason
+					}
+					row := ui.Column(c.Key(item.ID.String())).FillWidth().MinWidth(0).Padding(12, 14).Gap(6)
+					if shown > 0 {
+						row.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
+					}
+					shown++
+					row.Children(func() {
+						ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+							color := t.TextMuted
+							switch {
+							case bad:
+								color = t.Danger
+							case item.Status == "read" || item.Status == "delivered":
+								color = t.Success
+							}
+							statusPill(c, status, color)
+							ui.Text(c, item.CreatedAt.Local().Format("02 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+							ui.Text(c, fmt.Sprintf("percobaan %d", item.Attempts)).FontSize(12).TextColor(t.TextMuted)
+						})
+						ui.Text(c, item.GroupName).FontSize(13).MaxLines(2)
+						if note != "" {
+							ui.Text(c, note).FontSize(12).TextColor(t.TextMuted).MaxLines(3)
+						}
+					})
+				}
+				if shown == 0 {
+					ui.Row(c).FillWidth().Padding(16).Children(func() {
+						muted(c, "Tidak ada pengiriman bermasalah.").FontSize(13)
+					})
+				}
+				return
+			}
 			ui.Row(c.Key("head")).FillWidth().Height(36).Padding(0, 16).Gap(12).AlignItems(ui.Center).Background(t.SurfacePressed).Children(func() {
 				for _, col := range cols {
 					ui.Text(c, col.title).Font(FontMono).FontSize(10).TextColor(faint(t)).Grow(col.grow).Basis(0).MinWidth(0).MaxLines(1)
@@ -578,7 +645,7 @@ func (a *App) whatsappActivity(c *ui.Context) {
 					note = "Ditahan setelah restore: " + item.SuppressionReason
 				}
 				ui.Row(c.Key(item.ID.String())).FillWidth().Padding(12, 16).Gap(12).AlignItems(ui.Start).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-					ui.Text(c, item.CreatedAt.Local().Format("02 Jan 15.04")).Font(FontMono).FontSize(12).Grow(cols[0].grow).Basis(0).MinWidth(0)
+					ui.Text(c, showAt(item.CreatedAt, homeLoc(), "2 Jan 15.04")).Font(FontMono).FontSize(12).Grow(cols[0].grow).Basis(0).MinWidth(0)
 					ui.Text(c, item.GroupName).FontSize(13).Grow(cols[1].grow).Basis(0).MinWidth(0).MaxLines(2)
 					ui.Row(c).Grow(cols[2].grow).Basis(0).MinWidth(0).Children(func() {
 						color := t.TextMuted

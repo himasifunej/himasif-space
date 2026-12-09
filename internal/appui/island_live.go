@@ -122,6 +122,7 @@ func (a *App) IslandToday(now time.Time) string {
 	if a.screen != screenShell {
 		return ""
 	}
+	now = now.In(homeLoc())
 	var next *api.Meeting
 	y, mo, d := now.Date()
 	for i := range a.meetings.items {

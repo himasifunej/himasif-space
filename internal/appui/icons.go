@@ -28,6 +28,11 @@ var kaderisasiLogoData []byte
 //go:embed assets/litbang.png
 var litbangLogoData []byte
 
+// HIMASIF's own logo, which BPH uses (the owner's decision of 9 Dec 2026).
+//
+//go:embed assets/himasif.png
+var himasifLogoData []byte
+
 var spaceBrandSVG = ui.MustParseSVG(spaceBrandData)
 
 // NoticeGlyph shares Space's established icon set with desktop presenters.
@@ -119,6 +124,7 @@ var spaceIcons = func() map[string]*ui.SVG {
 		"pause":    `<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`,
 		"play":     `<path d="M6 3l14 9-14 9V3Z"/>`,
 		"eye":      `<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`,
+		"eye-off":  `<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>`,
 		"book":     `<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>`,
 		"compass":  `<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/>`,
 		"at":       `<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>`,
@@ -131,15 +137,17 @@ var spaceIcons = func() map[string]*ui.SVG {
 }()
 
 // Keys match the division slugs seeded in internal/seed: bph, humas, kader,
-// litbang, mediatek, psdm. Only the divisions whose emblem is published by
-// himasif.id are listed; BPH has no published division emblem, so it keeps the
-// neutral mark. "kaderisasi" is accepted as an alias for the full name.
+// litbang, mediatek, psdm. Each division uses the emblem published by
+// himasif.id; BPH, which has none of its own, uses the HIMASIF logo, by the
+// owner's decision. "kaderisasi" is accepted as an alias for the full name.
+// Medhum is a shared Space, not a division, and has no entry.
 var spaceDivisionLogoData = map[string][]byte{
 	"mediatek": mediatekLogoData,
 	"humas":    humasLogoData,
 	"psdm":     psdmLogoData,
 	"kader":    kaderisasiLogoData,
 	"litbang":  litbangLogoData,
+	"bph":      himasifLogoData,
 }
 
 // normalizedSlug is slug's key in spaceDivisionLogoData. divisionLogo

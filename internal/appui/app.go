@@ -200,6 +200,9 @@ type App struct {
 	email, password string
 	busy            bool
 	loginErr        string
+	// shownPasswords holds the password fields whose eye button shows
+	// their text, by key (passwordInput).
+	shownPasswords map[string]bool
 
 	user     api.User
 	conn     connState
@@ -347,6 +350,7 @@ func (a *App) login() {
 // enterShell shows the shell of the user's pages, at the page the router
 // shows.
 func (a *App) enterShell(u api.User) {
+	a.hidePasswords()
 	a.resetWorkspace()
 	a.user = u
 	a.screen = screenShell
@@ -397,6 +401,7 @@ func (a *App) toLogin(notice string) {
 		a.SessionChanged(id.Nil)
 	}
 	a.accountSessionEnded()
+	a.hidePasswords()
 	a.resetWorkspace()
 	a.gen++
 	a.api.SetToken("")

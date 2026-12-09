@@ -123,7 +123,7 @@ func (a *App) loginView(c *ui.Context) {
 			}
 		})
 		ui.Field(c, "Kata sandi", func() {
-			if ui.TextInput(c.Key("password"), &a.password).Password().Disabled(a.busy).Submitted() {
+			if a.passwordInput(c, "password", &a.password, a.busy).Submitted() {
 				submit = true
 			}
 		})

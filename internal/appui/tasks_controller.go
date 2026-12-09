@@ -234,9 +234,9 @@ func taskDate(date *timeutil.Date, at *time.Time, zone string) string {
 	if at != nil {
 		loc, err := timeutil.LoadZone(zone)
 		if err != nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
-		return at.In(loc).Format("02 Jan 2006 · 15:04 MST")
+		return showAt(*at, loc, "2 Jan 2006 · 15.04 MST")
 	}
 	return "—"
 }
@@ -470,7 +470,7 @@ func draftDate(d *timeutil.Date, at *time.Time, zone string) (string, string) {
 	if at != nil {
 		loc, _ := timeutil.LoadZone(zone)
 		if loc == nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
 		return at.In(loc).Format(time.DateOnly), at.In(loc).Format("15:04")
 	}
@@ -944,7 +944,7 @@ func taskShortDate(t api.Task) string {
 	if t.DeadlineAt != nil {
 		loc, _ := timeutil.LoadZone(t.TimeZone)
 		if loc == nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
 		at := t.DeadlineAt.In(loc)
 		return fmt.Sprintf("%d %s", at.Day(), shortMonth(int(at.Month())))

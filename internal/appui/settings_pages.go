@@ -7,8 +7,9 @@ import (
 )
 
 // The redesigned settings pages (canvas c66c26d3f3e1, the owner's picks):
-// the rows of Perangkat ini (settings_rows.go) without its search and
-// column of sections: a 22 px title and its line, then sections, each a
+// the rows of Perangkat ini (settings_rows.go) without its search: a 22 px
+// title and its line, a row of its sections when the page is long, then
+// the sections stacked, each a
 // box of rows with the label at the left and the value or control at the
 // right.
 
@@ -51,7 +52,14 @@ func settingsPageView(c *ui.Context, title, description string, wide bool, statu
 			if settingsPage.words == nil {
 				settingsPage.words = map[string][]string{}
 			}
+			var jumps []SettingsNavItem
+			for _, s := range settingsPage.outline[title] {
+				jumps = append(jumps, SettingsNavItem{Title: s})
+			}
+			settingsJumpRow(c, jumps)
+			settingsOutlineBegin()
 			body()
+			settingsOutlineEnd(title)
 			settingsPage.query, settingsPage.narrow = query, narrow
 		})
 	})

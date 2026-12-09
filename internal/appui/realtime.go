@@ -141,7 +141,7 @@ func (a *App) tickRealtime(c *ui.Context) {
 			a.chrome.members.loaded = false
 			a.chrome.members.err = ""
 		}
-		r.activity = append([]string{c.Now().Format("15:04") + " · Memeriksa pembaruan ruang kerja"}, r.activity...)
+		r.activity = append([]string{showAt(c.Now(), homeLoc(), "15.04") + " · Memeriksa pembaruan ruang kerja"}, r.activity...)
 		if len(r.activity) > 8 {
 			r.activity = r.activity[:8]
 		}

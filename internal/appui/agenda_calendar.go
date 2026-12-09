@@ -57,7 +57,7 @@ func (a *App) agendaZone() *time.Location {
 	}
 	loc, _ := timeutil.LoadZone(zone)
 	if loc == nil {
-		loc = time.UTC
+		loc = homeLoc()
 	}
 	return loc
 }

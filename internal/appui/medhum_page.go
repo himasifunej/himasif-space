@@ -91,7 +91,7 @@ func (a *App) medhumZone() *time.Location {
 	}
 	loc, err := timeutil.LoadZone(zone)
 	if err != nil || loc == nil {
-		return time.UTC
+		return homeLoc()
 	}
 	return loc
 }

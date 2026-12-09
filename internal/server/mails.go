@@ -10,6 +10,7 @@ import (
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/mail"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Lifetimes of the tokens sent by email. Invitations last seven days from
@@ -64,8 +65,9 @@ func (s *Server) send(ctx context.Context, m mail.Message) error {
 	return errMailFailed
 }
 
+// wib is how an email shows an instant: "16 Des 2026 08.52 WIB".
 func wib(t time.Time) string {
-	return t.In(time.FixedZone("WIB", 7*60*60)).Format("2 Jan 2006 15.04") + " WIB"
+	return timeutil.Format(t, timeutil.Zone(timeutil.DefaultZoneName), "2 Jan 2006 15.04 MST")
 }
 
 func invitationMail(s *Server, to, division, period, token string, expires time.Time) mail.Message {

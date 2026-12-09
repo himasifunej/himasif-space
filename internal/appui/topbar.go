@@ -221,7 +221,7 @@ func (a *App) syncState(t *ui.Theme) syncState {
 		s.text, s.color = queued, t.Warning
 		s.tip = "Perubahan tersimpan di perangkat — belum tersinkron. Klik untuk sinkronkan."
 	case !last.IsZero():
-		s.text += " · " + last.Local().Format("15.04")
+		s.text += " · " + showAt(last, homeLoc(), "15.04")
 	}
 	if s.tip == "" {
 		s.tip = "Diperiksa setiap 30 detik. Klik untuk sinkronkan sekarang."

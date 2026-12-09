@@ -139,6 +139,7 @@ func (a *App) HandleAccountLink(raw string) error {
 func (a *App) clearAccountFlow() {
 	seq := a.account.seq + 1
 	a.account = accountFlowState{seq: seq}
+	a.hidePasswords()
 }
 
 // accountSessionEnded forgets credentials immediately on expiration/switch,
@@ -406,15 +407,15 @@ func (a *App) accountFlowView(c *ui.Context) bool {
 				case "recovery":
 					ui.Text(c, "Pulihkan akun").FontSize(21).Bold()
 					muted(c, "Masukkan email akun. Respons yang sama diberikan untuk menjaga privasi pemilik email.")
-					accountInput(c, "Email pemulihan", &a.account.email, false, a.account.busy)
+					a.accountInput(c, "Email pemulihan", &a.account.email, false, a.account.busy)
 					if spaceButton(c, "Kirim tautan pemulihan", "mail", false).Disabled(a.account.busy).Clicked() {
 						a.requestRecovery()
 					}
 				case "reset":
 					ui.Text(c, "Kata sandi baru").FontSize(21).Bold()
 					muted(c, "Tautan hanya dapat dipakai sekali. Setelah berhasil, seluruh sesi akun akan berakhir.")
-					accountInput(c, "Kata sandi baru", &a.account.password, true, a.account.busy)
-					accountInput(c, "Ulangi kata sandi baru", &a.account.confirm, true, a.account.busy)
+					a.accountInput(c, "Kata sandi baru", &a.account.password, true, a.account.busy)
+					a.accountInput(c, "Ulangi kata sandi baru", &a.account.confirm, true, a.account.busy)
 					if spaceButton(c, "Simpan kata sandi baru", "lock", false).Disabled(a.account.busy).Clicked() {
 						a.resetAccountPassword()
 					}
@@ -437,12 +438,13 @@ func (a *App) accountFlowView(c *ui.Context) bool {
 	return true
 }
 
-func accountInput(c *ui.Context, label string, value *string, password, disabled bool) {
+func (a *App) accountInput(c *ui.Context, label string, value *string, password, disabled bool) {
 	ui.Field(c, label, func() {
-		field := ui.TextInput(c.Key(label), value).Disabled(disabled)
 		if password {
-			field.Password()
+			a.passwordInput(c, label, value, disabled)
+			return
 		}
+		ui.TextInput(c.Key(label), value).Disabled(disabled)
 	})
 }
 
@@ -458,7 +460,7 @@ func accountMessages(c *ui.Context, err, message string) {
 func (a *App) accountPasteView(c *ui.Context) {
 	ui.Text(c, "Buka tautan akun").FontSize(21).Bold()
 	muted(c, "Tempel tautan undangan, verifikasi email, pemulihan, atau serah terima admin dari email Space. Tautan hanya digunakan selama alur ini.")
-	accountInput(c, "Tautan dari email", &a.account.link, false, a.account.busy)
+	a.accountInput(c, "Tautan dari email", &a.account.link, false, a.account.busy)
 	if spaceButton(c, "Buka tautan", "link", false).Clicked() {
 		raw := a.account.link
 		a.account.link = ""
@@ -487,7 +489,7 @@ func (a *App) invitationView(c *ui.Context) {
 		}
 		return
 	}
-	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", p.ExpiresAt.Local().Format("02 Jan 2006 15:04 MST")}})
+	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", showAt(p.ExpiresAt, homeLoc(), "2 Jan 2006 15.04 MST")}})
 	if p.AccountExists {
 		if a.screen != screenShell || !strings.EqualFold(a.user.Email, p.Email) || a.user.Kind != api.AccountPerson {
 			muted(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")
@@ -519,9 +521,9 @@ func (a *App) invitationView(c *ui.Context) {
 		return
 	}
 	muted(c, "Bukti email diterima dari tautan. Server akan memeriksa keabsahannya saat akun dibuat.")
-	accountInput(c, "Nama lengkap", &a.account.name, false, a.account.busy)
-	accountInput(c, "Kata sandi akun baru", &a.account.password, true, a.account.busy)
-	accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy)
+	a.accountInput(c, "Nama lengkap", &a.account.name, false, a.account.busy)
+	a.accountInput(c, "Kata sandi akun baru", &a.account.password, true, a.account.busy)
+	a.accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy)
 	if spaceButton(c, "Buat akun dan terima undangan", "check", false).Disabled(a.account.busy).Clicked() {
 		a.acceptInvitation()
 	}
@@ -589,7 +591,7 @@ func (a *App) accountCredentialsView(c *ui.Context) {
 					label string
 					value *string
 				}{{"Kata sandi saat ini", &a.account.currentPassword}, {"Kata sandi pengganti", &a.account.newPassword}, {"Ulangi kata sandi pengganti", &a.account.confirmPassword}} {
-					ui.Column(c.Key(f.label)).Grow(1).Basis(0).MinWidth(180).Children(func() { accountInput(c, f.label, f.value, true, a.account.busy) })
+					ui.Column(c.Key(f.label)).Grow(1).Basis(0).MinWidth(180).Children(func() { a.accountInput(c, f.label, f.value, true, a.account.busy) })
 				}
 			})
 			if !a.account.handoverOpen && primarySpaceButton(c, "Ubah kata sandi", "lock").Disabled(a.account.busy).Clicked() {
@@ -612,8 +614,8 @@ func (a *App) accountCredentialsView(c *ui.Context) {
 				return
 			}
 			settingsRowBody(c, "handover", func() {
-				accountInput(c, "Pengelola baru", &a.account.custodian, false, a.account.busy)
-				accountInput(c, "Email pemulihan baru (opsional)", &a.account.adminEmail, false, a.account.busy)
+				a.accountInput(c, "Pengelola baru", &a.account.custodian, false, a.account.busy)
+				a.accountInput(c, "Email pemulihan baru (opsional)", &a.account.adminEmail, false, a.account.busy)
 				if a.account.verification != "" {
 					muted(c, "Bukti email dimuat dari tautan. Keabsahan dan kesesuaian alamat tetap diperiksa server.").FontSize(13)
 				}

@@ -21,7 +21,7 @@ func TestMonitorRowLabels(t *testing.T) {
 	if got := monitorStatus(api.MonitorSpaceSummary{Running: 3}); got != "tepat waktu" {
 		t.Errorf("on time: %q", got)
 	}
-	at := time.Date(2026, 11, 10, 12, 0, 0, 0, time.Local)
+	at := time.Date(2026, 11, 10, 12, 0, 0, 0, homeLoc())
 	if got := monitorDate(api.MonitorSpaceSummary{LastMeeting: "Rapat divisi", LastMeetingAt: &at}); got != "Rapat divisi · 10 Nov" {
 		t.Errorf("meeting: %q", got)
 	}

@@ -112,7 +112,7 @@ func calendarGrid(c *ui.Context, p *datePickerState, value *string) {
 		})
 	}
 	if spaceButton(c, "Hari ini", "calendar", false).FillWidth().Clicked() {
-		*value = c.Now().Format(time.DateOnly)
+		*value = c.Now().In(homeLoc()).Format(time.DateOnly)
 		p.open = false
 	}
 }

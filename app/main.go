@@ -12,17 +12,19 @@ package main
 
 import (
 	"log"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/himasifunej/himasif-space/internal/appui"
 	"github.com/himasifunej/himasif-space/internal/client"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // version is the app's version where the build does not stamp one, as in
 // a browser or under go run; keep it as mygo.json's.
-var version = "1.0.0"
+var version = "1.0.1"
 
 // appVersion returns the version of the app.
 func appVersion() string {
@@ -33,6 +35,11 @@ func appVersion() string {
 }
 
 func main() {
+	// Every time a person reads is WIB (or the space's zone), whatever the
+	// device's zone; the web has time.Local as UTC. Code that shows a time
+	// converts it explicitly (timeutil.Format); this only catches a path
+	// that forgot to.
+	time.Local = timeutil.Zone(timeutil.DefaultZoneName)
 	// The copy of Space that installs an update (updater_windows.go).
 	if runUpdateHelper() {
 		return

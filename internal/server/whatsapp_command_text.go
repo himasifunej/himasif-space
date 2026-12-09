@@ -1,13 +1,34 @@
 package server
 
 import (
-	"strconv"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
+
+// waWhen is how bot messages show an instant, in the space's zone (WIB
+// when it has none): "16 Des 2026 · 08.52 WIB", as meeting notices do.
+func waWhen(t time.Time, zone string) string {
+	return timeutil.Format(t, zoneOrWIB(zone), "2 Jan 2006 · 15.04 MST")
+}
+
+// waDue is a task's Deadline in a bot message: its date ("16 Des 2026")
+// or its instant (waWhen), "-" when it has neither.
+func waDue(date *string, at *time.Time, zone string) string {
+	if date != nil {
+		if d, err := timeutil.ParseDate(*date); err == nil {
+			return fmt.Sprintf("%d %s %d", d.Day, timeutil.ShortMonths[d.Month-1], d.Year)
+		}
+		return *date
+	}
+	if at != nil {
+		return waWhen(*at, zone)
+	}
+	return "-"
+}
 
 // waCommandValues are what a custom command's response may name: the
 // app shows them as [Nama pengirim], [Tanggal] and so on, and saves the
@@ -25,15 +46,11 @@ func renderWACommandText(response string, v waCommandValues) string {
 	if !strings.Contains(response, "{") {
 		return response
 	}
-	at := v.At
-	if loc, err := timeutil.LoadZone(v.Zone); err == nil && loc != nil {
-		at = at.In(loc)
-	}
-	date := strconv.Itoa(at.Day()) + " " + waMonths[at.Month()-1] + " " + strconv.Itoa(at.Year())
+	loc := zoneOrWIB(v.Zone)
 	out := strings.NewReplacer(
 		"{sender}", v.Sender,
-		"{date}", date,
-		"{time}", at.Format("15.04"),
+		"{date}", timeutil.Format(v.At, loc, "2 Jan 2006"),
+		"{time}", timeutil.Format(v.At, loc, "15.04"),
 		"{group}", v.Group,
 		"{name}", v.Bot,
 		"{args}", v.Args,

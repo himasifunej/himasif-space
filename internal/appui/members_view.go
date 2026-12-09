@@ -469,10 +469,7 @@ func (a *App) memberInvitations(c *ui.Context) {
 			}
 			row.Children(func() {
 				ui.Text(c, inv.Email).FontSize(13).MaxLines(1).Grow(1).MinWidth(0)
-				status := "dikirim " + fmt.Sprintf("%d %s", inv.CreatedAt.Day(), monthName(inv.CreatedAt.Month())[:3]) + " · berlaku hingga " + inv.ExpiresAt.Format("02 Jan 15:04")
-				if inv.Status == api.InvitationExpired {
-					status = "kedaluwarsa " + inv.ExpiresAt.Format("02 Jan 2006")
-				}
+				status := inviteStatus(inv, a.homeZone())
 				if inv.BouncedAt != nil {
 					// Amazon SES reported the email did not arrive: the NIM or
 					// address is probably wrong. Sending again clears it.

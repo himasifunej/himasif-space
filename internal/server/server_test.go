@@ -364,6 +364,75 @@ func TestSeedStartsEmptyDatabaseIn20262027(t *testing.T) {
 	}
 }
 
+// TestWebAppCaching checks what browsers and Cloudflare are told to keep:
+// the content-named WebAssembly and the versioned wasm_exec.js for good,
+// the page revalidated, every file with an ETag answering 304, and the
+// WebAssembly compressed in the best encoding the client takes.
+func TestWebAppCaching(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"index.html": "<!doctype html><title>Space</title>", "space.abc123.wasm": "\x00asm",
+		"space.abc123.wasm.gz": "gzipped", "space.abc123.wasm.br": "brotli", "wasm_exec.js": "// go", "icon.png": "png",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := webApp(dir)
+	get := func(path, accept, etag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if accept != "" {
+			req.Header.Set("Accept-Encoding", accept)
+		}
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, c := range []struct{ path, accept, cache, encoding, body string }{
+		{"/", "", "no-cache", "", "<!doctype html><title>Space</title>"},
+		{"/t/abc", "", "no-cache", "", "<!doctype html><title>Space</title>"},
+		{"/space.abc123.wasm", "gzip, deflate, br", "public, max-age=31536000, immutable", "br", "brotli"},
+		{"/space.abc123.wasm", "gzip, br;q=0", "public, max-age=31536000, immutable", "gzip", "gzipped"},
+		{"/space.abc123.wasm", "identity", "public, max-age=31536000, immutable", "", "\x00asm"},
+		{"/wasm_exec.js?v=0c949f4996f9", "", "public, max-age=31536000, immutable", "", "// go"},
+		{"/wasm_exec.js", "", "public, max-age=3600", "", "// go"},
+		{"/icon.png", "", "public, max-age=3600", "", "png"},
+	} {
+		r := get(c.path, c.accept, "")
+		etag := r.Header().Get("ETag")
+		if r.Code != 200 || r.Header().Get("Cache-Control") != c.cache || r.Header().Get("Content-Encoding") != c.encoding || r.Body.String() != c.body || etag == "" {
+			t.Errorf("%s (%s) = %d cache %q encoding %q etag %q body %q", c.path, c.accept, r.Code, r.Header().Get("Cache-Control"), r.Header().Get("Content-Encoding"), etag, r.Body.String())
+			continue
+		}
+		if strings.HasSuffix(c.path, ".wasm") && (r.Header().Get("Content-Type") != "application/wasm" || r.Header().Get("Vary") != "Accept-Encoding") {
+			t.Errorf("%s (%s): type %q vary %q", c.path, c.accept, r.Header().Get("Content-Type"), r.Header().Get("Vary"))
+		}
+		// Revalidation, also with the weak tag Cloudflare passes on once
+		// it compresses the response itself.
+		for _, tag := range []string{etag, "W/" + etag} {
+			if again := get(c.path, c.accept, tag); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+				t.Errorf("%s (%s) with %s = %d", c.path, c.accept, tag, again.Code)
+			}
+		}
+	}
+	// Each encoding of the WebAssembly is its own version, and a new build
+	// is a new one.
+	br, gz := get("/space.abc123.wasm", "br", "").Header().Get("ETag"), get("/space.abc123.wasm", "gzip", "").Header().Get("ETag")
+	if br == gz {
+		t.Errorf("brotli and gzip share the ETag %s", br)
+	}
+	old := get("/", "", "").Header().Get("ETag")
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>Space 1.0.1</title>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := get("/", "", old); r.Code != 200 || r.Header().Get("ETag") == old {
+		t.Errorf("new page with the old ETag = %d %s", r.Code, r.Header().Get("ETag"))
+	}
+}
+
 func TestWebApp(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>Space</title>"), 0o644)

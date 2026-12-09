@@ -203,7 +203,7 @@ func newSOPEvidenceDraft(e sop.Evidence, zone string) *sopEvidenceDraft {
 	if e.At != nil {
 		loc, err := timeutil.LoadZone(zone)
 		if err != nil {
-			loc = time.UTC
+			loc = homeLoc()
 		}
 		t := e.At.In(loc)
 		d.date = t.Format("2006-01-02")

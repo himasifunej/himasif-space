@@ -89,7 +89,7 @@ func sheetHarness(t *testing.T) (*harness, *googleFake, api.Space) {
 	t.Cleanup(srv.Close)
 	st := h.app.sheetEnsure()
 	st.http = srv.Client()
-	st.cfg = sheetConfig{Publish: srv.URL + "/pub?output=xlsx", Edit: "https://docs.google.com/spreadsheets/d/1HIJxxxxxxxxxxxxxxxxxxxxxxx/edit?usp=sharing", Tested: time.Date(2026, 11, 4, 10, 12, 0, 0, time.Local), TestNote: "Terbaca: 6 baris tugas, data sheet per 10.12."}
+	st.cfg = sheetConfig{Publish: srv.URL + "/pub?output=xlsx", Edit: "https://docs.google.com/spreadsheets/d/1HIJxxxxxxxxxxxxxxxxxxxxxxx/edit?usp=sharing", Tested: time.Date(2026, 11, 4, 10, 12, 0, 0, homeLoc()), TestNote: "Terbaca: 6 baris tugas, data sheet per 10.12."}
 	st.forceDown = true
 	st.loc = time.FixedZone("WIB", 7*3600)
 	return h, g, s

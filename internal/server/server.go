@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -513,8 +514,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 // webApp serves the built web app (mygo build -platform web). The
-// WebAssembly is named by its content, so it is cached for good; the page
-// that names it is revalidated each time.
+// WebAssembly is named by its content and wasm_exec.js by the version the
+// page names (?v=, patch_web_index.py), so both are cached for good; the
+// page that names them is revalidated each time, so a release shows at the
+// next visit. Every file has an ETag for revalidation.
 func webApp(dir string) http.Handler {
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -524,6 +527,7 @@ func webApp(dir string) http.Handler {
 			return
 		}
 		p := r.URL.Path
+		name := filepath.Join(dir, filepath.FromSlash(filepath.Clean("/"+p)))
 		switch {
 		case p == "/" || p == "/index.html":
 			w.Header().Set("Cache-Control", "no-cache")
@@ -531,39 +535,63 @@ func webApp(dir string) http.Handler {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			w.Header().Set("Content-Type", "application/wasm")
 			w.Header().Add("Vary", "Accept-Encoding")
-			// The app's WebAssembly is some 18 MB, under 5 MB gzipped:
-			// serve the copy that make web compresses beside it.
-			gz := filepath.Join(dir, filepath.FromSlash(filepath.Clean("/"+p))) + ".gz"
-			if acceptsGzip(r) {
-				if f, err := os.Open(gz); err == nil {
-					defer f.Close()
-					if st, err := f.Stat(); err == nil && !st.IsDir() {
-						w.Header().Set("Content-Encoding", "gzip")
-						http.ServeContent(w, r, "", st.ModTime(), f)
-						return
-					}
+			// The app's WebAssembly is some 33 MB, 8 MB gzipped: serve
+			// the copy the build compresses beside it, brotli first.
+			for _, enc := range [...]struct{ name, ext string }{{"br", ".br"}, {"gzip", ".gz"}} {
+				if !acceptsEncoding(r, enc.name) {
+					continue
+				}
+				f, err := os.Open(name + enc.ext)
+				if err != nil {
+					continue
+				}
+				defer f.Close()
+				if st, err := f.Stat(); err == nil && !st.IsDir() {
+					w.Header().Set("Content-Encoding", enc.name)
+					w.Header().Set("ETag", webETag(st, enc.name))
+					http.ServeContent(w, r, "", st.ModTime(), f)
+					return
 				}
 			}
+		case r.URL.Query().Get("v") != "":
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		default:
 			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
 		// The router of the app keeps its pages in the URL's fragment, so
 		// any other path that is not a file is the page itself.
-		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(filepath.Clean("/"+p)))); err != nil {
+		st, err := os.Stat(name)
+		if err != nil {
 			r = r.Clone(r.Context())
 			r.URL.Path = "/"
 			w.Header().Set("Cache-Control", "no-cache")
+			st, err = os.Stat(filepath.Join(dir, "index.html"))
+		} else if st.IsDir() {
+			st, err = os.Stat(filepath.Join(name, "index.html"))
+		}
+		if err == nil {
+			w.Header().Set("ETag", webETag(st, ""))
 		}
 		files.ServeHTTP(w, r)
 	})
 }
 
-// acceptsGzip reports whether the client takes gzip-encoded responses: it
-// names gzip in Accept-Encoding without refusing it with q=0.
-func acceptsGzip(r *http.Request) bool {
+// webETag names a file's version by its size and time, and the encoding
+// of a compressed copy: a new build changes both.
+func webETag(st os.FileInfo, encoding string) string {
+	tag := strconv.FormatInt(st.Size(), 36) + "-" + strconv.FormatInt(st.ModTime().UnixNano(), 36)
+	if encoding != "" {
+		tag += "-" + encoding
+	}
+	return `"` + tag + `"`
+}
+
+// acceptsEncoding reports whether the client takes responses in encoding:
+// it names it in Accept-Encoding without refusing it with q=0.
+func acceptsEncoding(r *http.Request, encoding string) bool {
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		enc, params, _ := strings.Cut(strings.TrimSpace(part), ";")
-		if !strings.EqualFold(strings.TrimSpace(enc), "gzip") {
+		if !strings.EqualFold(strings.TrimSpace(enc), encoding) {
 			continue
 		}
 		q := strings.TrimSpace(params)

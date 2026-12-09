@@ -157,7 +157,7 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, cand.DisplayName).FontSize(13).Bold()
 					if cand.Grant != nil {
-						at := cand.Grant.GrantedAt.Local()
+						at := cand.Grant.GrantedAt.In(homeLoc())
 						muted(c, fmt.Sprintf("BPH · %s · izin pemantauan organisasi diberikan admin, %d %s %d", cand.Role, at.Day(), monthName(at.Month())[:3], at.Year())).FontSize(12)
 					} else {
 						muted(c, "BPH · "+cand.Role+" · belum memegang izin pemantauan").FontSize(12)
@@ -200,7 +200,7 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 			muted(c, "Belum ada kejadian pemantauan pada periode ini.")
 		}
 		for _, e := range a.monitorAdmin.audit {
-			at := e.OccurredAt.Local()
+			at := e.OccurredAt.In(homeLoc())
 			ui.Row(c.Key(e.ID)).FillWidth().MinWidth(0).Gap(12).Padding(6, 0).AlignItems(ui.Start).Children(func() {
 				ui.Text(c, fmt.Sprintf("%d %s %02d.%02d", at.Day(), monthName(at.Month())[:3], at.Hour(), at.Minute())).FontSize(12).Width(96).Shrink(0).TextColor(c.Theme().TextMuted)
 				ui.Text(c, monitorAuditAction(e)).FontSize(12).Grow(1).MinWidth(0)

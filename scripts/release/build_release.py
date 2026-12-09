@@ -293,10 +293,15 @@ def main():
                 platforms += ',linux/' + args.linux_desktop
             execute([args.go, 'tool', 'mygo', 'build', '-platform', platforms, '-o', str(raw / 'clients'), './app'],
                     source, native_env, logs, 'desktop-and-web-build')
+            execute([sys.executable, source / 'scripts/release/patch_web_index.py', raw / 'clients/web/index.html'],
+                    source, env, logs, 'web-index')
+            brotli = shutil.which('brotli', path=env['PATH'])
             for wasm in (raw / 'clients/web').glob('*.wasm'):
                 with wasm.open('rb') as incoming, (wasm.with_suffix(wasm.suffix + '.gz')).open('xb') as outgoing:
                     with gzip.GzipFile(fileobj=outgoing, mode='wb', mtime=0, compresslevel=9) as compressed:
                         shutil.copyfileobj(incoming, compressed)
+                if brotli:
+                    execute([brotli, '-k', '-q', '11', wasm], source, env, logs, 'web-brotli')
             report['checks']['serverBuilds'] = ['linux/amd64', 'linux/arm64']
             report['checks']['clientBuilds'] = platforms.split(',')
             require(list((raw / 'clients/windows-amd64').glob('*setup*.exe')), 'Windows installer was not built')
