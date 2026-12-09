@@ -585,7 +585,7 @@ func taskTimestamp(t time.Time, zone string) string {
 	if loc == nil {
 		loc = homeLoc()
 	}
-	return showAt(t, loc, "2 Jan 2006 · 15.04 MST")
+	return timeutil.Full(t, loc)
 }
 func (a *App) openTaskNotification(n api.Notification) {
 	s, ok := a.taskService()

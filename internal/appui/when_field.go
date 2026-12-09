@@ -2,10 +2,10 @@ package appui
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // whenState belongs to one date-and-time field: its dialog, which part the
@@ -37,8 +37,8 @@ func whenText(date, clock string) string {
 		return ""
 	}
 	s := fmt.Sprintf("%s, %d %s %d", shortDays[d.Weekday()], d.Day(), monthName(d.Month())[:3], d.Year())
-	if at, err := time.Parse("15:04", clock); err == nil {
-		s += " · " + at.Format("15.04")
+	if h, m, ok := timeutil.ParseClock(clock); ok {
+		s += " · " + timeutil.ClockText(h, m)
 	}
 	return s
 }
@@ -85,7 +85,7 @@ func (a *App) whenField(c *ui.Context, key, label string, date, clock *string, r
 			if *date != before && !wide {
 				st.clockTab = true
 			}
-		}, func() { analogClock(c, key, clock, &st.minutes) })
+		}, func() { clockPicker(c, key, clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			*clock = ""
@@ -167,77 +167,62 @@ func (a *App) whenDialog(c *ui.Context, key, title string, st *whenState, body f
 	})
 }
 
-// analogClock edits HH:MM with a clock face: pick the hour, then it moves
-// to the minutes. The minute slider keeps keyboard and exact-minute input.
-func analogClock(c *ui.Context, key string, value *string, minutes *bool) {
+// clockPicker edits a 24-hour clock (audit F26, F-13): typed as "16.30"
+// (a colon is read too), or picked from the 24 hours and the quarter
+// hours, with a slider for the exact minute. There is no AM or PM.
+func clockPicker(c *ui.Context, key string, value *string) {
 	t := c.Theme()
-	at, err := time.Parse("15:04", *value)
-	if err != nil {
-		at = time.Date(2000, 1, 1, 9, 0, 0, 0, time.UTC)
+	hour, minute, set := 9, 0, *value != ""
+	if h, m, ok := timeutil.ParseClock(*value); ok {
+		hour, minute = h, m
 	}
-	hour, minute := at.Hour(), at.Minute()
-	set := func(h, m int) { *value = fmt.Sprintf("%02d:%02d", h, m) }
-	ui.Row(c.Key(key + "-hm")).Gap(6).AlignItems(ui.Center).Children(func() {
-		if spaceButton(c, fmt.Sprintf("%02d", hour), "", !*minutes).Label("Pilih jam pada jam analog").Clicked() {
-			*minutes = false
+	put := func(h, m int) { *value = timeutil.ClockText(h, m) }
+	ui.Column(c.Key(key + "-clock")).Width(236).MaxWidth(mustWidth(c) - 40).Gap(10).Children(func() {
+		ui.TextInput(c.Key(key+"-typed"), value).Label("Jam, 24 jam").Placeholder("JJ.MM, contoh 16.30").FillWidth()
+		if *value != "" && !set {
+			set = true
 		}
-		ui.Text(c, ":").FontSize(20).Bold()
-		if spaceButton(c, fmt.Sprintf("%02d", minute), "", *minutes).Label("Pilih menit pada jam analog").Clicked() {
-			*minutes = true
+		if _, _, ok := timeutil.ParseClock(*value); *value != "" && !ok {
+			ui.Text(c, "Tulis jam 24 jam, misalnya 07.30 atau 16.00.").FontSize(11).TextColor(t.Danger)
 		}
-		period := "AM"
-		if hour >= 12 {
-			period = "PM"
+		muted(c, "Jam").FontSize(11)
+		for row := 0; row < 4; row++ {
+			ui.Row(c.Key(key + "-h" + string(rune('a'+row)))).FillWidth().Gap(4).Children(func() {
+				for col := 0; col < 6; col++ {
+					h := row*6 + col
+					label := timeutil.ClockText(h, 0)[:2]
+					b := ui.ButtonBase(c.Key(h)).Label("Jam " + label).Grow(1).Basis(0).MinWidth(0).Height(30).Radius(7).Center().TextColor(t.Text)
+					if set && h == hour {
+						b.Background(t.Accent).TextColor(t.AccentText)
+					} else if b.Hovered() {
+						b.Background(t.SurfaceHover)
+					}
+					b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, label).FontSize(12) })
+					if b.Clicked() {
+						put(h, minute)
+					}
+				}
+			})
 		}
-		if spaceButton(c, period, "", false).Label("Ubah AM atau PM").Clicked() {
-			set((hour+12)%24, minute)
-		}
-	})
-	size := float32(210)
-	face := ui.ButtonBase(c.Key(key+"-face")).Label("Jam analog").Size(size, size).Radius(size / 2).Background(t.SurfacePressed)
-	if *value == "" {
-		face.Opacity(.6)
-	}
-	face.Children(func() {
-		for i := 0; i < 12; i++ {
-			angle := float64(i)*math.Pi/6 - math.Pi/2
-			text := fmt.Sprint(i)
-			selected := hour%12 == i
-			if *minutes {
-				text = fmt.Sprintf("%02d", i*5)
-				selected = (minute+2)/5%12 == i
-			} else if i == 0 {
-				text = "12"
-			}
-			box := ui.Box(c.Key(i)).Absolute().Left(float32(89+75*math.Cos(angle))).Top(float32(89+75*math.Sin(angle))).Size(32, 32).Radius(16).Center()
-			if selected && *value != "" {
-				box.Background(t.Accent).TextColor(t.AccentText)
-			}
-			box.Children(func() { ui.Text(c, text).FontSize(12) })
-		}
-	})
-	x, y, over := face.PointerPosition()
-	holdTouchPan(face)
-	_, _, dragging := face.Dragged()
-	if (face.Clicked() || dragging) && over {
-		angle := math.Atan2(float64(x-size/2), float64(size/2-y))
-		if angle < 0 {
-			angle += 2 * math.Pi
-		}
-		if *minutes {
-			set(hour, int(math.Round(angle*60/(2*math.Pi)))%60)
-		} else {
-			set(int(math.Round(angle*12/(2*math.Pi)))%12+(hour/12)*12, minute)
-			if face.Clicked() {
-				*minutes = true
-			}
-		}
-	}
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 		muted(c, "Menit").FontSize(11)
+		ui.Row(c.Key(key + "-quarters")).FillWidth().Gap(4).Children(func() {
+			for _, m := range []int{0, 15, 30, 45} {
+				label := timeutil.ClockText(0, m)[3:]
+				b := ui.ButtonBase(c.Key(m)).Label("Menit " + label).Grow(1).Basis(0).MinWidth(0).Height(30).Radius(7).Center().TextColor(t.Text)
+				if set && m == minute {
+					b.Background(t.Accent).TextColor(t.AccentText)
+				} else if b.Hovered() {
+					b.Background(t.SurfaceHover)
+				}
+				b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, label).FontSize(12) })
+				if b.Clicked() {
+					put(hour, m)
+				}
+			}
+		})
 		v := float64(minute)
-		if ui.StepSlider(c.Key(key+"-minute"), &v, 0, 59, 1).Label("Menit").Grow(1).Changed() {
-			set(hour, int(v))
+		if ui.StepSlider(c.Key(key+"-minute"), &v, 0, 59, 1).Label("Menit").FillWidth().Changed() {
+			put(hour, int(v))
 		}
 	})
 }
@@ -307,13 +292,13 @@ func (a *App) rangeWhenField(c *ui.Context, key string, d *taskDraft) {
 					d.plannedStartTime, d.deadlineTime = d.deadlineTime, d.plannedStartTime
 				}
 				if st.editEnd && d.deadlineTime == "" && d.deadline != "" {
-					d.deadlineTime = "23:59"
+					d.deadlineTime = "23.59"
 				}
 				if !wide && *value == d.deadline {
 					st.clockTab = true
 				}
 			}
-		}, func() { analogClock(c, key, clock, &st.minutes) })
+		}, func() { clockPicker(c, key, clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			if st.editEnd {

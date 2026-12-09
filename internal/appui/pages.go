@@ -298,7 +298,7 @@ func pagePeriodCard(c *ui.Context, p api.Period) {
 		} else if p.Status == api.PeriodClosed {
 			status = "Ditutup"
 		}
-		info(c, [][2]string{{"Status", status}, {"Mulai", p.StartsOn.String()}, {"Berakhir", p.EndsOn.String()}, {"Zona waktu", p.TimeZone}})
+		info(c, [][2]string{{"Status", status}, {"Mulai", timeutil.DateText(p.StartsOn)}, {"Berakhir", timeutil.DateText(p.EndsOn)}, {"Zona waktu", p.TimeZone}})
 	})
 }
 func pageDivisionMark(c *ui.Context, d api.Division) {

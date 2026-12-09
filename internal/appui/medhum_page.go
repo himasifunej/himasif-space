@@ -546,15 +546,15 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 	})
 }
 
-// clockModalField edits HH:MM with the analog clock dialog used by every
-// time input. Empty means not set.
+// clockModalField edits a 24-hour clock with the clock dialog used by
+// every time input. Empty means not set.
 func (a *App) clockModalField(c *ui.Context, key, label string, value *string, disabled bool) bool {
 	t := c.Theme()
 	st := a.when(key)
 	before := *value
 	text := "Belum ditetapkan"
-	if at, err := time.Parse("15:04", *value); err == nil {
-		text = at.Format("15.04")
+	if h, m, ok := timeutil.ParseClock(*value); ok {
+		text = timeutil.ClockText(h, m)
 	}
 	b := ui.ButtonBase(c.Key(key)).Label(label+": "+text).Row().Gap(8).AlignItems(ui.Center).MinHeight(38).Padding(0, 12).Radius(9).Background(t.Background).Border(1, t.Border).Disabled(disabled)
 	if st.open || b.Hovered() && !disabled {
@@ -571,7 +571,7 @@ func (a *App) clockModalField(c *ui.Context, key, label string, value *string, d
 		st.open, st.minutes = true, false
 	}
 	a.whenDialog(c, key, label, st, func(bool) {
-		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() { analogClock(c, key, value, &st.minutes) })
+		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() { clockPicker(c, key, value) })
 	}, func() {
 		if spaceButton(c, "Kosongkan", "close", false).Clicked() {
 			*value = ""

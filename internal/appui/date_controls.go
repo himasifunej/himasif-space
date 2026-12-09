@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 type datePickerState struct {
@@ -80,7 +81,7 @@ func calendarGrid(c *ui.Context, p *datePickerState, value *string) {
 		}
 	})
 	ui.Row(c).FillWidth().Gap(2).Children(func() {
-		for _, day := range []string{"S", "S", "R", "K", "J", "S", "M"} {
+		for _, day := range []string{"Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"} {
 			ui.Box(c).Grow(1).Height(24).Center().Children(func() { ui.Text(c, day).FontSize(10).TextColor(t.TextMuted) })
 		}
 	})
@@ -123,19 +124,20 @@ func clockField(c *ui.Context, key, label string, value *string, required bool) 
 		fieldLabel(c, label, required)
 		ui.Row(c).FillWidth().MinWidth(0).Height(44).Padding(4, 8).Gap(8).Radius(9).Background(t.Background).Border(1, t.Border).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("clock")).Size(16, 16).TextColor(t.TextMuted)
-			ui.TextInput(c.Key("value"), value).Label(label).Placeholder("HH:MM").Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
+			ui.TextInput(c.Key("value"), value).Label(label).Placeholder("JJ.MM, 24 jam").Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(4).Children(func() {
 			for _, delta := range []int{-15, 15} {
 				label := fmt.Sprintf("%+d", delta)
 				if spaceButton(c, label, "", false).Label(fmt.Sprintf("%+d menit %s", delta, key)).Tooltip(fmt.Sprintf("%+d menit", delta)).MinHeight(24).Padding(4, 6).Grow(1).MinWidth(0).Clicked() {
-					at, err := time.Parse("15:04", *value)
-					if err != nil {
-						at = time.Date(2000, 1, 1, 9, 0, 0, 0, time.UTC)
+					h, m, ok := timeutil.ParseClock(*value)
+					if !ok {
+						h, m = 9, 0
 					} else {
-						at = at.Add(time.Duration(delta) * time.Minute)
+						at := time.Date(2000, 1, 1, h, m, 0, 0, time.UTC).Add(time.Duration(delta) * time.Minute)
+						h, m = at.Hour(), at.Minute()
 					}
-					*value = at.Format("15:04")
+					*value = timeutil.ClockText(h, m)
 				}
 			}
 			if !required && spaceButton(c, "Lewati", "", false).Label("Lewati "+label).MinHeight(24).Padding(4, 6).Clicked() {

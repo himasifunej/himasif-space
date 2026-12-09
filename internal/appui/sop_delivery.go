@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 func (a *App) loadSOPDeliveries(more bool) {
@@ -148,7 +149,7 @@ func (a *App) sopDeliveriesView(c *ui.Context) {
 				muted(c, "Snapshot tidak dapat dibaca.")
 			} else {
 				report := snapshot.Report
-				muted(c, report.StartsOn.String()+" — "+report.EndsOn.String()+" · "+report.DocumentVersion)
+				muted(c, timeutil.DateText(report.StartsOn)+" – "+timeutil.DateText(report.EndsOn)+" · "+report.DocumentVersion)
 				info(c, [][2]string{{"Total", fmt.Sprint(report.Summary.Total)}, {"Perlu tinjauan", fmt.Sprint(report.Summary.NeedsReview)}, {"Disahkan", fmt.Sprint(report.Summary.Confirmed)}, {"Dibatalkan", fmt.Sprint(report.Summary.Dismissed)}, {"Perlu diperiksa ulang", fmt.Sprint(report.Summary.NeedsRecheck)}})
 				for _, ref := range snapshot.References {
 					label := sopStateLabel(ref.State)

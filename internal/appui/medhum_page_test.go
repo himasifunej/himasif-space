@@ -56,7 +56,18 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.want("Jam posting bawaan bila kosong")
 		h.click("Jam posting bawaan: Belum ditetapkan")
 		h.tt.Frame()
-		h.want("Jam analog")
+		// One 24-hour clock: hours 00–23, no AM/PM (audit F26).
+		h.want("Jam, 24 jam")
+		h.click("Jam 16")
+		h.click("Menit 30")
+		h.dontWant("PM")
+		if got := h.app.medhum.postingClock; got != "16.30" {
+			t.Fatalf("posting clock %q", got)
+		}
+		if got := wirePolicyClock(h.app.medhum.postingClock); got != "16:30" {
+			t.Fatalf("sent as %q", got)
+		}
+		h.click("Kosongkan")
 		h.click("Selesai")
 		h.tt.Frame()
 		if h.app.chrome.whens["medhum-posting-clock"].open {

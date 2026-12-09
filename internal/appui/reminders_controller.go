@@ -3,7 +3,6 @@ package appui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -70,9 +69,9 @@ func (d *reminderDraft) unchanged() bool {
 func reminderDraftDue(d *reminderDraft) (time.Time, bool) {
 	clock := d.clock
 	if clock == "" {
-		clock = "06:00"
+		clock = "06.00"
 	}
-	at, err := time.ParseInLocation("2006-01-02 15:04", d.date+" "+clock, wib())
+	at, err := parseDateClock(d.date, clock, wib())
 	return at, err == nil
 }
 
@@ -82,7 +81,7 @@ func reminderDraftWhen(d *reminderDraft) string {
 	if !ok {
 		return "Pilih tanggal"
 	}
-	return fmt.Sprintf("%s, %d %s · %s", shortDays[at.Weekday()], at.Day(), untukMonths[at.Month()-1], at.Format("15.04"))
+	return timeutil.DateClock(at, wib())
 }
 
 type remindersUIState struct {
@@ -232,7 +231,7 @@ func (a *App) beginReminder() {
 	a.reminders.err, a.reminders.notice = "", ""
 	st := &a.reminders
 	st.placeholder++
-	st.draft = &reminderDraft{zone: timeutil.DefaultZoneName, date: time.Now().In(wib()).Format(time.DateOnly), clock: "17:00", share: st.prefs.DefaultShare}
+	st.draft = &reminderDraft{zone: timeutil.DefaultZoneName, date: time.Now().In(wib()).Format(time.DateOnly), clock: "17.00", share: st.prefs.DefaultShare}
 	st.dialog, st.noteOpen, st.focusTitle, st.titleMissing = true, false, true, false
 	// The card behind the dialog stays on the reminder it showed.
 	if keep != id.Nil {
@@ -473,7 +472,7 @@ func (a *App) saveReminder() {
 		d.source = &r
 		if rid == id.Nil {
 			at, _, _ := reminderDue(r)
-			a.reminders.notice = "Reminder dibuat · Ace mengingatkanmu " + fmt.Sprintf("%s, %d %s · %s", shortDays[at.In(wib()).Weekday()], at.In(wib()).Day(), untukMonths[at.In(wib()).Month()-1], at.In(wib()).Format("15.04"))
+			a.reminders.notice = "Reminder dibuat · Ace mengingatkanmu " + timeutil.DateClock(at, wib())
 		}
 		if d.share != r.Shared {
 			share := d.share

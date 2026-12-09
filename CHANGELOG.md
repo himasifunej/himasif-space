@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Satu format tanggal dan jam, input jam 24 jam**: semua tanggal dan jam lewat satu helper (`timeutil`: `Clock`, `ShortDate`, `LongDate`, `DateClock`, `Full`, `DayTitle`, `ClockRange`, `Relative`), WIB, bulan Indonesia, jam bertitik: "Rab, 9 Des · 07.00" di daftar dan kartu, "9 Des 2026 · 07.00 WIB" di detail, email dan WA; tanpa tanggal ISO (Organisasi, laporan SOP, tenggat tanpa jam) dan tanpa font monospace untuk tanggal (Jobdesk saya, Aktivitas WhatsApp, riwayat Pengingat). Jam diisi 24 jam di semua form ("16.30"; titik dua tetap dibaca): jam analog AM/PM di Jadwal tugas, Pengingat dan aturan jam Medhum diganti pilihan jam 00–23, menit per 15 dan geser menit. Header kalender "Sen Sel Rab Kam Jum Sab Min".
 - **Tarik kembali hasil sebelum ditinjau**: selama kadiv belum meninjau, yang menyerahkan hasil (atau PJ tugas) bisa menekan **Tarik kembali** di kotak *Menunggu tinjauan kadiv* pada detail tugas. Setelah satu konfirmasi, tugas kembali ke *Dikerjakan*, berkasnya tetap di tugas dan bisa diserahkan lagi, dan notifikasi "perlu tinjauan" yang belum dibaca kadiv hilang. Hasil yang sudah ditinjau tidak bisa ditarik. Endpoint baru `POST /api/tasks/{id}/evidence/{evidenceId}/withdraw`; tanpa migrasi.
 
 ## 1.0.4 — 2026-12-09 · Onboarding dipandu Ace dan undangan dengan peran

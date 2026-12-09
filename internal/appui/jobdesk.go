@@ -97,7 +97,7 @@ func jobdeskDue(t api.Task) string {
 	default:
 		return "tanpa tenggat"
 	}
-	return fmt.Sprintf("%s, %d %s · %s", shortDays[at.Weekday()], at.Day(), untukMonths[at.Month()-1], at.Format("15.04"))
+	return timeutil.DateClock(at, loc)
 }
 
 // segmented is the canvas' segmented control (.seg): returns the option
@@ -250,7 +250,7 @@ func (a *App) jobdeskRow(c *ui.Context, task api.Task, now time.Time, phone bool
 		if done {
 			tt.TextColor(faint(t)).Strikethrough()
 		}
-		due := ui.Text(c, jobdeskDue(task)).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Shrink(0).MaxLines(1)
+		due := ui.Text(c, jobdeskDue(task)).FontSize(12).TextColor(t.TextMuted).Shrink(0).MaxLines(1)
 		if !phone {
 			due.Width(150)
 		}

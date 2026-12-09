@@ -8,6 +8,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 	"time"
 )
 
@@ -409,7 +410,7 @@ func (a *App) offlineMutationPreview(c *ui.Context, p client.PendingMutation, pa
 		if p.Mutation.Action == "seen" {
 			muted(c, "Sudah lihat pengingat — menunggu sinkronisasi.")
 		} else if p.Mutation.SnoozeUntil != nil {
-			muted(c, "Ingatkan lagi: "+showAt(*p.Mutation.SnoozeUntil, homeLoc(), "2 Jan 2006 15.04"))
+			muted(c, "Ingatkan lagi: "+timeutil.Full(*p.Mutation.SnoozeUntil, homeLoc()))
 		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Card links (0.4.6). A WhatsApp message about a task or a meeting links
@@ -231,7 +232,7 @@ func (a *App) cardDetails(c *ui.Context) {
 			due := taskDue(t)
 			label := taskTimestamp(due, t.TimeZone)
 			if t.DeadlineAt == nil {
-				label = t.DeadlineDate.String()
+				label = timeutil.DateText(*t.DeadlineDate) + " · tanpa jam"
 			}
 			facts = append(facts, [2]string{"Tenggat", label})
 		}

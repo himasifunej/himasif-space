@@ -145,7 +145,7 @@ func (a *App) beginMeeting(m *api.Meeting) {
 	}
 	loc := timeutil.Zone(d.zone)
 	d.date = time.Now().In(loc).Add(time.Hour).Format(time.DateOnly)
-	d.start = time.Now().In(loc).Add(time.Hour).Format("15:04")
+	d.start = timeutil.Clock(time.Now().Add(time.Hour), loc)
 	if m != nil {
 		d.id = m.ID
 		d.version = m.Version
@@ -158,9 +158,9 @@ func (a *App) beginMeeting(m *api.Meeting) {
 		d.kind = m.Kind
 		loc = timeutil.Zone(d.zone)
 		d.date = m.StartsAt.In(loc).Format(time.DateOnly)
-		d.start = m.StartsAt.In(loc).Format("15:04")
+		d.start = timeutil.Clock(m.StartsAt, loc)
 		if m.EndsAt != nil {
-			d.end = m.EndsAt.In(loc).Format("15:04")
+			d.end = timeutil.Clock(*m.EndsAt, loc)
 			if endDate := m.EndsAt.In(loc).Format(time.DateOnly); endDate != d.date {
 				d.endDate = endDate
 			}
@@ -200,9 +200,9 @@ func (a *App) saveMeeting() {
 		a.meetings.err = "Zona waktu tidak valid."
 		return
 	}
-	start, err := time.ParseInLocation("2006-01-02 15:04", d.date+" "+d.start, loc)
+	start, err := parseDateClock(d.date, d.start, loc)
 	if err != nil {
-		a.meetings.err = "Pilih tanggal dan isi jam mulai yang valid (HH:MM)."
+		a.meetings.err = "Pilih tanggal dan isi jam mulai yang valid, 24 jam (contoh 16.30)."
 		return
 	}
 	var end *time.Time
@@ -211,7 +211,7 @@ func (a *App) saveMeeting() {
 		if endDate == "" {
 			endDate = d.date
 		}
-		at, e := time.ParseInLocation("2006-01-02 15:04", endDate+" "+d.end, loc)
+		at, e := parseDateClock(endDate, d.end, loc)
 		if e != nil || !at.After(start) {
 			a.meetings.err = "Jam selesai harus setelah jam mulai. Untuk rapat lintas hari, pilih tanggal selesai."
 			return

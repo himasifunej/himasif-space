@@ -127,7 +127,7 @@ func (a *App) beginMedhum(item *api.MedhumContent) {
 		} else if item.PostingAt != nil {
 			loc, _ := timeutil.LoadZone(a.period().TimeZone)
 			draft.date = item.PostingAt.In(loc).Format("2006-01-02")
-			draft.clock = item.PostingAt.In(loc).Format("15:04")
+			draft.clock = timeutil.Clock(*item.PostingAt, loc)
 		}
 	} else {
 		draft.calendar = true
@@ -151,9 +151,9 @@ func (a *App) saveMedhum() {
 		date = &parsed
 		if strings.TrimSpace(d.clock) != "" {
 			loc, _ := timeutil.LoadZone(a.period().TimeZone)
-			t, err := time.ParseInLocation("2006-01-02 15:04", d.date+" "+d.clock, loc)
+			t, err := parseDateClock(d.date, d.clock, loc)
 			if err != nil {
-				a.medhum.err = "Jam posting harus HH:MM, atau kosong untuk tanggal saja."
+				a.medhum.err = "Jam posting harus 24 jam, JJ.MM (contoh 16.30), atau kosong untuk tanggal saja."
 				return
 			}
 			t = t.UTC()
@@ -207,11 +207,11 @@ func (a *App) saveMedhumPolicy(post, design bool) {
 	}
 	req := api.MedhumPolicyRequest{ExpectedVersion: a.medhum.policy.Version}
 	if post {
-		v := a.medhum.postingClock
+		v := wirePolicyClock(a.medhum.postingClock)
 		req.PostingClock = &v
 	}
 	if design {
-		v := a.medhum.designClock
+		v := wirePolicyClock(a.medhum.designClock)
 		req.DesignClock = &v
 	}
 	gen, seq, sid := a.gen, a.medhum.seq, a.medhum.space
@@ -231,4 +231,16 @@ func (a *App) saveMedhumPolicy(post, design bool) {
 			a.medhum.policyDirty = false
 		}
 	})
+}
+
+// wirePolicyClock is a Medhum rule's clock as the server reads it,
+// "15:04"; empty stays empty (not set).
+func wirePolicyClock(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	if w := timeutil.WireClock(s); w != "" {
+		return w
+	}
+	return s
 }

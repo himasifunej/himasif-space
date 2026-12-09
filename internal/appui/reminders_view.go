@@ -594,7 +594,7 @@ func (a *App) reminderHistory(c *ui.Context, r api.Reminder) {
 		}
 		for i, h := range st.history {
 			ui.Row(c.Key(i)).Gap(6).Children(func() {
-				ui.Text(c, showAt(h.OccurredAt, wib(), "2 Jan 15.04")).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, timeutil.DateClock(h.OccurredAt, wib())).FontSize(12).TextColor(c.Theme().TextMuted)
 				muted(c, "· "+reminderAuditLabel(h.Action)).FontSize(12)
 			})
 		}
@@ -765,7 +765,7 @@ func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 		ws.picker.month = day
 	}
 	if clock && d.clock == "" {
-		d.clock = "06:00"
+		d.clock = "06.00"
 	}
 }
 
@@ -785,7 +785,7 @@ func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 			if d.date != before && !wide {
 				ws.clockTab = true
 			}
-		}, func() { analogClock(c, reminderWhenKey, &d.clock, &ws.minutes) })
+		}, func() { clockPicker(c, reminderWhenKey, &d.clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			d.clock = ""

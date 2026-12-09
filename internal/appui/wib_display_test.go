@@ -23,7 +23,7 @@ func TestWhatsAppActivityPhoneShowsWIB(t *testing.T) {
 	h.app.whatsapp.outbox = []api.WAOutboxItem{{ID: id.New(), GroupName: "Mediatek 2025/2026", Status: "read", Attempts: 1, CreatedAt: at}}
 	h.app.chrome.settingsDetail = true
 	h.openSettings("Aktivitas")
-	h.want("9 Des 08.52")
+	h.want("Rab, 9 Des · 08.52")
 	h.dontWant("Dec")
 }
 
