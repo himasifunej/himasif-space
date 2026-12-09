@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Untukku menghitung semua tugas terbukamu**: halaman kini dikelompokkan *Lewat tenggat*, *Minggu ini* (hari ini sampai Minggu) dan *Nanti*. Tugas yang tenggatnya minggu depan atau tanpa tenggat tidak lagi hilang dari Untukku, dan hitungan *Tugas* serta *tugas nanti* ikut menghitungnya; kelompok kosong cukup ditulis satu kalimat. Tautan di bawahnya bernama *Jobdesk saya*, sama dengan halaman yang dibukanya.
 ## 1.0.2 — 2026-12-09 · Perbaikan cepat undangan
 
 - **Terima undangan tidak lagi berakhir di "Halaman tidak ditemukan"**: web menyimpan rute `#/undangan` di alamat setelah membaca tautannya, sehingga anggota baru yang selesai membuat akun mendarat di halaman yang tidak ada. Sesudah masuk, Space kini membuka Untukku; tautan undangan, pemulihan dan serah terima admin yang dibuka saat sudah masuk juga tampil di atas Untukku. Tautan undangan yang masih tertunda tetap berlaku. Hanya web dan server; aplikasi desktop tidak terdampak.

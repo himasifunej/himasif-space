@@ -197,7 +197,7 @@ func TestUntukMeetingRSVP(t *testing.T) {
 func TestUntukkuFinishReminderUndo(t *testing.T) {
 	h, f := untukPages(t)
 	h.want("Minggu ")
-	h.want("Tugas, rapat, dan pengingatmu dari")
+	h.want("Semua tugas terbuka, rapat, dan pengingatmu dari")
 	h.click("Selesai Bayar kas")
 	h.settle()
 	h.tt.Frame()
@@ -212,7 +212,8 @@ func TestUntukkuFinishReminderUndo(t *testing.T) {
 	if len(f.done) != 2 || h.app.reminders.items[0].Completed {
 		t.Fatal("Urungkan did not open it again")
 	}
-	h.want("Semua, 4")
+	// The task without a deadline counts too (audit F02).
+	h.want("Semua, 5")
 }
 
 // The pages next to the canvas, for review: SPACE_SHOTS.
