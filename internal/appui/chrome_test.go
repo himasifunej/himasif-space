@@ -215,7 +215,7 @@ func TestChromeSessionStateCleared(t *testing.T) {
 			preferences := Preferences{Theme: "light", Accent: "rose", Compact: true}
 			h := newChromeHarness(t, &fakePreferences{value: preferences})
 			h.app.chrome.tab = "Catatan"
-			h.app.chrome.settingsTab = "Akun"
+			h.app.chrome.settingsTab = "Command"
 			h.app.chrome.search = "private search from previous session"
 			h.app.chrome.customAccent = "#123456"
 			h.app.chrome.divisionID = h.api.divisions[0].ID
@@ -238,7 +238,7 @@ func TestChromeSessionStateCleared(t *testing.T) {
 			}
 			h.settle()
 			state := h.app.chrome
-			if state.search != "" || state.customAccent != "" || state.divisionID != id.Nil || state.appearance || state.periodOpen || state.profileOpen || state.notificationsOpen || state.searchOpen || state.tab != "Beranda" || state.settingsTab != "WhatsApp" {
+			if state.search != "" || state.customAccent != "" || state.divisionID != id.Nil || state.appearance || state.periodOpen || state.profileOpen || state.notificationsOpen || state.searchOpen || state.tab != "Beranda" || state.settingsTab != "Akun" {
 				t.Fatalf("per-session chrome state survived %s: %+v", ending, state)
 			}
 			if state.preferences != preferences {
