@@ -54,7 +54,7 @@ func (a *App) resetWorkspace() {
 	a.connectors = connectorUIState{seq: a.connectors.seq + 1}
 	a.medhum = medhumState{seq: a.medhum.seq + 1}
 	p, err := a.chrome.preferences, a.chrome.preferencesErr
-	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "WhatsApp"}
+	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "Akun"}
 	a.workspace = workspaceui.New()
 	a.resetAccess()
 	a.tasksContextChanged()

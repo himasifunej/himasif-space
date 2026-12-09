@@ -245,7 +245,7 @@ func New(api API, tokens TokenStore, update func(func())) *App {
 		tokens:     tokens,
 		update:     update,
 		router:     ui.NewRouter(PathUntukku),
-		chrome:     chromeState{preferences: DefaultPreferences(), tab: "Beranda", settingsTab: "WhatsApp"},
+		chrome:     chromeState{preferences: DefaultPreferences(), tab: "Beranda", settingsTab: "Akun"},
 		workspace:  workspaceui.New(),
 	}
 }

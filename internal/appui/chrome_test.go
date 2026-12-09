@@ -115,7 +115,10 @@ func TestChromeProfileSettingsAndLogout(t *testing.T) {
 	if h.app.router.Path() != PathPengaturan || h.app.chrome.profileOpen {
 		t.Fatal("profile settings action did not navigate and close the menu")
 	}
-	h.want("WhatsApp divisi")
+	// Pengaturan opens on Profil dan keamanan, not on a division page
+	// that has no Space to show (audit F10).
+	h.want("Akun dan aplikasi")
+	h.dontWant("Pilih Space")
 	h.click("Profil dan keamanan")
 	h.want("Akun dan aplikasi")
 	h.want("ani@himasif.id")
