@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.2",
+    "date": "2026-12-09",
+    "title": "Perbaikan cepat undangan",
+    "notes": [
+      "Setelah menerima undangan dan membuat akun, Space langsung membuka Untukku, bukan \"Halaman tidak ditemukan\"."
+    ]
+  },
+  {
     "version": "1.0.1",
     "date": "2026-12-09",
     "title": "Perbaikan hari pertama",

@@ -365,6 +365,7 @@ func (a *App) enterShell(u api.User) {
 	a.loadPeriods()
 	a.loadDivisions()
 	a.resumeAccountFlow()
+	a.leaveAccountLinkRoute()
 }
 
 // failed handles an error of a call of the shell's: a rejected session

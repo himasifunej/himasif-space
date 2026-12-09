@@ -136,6 +136,27 @@ func (a *App) HandleAccountLink(raw string) error {
 	return nil
 }
 
+// isAccountLinkPath tells the routes of the account links: an invitation,
+// a recovery or the admin handover. The web keeps the route in the address
+// after it consumes the link's secret, but the link only opens the account
+// flow: it is never a page of the shell.
+func isAccountLinkPath(p string) bool {
+	switch p {
+	case "/undangan", "/pemulihan", "/organisasi/serah-terima-admin":
+		return true
+	}
+	return false
+}
+
+// leaveAccountLinkRoute moves a shell left on an account link's route to
+// Untukku, so a member who just joined never lands on "Halaman tidak
+// ditemukan". The account flow, if any, stays open above the page.
+func (a *App) leaveAccountLinkRoute() {
+	if isAccountLinkPath(a.router.Path()) {
+		a.router.Replace(PathUntukku)
+	}
+}
+
 func (a *App) clearAccountFlow() {
 	seq := a.account.seq + 1
 	a.account = accountFlowState{seq: seq}
