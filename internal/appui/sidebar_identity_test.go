@@ -1,16 +1,10 @@
 package appui
 
-import (
-	"image"
-	"testing"
-
-	"github.com/egoist/mygo/ui"
-)
+import "testing"
 
 // The sidebar separates the Space brand from the period picker, and marks
-// each Space with a colored letter tile as on canvas A (the division emblem
-// of feedback 01 gave way to the canvas' tiles). The rendered frame is
-// checked directly.
+// each Space with its division's logo (the owner's 1.0.1 decision; canvas
+// A's letter tiles are gone). The rendered frame is checked directly.
 func TestSidebarBrandGapAndSpaceTile(t *testing.T) {
 	h := newChromeHarness(t, nil)
 	space := testAuthorizedSpace(h.app, h.api.divisions[0])
@@ -42,32 +36,8 @@ func TestSidebarBrandGapAndSpaceTile(t *testing.T) {
 	if !ok {
 		t.Fatalf("no %q row; texts %q", space.Name, h.tt.Texts())
 	}
-	if tile := tilePixels(h.tt.Image(), row); tile < 150 {
-		t.Errorf("%q shows %d tile pixels beside the name; want the cream letter tile", space.Name, tile)
+	color, least := logoColor(t, space.Divisions[0].Slug)
+	if n := logoPixels(h.tt.Image(), color, int(row.X), int(row.Y+row.H/2)-12, 40, 24); n < least {
+		t.Errorf("%q shows %d logo pixels beside the name; want the Mediatek logo", space.Name, n)
 	}
-}
-
-// tilePixels counts the first tile color's (#dfcba8) pixels in the square
-// at the start of a sidebar row (the row button spans tile and label).
-func tilePixels(img *image.RGBA, row ui.Rect) int {
-	count := 0
-	for y := int(row.Y) - 4; y < int(row.Y+row.H)+4; y++ {
-		for x := int(row.X); x < int(row.X)+40; x++ {
-			if x < 0 || y < 0 || x >= img.Bounds().Dx() || y >= img.Bounds().Dy() {
-				continue
-			}
-			r, g, b, _ := img.At(x, y).RGBA()
-			if d := absDiff(r>>8, 0xdf) + absDiff(g>>8, 0xcb) + absDiff(b>>8, 0xa8); d < 24 {
-				count++
-			}
-		}
-	}
-	return count
-}
-
-func absDiff(a, b uint32) uint32 {
-	if a > b {
-		return a - b
-	}
-	return b - a
 }

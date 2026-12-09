@@ -290,9 +290,10 @@ func pagePeriodCard(c *ui.Context, p api.Period) {
 }
 func pageDivisionMark(c *ui.Context, d api.Division) {
 	if logo := divisionLogo(d.Slug); logo != nil {
-		ui.Image(c, logo).Size(44, 44).Shrink(0)
+		ui.Image(c, logo).Size(44, 44).Shrink(0).Fit(ui.Contain)
 	} else {
-		ui.Box(c).Size(44, 44).Radius(10).Background(c.Theme().Background).Children(func() { ui.Icon(c, spaceIcon("grid")).Size(24, 24).TextColor(c.Theme().Accent) })
+		// A division without a known logo: a neutral mark, centered.
+		ui.Box(c).Size(44, 44).Shrink(0).Radius(10).Center().Background(c.Theme().Background).Children(func() { ui.Icon(c, spaceIcon("grid")).Size(24, 24).TextColor(c.Theme().TextMuted) })
 	}
 }
 func monthName(month time.Month) string {

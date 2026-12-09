@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Logo divisi**: sidebar, Space saya, Identitas space, Untukku dan judul tugas/rapat kini memakai logo asli tiap divisi, bukan kotak huruf; BPH memakai logo HIMASIF. Identitas space BPH sebelumnya menampilkan ikon pengganti (kisi) yang bergeser, bukan logo. Medhum, Space bersama dan bukan divisi, memakai tanda netral.
+
 ## 1.0.0 — 2026-12-08 · Rilis stabil pertama untuk pengurus 2026/2027
 
 Gabungan 1.0.0-rc.2 dengan F0-16, PER-06, perbaikan bot WA dan tes. Server, web dan bridge WhatsApp (0.3.1) berubah; migrasi aditif `0041` (nomor `0040` tetap dipesan untuk F1-11) diterapkan otomatis saat server mulai. Untuk instans stabil `space.himasif.id` dengan DB baru periode 2026/2027. Kanal pembaruan `stable` dan rilis GitHub diterbitkan setelah owner menyetujui cutover.

@@ -28,6 +28,11 @@ var kaderisasiLogoData []byte
 //go:embed assets/litbang.png
 var litbangLogoData []byte
 
+// HIMASIF's own logo, which BPH uses (the owner's decision of 9 Dec 2026).
+//
+//go:embed assets/himasif.png
+var himasifLogoData []byte
+
 var spaceBrandSVG = ui.MustParseSVG(spaceBrandData)
 
 // NoticeGlyph shares Space's established icon set with desktop presenters.
@@ -131,15 +136,17 @@ var spaceIcons = func() map[string]*ui.SVG {
 }()
 
 // Keys match the division slugs seeded in internal/seed: bph, humas, kader,
-// litbang, mediatek, psdm. Only the divisions whose emblem is published by
-// himasif.id are listed; BPH has no published division emblem, so it keeps the
-// neutral mark. "kaderisasi" is accepted as an alias for the full name.
+// litbang, mediatek, psdm. Each division uses the emblem published by
+// himasif.id; BPH, which has none of its own, uses the HIMASIF logo, by the
+// owner's decision. "kaderisasi" is accepted as an alias for the full name.
+// Medhum is a shared Space, not a division, and has no entry.
 var spaceDivisionLogoData = map[string][]byte{
 	"mediatek": mediatekLogoData,
 	"humas":    humasLogoData,
 	"psdm":     psdmLogoData,
 	"kader":    kaderisasiLogoData,
 	"litbang":  litbangLogoData,
+	"bph":      himasifLogoData,
 }
 
 // normalizedSlug is slug's key in spaceDivisionLogoData. divisionLogo

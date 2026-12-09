@@ -112,9 +112,9 @@ func (a *App) untukMeetingView(c *ui.Context) {
 			ui.Row(c.Key("mt-h")).FillWidth().Gap(14).AlignItems(ui.Start).Wrap().Children(func() {
 				ui.Column(c).Grow(1).MinWidth(240).Gap(4).Children(func() {
 					ui.Row(c.Key("crumb")).Gap(8).AlignItems(ui.Center).Children(func() {
-						for i, s := range a.access.spaces {
+						for _, s := range a.access.spaces {
 							if s.ID == meeting.SpaceID {
-								spaceTile(c, s, i)
+								spaceTile(c, s)
 								muted(c, s.Name).FontSize(12)
 								muted(c, "·").FontSize(12)
 							}

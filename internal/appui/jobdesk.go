@@ -254,8 +254,8 @@ func (a *App) jobdeskRow(c *ui.Context, task api.Task, now time.Time, phone bool
 		if !done && taskLate(task, now) {
 			due.TextColor(t.Danger)
 		}
-		if s, i, ok := a.taskSpace(task); ok {
-			spaceTile(c, s, i)
+		if s, _, ok := a.taskSpace(task); ok {
+			spaceTile(c, s)
 		}
 	})
 	if row.Clicked() {

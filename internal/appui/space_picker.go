@@ -215,9 +215,7 @@ func (a *App) pickerWeek(c *ui.Context, now time.Time) {
 				b.Background(t.SurfaceHover)
 			}
 			b.FocusRing(b.FocusVisible()).Children(func() {
-				ui.Box(c).Size(24, 24).Shrink(0).Radius(7).Center().Background(ui.Hex(canvasTileColors[idx%len(canvasTileColors)])).Children(func() {
-					ui.Text(c, spaceInitials(s)).FontSize(10).FontWeight(600).TextColor(canvasInk)
-				})
+				spaceMark(c, s, 24)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					ui.Text(c, m.Title).FontSize(13).MaxLines(1)
 					ui.Text(c, untukWeekdays[at.Weekday()][:3]+" "+at.Format("15.04")+" · "+s.Name).FontSize(11).TextColor(faint(t)).MaxLines(1)
@@ -277,9 +275,7 @@ func (a *App) pickerRow(c *ui.Context, r spacePickerRow, phone bool) {
 	b.FocusRing(b.FocusVisible()).Children(func() {
 		name := func(grow float32) {
 			ui.Row(c).Grow(grow).Basis(0).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(32, 32).Shrink(0).Radius(9).Center().Background(ui.Hex(canvasTileColors[r.index%len(canvasTileColors)])).Children(func() {
-					ui.Text(c, spaceInitials(s)).FontSize(12).FontWeight(600).TextColor(canvasInk)
-				})
+				spaceMark(c, s, 32)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Text(c, s.Name).FontSize(14).FontWeight(600).MaxLines(1)
 					kind := "Ruang divisi"
