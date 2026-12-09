@@ -7,9 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Canvas A of the device page (Pengaturan › Perangkat ini): a column of
-// sections at the left, each with its state; at the right the sections,
-// each a box of rows: a label and its description at the left, a switch
+// Canvas A of the device page (Pengaturan › Perangkat ini): the sections
+// stacked under the title (a long page starts with a row of them that
+// scrolls to one), each a box of rows: a label and its description at the left, a switch
 // or a small control at the right, saved as it changes. Narrow, wide
 // controls go under their label. The search over every settings page is
 // at the top of the settings tabs (settingsFinder), not on this page. The
@@ -25,13 +25,19 @@ var settingsPage struct {
 	matched bool   // the section's own title matches the query
 	first   bool   // the next row is the first of its box
 	shown   int    // sections drawn this frame
-	active  string // the section last chosen in the column
+	// recording is on while a page draws its sections; drawn are their
+	// titles, and outline each page's, by its title, as last drawn: the
+	// jump row of a long page.
+	recording bool
+	drawn     []string
+	outline   map[string][]string
 	// words are the texts of each section's rows, as drawn without a
 	// query: a search shows a section when one of them matches.
 	words map[string][]string
 }
 
-// SettingsNavItem is a section in the column of the device page.
+// SettingsNavItem is a section of a device page, for the jump row at the
+// top of a long page (settingsJumpRow); Status is no longer drawn.
 type SettingsNavItem struct {
 	Title, Icon, Status string
 }
@@ -50,21 +56,27 @@ func settingsMatch(text string) bool {
 
 func settingsSearching() bool { return strings.TrimSpace(settingsPage.query) != "" }
 
-// SettingsLayout draws a device page titled title: the column of its
-// sections at the left of them when the pane is wide. status draws at the
+// settingsJumpMin is how many sections make a settings page long enough
+// for the jump row at its top.
+const settingsJumpMin = 4
+
+// SettingsLayout draws a device page titled title: one column of its
+// sections under the title, as every settings page; the left navigation of
+// Pengaturan picks the page, so the page has no column of sections of its
+// own (owner, 1.0.1). A long page starts with a row of its sections that
+// scrolls to one. nav names the sections for that row; status draws at the
 // right of the title, as the saved state; body draws the sections.
 func SettingsLayout(c *ui.Context, title, description string, nav []SettingsNavItem, status func(), body func()) {
-	t := c.Theme()
 	w, _ := c.Size()
-	// The column of sections needs room beside Space's sidebar and the
-	// settings tabs; a phone gets the 16 px gutters of the HP design.
-	settingsPage.narrow = w < 1400
+	// A phone gets the 16 px gutters of the HP design; under 1100 px wide
+	// controls go under their label, as on the other settings pages.
+	settingsPage.narrow = w < 1100
 	phone := w < 600
 	settingsPage.shown = 0
 	if settingsPage.words == nil {
 		settingsPage.words = map[string][]string{}
 	}
-	sections := func() {
+	ui.Scroll(c.Key("settings-body")).Fill().Label("Isi pengaturan").Children(func() {
 		page := ui.Column(c).FillWidth().MinWidth(0).MaxWidth(820).Padding(28, 40, 64, 40).Gap(28)
 		if phone {
 			page.Padding(20, 16, 48, 16).Gap(24)
@@ -85,7 +97,18 @@ func SettingsLayout(c *ui.Context, title, description string, nav []SettingsNavI
 					status()
 				}
 			})
+			var jumps []SettingsNavItem
+			if len(nav) > 0 {
+				jumps = nav
+			} else {
+				for _, s := range settingsPage.outline[title] {
+					jumps = append(jumps, SettingsNavItem{Title: s})
+				}
+			}
+			settingsJumpRow(c, jumps)
+			settingsOutlineBegin()
 			body()
+			settingsOutlineEnd(title)
 			if settingsSearching() && settingsPage.shown == 0 {
 				ui.Column(c.Key("settings-none")).FillWidth().Gap(8).Padding(32, 0).AlignItems(ui.Center).Children(func() {
 					muted(c, "Tidak ada pengaturan yang cocok dengan \""+strings.TrimSpace(settingsPage.query)+"\".").FontSize(13)
@@ -95,53 +118,53 @@ func SettingsLayout(c *ui.Context, title, description string, nav []SettingsNavI
 				})
 			}
 		})
-	}
-	if settingsPage.narrow {
-		ui.Scroll(c.Key("settings-body")).Fill().Label("Isi pengaturan").Children(sections)
-		return
-	}
-	ui.Row(c).Fill().MinWidth(0).Children(func() {
-		ui.Column(c.Key("settings-sections")).Width(248).Shrink(0).FillHeight().Padding(20, 12).Gap(2).BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Label("Bagian pengaturan").Children(func() {
-			settingsNav(c, nav)
-		})
-		ui.Scroll(c.Key("settings-body")).Grow(1).MinWidth(0).FillHeight().Label("Isi pengaturan").Children(sections)
 	})
 }
 
-// settingsNav is the column of sections: a click scrolls to the section and
-// outlines it, as quick navigation does.
-func settingsNav(c *ui.Context, items []SettingsNavItem) {
+// settingsOutlineBegin starts recording the sections a settings page draws;
+// settingsOutlineEnd keeps them as the page's outline, for its jump row
+// next frame.
+func settingsOutlineBegin() {
+	settingsPage.recording, settingsPage.drawn = true, settingsPage.drawn[:0]
+}
+
+func settingsOutlineEnd(page string) {
+	settingsPage.recording = false
+	if settingsSearching() {
+		return // a search hides sections: keep the whole outline
+	}
+	if settingsPage.outline == nil {
+		settingsPage.outline = map[string][]string{}
+	}
+	settingsPage.outline[page] = append(settingsPage.outline[page][:0], settingsPage.drawn...)
+}
+
+// settingsJumpRow is the row of a long page's sections at its top: a click
+// scrolls to the section and outlines it, as a search result does. A short
+// page, or a search, draws none.
+func settingsJumpRow(c *ui.Context, items []SettingsNavItem) {
+	if len(items) < settingsJumpMin || settingsSearching() {
+		return
+	}
 	t := c.Theme()
-	if settingsPage.active == "" && len(items) > 0 {
-		settingsPage.active = items[0].Title
-	}
-	for _, it := range items {
-		on := settingsPage.active == it.Title
-		b := ui.ButtonBase(c.Key("nav-"+it.Title)).Label(it.Title+", "+it.Status).Row().Gap(10).Padding(8, 10).MinHeight(48).Radius(8).AlignItems(ui.Start).FillWidth().TextColor(t.TextMuted)
-		switch {
-		case on:
-			b.Background(t.SurfaceHover).TextColor(t.Text)
-		case b.Hovered():
-			b.Background(t.SurfaceHover).TextColor(t.Text)
-		}
-		b.FocusRing(b.FocusVisible()).Children(func() {
-			ui.Icon(c, spaceIcon(it.Icon)).Size(16, 16).Shrink(0).Margin(2, 0, 0, 0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				name := ui.Text(c, it.Title).FontSize(13).MaxLines(1)
-				if on {
-					name.FontWeight(500)
+	ui.Row(c.Key("settings-jump")).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Label("Langsung ke bagian").Children(func() {
+		for _, it := range items {
+			b := ui.ButtonBase(c.Key("jump-"+it.Title)).Label("Ke bagian "+it.Title).Row().Gap(6).Height(28).Padding(0, 10).Radius(14).Border(1, t.Border).AlignItems(ui.Center).TextColor(t.TextMuted)
+			if b.Hovered() {
+				b.Background(t.SurfaceHover).TextColor(t.Text)
+			}
+			b.FocusRing(b.FocusVisible()).Children(func() {
+				if it.Icon != "" {
+					ui.Icon(c, spaceIcon(it.Icon)).Size(14, 14).Shrink(0)
 				}
-				if it.Status != "" {
-					ui.Text(c, it.Status).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-				}
+				ui.Text(c, it.Title).FontSize(12).MaxLines(1)
 			})
-		})
-		if b.Clicked() {
-			settingsPage.active = it.Title
-			settingsPage.query = ""
-			RevealSettingsSection(it.Title)
+			if b.Clicked() {
+				settingsPage.query = ""
+				RevealSettingsSection(it.Title)
+			}
 		}
-	}
+	})
 }
 
 // RevealSettingsSection scrolls the open page to the section titled title
@@ -173,6 +196,9 @@ func SettingSection(c *ui.Context, title, description string, fn func()) {
 	}
 	t := c.Theme()
 	settingsPage.shown++
+	if settingsPage.recording {
+		settingsPage.drawn = append(settingsPage.drawn, title)
+	}
 	prev, prevMatched := settingsPage.section, settingsPage.matched
 	settingsPage.section, settingsPage.matched, settingsPage.first = title, settingsSearching() && settingsMatch(title), true
 	if !settingsSearching() {
@@ -311,7 +337,7 @@ func SettingsBlock(c *ui.Context, fn func()) {
 	query, narrow := settingsPage.query, settingsPage.narrow
 	settingsPage.query = ""
 	w, _ := c.Size()
-	settingsPage.narrow = w < 1400
+	settingsPage.narrow = w < 1100
 	if settingsPage.words == nil {
 		settingsPage.words = map[string][]string{}
 	}

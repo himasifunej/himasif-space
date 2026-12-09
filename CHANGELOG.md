@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Pengaturan: satu kolom per halaman**: kolom tengah di Notifikasi dan Dynamic Island (berisi "Notifikasi browser", "Aplikasi desktop") dihapus. Navigasi kiri memilih halaman, halaman menampilkan bagiannya langsung bertumpuk; halaman panjang (4 bagian atau lebih, mis. perangkat Windows) diawali deretan lompatan ke bagian. "Cari pengaturan…" dan Ctrl K tetap membuka halaman dan menggulir ke bagiannya.
+
 ## 1.0.0 — 2026-12-08 · Rilis stabil pertama untuk pengurus 2026/2027
 
 Gabungan 1.0.0-rc.2 dengan F0-16, PER-06, perbaikan bot WA dan tes. Server, web dan bridge WhatsApp (0.3.1) berubah; migrasi aditif `0041` (nomor `0040` tetap dipesan untuk F1-11) diterapkan otomatis saat server mulai. Untuk instans stabil `space.himasif.id` dengan DB baru periode 2026/2027. Kanal pembaruan `stable` dan rilis GitHub diterbitkan setelah owner menyetujui cutover.
