@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.1",
+    "date": "2026-12-09",
+    "title": "Perbaikan hari pertama",
+    "notes": [
+      "Web langsung menampilkan Ace dengan progres unduhan, dan kunjungan berikutnya jauh lebih cepat.",
+      "Semua waktu tampil dalam WIB dengan nama bulan Indonesia, termasuk email dan balasan bot.",
+      "Tombol mata untuk melihat kata sandi di setiap kolom kata sandi.",
+      "Logo asli tiap divisi di sidebar dan Space; BPH memakai logo HIMASIF.",
+      "Pengaturan tanpa kolom tengah, dan tampilan rapi dari HP sampai layar lebar."
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-12-08",
     "title": "Space 1.0 untuk pengurus 2026/2027",
