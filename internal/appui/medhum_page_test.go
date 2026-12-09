@@ -65,6 +65,9 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		open("Daftar konten", medhumTabList)
 		h.click("Buka konten Poster open recruitment")
 		h.tt.Frame()
+		// The one create/edit sheet (audit F-01).
+		assertSheet(t, h, "Poster open recruitment", size[0])
+		captureNativeUI(t, h, map[int]string{1440: "sheet-medhum-1440", 390: "sheet-medhum-390"}[size[0]])
 		h.want("Simpan konten")
 		h.want("Jadwal posting")
 		h.click("Tutup konten")

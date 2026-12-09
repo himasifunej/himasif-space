@@ -60,7 +60,7 @@ func TestOrganizationReviewRevealsTheFrozenKadivConfirmation(t *testing.T) {
 	h.click("Tinjau penetapan kadiv")
 	h.tt.Advance(time.Second)
 	h.tt.Frame()
-	assertAdministrationVisible(t, h, "Konfirmasi kadiv", 880, 640)
+	assertAdministrationVisible(t, h, "Tetapkan kadiv", 880, 640)
 	if len(f.kadivCalls) != 0 || h.app.organization.confirm == nil || h.app.organization.confirm.user != f.users[1].ID {
 		t.Fatal("review either dispatched a mutation or changed the confirmed account")
 	}
@@ -88,12 +88,12 @@ func TestArchiveGrantAndRevokeConfirmationRemainReachable(t *testing.T) {
 	h.click("Cabut izin arsip")
 	h.tt.Advance(time.Second)
 	h.tt.Frame()
-	assertAdministrationVisible(t, h, "Konfirmasi cabut izin arsip", 880, 640)
+	assertAdministrationVisible(t, h, "Cabut izin", 880, 640)
 	if h.app.archives.confirmGrant == id.Nil || len(f.intents) != 1 {
 		t.Fatal("revoke happened before its confirmation")
 	}
 	captureNativeUI(t, h, "archive-confirmation-minimum")
-	h.click("Konfirmasi cabut izin arsip")
+	h.click("Cabut izin")
 	settleArchiveAdmin(t, h)
 	if len(h.app.archives.grants) != 0 || len(f.intents) != 2 {
 		t.Fatal("native archive confirmation did not revoke the acknowledged grant")

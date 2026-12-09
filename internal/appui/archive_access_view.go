@@ -41,7 +41,13 @@ func (a *App) archiveManagementView(c *ui.Context) {
 			a.loadArchiveAdmin()
 		}
 		if !a.archives.loaded {
-			pageEmpty(c, "archive", "Izin belum dapat ditampilkan", "Daftar izin ditampilkan setelah kewenangan dan data dari server berhasil dimuat.")
+			// A failed load is an error with Coba lagi, never an empty
+			// list (audit F-08).
+			if a.archives.err != "" && !a.archives.loading {
+				errorState(c, "Izin arsip belum dapat dimuat", a.archives.err, a.archives.loading, a.loadArchiveAdmin)
+			} else {
+				muted(c, "Memuat izin arsip…")
+			}
 			return
 		}
 		pageNotice(c, "shield", "Akses baca per Space", "Izin arsip tidak membuka direktori divisi atau objek privat. Reminder pribadi tetap mengikuti izin pemiliknya.")
@@ -148,21 +154,19 @@ func (a *App) archiveExistingGrants(c *ui.Context) {
 				muted(c, "Diberikan "+taskTimestamp(grant.CreatedAt, zone)).FontSize(11)
 			}
 			if state.confirmGrant == grant.ID {
-				confirmation := ui.Column(c.Key("archive-revoke-confirmation")).FillWidth().MinWidth(0).Gap(10).Label("Konfirmasi pencabutan arsip")
-				confirmation.Children(func() {
-					pageNotice(c, "alert", "Cabut izin arsip ini?", "Pencabutan menghapus izin tambahan dari divisi ini. Hak baca dari keanggotaan lama atau izin lain yang masih berlaku tetap dipertahankan.")
-					if spaceButton(c, "Konfirmasi cabut izin arsip", "unlink", true).FillWidth().Disabled(a.archiveWriteBlocked()).Clicked() {
-						a.revokeArchive()
-					}
-					if spaceButton(c, "Batal cabut izin arsip", "close", false).FillWidth().Disabled(state.busy).Clicked() {
-						state.confirmGrant = id.Nil
-					}
-				})
-				if state.revealRevoke {
-					confirmation.ScrollIntoView()
-					state.revealRevoke = false
+				open := true
+				if confirmDialogView(c, &open, confirmDialog{
+					key: "archive-revoke", title: "Cabut izin arsip " + a.archiveUserName(grant.UserID) + "?",
+					body:   "Pencabutan menghapus izin tambahan dari divisi ini untuk " + a.archiveSpaceName(grant.SpaceID) + ". Hak baca dari keanggotaan lama atau izin lain yang masih berlaku tetap dipertahankan.",
+					action: "Cabut izin", icon: "unlink", busy: state.busy, blocked: a.archiveWriteBlocked(),
+				}) {
+					a.revokeArchive()
 				}
-			} else if spaceButton(c, "Cabut izin arsip", "unlink", false).FillWidth().Disabled(a.archiveWriteBlocked()).Clicked() {
+				if !open && !state.busy {
+					state.confirmGrant = id.Nil
+				}
+			}
+			if spaceButton(c, "Cabut izin arsip", "unlink", false).FillWidth().Disabled(a.archiveWriteBlocked()).Clicked() {
 				a.requestArchiveRevoke(grant.ID)
 			}
 		})

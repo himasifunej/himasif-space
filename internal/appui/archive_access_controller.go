@@ -12,7 +12,6 @@ import (
 )
 
 type archiveAdminUIState struct {
-	revealRevoke                                bool
 	seq                                         uint64
 	period, division, user, space, confirmGrant id.ID
 	loaded, loading, busy                       bool
@@ -214,7 +213,6 @@ func (a *App) requestArchiveRevoke(gid id.ID) {
 		return g.ID == gid && g.PeriodID == a.archives.period && g.DivisionID == a.archives.division
 	}) {
 		a.archives.confirmGrant = gid
-		a.archives.revealRevoke = true
 	}
 }
 func (a *App) revokeArchive() {

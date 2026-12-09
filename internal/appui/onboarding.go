@@ -573,42 +573,30 @@ func onbRoleChip(c *ui.Context, role string) {
 	chip.Children(func() { ui.Text(c, guideRoleName(role)).FontSize(12).TextColor(label) })
 }
 
+// profileDialog is Profil in the one create/edit sheet (audit F-01); a
+// wrong name is said under its field (audit F-07).
 func (a *App) profileDialog(c *ui.Context) {
-	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
 	st := &a.onb
-	open := true
-	ui.DialogBase(c.Key("profile-dialog"), &open, func(backdrop, panel ui.Element) {
-		dialogMotion(backdrop, panel)
-		backdrop.Background(ui.RGBA(0, 0, 0, .45))
-		if phone {
-			backdrop.Justify(ui.End)
-			panel.Width(w).MaxHeight(h-40).Radius(18, 18, 0, 0).Padding(20)
-		} else {
-			panel.Width(min(float32(440), w-48)).Radius(16).Padding(24)
-		}
-		panel.Column().Gap(12).Background(t.Surface).Border(1, t.Border).Transition(onbPop).Children(func() {
-			ui.Text(c, "Profil").FontSize(17).Bold()
-			muted(c, "Nama ini yang dilihat rekan divisi di board, catatan rapat, dan ping.").FontSize(13)
-			ui.TextInput(c.Key("profile-name"), &st.profileName).Label("Nama tampilan").Placeholder("Nama yang biasa dipanggil").FillWidth().Disabled(st.profileBusy)
-			info(c, [][2]string{{"Email", a.user.Email}, {"NIM", firstNonEmpty(a.user.NIM, "—")}})
-			if st.profileErr != "" {
-				ui.Text(c, st.profileErr).FontSize(12).TextColor(t.Danger)
-			}
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if onbSecondary(c, "Batal", "Batal", false).Clicked() {
-					st.profileOpen = false
-				}
-				if onbPrimary(c, "Simpan profil", "Simpan", false).Disabled(st.profileBusy).Clicked() {
-					a.saveProfile()
+	a.sideSheet(c, formSheet{
+		key: "profile-sheet", title: "Ubah profil", closeLabel: "Tutup profil",
+		context: "Nama ini yang dilihat rekan divisi di board, catatan rapat, dan ping.",
+		dirty:   strings.TrimSpace(st.profileName) != strings.TrimSpace(a.user.DisplayName),
+		discard: "Buang perubahan profil?",
+		busy:    st.profileBusy, submit: "Simpan profil", icon: "check",
+		onSubmit: a.saveProfile,
+		onClose:  func() { st.profileOpen, st.profileErr = false, "" },
+	}, func() {
+		formSection(c, "Profil", "", func() {
+			ui.Field(c, "Nama tampilan", func() {
+				in := ui.TextInput(c.Key("profile-name"), &st.profileName).Label("Nama tampilan").Placeholder("Nama yang biasa dipanggil").FillWidth().Disabled(st.profileBusy)
+				if in.Changed() {
+					st.profileErr = ""
 				}
 			})
+			fieldError(c, st.profileErr)
+			info(c, [][2]string{{"Email", a.user.Email}, {"NIM", firstNonEmpty(a.user.NIM, "—")}})
 		})
 	})
-	if !open {
-		st.profileOpen = false
-	}
 }
 
 func firstNonEmpty(s ...string) string {

@@ -578,18 +578,17 @@ func (a *App) waOwnLink(c *ui.Context) {
 				muted(c, "sejak "+showAt(*status.LinkedAt, homeLoc(), "2 Jan 2006")).FontSize(12)
 			}
 		})
-		if st.unlinkAsk {
-			muted(c, "Lepas tautan? Pengingat dari Space tidak lagi sampai ke nomor ini sampai kamu menautkan lagi.").FontSize(12)
-			ui.Row(c).Gap(8).Children(func() {
-				if spaceButton(c.Key("unlink-yes"), "Lepas tautan", "unlink", false).Disabled(!ok).Clicked() {
-					a.unlinkOwnWA(cl)
-				}
-				if spaceButton(c.Key("unlink-no"), "Batal", "close", false).Clicked() {
-					st.unlinkAsk = false
-				}
-			})
-		} else if spaceButton(c.Key("unlink"), "Bukan nomormu? Lepas tautan", "unlink", false).Disabled(!ok).Clicked() {
+		if spaceButton(c.Key("unlink"), "Bukan nomormu? Lepas tautan", "unlink", false).Disabled(!ok).Clicked() {
 			st.unlinkAsk = true
+		}
+		// Lepas tautan stops Space's reminders to the number: the one
+		// ConfirmDialog, not an inline yes/no.
+		if st.unlinkAsk && confirmDialogView(c, &st.unlinkAsk, confirmDialog{
+			key: "wa-unlink", title: "Lepas tautan WhatsApp?",
+			body:   "Pengingat dari Space tidak lagi sampai ke nomor ini sampai kamu menautkan lagi.",
+			action: "Lepas tautan", icon: "unlink", busy: st.busy, blocked: !ok,
+		}) {
+			a.unlinkOwnWA(cl)
 		}
 		return
 	}

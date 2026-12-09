@@ -68,6 +68,7 @@ func (a *App) sideSheet(c *ui.Context, f formSheet, body func()) {
 		formSheetDiscard = ""
 	}
 	closeAsked := false
+	a.chrome.sheetShown = true
 	ui.DialogBase(c.Key(f.key), &open, func(backdrop, panel ui.Element) {
 		dialogMotion(backdrop, panel)
 		backdrop.Background(ui.RGBA(0, 0, 0, .45)).Row().Justify(ui.End).AlignItems(ui.Stretch)

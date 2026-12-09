@@ -197,7 +197,7 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 			a.loadMonitorAdmin()
 		}
 		if len(a.monitorAdmin.audit) == 0 {
-			muted(c, "Belum ada kejadian pemantauan pada periode ini.")
+			emptyState(c, "shield", "Log audit masih kosong", "Belum ada kejadian pemantauan pada periode ini.", "", nil)
 		}
 		for _, e := range a.monitorAdmin.audit {
 			at := e.OccurredAt.In(homeLoc())

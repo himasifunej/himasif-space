@@ -78,6 +78,6 @@ func TestOrganizationPeriodWarnsFarFromToday(t *testing.T) {
 	h.app.requestOrganizationAction("activate", f.periods[2].ID)
 	h.tt.Frame()
 	h.want("Periode aktif baru mulai " + periodDay(far))
-	h.want("Konfirmasi aktivasi")
+	h.want("Aktifkan periode")
 	captureNativeUI(t, h, "b3-periode-jauh-1440")
 }

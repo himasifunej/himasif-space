@@ -193,7 +193,7 @@ func TestTaskCancellable(t *testing.T) {
 }
 
 // Esc closes the dialog first, then leaves select mode; the dialog's
-// "Kembali" keeps the selection.
+// "Batal" keeps the selection.
 func TestBulkCancelEscape(t *testing.T) {
 	h, f := bulkHarness(t)
 	h.click("Pilih")
@@ -202,11 +202,11 @@ func TestBulkCancelEscape(t *testing.T) {
 	h.click("Batalkan (2)")
 	h.tt.Frame()
 	h.want("Batalkan 2 tugas?")
-	h.click("Kembali")
+	h.click("Batal")
 	h.tt.Frame()
 	h.dontWant("Batalkan 2 tugas?")
 	if len(h.app.workspace.Selected()) != 2 {
-		t.Fatal("Kembali dropped the selection")
+		t.Fatal("Batal dropped the selection")
 	}
 	h.click("Batalkan (2)")
 	h.tt.Frame()

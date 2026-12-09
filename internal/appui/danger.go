@@ -20,6 +20,8 @@ import (
 const undoWindow = 8 * time.Second
 
 // Toast kinds: the look tells a success from a failure (audit F-06).
+// Every toast is the one look drawn by App.toasts, at the bottom (audit
+// F37), and a result shows for toastTime (audit F-07).
 const (
 	toastSuccess = "success"
 	toastError   = "error"
@@ -35,8 +37,15 @@ func (a *App) toast(title string, undo func()) { a.toastOf(toastSuccess, title, 
 // colour, never a check.
 func (a *App) toastError(title string) { a.toastOf(toastError, title, nil) }
 
+// toastTime is how long the result of an action shows.
+const toastTime = 5 * time.Second
+
+// toastInfoText shows a note that is neither a success nor a failure, an
+// info icon, never a check (audit F36: guidance with a success tick).
+func (a *App) toastInfoText(title string) { a.toastOf(toastInfo, title, nil) }
+
 func (a *App) toastOf(kind, title string, undo func()) {
-	tt := ui.Toast{Title: title, Type: kind, Timeout: 6 * time.Second}
+	tt := ui.Toast{Title: title, Type: kind, Timeout: toastTime}
 	if undo != nil {
 		tt.Action, tt.OnAction = "Urungkan", undo
 	}
@@ -174,6 +183,7 @@ func (a *App) takePendingDeletes() []func(context.Context) error {
 func dangerButton(c *ui.Context, label, icon string) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c.Key("danger-"+label)).Label(label).Row().AlignItems(ui.Center).Justify(ui.Center).Gap(8).MinHeight(36).Padding(0, 14).Radius(8).Background(t.Danger).TextColor(t.Background).Border(1, t.Danger).Shrink(0).Transition(motionState)
+	touchTarget(c, b)
 	if b.Hovered() || b.Pressed() {
 		b.Background(spaceMix(t.Danger, t.Text, .85))
 	}
@@ -220,10 +230,17 @@ type confirmDialog struct {
 	// cancel names the way back when "Batal" would read as the action
 	// ("Lanjut mengisi" next to "Buang perubahan").
 	cancel string
+	// safe makes the action the accent's primary button, not the red
+	// one: a confirmation that is not a loss (Tetapkan kadiv, Kirim ping
+	// ulang) asks in the same dialog without looking dangerous.
+	safe bool
 }
 
-// confirmDialogView draws d while *open and reports whether its danger
+// confirmDialogView draws d while *open and reports whether its action
 // button was pressed this frame; Batal and Escape close it and do nothing.
+// It is the one ConfirmDialog (audit F-02, F-04, F50): "Batal" at the
+// left, the verb and its object at the right, never "Ya, …" or
+// "Konfirmasi …".
 func confirmDialogView(c *ui.Context, open *bool, d confirmDialog) bool {
 	t := c.Theme()
 	confirmed := false
@@ -260,7 +277,12 @@ func confirmDialogView(c *ui.Context, open *bool, d confirmDialog) bool {
 				if d.busy {
 					label += "…"
 				}
-				b := dangerDisabled(c, dangerButton(c, d.action, d.icon), !ready)
+				var b ui.Element
+				if d.safe {
+					b = primarySpaceButton(c.Key("confirm-action"), d.action, d.icon).Disabled(!ready)
+				} else {
+					b = dangerDisabled(c, dangerButton(c, d.action, d.icon), !ready)
+				}
 				if label != d.action {
 					b.Tooltip(label)
 				}

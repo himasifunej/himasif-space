@@ -31,13 +31,8 @@ func (a *App) notesView(c *ui.Context) {
 			}
 			b := spaceButton(c, "Buat catatan", "plus", true).Disabled(!a.notesCanCreate() || a.notesWriteBlocked())
 			if b.Clicked() {
-				if a.notes.createOpen {
-					a.notes.createOpen = false
-				} else {
-					a.beginNote()
-				}
+				a.beginNote()
 			}
-			a.noteCreatePopover(c, b)
 		})
 		a.notesFeedback(c)
 		if phone {
@@ -58,16 +53,15 @@ func (a *App) notesView(c *ui.Context) {
 }
 
 func (a *App) notesFeedback(c *ui.Context) {
-	if a.notes.err != "" {
+	// The new note's error is under its field in the sheet (audit F24).
+	if a.notes.err != "" && !a.notes.createOpen {
 		ui.Text(c, a.notes.err).FontSize(12).TextColor(c.Theme().Danger).FillWidth().MinWidth(0).Padding(8, 18)
 	}
 	if a.notes.notice != "" {
-		ui.Row(c).FillWidth().MinWidth(0).Padding(8, 18).Gap(6).Children(func() {
-			ui.Text(c, a.notes.notice).FontSize(12).TextColor(c.Theme().Accent).Grow(1).MinWidth(0)
-			if spaceIconButton(c, "Tutup informasi catatan", "close").Clicked() {
-				a.notes.notice = ""
-			}
-		})
+		// A toast like every other result, not a banner over the list
+		// (audit F-07, F36).
+		a.toast(a.notes.notice, nil)
+		a.notes.notice = ""
 	}
 	if a.notes.busy {
 		muted(c, "Mengirim perubahan ke server…").FontSize(11).Padding(6, 18)
@@ -126,13 +120,43 @@ func (a *App) notesList(c *ui.Context) {
 	}
 }
 
-func (a *App) noteCreatePopover(c *ui.Context, anchor ui.Element) {
-	popover(c, anchor, &a.notes.createOpen, 320, func() {
-		ui.Text(c, "Catatan baru").Bold()
-		taskInput(c, "new-note-title", "Judul catatan baru", &a.notes.newTitle)
-		muted(c, "Pilih template awal").FontSize(12)
-		ui.Scroll(c).FillWidth().MaxHeight(240).Children(func() {
-			ui.Column(c).FillWidth().MinWidth(0).Gap(5).Children(func() {
+// noteCreateSheet is Catatan baru in the one create/edit sheet (audit
+// F-01, F25): the title, the template and the meeting it notes, with
+// Buat catatan always in view in the sheet's foot, never under a
+// scrolled popover.
+func (a *App) noteCreateSheet(c *ui.Context) {
+	if !a.notes.createOpen {
+		return
+	}
+	var meeting *api.Meeting
+	if a.notes.share.fromMeeting && a.notes.templateKind == api.TemplateMeeting && a.notes.templateID == id.Nil {
+		meeting = a.nextNoteMeeting(c.Now())
+	}
+	a.sideSheet(c, formSheet{
+		key: "note-create-sheet", title: "Catatan baru", context: a.spaceTitle() + " · Catatan",
+		dirty: strings.TrimSpace(a.notes.newTitle) != "", discard: "Buang catatan baru yang belum dibuat?",
+		busy: a.notes.busy, submit: "Buat catatan", icon: "plus",
+		blocked:  a.notesWriteBlocked() || !a.notesCanCreate(),
+		onSubmit: a.createNote,
+		onClose:  func() { a.notes.createOpen, a.notes.err = false, "" },
+	}, func() {
+		formSection(c, "Catatan", "", func() {
+			ui.Field(c, "Judul catatan baru", func() {
+				in := ui.TextInput(c.Key("new-note-title"), &a.notes.newTitle).FillWidth().Label("Judul catatan baru")
+				if meeting != nil {
+					in.Placeholder("Notulen " + meeting.Title)
+				}
+				if in.Changed() {
+					a.notes.err = ""
+				}
+			})
+			fieldError(c, a.notes.err)
+			if meeting != nil {
+				formHint(c, "Judul boleh kosong: diisi \"Notulen "+meeting.Title+"\" dan tanggalnya. Agenda diambil dari deskripsi rapat.")
+			}
+		})
+		formSection(c, "Template awal", "Isi template disalin saat dibuat. Perubahan template berikutnya tidak mengubah catatan ini.", func() {
+			ui.Column(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
 				for _, template := range a.notes.templates {
 					active := a.notes.templateID == template.ID
 					if template.Builtin {
@@ -149,15 +173,8 @@ func (a *App) noteCreatePopover(c *ui.Context, anchor ui.Element) {
 					}
 				}
 			})
+			a.noteMeetingChoice(c)
 		})
-		meeting := a.noteMeetingChoice(c)
-		if meeting != nil {
-			muted(c, "Judul boleh kosong: diisi \"Notulen "+meeting.Title+"\" dan tanggalnya. Agenda diambil dari deskripsi rapat.").FontSize(11)
-		}
-		muted(c, "Isi template disalin saat dibuat. Perubahan template berikutnya tidak mengubah catatan ini.").FontSize(11)
-		if spaceButton(c, "Buat catatan sekarang", "plus", true).FillWidth().Disabled(a.notesWriteBlocked() || !a.notesCanCreate() || (strings.TrimSpace(a.notes.newTitle) == "" && meeting == nil)).Clicked() {
-			a.createNote()
-		}
 	})
 }
 

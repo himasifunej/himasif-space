@@ -181,7 +181,7 @@ func TestMemberAccessDrawerSavesAndReplaces45(t *testing.T) {
 	h.click("Wakil operasional (45) Nara Tekno")
 	h.tt.Frame()
 	h.want("Ganti 45 dari Aruna Desain ke Nara Tekno?")
-	h.click("Batal ganti 45")
+	h.click("Batal")
 	h.tt.Frame()
 	if h.app.access.members.on45 {
 		t.Fatal("cancelling the replacement turned the switch on")

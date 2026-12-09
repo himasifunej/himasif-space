@@ -280,12 +280,10 @@ func pageNotice(c *ui.Context, icon, title, description string) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() { ui.Text(c, title).FontSize(12).Bold(); muted(c, description) })
 	})
 }
+
+// pageEmpty is emptyState without an action (audit F34: one look).
 func pageEmpty(c *ui.Context, icon, title, description string) {
-	ui.Column(c).FillWidth().MinWidth(0).Gap(9).Padding(12, 0).Children(func() {
-		ui.Icon(c, spaceIcon(icon)).Size(24, 24).TextColor(c.Theme().TextMuted)
-		ui.Text(c, title).FontSize(14).Bold()
-		muted(c, description)
-	})
+	emptyState(c, icon, title, description, "", nil)
 }
 func pageUnavailable(c *ui.Context, icon, title, description string) {
 	pageSection(c, title, description, func() { ui.Icon(c, spaceIcon(icon)).Size(28, 28).TextColor(c.Theme().TextMuted) })

@@ -117,7 +117,7 @@ func TestCustomRoleDialog(t *testing.T) {
 	h.want("Editor web") // in the Kewenangan role card
 	h.click("Role kustom")
 	h.tt.Frame()
-	h.want("Dialog role kustom")
+	h.want("Isi role kustom") // the sheet
 	h.want("Baca evaluasi SOP")
 	h.click("Buat role baru")
 	h.tt.Frame()
