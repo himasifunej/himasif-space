@@ -206,7 +206,7 @@ func TestUntukkuFinishReminderUndo(t *testing.T) {
 	h.settle()
 	h.tt.Frame()
 	if len(f.done) != 1 {
-		t.Fatal("reminder not finished")
+		t.Fatal("pengingat not finished")
 	}
 	h.want("Buka lagi")
 	h.want("“Bayar kas” selesai")

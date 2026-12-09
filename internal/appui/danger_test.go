@@ -96,9 +96,9 @@ func TestUndoDeleteReminderAndFlushOnClose(t *testing.T) {
 	h.app.deleteReminder()
 	h.tt.Frame()
 	if h.app.reminderByID(rid) != nil || f.writeCalls != before {
-		t.Fatal("delete did not hide the reminder at once, or reached the server early")
+		t.Fatal("delete did not hide the pengingat at once, or reached the server early")
 	}
-	h.want("Reminder dihapus")
+	h.want("Pengingat dihapus")
 	h.tt.SetSize(390, 844)
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
@@ -106,7 +106,7 @@ func TestUndoDeleteReminderAndFlushOnClose(t *testing.T) {
 	h.click("Urungkan")
 	settleReminders(t, h)
 	if h.app.reminderByID(rid) == nil || f.writeCalls != before || len(f.items) != 1 {
-		t.Fatal("Urungkan did not restore the reminder untouched")
+		t.Fatal("Urungkan did not restore the pengingat untouched")
 	}
 	// A reload while a delete waits does not bring it back.
 	h.app.openReminder(rid)
@@ -115,7 +115,7 @@ func TestUndoDeleteReminderAndFlushOnClose(t *testing.T) {
 	h.app.loadReminders()
 	settleReminders(t, h)
 	if h.app.reminderByID(rid) != nil {
-		t.Fatal("a reload showed a reminder whose delete waits")
+		t.Fatal("a reload showed a pengingat whose delete waits")
 	}
 	if err := h.app.FlushNoteDraft(); err != nil {
 		t.Fatal(err)

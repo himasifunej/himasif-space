@@ -120,7 +120,7 @@ func TestNotePlusHandleAddsBlockBelow(t *testing.T) {
 	c3Click(t, tt, "Tambah blok di bawah blok 4")
 	c3Click(t, tt, "Action item")
 	if got := e.Content(); got[4].Type != api.BlockChecklist || !tt.Focused("Butir 1 blok 5") {
-		t.Fatalf("action item: %+v focused %v", got[4], tt.Focused("Butir 1 blok 5"))
+		t.Fatalf("tindak lanjut: %+v focused %v", got[4], tt.Focused("Butir 1 blok 5"))
 	}
 }
 
@@ -234,8 +234,8 @@ func TestNoteDocumentHasNoTechnicalLabels(t *testing.T) {
 				t.Errorf("editable %v: technical label %q shown", editable, s)
 			}
 		}
-		if _, ok := tt.Find("Jadikan reminder dari butir 1 blok 2"); !ok {
-			t.Errorf("editable %v: the item's reminder action is gone", editable)
+		if _, ok := tt.Find("Jadikan pengingat dari butir 1 blok 2"); !ok {
+			t.Errorf("editable %v: the item's pengingat action is gone", editable)
 		}
 	}
 }

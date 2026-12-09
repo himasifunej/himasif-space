@@ -389,7 +389,7 @@ func (a *App) taskStateBox(c *ui.Context, t api.Task) {
 		box("state-review", "clock", "Perlu tinjauanmu", th.Warning, func() {
 			muted(c, "Diserahkan "+latest.SubmittedBy.DisplayName+" · "+taskTimestamp(latest.SubmittedAt, t.TimeZone)+". Cocokkan bukti dengan Hasil yang diminta.").FontSize(12)
 			if t.Permissions.ReviewSide != "" {
-				muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PIC tidak meng-ACC karyanya sendiri.").FontSize(11)
+				muted(c, "ACC bersama Medhum: kamu meninjau sebagai "+medhumSide(t.Permissions.ReviewSide)+". Satu ACC cukup; PJ desain tidak meng-ACC karyanya sendiri.").FontSize(11)
 			}
 			a.taskEvidenceReview(c, t, *latest)
 		})

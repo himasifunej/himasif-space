@@ -138,7 +138,7 @@ func spaceKindText(kind string) (string, string) {
 	if kind == api.SpaceShared {
 		return "Kolaborasi lintas divisi", "Space bersama beberapa divisi."
 	}
-	return "Ruang divisi", "Tugas, rapat, dan catatan satu divisi."
+	return "Space divisi", "Tugas, rapat, dan catatan satu divisi."
 }
 
 func spaceAccessText(access string) (string, string) {

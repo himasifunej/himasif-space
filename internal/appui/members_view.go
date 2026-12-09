@@ -135,7 +135,7 @@ func (a *App) membersPage(c *ui.Context) {
 					if m.loaded && len(m.members) > 0 {
 						sub = fmt.Sprintf("%d anggota · %s", len(m.members), sub)
 						if shared && divName != "" {
-							sub = fmt.Sprintf("%d anggota %s di tabel ini. %s adalah ruang bersama; tiap divisi mengatur anggotanya di Space divisinya.", len(m.members), divName, s.Name)
+							sub = fmt.Sprintf("%d anggota %s di tabel ini. %s adalah Space bersama; tiap divisi mengatur anggotanya di Space divisinya.", len(m.members), divName, s.Name)
 						}
 					}
 					ui.Text(c, sub).FontSize(13).TextColor(t.TextMuted)

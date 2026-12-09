@@ -213,7 +213,7 @@ func (a *App) offlineView(c *ui.Context) {
 			return
 		}
 		SettingSection(c, "Status perangkat", "Hanya data yang sudah diunduh tersedia offline. Delegasi, akses, konfigurasi bot dan penyerahan hasil memerlukan koneksi.", func() {
-			state := "Tersambung"
+			state := "Terhubung"
 			if a.offlineMode() {
 				state = "Offline"
 			}
@@ -388,7 +388,7 @@ func (a *App) offlineMutationPreview(c *ui.Context, p client.PendingMutation, pa
 			if json.Unmarshal(p.Remote, &task) == nil && task.ID != id.Nil {
 				ui.Text(c, task.Title).Bold()
 				ui.Text(c, "Server: "+progressLabel(task.Progress))
-				muted(c, "Deadline server: "+taskDate(task.DeadlineDate, task.DeadlineAt, task.TimeZone))
+				muted(c, "Tenggat di Space: "+taskDate(task.DeadlineDate, task.DeadlineAt, task.TimeZone))
 			}
 		}
 	case "note.content":
@@ -408,9 +408,9 @@ func (a *App) offlineMutationPreview(c *ui.Context, p client.PendingMutation, pa
 		}
 	case "delivery.response":
 		if p.Mutation.Action == "seen" {
-			muted(c, "Sudah lihat pengingat — menunggu sinkronisasi.")
+			muted(c, "Pengingat ditandai dibaca — menunggu sinkronisasi.")
 		} else if p.Mutation.SnoozeUntil != nil {
-			muted(c, "Ingatkan lagi: "+timeutil.Full(*p.Mutation.SnoozeUntil, homeLoc()))
+			muted(c, "Ditunda sampai "+timeutil.Full(*p.Mutation.SnoozeUntil, homeLoc()))
 		}
 	}
 }

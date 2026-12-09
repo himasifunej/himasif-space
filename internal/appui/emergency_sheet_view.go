@@ -144,7 +144,7 @@ func (a *App) sheetPrepareView(c *ui.Context) {
 			})
 			SettingSection(c, "Yang masuk ke sheet", "Saat gangguan, pengelola mengisi sheet dari cache perangkat.", func() {
 				SettingRow(c, "Tugas aktif", "Judul, PJ, Space, tenggat, progres; ID tersembunyi untuk mencocokkan baris.", func() {})
-				SettingRow(c, "Tidak pernah", "Kontak, catatan, lampiran, reminder pribadi. Link sheet bersifat publik bagi yang memegangnya.", func() {})
+				SettingRow(c, "Tidak pernah", "Kontak, catatan, lampiran, pengingat pribadi. Link sheet bersifat publik bagi yang memegangnya.", func() {})
 			})
 		})
 		a.sheetShareCard(c)

@@ -254,7 +254,7 @@ func (a *App) monitoringPage(c *ui.Context, r *ui.Route) {
 		if p := a.period(); p != nil {
 			label += ", periode " + periodLabel(*p)
 		}
-		muted(c, label+". Tugas, rapat dan SOP dibaca lengkap; catatan privat dan reminder pribadi tetap tertutup. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat untuk admin.")
+		muted(c, label+". Tugas, rapat dan SOP dibaca lengkap; catatan privat dan pengingat pribadi tetap tertutup. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat untuk admin.")
 		ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Gap(6).Padding(4, 10).Radius(999).Background(t.SurfaceHover).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, spaceIcon("eye")).Size(14, 14)

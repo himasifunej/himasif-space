@@ -38,7 +38,7 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.tt.SetSize(size[0], size[1])
 		h.app.medhum.tab = ""
 		h.tt.Frame()
-		for _, label := range []string{"Daftar konten", "Kalender posting", "Inbox broadcast · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
+		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
 			h.want(label)
 		}
 		// On phones the sub-tabs wrap; open them directly there.

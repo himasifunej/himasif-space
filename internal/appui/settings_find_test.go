@@ -46,8 +46,8 @@ func TestSettingsFinder(t *testing.T) {
 		}
 		for _, q := range []struct{ query, want string }{
 			{"jam kirim", "Pengingat dan ping › Jadwal pengingat tugas"},
-			{"kata sandi", "Profil dan keamanan"},
-			{"dynamic island", "Notifikasi dan Dynamic Island"},
+			{"kata sandi", "Akun dan aplikasi"},
+			{"dynamic island", "Notifikasi dan pulau Ace"},
 		} {
 			h.app.chrome.settingsFind = q.query
 			h.tt.Frame()

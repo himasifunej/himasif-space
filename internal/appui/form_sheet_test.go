@@ -40,7 +40,7 @@ func TestFormSheetsShareOnePattern(t *testing.T) {
 	h.app.beginMeeting(&api.Meeting{ID: id.New(), Title: "Rapat koordinasi", StartsAt: time.Now().Add(24 * time.Hour), TimeZone: "Asia/Jakarta", Version: 2})
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
-	for _, s := range []string{"Ubah rapat", "RAPAT", "WAKTU", "TEMPAT", "PESERTA · 0 DARI 2", "NOTULENSI", "Batalkan rapat", "Simpan rapat"} {
+	for _, s := range []string{"Ubah rapat", "RAPAT", "WAKTU", "TEMPAT", "PESERTA · 0 DARI 2", "NOTULEN", "Batalkan rapat", "Simpan rapat"} {
 		h.want(s)
 	}
 	if r := chromeRect(t, h.tt, "Ubah rapat"); r.W < 540 || r.W > 561 {

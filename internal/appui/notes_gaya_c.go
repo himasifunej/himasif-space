@@ -781,7 +781,7 @@ func (a *App) notePanelHistory(c *ui.Context) {
 			for _, l := range a.notes.links {
 				label := "Tugas"
 				if l.TargetType == api.NoteLinkReminder {
-					label = "Reminder pribadi"
+					label = "Pengingat pribadi"
 				}
 				notePanelRow(c, l.ID.String(), "task", label+" · "+noteRelative(l.CreatedAt, c.Now(), a.noteViewZone()))
 			}

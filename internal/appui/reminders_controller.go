@@ -152,7 +152,7 @@ func (a *App) ensureReminders() {
 func (a *App) loadReminders() {
 	service, ok := a.reminderService()
 	if !ok {
-		a.reminders.err = "Layanan reminder pribadi belum tersedia."
+		a.reminders.err = "Layanan pengingat pribadi belum tersedia."
 		return
 	}
 	if a.isAdmin() || a.reminders.loading || a.reminders.busy || a.screen != screenShell {
@@ -333,7 +333,7 @@ func (a *App) loadReminderDetails() {
 				if errors.As(err, &e) && (e.Status == http.StatusForbidden || e.Status == http.StatusNotFound) {
 					a.forgetReminder(rid)
 					a.clearReminderSelection()
-					a.reminders.err = "Reminder tidak lagi dapat diakses. Muat ulang daftar."
+					a.reminders.err = "Pengingat tidak lagi dapat diakses. Muat ulang daftar."
 					return
 				}
 				a.reminders.detailsErr = a.failed(err)
@@ -420,7 +420,7 @@ func (a *App) mutateReminder(work func(RemindersAPI) (api.Reminder, error), afte
 			}
 			a.conn = connOnline
 			after(r)
-			a.reminders.notice = "Perubahan reminder tersimpan di server."
+			a.reminders.notice = "Perubahan pengingat tersimpan di server."
 			a.loadReminders()
 		}
 	})
@@ -436,11 +436,11 @@ func (a *App) saveReminder() {
 	d.zone = zone
 	date, at, err := parseTaskDate(d.date, d.clock, zone, true)
 	if err != nil {
-		a.reminders.err = "Tanggal reminder: " + err.Error()
+		a.reminders.err = "Tanggal pengingat: " + err.Error()
 		return
 	}
 	if strings.TrimSpace(d.title) == "" {
-		a.reminders.err = "Judul reminder wajib diisi."
+		a.reminders.err = "Judul pengingat wajib diisi."
 		return
 	}
 	req := api.ReminderRequest{Title: strings.TrimSpace(d.title), Notes: d.notes, DueKind: api.DueDate, DueOn: date, DueAt: at, TimeZone: zone}
@@ -472,7 +472,7 @@ func (a *App) saveReminder() {
 		d.source = &r
 		if rid == id.Nil {
 			at, _, _ := reminderDue(r)
-			a.reminders.notice = "Reminder dibuat · Ace mengingatkanmu " + timeutil.DateClock(at, wib())
+			a.reminders.notice = "Pengingat dibuat · Ace mengingatkanmu " + timeutil.DateClock(at, wib())
 		}
 		if d.share != r.Shared {
 			share := d.share
@@ -551,7 +551,7 @@ func (a *App) setReminderSharing(shared bool) {
 }
 
 // deleteReminder takes the selected reminder out of view at once, with
-// "Reminder dihapus · Urungkan"; the server deletes it when that time is
+// "Pengingat dihapus · Urungkan"; the server deletes it when that time is
 // over (design 9: a delete that can be undone asks nothing).
 func (a *App) deleteReminder() {
 	if !a.ownsSelectedReminder() || a.reminderWriteBlocked() {
@@ -566,8 +566,8 @@ func (a *App) deleteReminder() {
 	a.reminders.deleteConfirm, a.reminders.menuOpen = false, false
 	a.forgetReminder(kept.ID)
 	a.clearReminderSelection()
-	a.deleteWithUndo(reminderKey(kept.ID), "Reminder dihapus", kept.Title, pendingDelete{
-		what: "Reminder",
+	a.deleteWithUndo(reminderKey(kept.ID), "Pengingat dihapus", kept.Title, pendingDelete{
+		what: "Pengingat",
 		commit: func(ctx context.Context) error {
 			return service.DeleteReminder(ctx, kept.ID)
 		},
@@ -602,7 +602,7 @@ func (a *App) setReminderDefaultShare(shared bool) {
 			}
 			a.conn = connOnline
 			a.reminders.prefs = p
-			a.reminders.notice = "Default privasi tersimpan untuk reminder baru. Reminder lama tidak berubah."
+			a.reminders.notice = "Default privasi tersimpan untuk pengingat baru. Pengingat lama tidak berubah."
 		}
 	})
 }

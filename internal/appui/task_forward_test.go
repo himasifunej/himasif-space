@@ -121,7 +121,7 @@ func TestTaskForwardLinksShown(t *testing.T) {
 	h.app.tasks.items = []api.Task{task}
 	h.app.projectTasks()
 	h.click("Tugas " + task.Title)
-	h.want("Diteruskan ke #T1 (periode 2026/2027). Tugas ini dibekukan, hanya baca: PJ dan progres di sini tetap seperti semula; lanjutkan, dan Reminder berjalan, di tugas lanjutannya.")
+	h.want("Diteruskan ke #T1 (periode 2026/2027). Tugas ini dibekukan, hanya baca: PJ dan progres di sini tetap seperti semula; lanjutkan, dan Pengingat berjalan, di tugas lanjutannya.")
 	h.dontWant("Teruskan ke periode baru")
 
 	task.ForwardedTo = nil

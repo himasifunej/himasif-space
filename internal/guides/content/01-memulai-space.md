@@ -16,8 +16,8 @@ beranda
 
 ## Bagian layar
 
-- **Sidebar kiri**: *Jobdesk saya* (semua tugasmu dari semua divisi), *Reminder pribadi*, lalu Space divisimu.
-- **Tab di atas Space**: Beranda, Board tugas, Agenda, Catatan, Anggota, Bot WhatsApp, dan Ping untuk kadiv dan 45. Tab bisa diurutkan dan disembunyikan lewat *Atur tab*.
+- **Sidebar kiri**: *Jobdesk saya* (semua tugasmu dari semua divisi), *Pengingat pribadi*, lalu Space divisimu.
+- **Tab di atas Space**: Beranda, Board tugas, Agenda, Catatan, Anggota, Bot WhatsApp, dan Ping untuk kadiv dan Wakil kadiv (45). Tab bisa diurutkan dan disembunyikan lewat *Atur tab*.
 - **Tombol ?** di kanan atas membuka panduan untuk halaman yang sedang kamu buka.
 
 ## Minggu pertama

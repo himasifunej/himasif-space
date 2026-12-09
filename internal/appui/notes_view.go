@@ -242,7 +242,7 @@ func (a *App) noteDeleteDialogs(c *ui.Context) {
 		}
 		if confirmDialogView(c, &a.notes.deleteConfirm, confirmDialog{
 			key: "note-delete", title: title,
-			body:   "Isi resmi, komentar, dan rujukan dalam catatan akan dihapus permanen. Tugas atau reminder yang sudah dibuat tetap menjadi objek tersendiri.",
+			body:   "Isi resmi, komentar, dan rujukan dalam catatan akan dihapus permanen. Tugas atau pengingat yang sudah dibuat tetap menjadi objek tersendiri.",
 			action: "Hapus catatan", busy: a.notes.busy, blocked: a.notesWriteBlocked(),
 		}) {
 			a.deleteNote()
@@ -272,7 +272,7 @@ func (a *App) noteConversionView(c *ui.Context) {
 		return
 	}
 	task := conversion.kind == api.NoteLinkTask
-	title := "Jadikan reminder pribadi"
+	title := "Jadikan pengingat pribadi"
 	if task {
 		title = "Jadikan tugas"
 	}
@@ -282,7 +282,7 @@ func (a *App) noteConversionView(c *ui.Context) {
 			ui.Text(c, conversion.err).FontSize(12).TextColor(c.Theme().Danger).FillWidth().MinWidth(0)
 		}
 		if conversion.target != id.Nil && conversion.reader {
-			what := "Reminder pribadi"
+			what := "Pengingat pribadi"
 			if task {
 				what = "Tugas"
 			}
@@ -303,7 +303,7 @@ func (a *App) noteConversionView(c *ui.Context) {
 			return
 		}
 		if conversion.uncertain {
-			pageNotice(c, "alert", "Hasil pembuatan belum dapat dipastikan", "Periksa Board tugas atau Reminder pribadi terlebih dahulu. Jangan membuat ulang sebelum memastikan objek belum ada.")
+			pageNotice(c, "alert", "Hasil pembuatan belum dapat dipastikan", "Periksa Board tugas atau Pengingat pribadi terlebih dahulu. Jangan membuat ulang sebelum memastikan objek belum ada.")
 			return
 		}
 		ui.Column(c).FillWidth().MinWidth(0).Gap(12).Disabled(a.notesWriteBlocked()).Children(func() {
@@ -340,14 +340,14 @@ func (a *App) noteConversionView(c *ui.Context) {
 					muted(c, "Memuat anggota divisi pemilik tugas…").FontSize(11)
 				}
 			} else {
-				muted(c, "Reminder milik akunmu; penerima tidak ditambahkan otomatis. Preferensi berbagi reminder tetap berlaku, dan reminder tidak dikirim ke grup WhatsApp.").FontSize(11)
+				muted(c, "Pengingat milik akunmu; penerima tidak ditambahkan otomatis. Preferensi berbagi pengingat tetap berlaku, dan pengingat tidak dikirim ke grup WhatsApp.").FontSize(11)
 			}
 			taskInput(c, "note-conversion-date", "Tanggal tenggat *", &conversion.date)
 			taskInput(c, "note-conversion-clock", "Jam tenggat (opsional)", &conversion.clock)
 			muted(c, "Tanggal YYYY-MM-DD, jam HH:MM. Jam kosong tetap berarti tanggal tanpa jam.").FontSize(11)
 			taskInput(c, "note-conversion-zone", "Zona waktu tenggat", &conversion.zone)
 		})
-		label := "Buat reminder pribadi"
+		label := "Buat pengingat pribadi"
 		if task {
 			label = "Buat tugas dan catat asalnya"
 		}
@@ -368,7 +368,7 @@ func (a *App) noteViewZone() string {
 }
 
 func noteTemplateKindLabel(kind string) string {
-	if label, exists := map[string]string{api.TemplateMeeting: "Notulensi rapat", api.TemplateSchedule: "Tabel jadwal", api.TemplateFree: "Catatan bebas", api.TemplateCustom: "Template tersimpan"}[kind]; exists {
+	if label, exists := map[string]string{api.TemplateMeeting: "Notulen rapat", api.TemplateSchedule: "Tabel jadwal", api.TemplateFree: "Catatan bebas", api.TemplateCustom: "Template tersimpan"}[kind]; exists {
 		return label
 	}
 	return "Catatan"

@@ -36,7 +36,7 @@ func TestSettingsDivisionPagesPickTheKadivsDivision(t *testing.T) {
 		t.Fatal("the account page picked a Space")
 	}
 	for _, page := range []struct{ label, title string }{
-		{"Identitas space", "Identitas space"}, {"Tautan dan bot WhatsApp", "WhatsApp"}, {"Pengingat dan ping", "Pengingat dan ping"}, {"Command bot", "Command bot"},
+		{"Identitas space", "Identitas space"}, {"WhatsApp divisi", "WhatsApp"}, {"Pengingat dan ping", "Pengingat dan ping"}, {"Perintah bot", "Perintah bot"},
 	} {
 		h.click(page.label)
 		h.tt.Advance(400 * time.Millisecond)

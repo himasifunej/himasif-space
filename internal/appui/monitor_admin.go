@@ -129,8 +129,8 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 	closed := p != nil && p.Status == api.PeriodClosed
 	pageSection(c, "Privasi dan izin pemantauan", "Izin diberikan admin ke akun tertentu anggota BPH, bukan ke jabatan. Pengganti jabatan tidak mewarisi izin, dan izin dicabut otomatis saat periode ditutup.", func() {
 		info(c, [][2]string{
-			{"Yang terbuka", "Tugas semua divisi lengkap dengan deskripsi, bukti, lampiran dan komentar; notulensi rapat; rekap SOP; beban kerja."},
-			{"Tetap tertutup", "Reminder pribadi dan draf catatan siapa pun. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat di log di bawah."},
+			{"Yang terbuka", "Tugas semua divisi lengkap dengan deskripsi, bukti, lampiran dan komentar; notulen rapat; rekap SOP; beban kerja."},
+			{"Tetap tertutup", "Pengingat pribadi dan draf catatan siapa pun. Divisi tidak diberi tahu saat dibuka, tetapi setiap pembukaan tercatat di log di bawah."},
 		})
 	})
 	if a.monitorAdmin.err != "" {

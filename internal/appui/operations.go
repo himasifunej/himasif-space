@@ -70,7 +70,7 @@ func (a *App) loadOperations() {
 	})
 }
 func operationState(value string) string {
-	if label := map[string]string{"ok": "Baik", "connected": "Tersambung", "connecting": "Menyambungkan", "pairing": "Menunggu pairing", "needs_pairing": "Perlu pairing ulang", "disconnected": "Terputus", "waiting": "Menunggu siklus berikutnya", "running": "Sedang bekerja", "failed": "Ada kegagalan", "degraded": "Perlu diperiksa", "stale": "Status/progres sudah lama", "disabled": "Nonaktif", "not_observed": "Belum terpantau", "not_synced": "Belum pernah berhasil sinkron", "not_started": "Belum dimulai", "stopped": "Berhenti"}[value]; label != "" {
+	if label := map[string]string{"ok": "Baik", "connected": "Terhubung", "connecting": "Menyambungkan", "pairing": "Menunggu pairing", "needs_pairing": "Perlu pairing ulang", "disconnected": "Terputus", "waiting": "Menunggu siklus berikutnya", "running": "Sedang bekerja", "failed": "Ada kegagalan", "degraded": "Perlu diperiksa", "stale": "Status/progres sudah lama", "disabled": "Nonaktif", "not_observed": "Belum terpantau", "not_synced": "Belum pernah berhasil sinkron", "not_started": "Belum dimulai", "stopped": "Berhenti"}[value]; label != "" {
 		return label
 	}
 	return value
@@ -157,7 +157,7 @@ func (a *App) operationsView(c *ui.Context) {
 			ui.Text(c, scope.DivisionName).Bold()
 			muted(c, "Diperiksa: "+taskTimestamp(scope.GeneratedAt, zone))
 			if scope.MemberNotifications != nil {
-				pageSection(c, "Notifikasi perangkat anggota", "Jumlah record notifikasi kerja pada Space terkait; reminder pribadi tidak masuk laporan divisi ini.", func() { a.queueHealthView(c, *scope.MemberNotifications) })
+				pageSection(c, "Notifikasi perangkat anggota", "Jumlah record notifikasi kerja pada Space terkait; pengingat pribadi tidak masuk laporan divisi ini.", func() { a.queueHealthView(c, *scope.MemberNotifications) })
 			}
 			if scope.CanReadSources {
 				for _, source := range scope.Connectors {

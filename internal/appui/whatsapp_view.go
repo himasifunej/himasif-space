@@ -354,7 +354,7 @@ func waMediaLabel(kind string) string {
 // the one chosen in an editor, and a WhatsApp preview that follows what is
 // typed.
 func (a *App) commandSettings(c *ui.Context) {
-	settingsPageView(c, "Command bot", "Perintah khusus yang dijawab bot di grup WhatsApp divisi.", true, nil, func() {
+	settingsPageView(c, "Perintah bot", "Perintah khusus yang dijawab bot di grup WhatsApp divisi.", true, nil, func() {
 		if !a.waHeader(c) {
 			return
 		}

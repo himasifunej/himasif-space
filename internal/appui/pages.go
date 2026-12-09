@@ -39,7 +39,7 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 		r.Title("Panduan")
 		a.guideView(c)
 	case r.Match(PathReminder):
-		r.Title("Reminder pribadi")
+		r.Title("Pengingat pribadi")
 		a.remindersView(c)
 	case r.Match(PathSpaces):
 		a.spaces(c, r)
@@ -187,7 +187,7 @@ func (a *App) spacePage(c *ui.Context, r *ui.Route, shared bool) {
 		if s := a.selectedSpace(); s != nil && s.ReadOnly {
 			pageNotice(c, "lock", "Hanya baca", "Periode atau akses arsip ini tidak mengizinkan perubahan.")
 		} else if s != nil && s.Access == api.AccessMonitor {
-			pageNotice(c, "eye", "Mode pemantauan", "Kamu membuka divisi ini lewat izin pemantauan: tugas, bukti, komentar dan notulensi dapat dibaca. Divisi tidak diberi tahu; pembukaan ini tercatat di log admin.")
+			pageNotice(c, "eye", "Mode pemantauan", "Kamu membuka divisi ini lewat izin pemantauan: tugas, bukti, komentar dan notulen dapat dibaca. Divisi tidak diberi tahu; pembukaan ini tercatat di log admin.")
 		}
 
 		switch a.chrome.tab {

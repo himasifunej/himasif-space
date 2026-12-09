@@ -42,7 +42,7 @@ func (b *BrowserNotifications) View(c *ui.Context) {
 		{Title: "Notifikasi browser", Icon: "bell", Status: status},
 		{Title: "Aplikasi desktop", Icon: "monitor", Status: "Windows"},
 	}
-	SettingsLayout(c, "Notifikasi dan Dynamic Island", "Browser ini. Tidak ikut ke perangkat lain.", nav, nil, func() {
+	SettingsLayout(c, "Notifikasi dan pulau Ace", "Browser ini. Tidak ikut ke perangkat lain.", nav, nil, func() {
 		t := c.Theme()
 		SettingSection(c, "Notifikasi browser", "Pengingat dan ping muncul selama Space terbuka di tab ini.", func() {
 			var description string
@@ -82,7 +82,7 @@ func (b *BrowserNotifications) View(c *ui.Context) {
 			}
 		})
 		SettingSection(c, "Aplikasi desktop", "", func() {
-			SettingRow(c, "Dynamic Island, tray, dan autostart", "Tersedia di aplikasi Space untuk Windows.", func() {})
+			SettingRow(c, "Pulau Ace, tray, dan autostart", "Tersedia di aplikasi Space untuk Windows.", func() {})
 		})
 	})
 }

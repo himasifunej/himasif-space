@@ -161,7 +161,7 @@ func (s *Server) consumeWALink(r *http.Request, q store.Querier, period api.Peri
 }
 
 // waLinkHelloText is the test message after a first link.
-const waLinkHelloText = "Tersambung ✓\nKamu akan menerima ping dan pengingat dari Space di sini."
+const waLinkHelloText = "Terhubung ✓\nKamu akan menerima ping dan pengingat dari Space di sini."
 
 // waLinkHello queues, once per account, a short test message to the number
 // just linked, in a private chat (also when the code came through a

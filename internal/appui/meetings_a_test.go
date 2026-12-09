@@ -183,7 +183,7 @@ func TestMeetingDetailShowsActionsAndTheSharedTimer(t *testing.T) {
 	nid := id.New()
 	m.NoteID, m.CanManage, m.CanRunTimer, m.OrganizerID = &nid, true, true, h.app.user.ID
 	m.Participants = []api.MeetingParticipant{{UserID: id.New(), DisplayName: "Aruna Desain"}}
-	h.app.meetings = meetingsState{space: sp.ID, loaded: true, items: []api.Meeting{m}, notes: []api.Note{{ID: nid, Title: "Notulensi · Rapat koordinasi mingguan"}}}
+	h.app.meetings = meetingsState{space: sp.ID, loaded: true, items: []api.Meeting{m}, notes: []api.Note{{ID: nid, Title: "Notulen · Rapat koordinasi mingguan"}}}
 	h.app.router.Push(PathSpaces)
 	h.app.chrome.tab = "Rapat"
 	h.tt.Frame()
@@ -198,6 +198,6 @@ func TestMeetingDetailShowsActionsAndTheSharedTimer(t *testing.T) {
 	h.dontWant("Mulai rapat")
 	h.click("Notulen")
 	h.tt.Frame()
-	h.want("Notulensi · Rapat koordinasi mingguan")
+	h.want("Notulen · Rapat koordinasi mingguan")
 	captureNativeUI(t, h, "rapat-a-live")
 }

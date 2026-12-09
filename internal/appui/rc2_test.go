@@ -23,7 +23,7 @@ func TestMeetingPastMidnightStaysToday(t *testing.T) {
 	}
 }
 
-// "Buat notulensi di Catatan" in a meeting's Notulen tab links the new
+// "Buat notulen di Catatan" in a meeting's Notulen tab links the new
 // notes to that meeting, not to the next meeting without notes.
 func TestMeetingNotulensiLinksThatMeeting(t *testing.T) {
 	h := newChromeHarness(t, nil)
@@ -39,7 +39,7 @@ func TestMeetingNotulensiLinksThatMeeting(t *testing.T) {
 	h.app.chrome.tab = "Rapat"
 	h.tt.Frame()
 	h.app.notes.templates = []api.NoteTemplate{{Kind: api.TemplateMeeting}}
-	if err := h.tt.Click("Buat notulensi di Catatan"); err != nil {
+	if err := h.tt.Click("Buat notulen di Catatan"); err != nil {
 		t.Fatalf("%v; %q", err, h.tt.Texts())
 	}
 	h.tt.Frame()

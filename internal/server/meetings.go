@@ -302,7 +302,7 @@ func (s *Server) fillMeeting(r *http.Request, q store.Querier, p *principal, m *
 			return err
 		}
 		if linked {
-			return conflict("Catatan ini sudah menjadi notulensi rapat lain.")
+			return conflict("Catatan ini sudah menjadi notulen rapat lain.")
 		}
 		period, err := s.store.Period(r.Context(), q, m.PeriodID, store.LockNone)
 		if err != nil {

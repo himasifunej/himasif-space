@@ -59,7 +59,7 @@ func (p devicePreferences) aceTiredNote() string {
 
 func (d *desktopDevice) aceSettings(c *ui.Context) {
 	p := &d.prefs
-	appui.SettingSection(c, "Ace", "Ace di island ikut merasakan kabar yang belum dibaca, di lonceng dan di Ace.", func() {
+	appui.SettingSection(c, "Ace", "Ace di pulau Ace ikut merasakan notifikasi yang belum dibaca, di bel dan di Ace.", func() {
 		appui.SettingPreview(c, 128, func() { d.aceTiredPreview(c) })
 		if appui.SettingSwitch(c, "Ace ikut capek", "Makin banyak kabar menumpuk, Ace pelan-pelan lesu sampai cemberut. Begitu kotak masuk bersih, Ace segar lagi.", &p.AceTired) {
 			d.saveIslandLook()

@@ -148,8 +148,8 @@ func reminderBucket(r api.Reminder, now time.Time) string {
 
 func (a *App) remindersView(c *ui.Context) {
 	if a.isAdmin() {
-		pageBody(c, "Reminder pribadi", func() {
-			pageNotice(c, "lock", "Gunakan akun pribadi", "Akun organisasi tidak dapat mengakses reminder pribadi pengurus.")
+		pageBody(c, "Pengingat pribadi", func() {
+			pageNotice(c, "lock", "Gunakan akun pribadi", "Akun organisasi tidak dapat mengakses pengingat pribadi pengurus.")
 		})
 		return
 	}
@@ -191,13 +191,13 @@ func (a *App) remindersView(c *ui.Context) {
 				if backLink(c, back).Clicked() {
 					a.navigate(firstNonEmpty(st.from, PathUntukku))
 				}
-				ui.Text(c, "Reminder pribadi").FontSize(20).FontWeight(600).Padding(6, 0, 0, 0)
+				ui.Text(c, "Pengingat pribadi").FontSize(20).FontWeight(600).Padding(6, 0, 0, 0)
 				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 					ui.Icon(c, spaceIcon("lock")).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
 					muted(c, "Hanya untukmu. Dikirim ke perangkatmu, tidak pernah ke grup WhatsApp.").FontSize(13).MinWidth(0)
 				})
 			})
-			if primarySpaceButton(c, "Reminder baru", "plus").Shrink(0).Disabled(a.reminderCreateBlocked() || !st.loaded || !st.prefsLoaded).Clicked() {
+			if primarySpaceButton(c, "Pengingat baru", "plus").Shrink(0).Disabled(a.reminderCreateBlocked() || !st.loaded || !st.prefsLoaded).Clicked() {
 				a.beginReminder()
 			}
 		})
@@ -215,7 +215,7 @@ func (a *App) remindersView(c *ui.Context) {
 			}
 			list.Children(func() { a.reminderListColumn(c) })
 			if !phone || panelOpen {
-				ui.Column(c.Key("rm-panel")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().Label("Panel reminder").Children(func() { a.reminderPanel(c, phone) })
+				ui.Column(c.Key("rm-panel")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().Label("Panel pengingat").Children(func() { a.reminderPanel(c, phone) })
 			}
 		})
 	})
@@ -228,7 +228,7 @@ func (a *App) reminderFeedback(c *ui.Context) {
 		pad := phoneSize(isMobile(c), 16, 32)
 		ui.Row(c.Key("rm-err")).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Padding(0, pad, 10, pad).Children(func() {
 			ui.Text(c, st.err).FontSize(12).TextColor(c.Theme().Danger).Grow(1).Basis(200).MinWidth(0)
-			if spaceButton(c, "Muat ulang reminder", "refresh", false).Disabled(st.busy || st.loading).Clicked() {
+			if spaceButton(c, "Muat ulang pengingat", "refresh", false).Disabled(st.busy || st.loading).Clicked() {
 				a.loadReminders()
 			}
 		})
@@ -251,32 +251,32 @@ func (a *App) reminderListColumn(c *ui.Context) {
 	ui.Column(c.Key("rm-tools")).FillWidth().Padding(14, 16, 10, 16).Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Height(34).Gap(8).AlignItems(ui.Center).Padding(0, 10).Radius(8).Border(1, t.Border).Children(func() {
 			ui.Icon(c, spaceIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari reminder").Placeholder("Cari judul atau catatan…")
+			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari pengingat").Placeholder("Cari judul atau catatan…")
 		})
-		if i := quietSeg(c, "Daftar reminder", []string{"Aktif", "Selesai", "Dibagikan kepadaku"}, nil, st.tab); i >= 0 && i != st.tab {
+		if i := quietSeg(c, "Daftar pengingat", []string{"Aktif", "Selesai", "Dibagikan kepadaku"}, nil, st.tab); i >= 0 && i != st.tab {
 			st.tab, st.picked = i, nil
 		}
 	})
 	items := a.reminderTabItems(st.tab, st.filter)
-	ui.Scroll(c.Key("rm-items")).Grow(1).MinHeight(0).FillWidth().Label("Daftar reminder pribadi").Children(func() {
+	ui.Scroll(c.Key("rm-items")).Grow(1).MinHeight(0).FillWidth().Label("Daftar pengingat pribadi").Children(func() {
 		ui.Column(c).FillWidth().MinWidth(0).Padding(0, 10, 16, 10).Children(func() {
 			if !st.loaded {
-				title, detail := "Memuat reminder…", "Mengambil reminder milikmu dan yang dibagikan kepadamu."
+				title, detail := "Memuat pengingat…", "Mengambil pengingat milikmu dan yang dibagikan kepadamu."
 				if st.err != "" {
-					title, detail = "Reminder belum dapat dimuat", "Gunakan Muat ulang untuk mencoba kembali."
+					title, detail = "Pengingat belum dapat dimuat", "Gunakan Muat ulang untuk mencoba kembali."
 				}
 				pageEmpty(c, "bell", title, detail)
 				return
 			}
 			if len(items) == 0 {
-				title, detail := "Belum ada reminder", "Buat pengingat pribadi pertamamu."
+				title, detail := "Belum ada pengingat", "Buat pengingat pribadi pertamamu."
 				switch {
 				case strings.TrimSpace(st.filter) != "":
-					title, detail = "Reminder tidak ditemukan", "Coba judul atau catatan lain."
+					title, detail = "Pengingat tidak ditemukan", "Coba judul atau catatan lain."
 				case st.tab == reminderTabDone:
 					title = "Belum ada yang selesai"
 				case st.tab == reminderTabShared:
-					title, detail = "Belum ada yang dibagikan kepadamu", "Reminder yang dibagikan pengurus lain muncul di sini, hanya untuk dibaca."
+					title, detail = "Belum ada yang dibagikan kepadamu", "Pengingat yang dibagikan pengurus lain muncul di sini, hanya untuk dibaca."
 				}
 				ui.Column(c.Key("rm-empty")).FillWidth().Padding(40, 8).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, title).FontSize(15).FontWeight(600)
@@ -309,7 +309,7 @@ func (a *App) reminderRow(c *ui.Context, r api.Reminder, now time.Time) {
 	st := &a.reminders
 	owned := a.reminderOwned(r)
 	picked := st.picked[r.ID]
-	row := ui.ButtonBase(c).Label("Reminder " + r.Title).Row().AlignItems(ui.Start).FillWidth().MinWidth(0).Gap(12).Padding(8).Radius(8)
+	row := ui.ButtonBase(c).Label("Pengingat " + r.Title).Row().AlignItems(ui.Start).FillWidth().MinWidth(0).Gap(12).Padding(8).Radius(8)
 	switch {
 	case picked:
 		row.Background(accentSoft(t))
@@ -440,7 +440,7 @@ func (a *App) finishReminders(ids []id.ID, done bool) {
 		if !done {
 			what = "dibuka lagi"
 		}
-		title := fmt.Sprintf("%d reminder %s", len(ids), what)
+		title := fmt.Sprintf("%d pengingat %s", len(ids), what)
 		if len(ids) == 1 {
 			if r := a.reminderByID(ids[0]); r != nil {
 				title = "“" + r.Title + "” " + map[bool]string{true: "selesai", false: "dibuka lagi"}[done]
@@ -456,7 +456,7 @@ func (a *App) reminderPanel(c *ui.Context, phone bool) {
 	t := c.Theme()
 	st := &a.reminders
 	r := a.reminderByID(st.selected)
-	ui.Scroll(c.Key("rm-panel-scroll")).Grow(1).MinHeight(0).FillWidth().Label("Detail reminder").Children(func() {
+	ui.Scroll(c.Key("rm-panel-scroll")).Grow(1).MinHeight(0).FillWidth().Label("Detail pengingat").Children(func() {
 		ui.Column(c).FillWidth().MaxWidth(780).MinWidth(0).Padding(phoneSize(phone, 16, 28), phoneSize(phone, 16, 36)).Gap(20).Children(func() {
 			if phone && spaceButton(c, "Kembali ke daftar", "left", false).Clicked() {
 				a.closeReminder()
@@ -464,9 +464,9 @@ func (a *App) reminderPanel(c *ui.Context, phone bool) {
 			if r == nil {
 				ui.Column(c.Key("rm-pick")).FillWidth().Padding(80, 0).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, spaceIcon("bell")).Size(22, 22).TextColor(t.TextMuted)
-					ui.Text(c, "Pilih reminder").FontSize(15).FontWeight(600)
+					ui.Text(c, "Pilih pengingat").FontSize(15).FontWeight(600)
 					muted(c, "atau buat yang baru untuk mulai.").FontSize(13)
-					if primarySpaceButton(c, "Reminder baru", "plus").Disabled(a.reminderCreateBlocked() || !st.prefsLoaded).Clicked() {
+					if primarySpaceButton(c, "Pengingat baru", "plus").Disabled(a.reminderCreateBlocked() || !st.prefsLoaded).Clicked() {
 						a.beginReminder()
 					}
 				})
@@ -570,10 +570,10 @@ func (a *App) reminderCard(c *ui.Context, r api.Reminder) {
 				st.deleteConfirm = false
 			}
 			popover(c, more, &st.menuOpen, 240, func() {
-				if spaceButton(c, "Riwayat reminder", "clock", false).FillWidth().Clicked() {
+				if spaceButton(c, "Riwayat pengingat", "clock", false).FillWidth().Clicked() {
 					st.menuOpen, st.historyOpen = false, !st.historyOpen
 				}
-				if spaceButton(c, "Hapus reminder", "trash", false).FillWidth().Disabled(blocked).Clicked() {
+				if spaceButton(c, "Hapus pengingat", "trash", false).FillWidth().Disabled(blocked).Clicked() {
 					a.deleteReminder()
 				}
 			})
@@ -637,12 +637,12 @@ func (a *App) reminderDialog(c *ui.Context) {
 		backdrop.Background(ui.RGBA(10, 9, 7, .62)).Justify(ui.Start).Padding(min(110, max(16, h/8)), 0, 16, 0)
 		panel.Width(min(float32(620), w-32)).MaxHeight(h-60).Column().Radius(14).Background(t.Surface).Border(1, spaceMix(t.Accent, t.Border, .3)).Children(func() {
 			ui.Row(c).FillWidth().Padding(14, 18, 0, 22).AlignItems(ui.Center).Children(func() {
-				head := "Ubah reminder"
+				head := "Ubah pengingat"
 				if creating {
-					head = "Reminder baru"
+					head = "Pengingat baru"
 				}
 				ui.Text(c, head).FontSize(12).TextColor(t.TextMuted).Grow(1)
-				if spaceIconButton(c, "Tutup reminder", "close").Clicked() {
+				if spaceIconButton(c, "Tutup pengingat", "close").Clicked() {
 					open = false
 				}
 			})
@@ -654,7 +654,7 @@ func (a *App) reminderDialog(c *ui.Context) {
 						ui.Text(c, "Waktunya sudah lewat, jadi Ace tidak akan mengirimnya. Pilih waktu nanti.").FontSize(12).TextColor(t.Warning)
 					}
 					if st.noteOpen || d.notes != "" {
-						ui.TextArea(c.Key("reminder-notes"), &d.notes).Label("Catatan reminder").Placeholder("Catatan, misalnya nomor kursi atau tautan").FillWidth().Height(72)
+						ui.TextArea(c.Key("reminder-notes"), &d.notes).Label("Catatan pengingat").Placeholder("Catatan, misalnya nomor kursi atau tautan").FillWidth().Height(72)
 					} else if onbLink(c, "Tambah catatan", "+ Tambah catatan").AlignSelf(ui.Start).Clicked() {
 						st.noteOpen = true
 					}
@@ -676,7 +676,7 @@ func (a *App) reminderDialog(c *ui.Context) {
 				}
 				label := "Simpan"
 				if creating {
-					label = "Buat reminder"
+					label = "Buat pengingat"
 				}
 				if primarySpaceButton(c, label, "check").Disabled(a.reminderCreateBlocked() || !creating && a.reminderWriteBlocked()).Clicked() {
 					if strings.TrimSpace(d.title) == "" {
@@ -701,7 +701,7 @@ func (a *App) reminderSentence(c *ui.Context, d *reminderDraft, placeholder stri
 	st := &a.reminders
 	ui.Column(c.Key("rm-sentence")).FillWidth().Gap(8).Children(func() {
 		ui.Text(c, "Ingatkan aku untuk").FontSize(20).TextColor(t.TextMuted)
-		in := ui.TextInputBase(c.Key("reminder-title"), &d.title).Label("Judul reminder").Placeholder(placeholder).FillWidth().FontSize(20).FontWeight(500).Padding(2, 0).BorderWidth(0, 0, 1.5, 0).BorderColor(spaceMix(t.TextMuted, t.Background, .45))
+		in := ui.TextInputBase(c.Key("reminder-title"), &d.title).Label("Judul pengingat").Placeholder(placeholder).FillWidth().FontSize(20).FontWeight(500).Padding(2, 0).BorderWidth(0, 0, 1.5, 0).BorderColor(spaceMix(t.TextMuted, t.Background, .45))
 		if in.Focused() {
 			in.BorderColor(t.Accent)
 		}
@@ -722,7 +722,7 @@ func (a *App) reminderSentence(c *ui.Context, d *reminderDraft, placeholder stri
 			if day, err := time.Parse(time.DateOnly, d.date); err == nil {
 				date = fmt.Sprintf("%s, %d %s", shortDays[day.Weekday()], day.Day(), untukMonths[day.Month()-1])
 			}
-			if reminderPill(c, "rm-date", "Tanggal reminder", "calendar", date, "", ws.open && !ws.clockTab).Clicked() {
+			if reminderPill(c, "rm-date", "Tanggal pengingat", "calendar", date, "", ws.open && !ws.clockTab).Clicked() {
 				a.openReminderWhen(d, false)
 			}
 			ui.Text(c, "pukul").FontSize(20).TextColor(t.TextMuted)
@@ -730,7 +730,7 @@ func (a *App) reminderSentence(c *ui.Context, d *reminderDraft, placeholder stri
 			if d.clock == "" {
 				clock, note = "06.00", "(tanpa jam)"
 			}
-			if reminderPill(c, "rm-time", "Jam reminder", "clock", clock, note, ws.open && ws.clockTab).Clicked() {
+			if reminderPill(c, "rm-time", "Jam pengingat", "clock", clock, note, ws.open && ws.clockTab).Clicked() {
 				a.openReminderWhen(d, true)
 			}
 			ui.Text(c, "WIB").Font(FontMono).FontSize(14).FontWeight(500).TextColor(t.TextMuted)
@@ -773,7 +773,7 @@ func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 // the calendar and the analog clock, Tanpa jam, Selesai. Always WIB.
 func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 	ws := a.when(reminderWhenKey)
-	a.whenDialog(c, reminderWhenKey, "Waktu reminder", ws, func(wide bool) {
+	a.whenDialog(c, reminderWhenKey, "Waktu pengingat", ws, func(wide bool) {
 		s := whenText(d.date, d.clock)
 		if d.clock == "" {
 			s += " · tanpa jam (dikirim 06.00)"
@@ -864,15 +864,15 @@ func (a *App) reminderShareRow(c *ui.Context, d *reminderDraft, creating bool) {
 			return
 		}
 		if creating {
-			muted(c, "Pilih penerimanya setelah reminder dibuat, lewat Ubah.").FontSize(12)
+			muted(c, "Pilih penerimanya setelah pengingat dibuat, lewat Ubah.").FontSize(12)
 			return
 		}
 		a.reminderRecipientsView(c, a.reminderWriteBlocked())
 	})
 	if creating && d.share != st.prefs.DefaultShare && st.prefsLoaded {
-		label := "Jadikan privat sebagai bawaan reminder baru"
+		label := "Jadikan privat sebagai bawaan pengingat baru"
 		if d.share {
-			label = "Jadikan berbagi sebagai bawaan reminder baru"
+			label = "Jadikan berbagi sebagai bawaan pengingat baru"
 		}
 		if onbLink(c, label, label).Clicked() {
 			a.setReminderDefaultShare(d.share)
@@ -960,10 +960,10 @@ func (a *App) reminderRecipientsView(c *ui.Context, blocked bool) {
 
 func reminderAuditLabel(action string) string {
 	labels := map[string]string{
-		"reminder.create":       "Reminder dibuat",
-		"reminder.update":       "Reminder diperbarui",
-		"reminder.complete":     "Reminder diselesaikan",
-		"reminder.reopen":       "Reminder dibuka kembali",
+		"reminder.create":       "Pengingat dibuat",
+		"reminder.update":       "Pengingat diperbarui",
+		"reminder.complete":     "Pengingat diselesaikan",
+		"reminder.reopen":       "Pengingat dibuka kembali",
 		"reminder.sharing":      "Pengaturan berbagi diubah",
 		"reminder.share.add":    "Penerima ditambahkan",
 		"reminder.share.remove": "Akses penerima dicabut",

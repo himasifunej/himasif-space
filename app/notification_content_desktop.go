@@ -40,5 +40,5 @@ func notificationActionLink(link, action string) string {
 func windowsNotificationXML(d api.Delivery, link string) string {
 	seen := notificationActionLink(link, "seen")
 	snooze := notificationActionLink(link, "snooze")
-	return `<toast activationType="protocol" launch="` + escapeXML(link) + `"><visual><binding template="ToastGeneric"><text>` + escapeXML(d.Title) + `</text><text>` + escapeXML(d.Body) + `</text></binding></visual><actions><action content="Buka" activationType="protocol" arguments="` + escapeXML(link) + `"/><action content="Sudah lihat" activationType="protocol" arguments="` + escapeXML(seen) + `"/><action content="15 menit lagi" activationType="protocol" arguments="` + escapeXML(snooze) + `"/></actions><audio silent="true"/></toast>`
+	return `<toast activationType="protocol" launch="` + escapeXML(link) + `"><visual><binding template="ToastGeneric"><text>` + escapeXML(d.Title) + `</text><text>` + escapeXML(d.Body) + `</text></binding></visual><actions><action content="Buka" activationType="protocol" arguments="` + escapeXML(link) + `"/><action content="Tandai dibaca" activationType="protocol" arguments="` + escapeXML(seen) + `"/><action content="Tunda 15 menit" activationType="protocol" arguments="` + escapeXML(snooze) + `"/></actions><audio silent="true"/></toast>`
 }

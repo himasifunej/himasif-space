@@ -34,7 +34,7 @@ type appPage struct {
 var appPages = []appPage{
 	{PathUntukku, "Untukku", "home", "agenda saya hari ini minggu ini beranda pribadi", true},
 	{PathJobdesk, "Jobdesk saya", "task", "tugas saya", true},
-	{PathReminder, "Reminder pribadi", "bell", "pengingat pribadi", true},
+	{PathReminder, "Pengingat pribadi", "bell", "pengingat pribadi", true},
 	{PathSpaces, "Space saya", "grid", "divisi ruang kerja", true},
 	{PathMedhum, "Medhum", "humas", "media humas konten posting", false},
 	{PathEvaluasi, "Evaluasi SOP", "check", "sop temuan penilaian", true},
@@ -543,7 +543,7 @@ func (a *App) searchResults(c *ui.Context) {
 	})
 	tasks := a.taskSearchResults(c, strings.ToLower(q))
 	if len(shown) == 0 && tasks == 0 {
-		muted(c, "Tidak ada yang cocok. Coba kata lain, misalnya \"tema\" atau \"island\".").Padding(6)
+		muted(c, "Tidak ada yang cocok. Coba kata lain, misalnya \"tema\" atau \"pulau Ace\".").Padding(6)
 	}
 	if q == "" {
 		muted(c, "Ketik untuk mencari halaman, Space, aksi, catatan, tugas, dan setiap pengaturan.").Padding(6)

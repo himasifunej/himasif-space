@@ -497,9 +497,9 @@ func (a *App) meetingForm(c *ui.Context) {
 			}
 		})
 	})
-	formSection(c, "Notulensi", "Catatan rapat yang terhubung ke undangan.", func() {
+	formSection(c, "Notulen", "Catatan rapat yang terhubung ke undangan.", func() {
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			if spaceButton(c, "Tanpa notulensi terkait", "note", d.note == "").FillWidth().Clicked() {
+			if spaceButton(c, "Tanpa notulen terkait", "note", d.note == "").FillWidth().Clicked() {
 				d.note = ""
 			}
 			for _, note := range a.meetings.notes {
@@ -508,12 +508,12 @@ func (a *App) meetingForm(c *ui.Context) {
 					d.note = note.ID.String()
 				}
 			}
-			if spaceButton(c, "Buat notulensi di Notes", "plus", false).Clicked() {
+			if spaceButton(c, "Buat notulen di Catatan", "plus", false).Clicked() {
 				a.chrome.tab = "Catatan"
 				a.ensureNotes()
 				a.beginNote()
 				a.notes.templateKind = api.TemplateMeeting
-				a.notes.newTitle = "Notulensi · " + d.title
+				a.notes.newTitle = "Notulen · " + d.title
 			}
 		})
 	})

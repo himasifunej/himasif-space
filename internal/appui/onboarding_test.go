@@ -224,7 +224,7 @@ func TestOnboardingTourForKadiv(t *testing.T) {
 		h.click("Lanjut tur")
 	}
 	pressTourTab(h, "Anggota")
-	h.want("Undang lewat NIM, atur role (Anggota atau 45), dan lihat beban tiap orang.")
+	h.want("Undang lewat NIM, atur role (Anggota atau Wakil kadiv (45)), dan lihat beban tiap orang.")
 	// The kadiv also sees the handover card on Beranda.
 	h.tt.Key(0, ui.KeyEscape)
 	h.tt.Advance(300 * time.Millisecond)
@@ -275,7 +275,7 @@ func TestGuidePanelAndPage(t *testing.T) {
 	h.settle()
 	h.want("Panduan · Board tugas")
 	h.want("Membaca dan memindah kartu tugas")
-	h.want("Perlu tinjauan: hasil sudah diajukan dan menunggu dicek kadiv atau 45.")
+	h.want("Perlu tinjauan: hasil sudah diajukan dan menunggu dicek kadiv atau Wakil kadiv (45).")
 	h.click("Tutup panduan")
 	h.tt.Advance(400 * time.Millisecond)
 	h.dontWant("Panduan · Board tugas")

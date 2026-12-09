@@ -66,7 +66,7 @@ func TestChromeSearchShortcutAndEscape(t *testing.T) {
 	h.want("Navigasi cepat")
 	h.want("Ketik untuk mencari halaman, Space, aksi, catatan, tugas, dan setiap pengaturan.")
 	h.tt.Type("halaman-yang-tidak-ada")
-	h.want("Tidak ada yang cocok. Coba kata lain, misalnya \"tema\" atau \"island\".")
+	h.want("Tidak ada yang cocok. Coba kata lain, misalnya \"tema\" atau \"pulau Ace\".")
 	if h.app.chrome.search != "halaman-yang-tidak-ada" {
 		t.Fatalf("search did not receive keyboard input: %q", h.app.chrome.search)
 	}
@@ -119,7 +119,7 @@ func TestChromeProfileSettingsAndLogout(t *testing.T) {
 	// that has no Space to show (audit F10).
 	h.want("Akun dan aplikasi")
 	h.dontWant("Pilih Space")
-	h.click("Profil dan keamanan")
+	h.click("Akun dan aplikasi")
 	h.want("Akun dan aplikasi")
 	h.want("ani@himasif.id")
 	h.click("Menu profil")

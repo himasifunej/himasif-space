@@ -380,7 +380,7 @@ func (a *App) organizationConfirmationView(c *ui.Context) {
 		label = "Konfirmasi penutupan"
 	case "kadiv":
 		title = "Tetapkan " + a.organizationUserName(confirmation.user) + " sebagai kadiv?"
-		detail = "Divisi " + a.organizationDivisionName(confirmation.division) + " · periode " + a.organizationPeriodName(confirmation.period) + ". Kadiv lama tetap menjadi anggota; reminder dan objek privatnya tidak diwariskan."
+		detail = "Divisi " + a.organizationDivisionName(confirmation.division) + " · periode " + a.organizationPeriodName(confirmation.period) + ". Kadiv lama tetap menjadi anggota; pengingat dan objek privatnya tidak diwariskan."
 		label = "Konfirmasi kadiv"
 	}
 	section := ui.Column(c.Key("organization-confirmation")).FillWidth().MinWidth(0).Label("Konfirmasi administrasi")

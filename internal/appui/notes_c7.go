@@ -54,7 +54,7 @@ func (a *App) noteSummarySection(c *ui.Context) {
 		st.toast = ""
 	}
 	notePanelSection(c, "sec-wa-summary", "Ringkasan ke WhatsApp", func() {
-		muted(c, "Keputusan dan action item (PJ + tenggat) dikirim bot ke grup WhatsApp divisi, dengan tautan catatan.").FontSize(12)
+		muted(c, "Keputusan dan tindak lanjut (PJ + tenggat) dikirim bot ke grup WhatsApp divisi, dengan tautan catatan.").FontSize(12)
 		if outlineButton(c.Key("wa-summary"), "Kirim ringkasan ke WhatsApp", "whatsapp", false).Height(30).Disabled(st.busy).Clicked() {
 			a.loadNoteSummary(n.ID)
 		}
@@ -139,7 +139,7 @@ func (a *App) noteSummaryDialog(c *ui.Context) {
 			case p == nil:
 			default:
 				if p.GroupName != "" {
-					muted(c, "Ke grup "+p.GroupName+" · "+fmt.Sprintf("%d keputusan, %d action item", p.Decisions, p.Actions)).FontSize(12)
+					muted(c, "Ke grup "+p.GroupName+" · "+fmt.Sprintf("%d keputusan, %d tindak lanjut", p.Decisions, p.Actions)).FontSize(12)
 				}
 				ui.Scroll(c).FillWidth().MaxHeight(300).Children(func() {
 					ui.Text(c, p.Text).FontSize(13).LineHeight(1.5).Selectable().FillWidth().Padding(10, 12).Radius(8).Background(t.Background).Border(1, t.Border)

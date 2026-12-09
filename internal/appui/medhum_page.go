@@ -184,7 +184,7 @@ func (a *App) medhumHeader(c *ui.Context, phone bool) {
 		}
 		titles.Children(func() {
 			ui.Text(c, "Medhum").FontSize(26).Bold()
-			muted(c, "Ruang bersama Humas–Mediatek. Tanggal Humas adalah jadwal posting; deadline desain otomatis H-2 sekali.")
+			muted(c, "Space bersama Humas–Mediatek. Tanggal Humas adalah jadwal posting; tenggat desain otomatis H-2 sekali.")
 		})
 		ui.Row(c).Gap(8).Wrap().Shrink(0).Children(func() {
 			if canPing(a.selectedSpace()) && spaceButton(c, "Ping Medhum", "bell", a.chrome.pingOpen).Border(1, c.Theme().Border).Clicked() {
@@ -258,9 +258,9 @@ func (a *App) medhumTabs(c *ui.Context, phone bool) {
 			pending++
 		}
 	}
-	inbox := "Inbox broadcast"
+	inbox := "Broadcast masuk"
 	if pending > 0 {
-		inbox = fmt.Sprintf("Inbox broadcast · %d", pending)
+		inbox = fmt.Sprintf("Broadcast masuk · %d", pending)
 	}
 	tabs := []struct{ key, label, icon string }{
 		{medhumTabList, "Daftar konten", "task"},
@@ -346,7 +346,7 @@ func (a *App) medhumList(c *ui.Context) {
 				for _, h := range []struct {
 					label string
 					width float32
-				}{{"Posting", 130}, {"Konten", 0}, {"Tahap", 160}, {"PJ Humas", 120}, {"PJ desain", 120}, {"Deadline desain", 130}, {"Bukti", 100}} {
+				}{{"Posting", 130}, {"Konten", 0}, {"Tahap", 160}, {"PJ Humas", 120}, {"PJ desain", 120}, {"Tenggat desain", 130}, {"Bukti", 100}} {
 					cell := muted(c, h.label).FontSize(11).Bold()
 					if h.width == 0 {
 						cell.Grow(1).MinWidth(0)
@@ -458,7 +458,7 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 				for _, k := range []string{"post", "design", "follow"} {
 					ui.Row(c.Key(k)).Gap(5).AlignItems(ui.Center).Children(func() {
 						ui.Box(c).Size(8, 8).Radius(2).Background(kindColor[k])
-						muted(c, map[string]string{"post": "Jadwal posting", "design": "Deadline desain H-2", "follow": "Follow-up H-4"}[k]).FontSize(11)
+						muted(c, map[string]string{"post": "Jadwal posting", "design": "Tenggat desain H-2", "follow": "Follow-up H-4"}[k]).FontSize(11)
 					})
 				}
 			})
@@ -525,7 +525,7 @@ func (a *App) medhumCalendar(c *ui.Context, phone bool) {
 	list := entries[day.Format(time.DateOnly)]
 	pageSection(c.Key("medhum-day"), whenText(day.Format(time.DateOnly), ""), "Agenda konten pada hari ini.", func() {
 		if len(list) == 0 {
-			muted(c, "Tidak ada posting, deadline desain, atau follow-up.")
+			muted(c, "Tidak ada posting, tenggat desain, atau follow-up.")
 		}
 		for j, e := range list {
 			e := e
@@ -619,7 +619,7 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 				a.medhum.policyDirty = true
 			}
 		})
-		rule("Deadline desain Mediatek", "H-2 dari jadwal posting (SOP 7.11) · dihitung sekali, tidak dihitung ulang. Jamnya diatur Mediatek.", func() {
+		rule("Tenggat desain Mediatek", "H-2 dari jadwal posting (SOP 7.11) · dihitung sekali, tidak dihitung ulang. Jamnya diatur Mediatek.", func() {
 			if a.clockModalField(c, "medhum-design-clock", "Batas penyerahan desain", &a.medhum.designClock, !canDesign || off) {
 				a.medhum.policyDirty = true
 			}
@@ -632,7 +632,7 @@ func (a *App) medhumPolicyPanel(c *ui.Context) {
 				a.navigate(PathEvaluasi)
 			}
 		})
-		muted(c, "Humas mengubah jam posting, Mediatek mengubah deadline desain. Tanggal asli dari sumber tetap disimpan tanpa jam; riwayat perubahan disimpan.")
+		muted(c, "Humas mengubah jam posting, Mediatek mengubah tenggat desain. Tanggal asli dari sumber tetap disimpan tanpa jam; riwayat perubahan disimpan.")
 		ui.Row(c).Gap(8).Children(func() {
 			save := primarySpaceButton(c, "Simpan aturan jam", "check").Disabled(off || !a.medhum.policyDirty || !canPost && !canDesign)
 			if !canPost && !canDesign {
@@ -726,7 +726,7 @@ func (a *App) medhumFacts(c *ui.Context, item api.MedhumContent, loc *time.Locat
 	}
 	facts := [][2]string{
 		{"Jadwal posting", medhumShort(item.PostingDate, item.PostingAt, loc)},
-		{"Deadline desain", medhumShort(item.DesignDate, item.DesignAt, loc)},
+		{"Tenggat desain", medhumShort(item.DesignDate, item.DesignAt, loc)},
 		{"PJ Humas", item.HumasPJName},
 		{"PJ desain", design},
 		{"Bukti desain", evidence},
@@ -773,7 +773,7 @@ func (a *App) medhumFields(c *ui.Context, d *medhumDraft) {
 		}
 		taskInput(c, "medhum-title", "Judul konten *", &d.title)
 		a.whenField(c, "medhum-posting", "Jadwal posting", &d.date, &d.clock, true)
-		muted(c, "Tanpa jam bila sumber hanya punya tanggal. Deadline desain H-2 dihitung sekali dari tanggal ini.").FontSize(11)
+		muted(c, "Tanpa jam bila sumber hanya punya tanggal. Tenggat desain H-2 dihitung sekali dari tanggal ini.").FontSize(11)
 		taskInput(c, "medhum-concept", "Tautan konsep", &d.concept)
 		taskLongInput(c, "medhum-caption", "Caption", &d.caption)
 		taskInput(c, "medhum-trello", "Kartu Trello · opsional", &d.trello)

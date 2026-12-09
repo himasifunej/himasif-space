@@ -230,7 +230,7 @@ func TestLoginSuccess(t *testing.T) {
 	}
 	h.want("Untukku")
 	h.want("Ani Wulandari")
-	h.want("Tersambung")
+	h.want("Terhubung")
 	h.want("Layanan tugas belum tersedia.")
 	if len(f.logins) != 1 || f.logins[0].Client != "desktop" {
 		t.Errorf("logins %+v", f.logins)
@@ -476,7 +476,7 @@ func TestPages(t *testing.T) {
 		item, want string
 		profile    bool
 	}{
-		{"Semua pengingat", "Reminder belum dapat dimuat", false},
+		{"Semua pengingat", "Pengingat belum dapat dimuat", false},
 		{"Arsip", "Periode yang ditutup menjadi hanya-baca. Pengurus baru perlu izin kadiv periode aktif.", false},
 		{"Space saya", "Layanan akses Space belum tersedia.", false},
 	} {
@@ -493,7 +493,7 @@ func TestPages(t *testing.T) {
 	h.click("Menu profil")
 	h.click("Pengaturan")
 	h.settle()
-	h.click("Profil dan keamanan")
+	h.click("Akun dan aplikasi")
 	for _, s := range []string{"ani@himasif.id", "Pribadi", "Terverifikasi", "https://api.contoh.test", "0.1.0-test", "Keluar"} {
 		h.want(s)
 	}
@@ -577,19 +577,19 @@ func TestConnectionIndicator(t *testing.T) {
 	h := newHarness(t, f, "tok")
 	h.app.Start()
 	h.settle()
-	h.want("Tersambung")
+	h.want("Terhubung")
 	f.mu.Lock()
 	f.unreachable = true
 	f.mu.Unlock()
 	h.tt.Advance(pingEvery)
 	h.settle()
 	// One missed check is retried before the app shows Offline.
-	h.want("Tersambung")
+	h.want("Terhubung")
 	h.tt.Advance(pingRetry)
 	h.settle()
 	h.want("Tidak ada koneksi")
 	// The topbar's sync pill shows the state and retries when clicked.
-	h.want("Offline")
+	h.want("Luring")
 	f.mu.Lock()
 	f.unreachable = false
 	f.mu.Unlock()
@@ -597,7 +597,7 @@ func TestConnectionIndicator(t *testing.T) {
 	h.tt.Frame()
 	h.want("Menyambungkan…")
 	h.settle()
-	h.want("Tersambung")
+	h.want("Terhubung")
 	// Wide windows show "Tersinkron · HH.MM"; a narrow topbar (canvas A ·
 	// Tablet, with its search as an icon) shows the dot alone.
 	synced := h.tt.HasText("Buka pencarian")
