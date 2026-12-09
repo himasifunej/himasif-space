@@ -305,6 +305,11 @@ func (e *noteDocumentEditor) textKey(index, item int, k ui.TextKey) bool {
 func (e *noteDocumentEditor) View(c *ui.Context) {
 	outer := ui.Column(c.Key(e)).FillWidth().MinWidth(0)
 	outer.Children(func() { e.documentView(c, outer) })
+	// The buttons inside (checklists, reader tools) take their own
+	// clicks; a click on the text itself lands here.
+	if !e.editable && e.OnReadOnlyClick != nil && outer.Clicked() {
+		e.OnReadOnlyClick()
+	}
 }
 
 func (e *noteDocumentEditor) documentView(c *ui.Context, outer ui.Element) {

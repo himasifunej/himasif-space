@@ -153,6 +153,13 @@ type notesUIState struct {
 	members                   []api.Member
 	membersFor, membersPeriod id.ID
 	membersErr                string
+
+	// F07: a click landed in the text of a note this session does not
+	// edit; the line under the document offers the editor.
+	takePrompt bool
+	// F07: the note this session just created takes the editor as soon
+	// as it opens, when nobody holds it.
+	autoEdit id.ID
 }
 
 func (a *App) notesService() (NotesAPI, bool) {
@@ -327,6 +334,7 @@ func (a *App) closeNote() {
 	a.notes.baseVersion, a.notes.conflict = 0, false
 	a.notes.revision, a.notes.localRevision, a.notes.serverRevision = 0, 0, 0
 	a.notes.deleteConfirm, a.notes.takeoverConfirm, a.notes.reading = false, false, false
+	a.notes.takePrompt, a.notes.autoEdit = false, id.Nil
 	a.notes.saving, a.notes.saveErr, a.notes.propsOpen, a.notes.releaseAfter = false, "", false, false
 	a.notes.savedAt, a.notes.saveFailedAt, a.notes.since, a.notes.remoteAt, a.notes.remoteBy = time.Time{}, time.Time{}, time.Time{}, time.Time{}, ""
 }
@@ -460,6 +468,15 @@ func (a *App) loadNoteDetail(preserve bool) {
 			if a.notes.editor != nil {
 				a.notes.editor.SetEditable(a.notesCanEdit())
 			}
+			if a.notes.autoEdit == nid {
+				a.notes.autoEdit = id.Nil
+				// Only a free editor: the server grants a free or expired
+				// lock and refuses a live one, so this never takes it from
+				// anyone (acquireNoteLock).
+				if !a.notes.editing && n.Permissions.Manage && (n.Lock == nil || !a.noteNow().Before(n.Lock.ExpiresAt)) {
+					a.beginNoteEditing()
+				}
+			}
 			if local != nil && local.NoteID == nid && local.SpaceID == space && len(local.PendingLinks) > 0 {
 				a.notes.pendingLinks = slices.Clone(local.PendingLinks)
 				a.showPendingNoteLink()
@@ -527,6 +544,8 @@ func (a *App) createNote() {
 			}
 			a.replaceNote(n)
 			a.openNote(n.ID)
+			// The creator writes at once, without "Ambil editor" (F07).
+			a.notes.autoEdit = n.ID
 			a.notes.notice = "Note tersimpan di server."
 		}, err
 	})
@@ -744,6 +763,7 @@ func (a *App) acquireEditingNote(force bool) {
 		return func() {
 			a.notes.note.Lock = &lock
 			a.notes.editing, a.notes.takeoverConfirm, a.notes.leaseService, a.notes.renewedAt = true, false, service, a.noteNow()
+			a.notes.takePrompt = false
 			if a.notes.editor != nil {
 				a.notes.editor.SetEditable(a.notesCanEdit())
 			}
