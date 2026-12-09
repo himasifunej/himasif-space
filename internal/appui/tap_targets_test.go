@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -152,6 +153,7 @@ func (w *tapWalk) visit(name string, open func(), shows ...string) {
 			t.Fatalf("%s does not show %q, the walk would miss its rows: %q", name, text, h.tt.Texts())
 		}
 	}
+	captureNativeUI(t, h, "b3-ponsel-"+strings.ReplaceAll(strings.ToLower(name), " ", "-")+"-390")
 	if len(tapTargets(t, h.tt)) == 0 {
 		t.Fatalf("%s: no pressable element found; is the access tree on?", name)
 	}
@@ -227,6 +229,15 @@ func TestPhoneTapTargetsAreAtLeast44(t *testing.T) {
 			b.settle()
 		}
 	}, "Tugas ponsel 2")
+	if os.Getenv("SPACE_UI_CAPTURE_DIR") != "" {
+		// The same board on a laptop, light theme: the denser desktop
+		// sizes and the readable muted text (audit A-01).
+		b.app.chrome.preferences.Theme = "light"
+		b.tt.SetSize(1440, 900)
+		b.tt.Advance(400 * time.Millisecond)
+		b.tt.Frame()
+		captureNativeUI(t, b, "b3-board-terang-1440")
+	}
 	for label, line := range wb.small {
 		w.small[label] = line
 	}
