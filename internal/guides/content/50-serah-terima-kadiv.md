@@ -2,13 +2,34 @@
 slug: serah-terima-kadiv
 title: Checklist kadiv baru
 topic: Serah terima
-summary: Langkah pertama kadiv baru: cek divisi, undang anggota, atur role, siapkan bot.
+summary: Langkah pertama kadiv baru: Siapkan divisi bersama Ace, undang anggota, atur role.
 roles: kadiv
 pages: anggota, beranda
 minutes: 5
 order: 90
 ---
 Selamat memimpin divisi. Urutan di bawah ini membuat divisimu siap dipakai dalam satu sore.
+
+## Siapkan divisi (dipandu Ace)
+
+Begitu akunmu menjadi kadiv di periode yang berjalan, Space menampilkan **Siapkan divisi**: banner di atas setiap halaman dan daftar di Untukku dan Beranda. Ada lima langkah, urutannya bebas, dan aplikasi tetap bisa dipakai selama belum selesai:
+
+1. Tautkan WhatsApp-mu.
+2. Hubungkan bot WhatsApp divisi (pindai QR).
+3. Masukkan bot ke grup WhatsApp divisi, lalu pilih grupnya.
+4. Kirim pesan uji ke grup dan cek pesannya muncul.
+5. Undang anggota (opsional sekarang).
+
+Tanda selesai diambil dari keadaan sebenarnya (bot tersambung, grup terpetakan, pesan uji terkirim), bukan dari klik. Ace menunjuk langkah berikutnya, ikut senang tiap langkah beres, dan mengingatkan lagi kalau masih ada yang tertunda, kecuali di jam tenang. Banner bisa ditutup untuk sesi ini; ia muncul lagi di sesi berikutnya sampai langkah wajib selesai.
+
+**Sebelum memindai QR**, perhatikan:
+
+- Memakai nomor pribadi ada risikonya: WhatsApp bisa membatasi atau memblokir nomor yang dipakai bot, dan semua pesan bot keluar atas nama nomor itu.
+- Satu nomor untuk satu divisi. Satu nomor WhatsApp hanya bisa menautkan paling banyak 4 perangkat.
+- Pindah ke nomor khusus divisi kapan saja: **Bot WhatsApp** → keluarkan akun bot, lalu pindai dengan HP nomor baru.
+- QR tidak bisa dipindai dari HP yang sama yang menampilkannya. Kalau kamu hanya memegang HP, tekan **Buka di laptop** untuk menyalin tautannya. Kode tautan tanpa QR sedang direncanakan.
+
+Kalau bot nanti terputus atau diblokir, kamu mendapat notifikasi di aplikasi dengan tombol **Pindai ulang**.
 
 ## 1. Cek divisi
 
@@ -26,10 +47,10 @@ Pilih siapa yang menjadi **45**. 45 bisa membagi tugas dan memimpin rapat, tetap
 
 ## 4. Siapkan bot WhatsApp
 
-Bot dan tautan nomor berlaku per periode, jadi di periode baru:
+Sesi bot dan tautan nomor berlaku per periode. Pemetaan grup, role custom, templat catatan dan aturan pengingat dibawa dari periode lama saat serah terima, jadi di periode baru:
 
-1. Pasang bot lewat tab **Bot WhatsApp** (pindai QR).
-2. Pilih grup divisi.
+1. Pasang bot lewat tab **Bot WhatsApp** (pindai QR). Grup lama sudah terpilih bila dibawa.
+2. Pilih atau cek grup divisi, lalu kirim pesan uji.
 3. Minta anggota menautkan nomornya. Ada pesan siap salin di halaman itu.
 
 ## 5. Tugas dari periode lama

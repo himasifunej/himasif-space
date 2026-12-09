@@ -10,6 +10,8 @@ order: 20
 ---
 Space mengirim pengingat tenggat dan ping dari kadiv lewat bot WhatsApp divisi. Bot hanya tahu nomormu setelah kamu menautkannya.
 
+Saat pertama masuk, Ace mengajakmu lewat tiga langkah: profil, **Tautkan WhatsApp**, lalu tur singkat. Kalau bot divisimu belum dihubungkan kadiv, lewati saja dulu; langkahnya tetap ada di Beranda.
+
 ```gambar
 whatsapp
 ```

@@ -354,7 +354,7 @@ func (s *Server) saveWAGroup(w http.ResponseWriter, r *http.Request, p *principa
 		if _, err := q.Exec(r.Context(), `update wa_outbox set status='cancelled',last_error='Pemetaan grup berubah sebelum pengiriman.' where group_id in(select id from wa_groups where connection_id=$1 and space_id=$2) and status in ('queued','failed')`, c.ID, req.SpaceID); err != nil {
 			return err
 		}
-		if _, err := q.Exec(r.Context(), `insert into wa_groups(id,connection_id,space_id,period_id,jid,name,commands_enabled) values($1,$2,$3,$4,$5,$6,$7) on conflict(space_id) do update set jid=excluded.jid,name=excluded.name,commands_enabled=excluded.commands_enabled`, id.New(), c.ID, req.SpaceID, c.PeriodID, req.JID, name, req.CommandsEnabled); err != nil {
+		if _, err := q.Exec(r.Context(), `insert into wa_groups(id,connection_id,space_id,period_id,jid,name,commands_enabled) values($1,$2,$3,$4,$5,$6,$7) on conflict(space_id) do update set jid=excluded.jid,name=excluded.name,commands_enabled=excluded.commands_enabled,test_message_sent_at=case when wa_groups.jid=excluded.jid then wa_groups.test_message_sent_at end,test_message_outbox_id=case when wa_groups.jid=excluded.jid then wa_groups.test_message_outbox_id end`, id.New(), c.ID, req.SpaceID, c.PeriodID, req.JID, name, req.CommandsEnabled); err != nil {
 			return err
 		}
 		c.Version++

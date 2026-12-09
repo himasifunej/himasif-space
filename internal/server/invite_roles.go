@@ -327,7 +327,7 @@ func (s *Server) setJabatan(w http.ResponseWriter, r *http.Request, p *principal
 // divisionStatuses returns the setup status of every division of a
 // period, by name, with the kadiv's BPH title.
 func (s *Server) divisionStatuses(ctx context.Context, q store.Querier, period api.Period) ([]api.DivisionStatus, error) {
-	facts, err := s.store.DivisionSetup(ctx, q, period.ID, s.now())
+	facts, err := s.store.DivisionStatuses(ctx, q, period.ID, s.now())
 	if err != nil {
 		return nil, err
 	}

@@ -180,6 +180,8 @@ func (a *App) shell(c *ui.Context) {
 	keepOverlayLayer(c)
 	a.tourFrameStart()
 	a.ensureOnboarding(c.Now())
+	a.ensureSetup(c.Now())
+	a.tickSetupAce(c.Now())
 	a.watchNotificationPermission()
 	a.tickOffline(c.Now())
 	a.TickEmergencySheet(c.Now())
@@ -218,6 +220,7 @@ func (a *App) shell(c *ui.Context) {
 			ui.Column(c.Key("main-area")).Transition(ui.ElementTransition{Duration: 180 * time.Millisecond, Size: true, Position: true}).Grow(1).MinWidth(0).Children(func() {
 				a.header(c)
 				a.emergencyBanner(c)
+				a.setupBanner(c, false)
 				ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 					a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinWidth(0).MinHeight(0)
 					// Keep one panel at a time so the page beside it remains

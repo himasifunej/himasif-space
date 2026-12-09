@@ -9,11 +9,11 @@ import (
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
-// DivisionSetup returns, by division, the setup facts of every division of
+// DivisionStatuses returns, by division, the setup facts of every division of
 // period pid at now (api.DivisionStatus without the division's name and
 // the kadiv's title, which the server adds). Status only: it never reads a
 // QR, a number or a group ID.
-func (s *Store) DivisionSetup(ctx context.Context, q Querier, pid id.ID, now time.Time) (map[id.ID]*api.DivisionStatus, error) {
+func (s *Store) DivisionStatuses(ctx context.Context, q Querier, pid id.ID, now time.Time) (map[id.ID]*api.DivisionStatus, error) {
 	ds, err := s.PeriodDivisions(ctx, q, pid)
 	if err != nil {
 		return nil, err
