@@ -16,8 +16,15 @@ import (
 func (a *App) page(c *ui.Context, r *ui.Route) {
 	switch {
 	case r.Match(PathUntukTask):
-		r.Title("Detail tugas")
-		a.untukTaskView(c)
+		// The task's sheet (task_sheet.go) opens beside the page it came
+		// from, which keeps its title.
+		if a.untuk.from == PathJobdesk {
+			r.Title("Jobdesk saya")
+			a.jobdeskView(c)
+		} else {
+			r.Title("Untukku")
+			a.untukkuView(c)
+		}
 	case r.Match(PathUntukRapat):
 		r.Title("Rapat")
 		a.untukMeetingView(c)

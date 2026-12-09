@@ -62,26 +62,28 @@ func untukFixture(t *testing.T) (*harness, *myMeetingsFake, time.Time) {
 	return h, f, now
 }
 
-// Untukku is the first page and Pribadi's one item; it shows the week by
-// day, late first, each row with its Space and action, the next thing on
-// top, and leaves out what is done, cancelled or without a deadline.
+// Untukku is the first page and Pribadi's one item; it shows Lewat
+// tenggat, Minggu ini and Nanti (canvas 53ef1346e34e, design 5), each row
+// with its Space and status, the next thing on top, and leaves out what is
+// done or cancelled. An open task without a deadline goes under Nanti.
 func TestUntukkuTimeline(t *testing.T) {
 	h, f, _ := untukFixture(t)
 	if f.calls == 0 {
 		t.Fatal("meetings not read")
 	}
-	for _, want := range []string{"Untukku", "Lewat tenggat", "Hari ini", "Besok", "Laporan proker", "Rapat Divisi", "Caption Dies", "Bayar kas", "Berikutnya", "Selesai", "Semua tugasku", "Semua pengingat"} {
+	for _, want := range []string{"Untukku", "Lewat tenggat", "Minggu ini", "Nanti", "Hari ini · ", "Besok · ", "Laporan proker", "Rapat Divisi", "Caption Dies", "Bayar kas", "Tanpa tenggat", "Berikutnya", "Selesai", "Jobdesk saya", "Semua pengingat", "tugas nanti"} {
 		h.want(want)
 	}
-	for _, gone := range []string{"Sudah selesai", "Tanpa tenggat", "Rapat batal", "Jobdesk saya", "Reminder pribadi"} {
+	for _, gone := range []string{"Sudah selesai", "Rapat batal", "Semua tugasku", "Reminder pribadi"} {
 		h.dontWant(gone)
 	}
 	texts := strings.Join(h.tt.Texts(), "|")
 	if !strings.Contains(texts, "dalam 1 j 2") {
 		t.Errorf("no countdown to the meeting: %s", texts)
 	}
-	if i, j := strings.Index(texts, "Lewat tenggat"), strings.Index(texts, "Hari ini"); i < 0 || j < 0 || i > j {
-		t.Fatalf("late not first: %s", texts)
+	i, j, k := strings.Index(texts, "Lewat tenggat"), strings.Index(texts, "Minggu ini"), strings.Index(texts, "|Nanti|")
+	if i < 0 || j < 0 || k < 0 || i > j || j > k || strings.Index(texts, "Laporan proker") > j || strings.LastIndex(texts, "Tanpa tenggat") < k {
+		t.Fatalf("groups out of order: %s", texts)
 	}
 	h.click("Rapat")
 	h.tt.Frame()
@@ -89,7 +91,7 @@ func TestUntukkuTimeline(t *testing.T) {
 	h.want("Rapat Divisi")
 }
 
-// A busy day shows four rows and "+N lainnya", which opens the rest.
+// A busy week shows six rows and "+N lainnya", which opens the rest.
 func TestUntukkuBusyDay(t *testing.T) {
 	h, f, now := untukFixture(t)
 	for i := range 6 {
@@ -97,11 +99,72 @@ func TestUntukkuBusyDay(t *testing.T) {
 	}
 	h.app.untuk.meetings = f.meetings
 	h.tt.Frame()
-	h.want("+3 lainnya")
-	h.dontWant("Rapat 5")
-	h.click("Tampilkan 3 lainnya")
-	h.tt.Frame()
+	// Rapat 0–5 come first this week; Rapat Divisi (and, but on a Sunday,
+	// tomorrow's rows) wait behind "+N lainnya".
+	loc := h.app.homeZone()
+	more := len(untukGroups(h.app.untukItems(now, loc), now, loc)[1].items) - untukGroupRows
+	if more < 1 {
+		t.Fatalf("%d rows past the first", more)
+	}
+	h.want(fmt.Sprintf("+%d lainnya", more))
 	h.want("Rapat 5")
+	h.dontWant("Rapat Divisi")
+	h.click(fmt.Sprintf("Tampilkan %d lainnya", more))
+	h.tt.Frame()
+	h.want("Rapat Divisi")
+}
+
+// Audit F02: the PJ of a task due next week saw "Tugas 0" and "Minggu ini
+// lapang". The task is under Nanti now, and every count has it.
+func TestUntukkuTaskNextWeekUnderNanti(t *testing.T) {
+	h, f, now := untukFixture(t)
+	loc := h.app.homeZone()
+	today := now.In(loc)
+	due := time.Date(today.Year(), today.Month(), today.Day()+8, 15, 59, 0, 0, loc)
+	h.app.tasks.items = []api.Task{{ID: id.New(), Title: "Rekap absensi rapat pleno", Progress: api.TaskTodo, DeadlineAt: &due, Assignee: api.PersonRef{ID: h.app.user.ID, DisplayName: h.app.user.DisplayName}, SpaceIDs: []id.ID{h.app.access.spaces[0].ID}}}
+	f.meetings, h.app.untuk.meetings, h.app.reminders.items = nil, nil, nil
+	h.tt.Frame()
+	for _, want := range []string{"Nanti", "setelah minggu ini", "Rekap absensi rapat pleno", "Belum mulai", "kamu PJ", "Tugas, 1", "Semua, 1", "tugas nanti", "Tidak ada yang lewat tenggat.", "Tidak ada tenggat, rapat, atau pengingat minggu ini."} {
+		h.want(want)
+	}
+	h.dontWant("Minggu ini lapang")
+	texts := strings.Join(h.tt.Texts(), "|")
+	if i, j := strings.Index(texts, "|Nanti|"), strings.LastIndex(texts, "Rekap absensi rapat pleno"); i < 0 || j < i {
+		t.Fatalf("task not under Nanti: %s", texts)
+	}
+	g := untukGroups(h.app.untukItems(now, loc), now, loc)
+	if len(g[0].items) != 0 || len(g[1].items) != 0 || len(g[2].items) != 1 {
+		t.Fatalf("groups %+v", g)
+	}
+	captureNativeUI(t, h, "untukku-nanti-1440")
+	h.tt.SetSize(390, 844)
+	h.tt.Frame()
+	h.tt.Frame()
+	h.want("Nanti")
+	h.want("Belum mulai · ")
+	captureNativeUI(t, h, "untukku-nanti-390")
+}
+
+// Minggu ini runs from today to Sunday, as the canvas's "9 sampai 13 Des".
+func TestUntukWeekEnd(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	for _, c := range []struct {
+		now  time.Time
+		end  string
+		note string
+	}{
+		{time.Date(2026, 12, 9, 15, 7, 0, 0, loc), "2026-12-14", "9 sampai 13 Des"},
+		{time.Date(2026, 12, 13, 8, 0, 0, 0, loc), "2026-12-14", "hari ini"},
+		{time.Date(2026, 12, 14, 8, 0, 0, 0, loc), "2026-12-21", "14 sampai 20 Des"},
+		{time.Date(2026, 12, 29, 8, 0, 0, 0, loc), "2027-01-04", "29 Des sampai 3 Jan"},
+	} {
+		if got := untukWeekEnd(c.now, loc).Format(time.DateOnly); got != c.end {
+			t.Errorf("%v: week ends %s, want %s", c.now, got, c.end)
+		}
+		if got := untukGroups(nil, c.now, loc)[1].note; got != c.note {
+			t.Errorf("%v: note %q, want %q", c.now, got, c.note)
+		}
+	}
 }
 
 // A quiet week says so, with one action.

@@ -95,11 +95,11 @@ func TestTaskDetailModalFollowsCanvas(t *testing.T) {
 	h.app.tasks = tasksUIState{scope: h.app.selectedSpaceID(), loaded: true, items: []api.Task{task}}
 	h.tt.Advance(400 * time.Millisecond)
 	h.click("Tugas " + task.Title)
-	for _, want := range []string{"Status: Belum mulai", taskRef(task.ID), "Serahkan hasil", "Lampiran", "Desain", "Urgent", "Lewat", "Hasil yang diminta", "Deskripsi", "Komentar dan aktivitas", "Draf pertama sudah di Drive", "membuat tugas dan menetapkan Aruna Desain sebagai PJ"} {
+	for _, want := range []string{"Status: Belum mulai", taskRef(task.ID), "Serahkan hasil", "Desain", "Urgent", "Lewat", "Hasil yang diminta", "Bukti pengerjaan", "Komentar dan aktivitas", "Draf pertama sudah di Drive", "membuat tugas dan menetapkan Aruna Desain sebagai PJ"} {
 		h.want(want)
 	}
 	// Without manage rights there is no Label, PJ, Ingatkan or task menu.
-	for _, absent := range []string{"Ingatkan Aruna", "Ajukan bantuan", "Menu tugas", "Simpan label"} {
+	for _, absent := range []string{"Ingatkan Aruna", "Ajukan bantuan", "Menu tugas", "Simpan label", "Ganti PJ", "Ubah label"} {
 		h.dontWant(absent)
 	}
 	if _, ok := h.tt.Find("Label"); ok {

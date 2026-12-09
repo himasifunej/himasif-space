@@ -80,7 +80,6 @@ type tasksUIState struct {
 	// cancelChoice is the reason chip picked in "Batalkan tugas";
 	// cancelReason is then the optional note.
 	cancelChoice string
-	detailSplit  bool
 	// Board toolbar and the detail modal's popovers and folded parts.
 	mineOnly, filterOpen                    bool
 	statusOpen, moreOpen, labelOpen, pjOpen bool
@@ -89,10 +88,8 @@ type tasksUIState struct {
 	files                                   taskFileState
 	labelDraft, pjReason, descDraft         string
 	checklistRef                            ui.Handle
-	// inModal is set while the desktop modal builds the detail, whose
-	// header already has the status pill; evidenceFor opens the evidence
-	// form when a drag to Diserahkan opens the task.
-	inModal                                bool
+	// evidenceFor opens the evidence form when a drag to Perlu tinjauan
+	// opens the task.
 	evidenceFor                            id.ID
 	inspected, pendingOpen                 id.ID
 	weekOffset                             int
@@ -310,7 +307,6 @@ func (a *App) projectTasks() {
 	}
 	_ = a.workspace.SetTasks(tasks)
 	a.workspace.OnMove = a.moveTask
-	a.workspace.Details = a.taskDetails
 	a.workspace.OnAction = a.taskAction
 	// Cancelling several at once needs the server: offline, select mode
 	// closes.

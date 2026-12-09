@@ -216,25 +216,28 @@ func (a *App) shell(c *ui.Context) {
 				a.emergencyBanner(c)
 				ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 					a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinWidth(0).MinHeight(0)
-					// Keep one inspector at a time so the board remains usable
-					// at the minimum window width.
-					if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
+					// Keep one panel at a time so the page beside it remains
+					// usable at the minimum window width. A task's sheet sits
+					// here, the page staying in view on its left.
+					tid, sheet := a.sheetTask()
+					if sheet {
 						a.chrome.appearance = false
 					}
-					if a.chrome.appearance {
+					switch {
+					case sheet:
+						a.taskSheetPanel(c, tid)
+					case a.chrome.appearance:
 						a.appearance(c)
-					} else if a.guide.panel {
+					case a.guide.panel:
 						a.guidePanel(c)
 					}
 				})
 			})
-			if a.taskBoardVisible() && !a.chrome.appearance {
+			if a.taskFormsVisible() && !a.chrome.appearance {
 				if a.tasks.draft != nil {
 					a.taskSheet(c)
 				} else if a.tasks.forward != nil {
 					a.taskForwardSheet(c)
-				} else if a.workspace != nil && a.workspace.SelectedID() != id.Nil {
-					a.taskDetailModal(c)
 				}
 			}
 		})
