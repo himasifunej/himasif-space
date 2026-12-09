@@ -341,6 +341,7 @@ func (a *App) untukkuView(c *ui.Context) {
 	ui.Scroll(c.Key("untukku")).Fill().Children(func() {
 		ui.Column(c).FillWidth().MaxWidth(1080).Padding(phoneSize(phone, 16, 26), phoneSize(phone, 16, 32), 40, phoneSize(phone, 16, 32)).Gap(16).Children(func() {
 			a.untukHead(c, all, now, loc)
+			a.setupChecklist(c, phone)
 			if next, ok := untukNext(all, now); ok {
 				a.untukNextStrip(c, next, now, loc)
 			}

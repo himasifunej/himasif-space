@@ -176,6 +176,7 @@ type App struct {
 	jobdesk                   jobdeskUIState
 	home                      homeUIState
 	onb                       onboardingState
+	setup                     setupState
 	guide                     guideState
 
 	api    API

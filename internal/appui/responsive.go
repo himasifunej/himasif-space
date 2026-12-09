@@ -45,6 +45,7 @@ func (a *App) mobileShell(c *ui.Context) {
 	w, h := c.Size()
 	ui.Column(c.Key("mobile-shell")).Fill().Children(func() {
 		a.mobileTopBar(c)
+		a.setupBanner(c, true)
 		a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinHeight(0).FillWidth().MinWidth(0)
 		a.mobileNav(c)
 	})

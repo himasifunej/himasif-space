@@ -313,6 +313,8 @@ func (a *App) onboardingBeranda(c *ui.Context, phone bool) {
 		return
 	}
 	ui.Column(c.Key("onb-beranda")).FillWidth().MinWidth(0).Gap(12).Children(func() {
+		// Siapkan divisi leads for a kadiv (setup_ace.go).
+		a.setupChecklist(c, phone)
 		if !a.onb.data.Done(api.OnboardChecklistHidden) {
 			a.onboardingChecklist(c, phone)
 		}

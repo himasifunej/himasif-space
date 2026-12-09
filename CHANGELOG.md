@@ -8,6 +8,7 @@ Versi mengikuti aturan sebelum rilis publik:
 ## Belum dirilis
 
 - **Pergantian periode membawa pengaturan divisi**: begitu admin menulis periode penerus di Serah terima (atau mengaktifkannya), pengaturan bot WhatsApp (tanpa sesi/nomor; kadiv memindai QR lagi), grup tiap Space, role kustom termasuk jabatan BPH (tanpa pemegangnya), template catatan, dan jadwal pengingat ikut ke periode baru; menjalankannya lagi tidak membuat salinan ganda. Server juga punya pesan uji ke grup divisi dan peringatan saat bot divisi terputus (migrasi 0043).
+- **Siapkan divisi dipandu Ace**: kadiv di periode berjalan mendapat lima langkah (WhatsApp-nya, bot divisi lewat QR, grup, pesan uji, undang anggota) dengan urutan bebas, sebagai banner di atas halaman dan daftar di Untukku dan Beranda. Ace menunjuk langkah berikutnya, merayakan tiap langkah selesai, dan mengingatkan di luar jam tenang. Langkah QR memuat peringatan risiko nomor pribadi (satu nomor per divisi, maksimal 4 perangkat tertaut) dan, di HP, ajakan membuka di laptop. Bot yang terputus memunculkan peringatan dengan tombol Pindai ulang; admin melihat bannernya. Anggota baru melewati tiga langkah: profil, tautkan WhatsApp, tur.
 
 ## 1.0.3 — 2026-12-09 · Batch 1 audit UI/UX
 

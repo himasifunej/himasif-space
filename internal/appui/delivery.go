@@ -312,6 +312,9 @@ func (a *App) applyNotificationNavigation() {
 				a.chrome.tab = "Rapat"
 				a.ensureMeetings()
 				a.selectMeeting(nav.delivery.SourceID)
+			case "whatsapp":
+				// A bot that dropped out (wa_alerts): its QR step.
+				a.openBotStep(sp.ID, 1)
 			}
 			a.deliveries.navigation = nil
 			return

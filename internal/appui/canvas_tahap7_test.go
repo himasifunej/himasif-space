@@ -304,7 +304,7 @@ func TestBotWhatsAppStates(t *testing.T) {
 	h := waHarness(t, 1440, 900, "", false, nil)
 	h.want("Bot belum terhubung")
 	h.want("Langkah penyiapan")
-	h.want("0 dari 4 selesai")
+	h.want("0 dari 5 selesai")
 	h.want("Hubungkan WhatsApp")
 
 	h = waHarness(t, 1440, 900, "connected", true, []bool{true, true, false, false, true})
@@ -317,7 +317,12 @@ func TestBotWhatsAppStates(t *testing.T) {
 
 	h = waHarness(t, 1440, 900, "connected", true, []bool{true, true, true, true, true})
 	h.want("Bot berjalan normal")
-	h.want("4 dari 4 selesai")
+	h.want("4 dari 5 selesai")
+	h.want("Kirim pesan uji ke grup")
+	at := time.Now()
+	h.app.whatsapp.connection.Groups[0].TestMessageSentAt = &at
+	h.tt.Frame()
+	h.want("5 dari 5 selesai")
 	h.dontWant("Kirim cara menautkan")
 }
 
