@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Web: layar muat seperti aplikasi desktop**: sejak halaman terbuka, web langsung menampilkan Ace (pil hitam bermata) yang memanjang jadi garis progres unduhan Space dengan persentasenya, menggantikan spinner abu-abu, lalu berganti mulus ke aplikasi. Mengikuti tema terang/gelap yang tersimpan dan pengaturan gerak dikurangi. Kunjungan berikutnya memakai cache browser: berkas WASM dan `wasm_exec.js` disimpan permanen (nama/versi berubah tiap rilis), halaman divalidasi ulang dengan `ETag`, dan server bisa mengirim salinan brotli bila build menyertakannya.
+
 ## 1.0.0 — 2026-12-08 · Rilis stabil pertama untuk pengurus 2026/2027
 
 Gabungan 1.0.0-rc.2 dengan F0-16, PER-06, perbaikan bot WA dan tes. Server, web dan bridge WhatsApp (0.3.1) berubah; migrasi aditif `0041` (nomor `0040` tetap dipesan untuk F1-11) diterapkan otomatis saat server mulai. Untuk instans stabil `space.himasif.id` dengan DB baru periode 2026/2027. Kanal pembaruan `stable` dan rilis GitHub diterbitkan setelah owner menyetujui cutover.

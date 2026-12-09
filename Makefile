@@ -50,11 +50,13 @@ test-db:
 	SPACE_TEST_DATABASE_URL="$$(grep '^SPACE_TEST_DATABASE_URL=' $(ENV_FILE) | cut -d= -f2-)" $(GO) test -count=1 ./...
 
 # The web app (native UI compiled to WebAssembly), with a gzipped copy of
-# the WebAssembly for the server to send.
+# the WebAssembly for the server to send, and a brotli one (smaller) where
+# the brotli tool is installed.
 web:
 	MYGO_LDFLAGS="-X main.version=$(VERSION)" $(GO) tool mygo build -platform web ./app
 	$(PYTHON) scripts/release/patch_web_index.py $(WEB_OUT)/index.html
 	gzip -kf9 $(WEB_OUT)/*.wasm
+	if command -v brotli >/dev/null; then brotli -kf -q 11 $(WEB_OUT)/*.wasm; fi
 
 desktop-windows:
 	$(GO) tool mygo build -platform windows/amd64 ./app
