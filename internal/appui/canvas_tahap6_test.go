@@ -100,13 +100,39 @@ func TestTaskDetailAttachesDownloadsAndRemovesFiles(t *testing.T) {
 	if saved != "brief.pdf" {
 		t.Fatalf("saved %q", saved)
 	}
+	// Audit design 9: the file goes at once with "Urungkan"; Urungkan
+	// brings it back without a server call, the toast's end deletes it.
 	h.click("Hapus brief.pdf")
-	h.settle()
 	h.tt.Frame()
+	h.want("Lampiran dihapus")
+	h.want("Berkas · 0")
+	h.click("Urungkan")
+	h.settle()
+	h.tt.Advance(undoWindow + time.Second)
+	h.tt.Frame()
+	h.settle()
+	if len(f.removals) != 0 {
+		t.Fatalf("Urungkan still removed: %v", f.removals)
+	}
+	h.want("Berkas · 1")
+	h.click("Hapus brief.pdf")
+	h.tt.Frame()
+	h.tt.Advance(undoWindow / 2)
+	h.tt.Frame()
+	if len(f.removals) != 0 {
+		t.Fatal("removed before the toast's time was over")
+	}
+	h.tt.Advance(undoWindow)
+	h.tt.Frame()
+	h.settle()
+	h.tt.Advance(undoWindow)
+	h.tt.Frame()
+	h.settle()
+	// The fake's access refresh after the long wait leaves the Space, so
+	// only the server call is checked here.
 	if len(f.removals) != 1 {
 		t.Fatalf("removals %v", f.removals)
 	}
-	h.want("Berkas · 0")
 }
 
 func TestTaskFileSizeLabels(t *testing.T) {

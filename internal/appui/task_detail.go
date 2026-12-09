@@ -159,22 +159,24 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 		return
 	}
 	edit := (t.Permissions.Manage || t.Permissions.Progress) && t.Progress != api.TaskCancelled
-	if len(t.Checklist) == 0 && !edit {
+	// An item deleted a moment ago stays hidden while it can be undone.
+	checklist := slices.DeleteFunc(slices.Clone(t.Checklist), func(x api.TaskChecklistItem) bool { return a.deletePending(taskChecklistKey(x.ID)) })
+	if len(checklist) == 0 && !edit {
 		return
 	}
 	done := 0
-	for _, item := range t.Checklist {
+	for _, item := range checklist {
 		if item.Done {
 			done++
 		}
 	}
 	ui.Column(c.Key("checklist")).FillWidth().Gap(8).Children(func() {
 		note := ""
-		if len(t.Checklist) > 0 {
-			note = fmt.Sprintf("%d/%d", done, len(t.Checklist))
+		if len(checklist) > 0 {
+			note = fmt.Sprintf("%d/%d", done, len(checklist))
 		}
 		sectionTitle(c, "Checklist", note)
-		if len(t.Checklist) > 0 {
+		if len(checklist) > 0 {
 			track := ui.Row(c).FillWidth().Height(6).Radius(3).Background(th.SurfaceHover)
 			width := track.Bounds().W
 			if width == 0 {
@@ -182,11 +184,11 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 			}
 			track.Children(func() {
 				if width > 0 && done > 0 {
-					ui.Box(c).Width(width * float32(done) / float32(len(t.Checklist))).FillHeight().Radius(3).Background(th.Success)
+					ui.Box(c).Width(width * float32(done) / float32(len(checklist))).FillHeight().Radius(3).Background(th.Success)
 				}
 			})
 		}
-		for _, item := range t.Checklist {
+		for _, item := range checklist {
 			item := item
 			ui.Row(c.Key(item.ID)).FillWidth().Gap(10).AlignItems(ui.Center).MinHeight(34).Children(func() {
 				box := ui.ButtonBase(c.Key("tick")).Label("Centang "+item.Body).Size(20, 20).Radius(5).Border(1, th.Border).Center().Disabled(!edit || a.taskWriteBlocked())
@@ -208,10 +210,8 @@ func (a *App) taskChecklistView(c *ui.Context, t api.Task) {
 				if item.Done {
 					label.TextColor(th.TextMuted).Strikethrough()
 				}
-				if edit && spaceIconButton(c, "Hapus "+item.Body, "close").Size(26, 26).Disabled(a.taskWriteBlocked()).Clicked() {
-					a.mutateTask("Checklist", func(TasksAPI) error {
-						return cl.DeleteTaskChecklist(context.Background(), t.ID, item.ID)
-					}, nil)
+				if edit && touchTarget(c, trashIconButton(c, "Hapus "+item.Body).Disabled(a.taskWriteBlocked())).Clicked() {
+					a.deleteTaskChecklistWithUndo(cl, t, item)
 				}
 			})
 		}
@@ -577,5 +577,21 @@ func (a *App) taskEvidenceForm(c *ui.Context, t api.Task) {
 				a.tasks.evidenceOpen, a.tasks.evidenceErr, a.tasks.evidenceMode = false, "", 0
 			}
 		})
+	})
+}
+
+func taskChecklistKey(item id.ID) string { return "task-checklist:" + item.String() }
+
+// deleteTaskChecklistWithUndo hides a checklist item at once and deletes it
+// when its "Urungkan" toast is over (design 9 of the audit's canvas).
+func (a *App) deleteTaskChecklistWithUndo(cl checklistAPI, t api.Task, item api.TaskChecklistItem) {
+	tid, iid := t.ID, item.ID
+	a.deleteWithUndo(taskChecklistKey(iid), "Butir checklist dihapus", item.Body, pendingDelete{
+		what:   "Butir checklist",
+		commit: func(ctx context.Context) error { return cl.DeleteTaskChecklist(ctx, tid, iid) },
+		done: func() {
+			a.tasks.notificationsLoaded = false
+			a.loadTasks()
+		},
 	})
 }

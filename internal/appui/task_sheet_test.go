@@ -18,6 +18,8 @@ type sheetFake struct {
 	TasksAPI
 	app       *App
 	submitted []api.TaskEvidenceRequest
+	// checklistDeletes are the checklist items deleted on the server.
+	checklistDeletes []id.ID
 }
 
 func (f *sheetFake) MyTasks(context.Context, id.ID, api.TaskFilter) ([]api.Task, error) {
@@ -33,7 +35,10 @@ func (f *sheetFake) AddTaskChecklist(context.Context, id.ID, string) (api.TaskCh
 func (f *sheetFake) UpdateTaskChecklist(context.Context, id.ID, id.ID, api.TaskChecklistRequest) error {
 	return nil
 }
-func (f *sheetFake) DeleteTaskChecklist(context.Context, id.ID, id.ID) error { return nil }
+func (f *sheetFake) DeleteTaskChecklist(_ context.Context, _, item id.ID) error {
+	f.checklistDeletes = append(f.checklistDeletes, item)
+	return nil
+}
 func (f *sheetFake) TaskMentionCandidates(context.Context, id.ID) ([]api.TaskMentionCandidate, error) {
 	return nil, nil
 }
@@ -224,4 +229,42 @@ func TestTaskSheetKadivReviews(t *testing.T) {
 		t.Fatal("Serahkan hasil offered while a submission waits")
 	}
 	captureNativeUI(t, h, "sheet-kadiv-1440")
+}
+
+// Audit design 9 in the sheet: a checklist item goes at once with
+// "Urungkan"; Urungkan brings it back without a server call, and the
+// toast's end deletes it once. Its delete button is a trash icon.
+func TestTaskSheetChecklistDeleteUndo(t *testing.T) {
+	h, f, task := taskSheetHarness(t, 1440, 900)
+	openOnBoard(h, task)
+	item := task.Checklist[0]
+	h.click("Hapus " + item.Body)
+	h.tt.Frame()
+	h.want("Butir checklist dihapus")
+	h.dontWant("Hapus " + item.Body)
+	h.click("Urungkan")
+	h.settle()
+	h.tt.Advance(undoWindow + time.Second)
+	h.tt.Frame()
+	h.settle()
+	if len(f.checklistDeletes) != 0 {
+		t.Fatalf("Urungkan still deleted: %v", f.checklistDeletes)
+	}
+	h.want("Hapus " + item.Body)
+	h.click("Hapus " + item.Body)
+	h.tt.Frame()
+	h.tt.Advance(undoWindow / 2)
+	h.tt.Frame()
+	if len(f.checklistDeletes) != 0 {
+		t.Fatal("deleted before the toast's time was over")
+	}
+	h.tt.Advance(undoWindow)
+	h.tt.Frame()
+	h.settle()
+	h.tt.Advance(undoWindow)
+	h.tt.Frame()
+	h.settle()
+	if len(f.checklistDeletes) != 1 || f.checklistDeletes[0] != item.ID {
+		t.Fatalf("checklist deletes %v, want [%v]", f.checklistDeletes, item.ID)
+	}
 }
