@@ -21,7 +21,9 @@ Koneksi WA di Space terikat ke **periode** (`wa_connections`, grup, `wa_identiti
 
 - Instans stabil hidup di `space.himasif.id`, admin dan periode 2026/2027 ada, email jalan (runbook langkah 4).
 - Pemegang HP nomor bot siap memindai QR, di jam yang disepakati.
-- Kapasitas perangkat tertaut nomor itu: Reo + bridge uji + bridge stabil tidak melebihi batas WhatsApp (4 perangkat tertaut). Daftar perangkat di HP dicatat dulu.
+- Kapasitas perangkat tertaut nomor itu: Reo + bridge uji + bridge stabil tidak melebihi batas WhatsApp (satu nomor paling banyak **4 perangkat tertaut**). Daftar perangkat di HP dicatat dulu.
+- **Satu nomor untuk satu divisi.** Tiap divisi punya koneksi bot sendiri per periode (`wa_connections`); satu nomor yang dipindai untuk beberapa divisi memakan slot perangkat tertaut dan membuat bot saling berebut sesi. Divisi lain butuh nomornya sendiri.
+- Kadiv pemegang izin WhatsApp divisi siap di depan laptop/desktop untuk menampilkan QR (admin tidak bisa).
 - Di `tiyoouw-studio`: Node 22 (binary sungguhan, bukan symlink) dan `ffmpeg`/`ffprobe` di `PATH` unit bridge.
 
 ## Langkah
@@ -30,10 +32,14 @@ Koneksi WA di Space terikat ke **periode** (`wa_connections`, grup, `wa_identiti
 2. **Unit** `himasif-space-stable-bridge.service` meniru unit bridge uji (`MemoryMax=256M`, `NODE_OPTIONS=--max-old-space-size=160`, `Restart=on-failure`). Isi `SPACE_WA_BRIDGE_URL=http://127.0.0.1:8791` dan token yang sama di `server.env` stabil, restart api. Tambahkan `himasif-space-stable-bridge.service` ke `bridge_units` di `backup-policy.json` dan direktori state ke `wa_state_dir`, supaya backup menghentikan bridge dan ikut menyimpan state terenkripsi.
 3. **Hentikan bridge uji** di tc-vps setelah owner setuju: `systemctl --user disable --now himasif-space-pilot-bridge` (sebagai `enowx`). Kosongkan `SPACE_WA_BRIDGE_URL`/`TOKEN` di `server.env` uji lalu restart api uji, supaya instans uji tidak mencoba mengirim. Sesi dan `bridge.env` uji **disimpan**, tidak dihapus (jalan kembali).
 4. Di HP bot: **keluarkan perangkat tertaut milik bridge uji** dari daftar perangkat tertaut. Perangkat Reo tidak disentuh.
-5. **Pairing stabil.** Admin/kadiv masuk ke `space.himasif.id` → pengaturan bot WA periode 2026/2027 → tampilkan QR (hanya di UI privat, tidak di log) → pemegang HP memindai. Status koneksi harus tersambung.
+5. **Pairing stabil.** QR hanya bisa ditampilkan oleh akun yang memegang izin WhatsApp di divisi itu (kadiv, atau role custom dengan izin Kelola bot WhatsApp) lewat Space divisi → tab **Bot WhatsApp** → langkah 1 (hanya di UI privat, tidak di log). **Admin organisasi tidak bisa menampilkan QR**: server menolak sesi WA untuk admin. Kadiv membuka QR di laptop (QR tidak bisa dipindai dari HP yang sama yang menampilkannya), pemegang HP nomor bot memindai. Status koneksi harus tersambung, lalu kadiv mengirim **pesan uji** dari langkah 3 (Siapkan divisi).
 6. **Grup Test dulu.** Petakan hanya grup Test. Uji `!tugas`, `!hari`, satu Reminder terjadwal dan satu bukti kiriman. Pastikan Reo tidak menjawab di grup Test (allowlist Hermes).
 7. **Grup nyata satu per satu** sesuai jadwal owner: hapus grup dari allowlist Hermes → petakan di Space → uji satu command → catat waktu pindah. Anggota menautkan nomornya lagi (`!link`).
 8. Catat hasil di F1-22 (catatan rencana) dan `docs/operations`.
+
+## Kalau bot terputus atau diblokir
+
+Bila sesi bot dikeluarkan WhatsApp (logout, diganti, diblokir) atau penyimpanan sesinya gagal, server mencatat peringatan (`wa_alerts`, migrasi 0043) dan memberi tahu kadiv divisi itu **di aplikasi saja** (lonceng, Ace, island desktop) dengan tombol **Pindai ulang**, sedangkan admin melihat banner di atas halaman. Tidak ada pesan WhatsApp atau email. Peringatan selesai sendiri begitu bot tersambung lagi. Daftar peringatan: `GET /api/periods/{periodId}/whatsapp-alerts` (admin, `?all=1` termasuk yang sudah selesai).
 
 ## Verifikasi
 

@@ -140,6 +140,10 @@ func (a *App) ensureWhatsApp() {
 				break
 			}
 		}
+		// A step Siapkan divisi or an alert asked to open.
+		if a.setup.waStep != 0 {
+			st.step, a.setup.waStep = a.setup.waStep, 0
+		}
 	}
 	if st.division != id.Nil && !st.loaded && !st.loading && st.err == "" {
 		a.loadWhatsApp()
@@ -222,6 +226,10 @@ func (a *App) finishWALoad(gen int, seq uint64, connection *api.WAConnection, se
 	st.outbox = outbox
 	st.notice = notice
 	st.loaded = true
+	// Siapkan divisi asks again at once: a QR scanned or a group saved.
+	if a.setup.division == st.division && !a.setup.loading {
+		a.setup.fetched = time.Time{}
+	}
 	if connection != nil {
 		st.name = connection.DisplayName
 		st.language = connection.Language

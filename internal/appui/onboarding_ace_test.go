@@ -89,7 +89,9 @@ func aceHarness(t *testing.T, role string, marks ...string) (*harness, *onbFake,
 // island; every choice goes to the device at once; finishing records the
 // welcome, introduces Ace and quiets it.
 func TestAceOnboardingFiveSteps(t *testing.T) {
-	h, f, ace := aceHarness(t, api.RoleMember)
+	// A kadiv keeps Ace's steps; an anggota has the short way
+	// (TestAceOnboardingAnggotaShortWay).
+	h, f, ace := aceHarness(t, api.RoleKadiv)
 	h.want("1 DARI 5 · PROFIL")
 	// The island speaks, so the card does not repeat the line.
 	h.dontWant("Halo, aku Ace! Aku nyolek kamu kalau ada tugas, ping, atau rapat.")

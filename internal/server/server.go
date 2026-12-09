@@ -75,6 +75,9 @@ type Server struct {
 	sns *snsClient
 	// waDMLimit bounds the link codes one WhatsApp chat may send the bot.
 	waDMLimit *limiter
+	// waTestLimit bounds the test messages a division's bot sends to its
+	// group (Siapkan divisi).
+	waTestLimit *limiter
 }
 
 // New returns a server.
@@ -96,6 +99,7 @@ func New(cfg config.Config, st *store.Store, mailer mail.Mailer, log *slog.Logge
 		noteViewLimit: newLimiter(300, 15*time.Minute),
 		sns:           newSNSClient(),
 		waDMLimit:     newLimiter(5, 15*time.Minute),
+		waTestLimit:   newLimiter(3, 10*time.Minute),
 	}
 	result.initWorkers()
 	result.configureRuntime()
@@ -155,6 +159,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/whatsapp/{connectionId}/commands/{commandId}", s.handle(s.saveWACommand))
 	mux.Handle("DELETE /api/whatsapp/{connectionId}/commands/{commandId}", s.handle(s.deleteWACommand))
 	mux.Handle("GET /api/whatsapp/{connectionId}/outbox", s.handle(s.waOutbox))
+	mux.Handle("POST /api/whatsapp/{connectionId}/test-message", s.handle(s.sendWATestMessage))
+	mux.Handle("GET /api/periods/{periodId}/divisions/{divisionId}/setup", s.handle(s.getDivisionSetup))
+	mux.Handle("GET /api/periods/{periodId}/whatsapp-alerts", s.handle(s.listWAAlerts))
+	mux.Handle("POST /api/periods/{periodId}/carry-over", s.handle(s.carryOverPeriod))
 	mux.Handle("GET /api/spaces/{spaceId}/wa-parser-policy", s.handle(s.waParserPolicy))
 	mux.Handle("PUT /api/spaces/{spaceId}/wa-parser-policy", s.handle(s.waParserPolicy))
 	mux.Handle("POST /api/spaces/{spaceId}/wa-broadcast-preview", s.handle(s.waBroadcastPreview))
@@ -228,6 +236,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/periods/{periodId}/monitors/audit", s.handle(s.monitorAudit))
 	mux.Handle("GET /api/periods/{periodId}/monitor", s.handle(s.monitorOverview))
 	mux.Handle("GET /api/periods/{periodId}/monitor/meetings", s.handle(s.monitorMeetings))
+	mux.Handle("GET /api/periods/{periodId}/division-status", s.handle(s.listDivisionStatus))
 	mux.Handle("GET /api/periods/{periodId}/handover", s.handle(s.getHandover))
 	mux.Handle("GET /api/periods/{periodId}/remaining-tasks", s.handle(s.remainingTasks))
 	mux.Handle("PUT /api/periods/{periodId}/handover", s.handle(s.putHandover))
@@ -250,6 +259,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST "+div+"/roles", s.handle(s.saveRole))
 	mux.Handle("PUT "+div+"/roles/{roleId}", s.handle(s.saveRole))
 	mux.Handle("DELETE "+div+"/roles/{roleId}", s.handle(s.deleteRole))
+	mux.Handle("POST "+div+"/roles/jabatan", s.handle(s.ensureJabatan))
+	mux.Handle("PUT "+div+"/members/{userId}/jabatan", s.handle(s.setJabatan))
 	mux.Handle("PUT "+div+"/45", s.handle(s.appoint45))
 	mux.Handle("DELETE "+div+"/45", s.handle(s.remove45))
 	mux.Handle("GET "+div+"/archives", s.handle(s.listArchives))

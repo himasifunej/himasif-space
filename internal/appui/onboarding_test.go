@@ -138,7 +138,8 @@ func TestOnboardingTourByRoleSkipAndReplay(t *testing.T) {
 	h.click("Lewati langkah ini")
 	h.click("Lewati langkah ini")
 	h.tt.Frame()
-	h.want("Ace siap menemani")
+	// The anggota's short way ends on the tour.
+	h.want("3 DARI 3 · TUR")
 	h.click("Mulai tur · 1 menit")
 	h.settle()
 	h.want("TUR UNTUK ANGGOTA")

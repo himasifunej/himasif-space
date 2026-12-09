@@ -26,6 +26,10 @@ const (
 	aceStepWhen    = "ace-kapan"
 	aceStepReach   = "kabar"
 	aceStepDone    = "selesai"
+	// The anggota's short way (canvas 41d6f8ca44ca #8, option A): profile,
+	// WhatsApp as a real step, then the tour.
+	aceStepWA   = "whatsapp"
+	aceStepTour = "tur"
 )
 
 // aceLine is what Ace says on a step, and its face.
@@ -33,7 +37,9 @@ type aceLine struct{ text, face string }
 
 var aceLines = map[string]aceLine{
 	aceStepProfile: {"Halo, aku Ace! Aku nyolek kamu kalau ada tugas, ping, atau rapat.", AceFaceHappy},
-	aceStepTeam:    {"Kamu kadiv! Ajak timmu dulu yuk. Tempel NIM-nya, undangannya aku antar.", AceFaceHappy},
+	aceStepTeam:    {"Kamu kadiv! Aku pandu Siapkan divisi: lima langkah, urutan bebas. Mulai dengan ajak timmu?", AceFaceHappy},
+	aceStepWA:      {"Biar pengingatku sampai walau Space tertutup, tautkan WhatsApp-mu. Cuma dua ketukan.", AceFaceWink},
+	aceStepTour:    {"Terakhir: aku ajak keliling sebentar. Satu menit aja!", AceFaceHappy},
 	aceStepLook:    {"Taruh aku di mana? Seret aku ke kiri, tengah, atau kanan. Aku nggak gigit.", AceFaceLook},
 	aceStepWhen:    {"Aku nongol terus, atau pas ada kabar aja? Coba pencet tombol di kabar ini.", ""},
 	aceStepReach:   {"Biar kabarku sampai walau Space ditutup, aku perlu izin Windows.", AceFaceWink},
@@ -64,9 +70,14 @@ type aceWizardState struct {
 	updateSaid bool
 }
 
-// aceSteps are the account's steps: the kadiv's invitation step only for
-// who may invite, Ace's steps only where there is an island.
+// aceSteps are the account's steps. An anggota (and a 45) has the short
+// way: profile, WhatsApp, tour. A kadiv has Siapkan divisi with the
+// invitation step (for who may invite), Ace's steps where there is an
+// island, notices, and the end.
 func (a *App) aceSteps() []string {
+	if !a.aceCanInvite() && a.onboardRole() != api.GuideRoleKadiv {
+		return []string{aceStepProfile, aceStepWA, aceStepTour}
+	}
 	steps := []string{aceStepProfile}
 	if a.aceCanInvite() {
 		steps = append(steps, aceStepTeam)
@@ -188,7 +199,7 @@ func aceEyes(c *ui.Context, face string, scale float32) {
 }
 
 func aceStepTitle(key string) string {
-	return map[string]string{aceStepProfile: "Profil", aceStepTeam: "Siapkan divisi", aceStepLook: "Kenalan dengan Ace", aceStepWhen: "Kenalan dengan Ace", aceStepReach: "Kabar sampai", aceStepDone: "Selesai"}[key]
+	return map[string]string{aceStepProfile: "Profil", aceStepTeam: "Siapkan divisi", aceStepLook: "Kenalan dengan Ace", aceStepWhen: "Kenalan dengan Ace", aceStepReach: "Kabar sampai", aceStepDone: "Selesai", aceStepWA: "WhatsApp", aceStepTour: "Tur"}[key]
 }
 
 // aceStepBody is a step's title, note and controls.
@@ -270,6 +281,17 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 	case aceStepReach:
 		title("Supaya kabar sampai", "Satu klik meminta izin. Sisanya sudah menyala; matikan bila tidak perlu.")
 		a.aceReachRows(c)
+	case aceStepWA:
+		a.aceWAStep(c)
+	case aceStepTour:
+		title("Kenali Space", "Tur singkat, sekitar satu menit: tab yang kamu pakai dan tempat bantuan.")
+		a.aceNotifRow(c)
+		for _, line := range a.aceSummary() {
+			ui.Row(c.Key(line)).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, spaceIcon("check")).Size(15, 15).TextColor(t.Success).Shrink(0)
+				ui.Text(c, line).FontSize(13).Grow(1).MinWidth(0)
+			})
+		}
 	case aceStepDone:
 		title("Ace siap menemani", "Semua bisa diubah lagi di Pengaturan › Perangkat ini.")
 		for _, line := range a.aceSummary() {
@@ -350,6 +372,62 @@ func (a *App) aceReachRows(c *ui.Context) {
 	if aceSwitchRow(c, "autoupdate", "Pembaruan otomatis", "Versi baru diunduh di latar dan dipasang saat jendela Space tertutup.", &auto) {
 		a.Ace.SetAutoUpdate(auto)
 	}
+}
+
+// aceNotifRow is the one line about this device's notifications, for the
+// short way's last step.
+func (a *App) aceNotifRow(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c.Key("notif")).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, spaceIcon("bell")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, "Notifikasi di perangkat ini").FontSize(13).FontWeight(500)
+			switch a.noticePermission() {
+			case BrowserPermissionGranted:
+				muted(c, "Diizinkan.").FontSize(12)
+			case BrowserPermissionDenied:
+				muted(c, a.noticeDeniedHint()).FontSize(12)
+			default:
+				muted(c, "Supaya pengingat dan ping muncul selama Space terbuka.").FontSize(12)
+			}
+		})
+		if a.noticePermission() == BrowserPermissionDefault && onbSecondary(c, "Izinkan notifikasi", "Izinkan", true).Clicked() {
+			a.doOnboardingStep(onbNotif)
+		}
+	})
+}
+
+// aceWAStep is the short way's WhatsApp step: the member's own link (the
+// same panel as Bot WhatsApp), or, while the division's bot is not ready,
+// a line that it will come back.
+func (a *App) aceWAStep(c *ui.Context) {
+	t := c.Theme()
+	sp := a.onboardingSpace()
+	name := "divisimu"
+	if sp != nil {
+		name = sp.Name
+		if a.selectedSpaceID() != sp.ID {
+			a.selectSpace(sp.ID)
+		}
+	}
+	ui.Text(c, "Tautkan WhatsApp-mu").FontSize(19).FontWeight(600)
+	muted(c, "Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot "+name+" ke WhatsApp-mu. Nomormu tidak terlihat oleh anggota lain.").FontSize(13)
+	if a.onb.data.WhatsAppLinked {
+		ui.Row(c.Key("wa-linked")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, spaceIcon("check")).Size(16, 16).TextColor(t.Success).Shrink(0)
+			ui.Text(c, "WhatsApp-mu sudah tertaut.").FontSize(13).FontWeight(500)
+		})
+		return
+	}
+	a.ensureWhatsApp()
+	if ls := a.whatsapp.linkStatus; ls != nil && !ls.Linked && !ls.BotReady {
+		ui.Column(c.Key("wa-not-ready")).FillWidth().Gap(4).Padding(10, 12).Radius(10).Background(spaceMix(t.Warning, t.Surface, .9)).Children(func() {
+			ui.Text(c, "Bot divisimu belum siap").FontSize(13).FontWeight(600)
+			muted(c, "Kadiv belum menghubungkan bot WhatsApp "+name+". Lanjut saja; langkah Tautkan WhatsApp tetap di Langkah pertama di Beranda, dan aku ingatkan begitu bot siap.").FontSize(12)
+		})
+		return
+	}
+	ui.Column(c.Key("wa-own")).FillWidth().MinWidth(0).Gap(8).Children(func() { a.waOwnLink(c) })
 }
 
 // aceSummary is the last step's list of what was set.
@@ -502,6 +580,19 @@ func (a *App) aceInviteStep(c *ui.Context) {
 		name = sp.Name
 	}
 	ui.Text(c, "Siapkan "+name).FontSize(19).FontWeight(600)
+	muted(c, "Lima langkah supaya divisimu siap, urutan bebas: WhatsApp-mu, bot divisi (QR), grup, pesan uji, dan undang anggota. Aku menunjuk langkah berikutnya dan mengingatkan yang belum; daftarnya ada di Untukku dan Beranda.").FontSize(13)
+	if d := a.setup.data; d != nil {
+		steps := a.setupSteps(*d)
+		ui.Column(c.Key("ace-setup-steps")).FillWidth().Gap(6).Children(func() {
+			for i, s := range steps {
+				ui.Row(c.Key(s.key)).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+					onbCheck(c, s.done, 18)
+					ui.Text(c, fmt.Sprintf("%d. %s", i+1, s.title)).FontSize(13).Grow(1).MinWidth(0)
+				})
+			}
+		})
+	}
+	ui.Text(c, "Sekarang: undang anggota (opsional)").FontSize(14).FontWeight(600)
 	muted(c, "Undang anggota lewat NIM; undangan dikirim ke email kampus mereka. Bisa juga nanti dari tab Anggota.").FontSize(13)
 	ui.TextArea(c.Key("ace-invite"), &st.invite).Label("NIM anggota, satu per baris").FillWidth().Height(96).Disabled(st.inviteBusy || st.inviteSent > 0)
 	nims, bad := aceNIMs(st.invite)

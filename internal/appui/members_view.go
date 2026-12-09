@@ -19,6 +19,15 @@ import (
 // On a phone each member is a compact card. "Ubah akses" opens the access
 // drawer (stage A2): base role, 45, groups, custom roles and removal.
 
+// memberTitle is what a member's role chip says: their BPH title (Ketua
+// Umum, not Kadiv; canvas 41d6f8ca44ca #13 A) or memberRoleBadge.
+func memberTitle(m api.Member) string {
+	if j, ok := api.JabatanByKey(m.Jabatan); ok {
+		return j.Name
+	}
+	return memberRoleBadge(m)
+}
+
 // memberRoleBadge is the single role the canvas shows for a member.
 func memberRoleBadge(m api.Member) string {
 	roles := append([]string{m.Role}, m.Roles...)
@@ -202,16 +211,25 @@ func (a *App) membersPage(c *ui.Context) {
 			if m.confirmAction != "" {
 				a.memberConfirmation(c)
 			}
+			if a.access.openInvite {
+				// Siapkan divisi's Undang step lands on the open form.
+				a.access.openInvite = false
+				m.inviteOpen = a.memberCan(api.CapInvitationsManage) && !m.access.ReadOnly
+			}
 			if m.inviteOpen && a.memberCan(api.CapInvitationsManage) {
 				a.memberInviteForm(c)
 			}
 			a.memberTable(c, phone)
+			if len(m.members) > 0 {
+				privacyNotice(c, "members", privacyMembersText)
+			}
 			if shared {
 				a.sharedSpaceOthers(c, s)
 			}
 			a.memberAccessPanel(c)
 			a.memberBottomPanel(c)
 			a.memberRolesDialog(c)
+			a.memberRevokeDialog(c)
 		})
 	})
 }
@@ -300,7 +318,7 @@ func (a *App) memberRowMenu(c *ui.Context, member api.Member) {
 			avatar(c, member.DisplayName, 28)
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 				ui.Text(c, member.DisplayName).FontSize(13).FontWeight(600).MaxLines(1)
-				ui.Text(c, memberRoleBadge(member)).FontSize(11).TextColor(faint(t)).MaxLines(1)
+				ui.Text(c, memberTitle(member)).FontSize(11).TextColor(faint(t)).MaxLines(1)
 			})
 		})
 		if canEdit && item("menu-access", "Ubah akses "+member.DisplayName, "Ubah role & akses", "Role dasar, 45, kelompok, role kustom", "shield", false, m.busy) {
@@ -379,34 +397,45 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 func (a *App) memberInviteForm(c *ui.Context) {
 	t := c.Theme()
 	m := &a.access.members
-	ui.Column(c).FillWidth().MinWidth(0).Padding(14, 16).Gap(10).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+	div := api.Division{}
+	if d := a.memberDivisionInfo(); d != nil {
+		div = *d
+	}
+	choices := inviteChoices(div.Slug == api.DivisionSlugBPH, a.memberCan(api.CapKadivManage), a.memberCan(api.CapRolesManage))
+	kadiv := ""
+	for _, member := range m.members {
+		if member.Role == api.RoleKadiv {
+			kadiv = member.DisplayName
+		}
+	}
+	ui.Column(c.Key("invite-form")).FillWidth().MinWidth(0).Padding(14, 16).Gap(10).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
 		ui.Text(c, "Undang anggota").FontSize(13).Bold()
 		muted(c, "Ketik NIM mahasiswa; undangan dikirim ke email kampusnya. Akun baru memverifikasi email sebelum bergabung.")
-		target := inviteTarget(m.email)
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.End).Children(func() {
-			ui.TextInput(c.Key("invite-email"), &m.email).Label("NIM atau email").Placeholder("232410101090").Grow(1).MinWidth(0).Disabled(m.busy)
-			if primarySpaceButton(c, "Kirim undangan", "send").Disabled(m.busy || target.req == nil).Clicked() {
-				req := *target.req
-				a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ke "+target.email+".", func(s WorkspaceAPI, p, d id.ID) error {
-					_, err := s.Invite(context.Background(), p, d, req)
-					return err
-				})
-			}
-		})
-		switch {
-		case target.problem != "":
-			ui.Text(c, target.problem).FontSize(12).TextColor(t.Danger)
-		case target.email != "":
-			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				ui.Icon(c, spaceIcon("send")).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
-				muted(c, "Dikirim ke").FontSize(12).Shrink(0)
-				ui.Text(c, target.email).FontSize(12).FontWeight(600).MaxLines(1).MinWidth(0).Selectable()
+		if req := inviteFormView(c, &m.email, &m.inviteChoice, choices, div.Name, kadiv, m.busy); req != nil {
+			sent := *req
+			email := inviteTarget(m.email).email
+			a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ke "+email+".", func(s WorkspaceAPI, p, d id.ID) error {
+				_, err := s.Invite(context.Background(), p, d, sent)
+				return err
 			})
-			if target.warning != "" {
-				ui.Text(c, target.warning).FontSize(12).TextColor(t.Warning)
-			}
 		}
 	})
+}
+
+// memberRevokeDialog asks once before Cabut: the link in the email stops
+// working; the role the invitation had is named so nothing is a surprise.
+func (a *App) memberRevokeDialog(c *ui.Context) {
+	m := &a.access.members
+	if !m.revokeOpen {
+		return
+	}
+	inv := m.revokeInvite
+	body := "Tautan di email " + inv.Email + " tidak bisa dipakai lagi. Undangan sebagai " + invitationRoleLabel(inv) + " ini hilang dari Undangan tertunda; untuk mengundang lagi, buat undangan baru."
+	if confirmDialogView(c, &m.revokeOpen, confirmDialog{key: "revoke-invite", title: "Cabut undangan untuk " + inv.Email + "?", body: body, action: "Cabut undangan", busy: m.busy}) {
+		target := inv.ID
+		m.revokeOpen = false
+		a.memberWrite(api.CapInvitationsManage, "Undangan dicabut.", func(s WorkspaceAPI, p, d id.ID) error { return s.RevokeInvitation(context.Background(), p, d, target) })
+	}
 }
 
 // inviteTargetInfo is what the invite form would send for its input.
@@ -468,7 +497,13 @@ func (a *App) memberInvitations(c *ui.Context) {
 				row.Row().AlignItems(ui.Center).Gap(12)
 			}
 			row.Children(func() {
-				ui.Text(c, inv.Email).FontSize(13).MaxLines(1).Grow(1).MinWidth(0)
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+					ui.Text(c, inv.Email).FontSize(13).MaxLines(1).MinWidth(0).Shrink(1)
+					role := invitationRoleLabel(inv)
+					ui.Row(c.Key("inv-role")).Height(22).Padding(0, 8).Radius(6).AlignItems(ui.Center).Background(t.SurfacePressed).Shrink(0).Label("Diundang sebagai " + role).Children(func() {
+						ui.Text(c, role).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+					})
+				})
 				status := inviteStatus(inv, a.homeZone())
 				if inv.BouncedAt != nil {
 					// Amazon SES reported the email did not arrive: the NIM or
@@ -482,15 +517,14 @@ func (a *App) memberInvitations(c *ui.Context) {
 					ui.Text(c, status).FontSize(12).TextColor(t.TextMuted).Shrink(0)
 				}
 				ui.Row(c).Gap(4).Shrink(0).Children(func() {
-					if memberAction(c, "Kirim ulang", "Kirim ulang "+inv.Email, false).Disabled(m.busy).Clicked() {
+					if memberAction(c, "Kirim ulang", "Kirim ulang "+inv.Email+" sebagai "+invitationRoleLabel(inv), false).Disabled(m.busy).Clicked() {
 						a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
 							_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
 							return err
 						})
 					}
 					if memberAction(c, "Cabut", "Cabut undangan "+inv.Email, false).Disabled(m.busy).Clicked() {
-						m.confirmAction = "revoke-invite"
-						m.confirmID = inv.ID
+						m.revokeOpen, m.revokeInvite = true, inv
 					}
 				})
 			})

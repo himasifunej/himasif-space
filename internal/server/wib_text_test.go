@@ -24,7 +24,7 @@ func withUTCLocal(t *testing.T) {
 
 func TestInvitationMailShowsWIB(t *testing.T) {
 	withUTCLocal(t)
-	m := invitationMail(&Server{}, "a@himasif.test", "Mediatek", "2026/2027", "tok", wibProbe)
+	m := invitationMail(&Server{}, "a@himasif.test", "Mediatek", "2026/2027", "", "tok", wibProbe)
 	for _, body := range []string{m.Text, m.HTML} {
 		if !strings.Contains(body, "berlaku sampai 16 Des 2026 08.52 WIB") {
 			t.Fatalf("invitation expiry not in WIB:\n%s", body)

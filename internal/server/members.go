@@ -60,7 +60,10 @@ func (s *Server) member(r *http.Request, q store.Querier, sc *scope, uid id.ID) 
 	if err != nil {
 		return api.Member{}, err
 	}
-	return memberAPI(m, rolesByID(roles), sc.closed()), nil
+	byID := rolesByID(roles)
+	v := memberAPI(m, byID, sc.closed())
+	v.Jabatan = jabatanOf(sc.division, m, byID)
+	return v, nil
 }
 
 // listMembers lists the division's directory: its members and the admin
@@ -83,6 +86,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *principa
 		out := []api.Member{}
 		for _, m := range ms {
 			v := memberAPI(m, byID, sc.closed())
+			v.Jabatan = jabatanOf(sc.division, m, byID)
 			ok := linked[m.UserID]
 			v.WhatsAppLinked = &ok
 			out = append(out, v)
@@ -110,36 +114,12 @@ func (s *Server) setKadiv(w http.ResponseWriter, r *http.Request, p *principal) 
 		if err != nil || u.Kind != api.AccountPerson || u.EmailVerifiedAt == nil || u.DisabledAt != nil {
 			return badRequest("Pilih akun pribadi aktif yang emailnya sudah terverifikasi.")
 		}
-		if _, err := s.store.Active45(ctx, q, sc.period.ID, sc.division.ID); err == nil {
-			return conflict("Divisi ini masih memiliki 45 aktif; kadiv asli harus mencopotnya terlebih dahulu.")
-		} else if !errors.Is(err, store.ErrNotFound) {
-			return err
-		}
-		var prev *id.ID
-		old, err := s.store.Kadiv(ctx, q, sc.period.ID, sc.division.ID)
-		switch {
-		case err == nil && old.UserID == u.ID:
-			out, err = s.member(r, q, sc, u.ID)
-			return err
-		case err == nil:
-			prev = &old.UserID
-			if err := s.store.SetMembershipRole(ctx, q, old.ID, api.RoleMember, now); err != nil {
-				return err
-			}
-		case !errors.Is(err, store.ErrNotFound):
-			return err
-		}
-		m, err := s.store.ActiveMembership(ctx, q, sc.period.ID, sc.division.ID, u.ID)
-		switch {
-		case err == nil:
-			err = s.store.SetMembershipRole(ctx, q, m.ID, api.RoleKadiv, now)
-		case errors.Is(err, store.ErrNotFound):
-			_, err = s.store.CreateMembership(ctx, q, sc.period.ID, sc.division.ID, u.ID, api.RoleKadiv, "kadiv_assignment", nil, now)
-		}
-		if errors.Is(err, store.ErrConflict) {
-			return conflict("Kadiv divisi ini baru saja berubah; muat ulang lalu coba lagi.")
-		}
+		prev, changed, err := s.makeKadiv(ctx, q, sc.period.ID, sc.division.ID, u, "kadiv_assignment", nil, now)
 		if err != nil {
+			return err
+		}
+		if !changed {
+			out, err = s.member(r, q, sc, u.ID)
 			return err
 		}
 		if out, err = s.member(r, q, sc, u.ID); err != nil {

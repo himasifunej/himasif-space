@@ -45,6 +45,9 @@ type workspaceAccessState struct {
 	// pickerQuery the page's search.
 	lastSpace   id.ID
 	pickerQuery string
+	// openInvite opens the invite form of the Anggota tab once its members
+	// are loaded (Siapkan divisi's Undang step).
+	openInvite bool
 }
 
 // workspaceService binds queued operations to the bearer that authorized them.
@@ -90,6 +93,7 @@ func (a *App) selectSpace(sid id.ID) {
 	a.access.selected = sid
 	a.access.notice = ""
 	a.access.members = memberManagementState{seq: a.access.members.seq + 1}
+	a.access.openInvite = false
 	a.chrome.tab = "Beranda"
 	a.chrome.divisionID = id.Nil
 	if d := a.selectedDivision(); d != nil {

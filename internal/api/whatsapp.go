@@ -11,6 +11,9 @@ type WAGroup struct {
 	JID             string `json:"jid"`
 	Name            string `json:"name"`
 	CommandsEnabled bool   `json:"commandsEnabled"`
+	// TestMessageSentAt is when the kadiv's test message to this group was
+	// queued (Siapkan divisi); cleared when another group is mapped.
+	TestMessageSentAt *time.Time `json:"testMessageSentAt,omitempty"`
 }
 type WAConnection struct {
 	ID          id.ID             `json:"id"`

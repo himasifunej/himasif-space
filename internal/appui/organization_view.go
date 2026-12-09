@@ -9,7 +9,7 @@ import (
 )
 
 // organizationTabs are the tabs of Pengaturan organisasi.
-var organizationTabs = []struct{ name, icon string }{{"Periode", "calendar"}, {"Kadiv", "users"}, {"Serah terima", "archive"}, {"Pemantauan", "eye"}}
+var organizationTabs = []struct{ name, icon string }{{"Periode", "calendar"}, {"Kadiv", "users"}, {"Status divisi", "check"}, {"Serah terima", "archive"}, {"Pemantauan", "eye"}}
 
 func (a *App) organizationAdminView(c *ui.Context) {
 	if !a.isAdmin() {
@@ -60,6 +60,8 @@ func (a *App) organizationAdminView(c *ui.Context) {
 			a.organizationKadivView(c)
 		case "Pemantauan":
 			a.organizationMonitorView(c)
+		case "Status divisi":
+			a.organizationStatusView(c)
 		case "Serah terima":
 			a.organizationHandoverView(c)
 		default:
@@ -243,6 +245,7 @@ func (a *App) organizationKadivView(c *ui.Context) {
 		pageNotice(c, "lock", "Kepengurusan hanya baca", "Kadiv pada periode yang telah ditutup tidak dapat diganti.")
 		return
 	}
+	a.organizationInviteView(c)
 	pageSection(c, "Tetapkan kadiv", "Pilih akun pribadi aktif dengan email terverifikasi. Akun yang belum menjadi anggota akan ditambahkan pada divisi ini.", func() {
 		blocked := a.organizationWriteBlocked() || !o.membersLoaded || o.membersLoading
 		label := "Pilih akun kadiv"
@@ -395,4 +398,32 @@ func (a *App) organizationConfirmationView(c *ui.Context) {
 		section.ScrollIntoView()
 		confirmation.reveal = false
 	}
+}
+
+// organizationInviteView is "Undang pengurus" (design #2 A): an
+// invitation to the selected division as Anggota or Kadiv, or in BPH with
+// a title. For who has no account yet; an account that exists is made
+// kadiv below.
+func (a *App) organizationInviteView(c *ui.Context) {
+	o := &a.organization
+	var div api.Division
+	for _, d := range a.organizationDivisions() {
+		if d.ID == o.division {
+			div = d
+		}
+	}
+	kadiv := ""
+	for _, m := range o.members {
+		if m.Role == api.RoleKadiv {
+			kadiv = m.DisplayName
+		}
+	}
+	pageSection(c, "Undang pengurus "+div.Name, "Untuk yang belum punya akun Space. Pilih role yang didapat saat undangan diterima.", func() {
+		ui.Column(c.Key("org-invite")).FillWidth().MinWidth(0).Gap(10).Children(func() {
+			choices := inviteChoices(div.Slug == api.DivisionSlugBPH, true, true)
+			if req := inviteFormView(c, &o.inviteInput, &o.inviteChoice, choices, div.Name, kadiv, a.organizationWriteBlocked()); req != nil {
+				a.organizationInvite(*req)
+			}
+		})
+	})
 }

@@ -220,6 +220,9 @@ func (s *Server) pollWAConnection(ctx context.Context, cid id.ID) error {
 				return errors.New("whatsapp cursor changed during transport")
 			}
 			if c.Version == snap.Connection.Version {
+				if err = s.waStatusAlert(ctx, q, c, period, state.Status, state.LastError); err != nil {
+					return err
+				}
 				if _, err = q.Exec(ctx, `update wa_connections set status=$2,account_jid=$3,last_error=$4,last_polled_at=$5 where id=$1`, cid, state.Status, state.AccountJID, state.LastError, s.now()); err != nil {
 					return err
 				}

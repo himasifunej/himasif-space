@@ -32,6 +32,7 @@ var waTemplateLabels = map[string]string{
 type waStatus struct {
 	state                  string
 	connected, group       bool
+	tested                 bool
 	linked, total          int
 	unlinked               []string
 	membersKnown, canWrite bool
@@ -47,6 +48,7 @@ func (a *App) waStatus() waStatus {
 		}
 		out.connected = status == "connected"
 		out.group = len(st.connection.Groups) > 0
+		out.tested = slices.ContainsFunc(st.connection.Groups, func(g api.WAGroup) bool { return g.TestMessageSentAt != nil })
 	}
 	m := &a.access.members
 	if m.loaded && m.division == st.division {
@@ -208,6 +210,7 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 	}{
 		{"Hubungkan nomor WhatsApp divisi", "Pindai kode QR dari ponsel yang memegang nomor divisi.", "Hubungkan", s.connected},
 		{"Pilih grup divisi", "Bot hanya mengirim ke grup yang kamu pilih.", "Pilih grup", s.group},
+		{"Kirim pesan uji ke grup", "Satu pesan dari bot; cek pesannya muncul di grup.", "Kirim pesan uji", s.tested},
 		{"Anggota menautkan nomornya", "Agar pengingat pribadi sampai ke WhatsApp masing-masing.", "Lihat anggota", s.membersKnown && s.linked == s.total},
 		{"Atur jadwal pengingat", "Bawaan: H-2, H-1, hari H pukul 06.00.", "Ubah", st.connection != nil},
 	}
@@ -220,7 +223,7 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 	ui.Column(c.Key("wa-steps")).FillWidth().MinWidth(0).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
 		ui.Row(c).FillWidth().Padding(14, 20).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 			ui.Text(c, "Langkah penyiapan").FontSize(15).Bold().Grow(1)
-			muted(c, fmt.Sprintf("%d dari 4 selesai", doneCount)).FontSize(12)
+			muted(c, fmt.Sprintf("%d dari %d selesai", doneCount, len(steps))).FontSize(12)
 		})
 		ui.Column(c).FillWidth().Padding(4, 20).Children(func() {
 			next := 0
@@ -232,7 +235,7 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 			}
 			for i, step := range steps {
 				n := i + 1
-				locked := n > 1 && !s.connected
+				locked := n > 1 && !s.connected || n == 3 && !s.group
 				row := ui.Row(c.Key(n)).FillWidth().MinWidth(0).Gap(16).Padding(14, 0).AlignItems(ui.Center)
 				if i > 0 {
 					row.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
@@ -250,14 +253,18 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						ui.Text(c, step.title).FontSize(14).FontWeight(500)
 						desc := step.desc
-						if n == 3 && s.membersKnown && s.linked < s.total {
+						if n == 4 && s.membersKnown && s.linked < s.total {
 							desc = fmt.Sprintf("%d dari %d anggota sudah menautkan.", s.linked, s.total)
 						}
 						muted(c, desc).FontSize(12)
 					})
 					switch {
 					case locked:
-						muted(c, "Setelah langkah 1").FontSize(12).Shrink(0)
+						after := "Setelah langkah 1"
+						if s.connected {
+							after = "Setelah langkah 2"
+						}
+						muted(c, after).FontSize(12).Shrink(0)
 					case step.done && st.step != n:
 						if spaceButton(c.Key("open"), "Selesai", "check", false).Label("Buka langkah "+fmt.Sprint(n)).Padding(4, 10).MinHeight(30).TextColor(t.Success).Shrink(0).Clicked() {
 							st.step = n
@@ -286,8 +293,10 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 						case 2:
 							a.waGroupStep(c)
 						case 3:
-							a.waMembersStep(c, s)
+							a.waTestStep(c)
 						case 4:
+							a.waMembersStep(c, s)
+						case 5:
 							a.waReminderStep(c)
 						}
 					})
@@ -308,6 +317,7 @@ func (a *App) waSessionStep(c *ui.Context) {
 	st := &a.whatsapp
 	cl, ok := a.waClient()
 	if st.connection == nil {
+		a.waBeforeQR(c)
 		muted(c, "Bot belum dibuat untuk divisi ini. Buat dulu dengan nama bawaan; namanya bisa diubah di Pengaturan lanjutan.")
 		if primarySpaceButton(c.Key("wa-create"), "Buat bot", "plus").Disabled(!ok).Clicked() {
 			pid, did := st.period, st.division
@@ -331,6 +341,9 @@ func (a *App) waSessionStep(c *ui.Context) {
 	ui.Text(c, "Status: "+status).FontSize(13).Bold()
 	if st.session.LastError != "" {
 		muted(c, st.session.LastError).FontSize(12)
+	}
+	if status != "Terhubung" {
+		a.waBeforeQR(c)
 	}
 	ui.Column(c).Gap(6).Children(func() {
 		for i, line := range []string{"Buka WhatsApp di ponsel divisi.", "Ketuk Perangkat tertaut lalu Tautkan perangkat.", "Arahkan kamera ke kode yang muncul di sini. Halaman berubah sendiri setelah tersambung."} {
@@ -376,6 +389,15 @@ func (a *App) waSessionStep(c *ui.Context) {
 	}
 }
 
+// waBeforeQR is what to know before scanning: on a phone, that the QR
+// wants another screen; everywhere, the risk of a personal number.
+func (a *App) waBeforeQR(c *ui.Context) {
+	if isMobile(c) {
+		a.waPhoneQRNote(c)
+	}
+	waRiskNote(c, isMobile(c))
+}
+
 // waGroupStep: the group of the division's Space.
 func (a *App) waGroupStep(c *ui.Context) {
 	st := &a.whatsapp
@@ -411,6 +433,47 @@ func (a *App) waGroupStep(c *ui.Context) {
 	if primarySpaceButton(c.Key("save-group"), "Simpan grup", "check").Disabled(!ok || st.mapJID == "" || st.mapSpace == id.Nil).Clicked() {
 		req := api.WAGroupRequest{SpaceID: st.mapSpace, JID: st.mapJID, CommandsEnabled: st.commandsEnabled, ExpectedVersion: conn.Version}
 		a.waRun(func() error { return cl.SaveWAGroup(context.Background(), conn.ID, req) })
+	}
+}
+
+// waTestStep: the test message to the division's group (Siapkan divisi
+// step 4), through the same server call as the checklist.
+func (a *App) waTestStep(c *ui.Context) {
+	t := c.Theme()
+	st := &a.whatsapp
+	if st.connection == nil {
+		return
+	}
+	var g *api.WAGroup
+	for i := range st.connection.Groups {
+		if st.connection.Groups[i].SpaceID == st.space || g == nil {
+			g = &st.connection.Groups[i]
+		}
+	}
+	if g == nil {
+		muted(c, "Pilih grup divisi dulu.").FontSize(12)
+		return
+	}
+	muted(c, "Bot mengirim: \""+api.SetupTestMessage+"\" ke "+g.Name+". Kalau pesannya tidak muncul, pastikan nomor bot sudah masuk grup itu.").FontSize(12)
+	if g.TestMessageSentAt != nil {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, spaceIcon("check")).Size(14, 14).TextColor(t.Success)
+			muted(c, "Terkirim "+showAt(*g.TestMessageSentAt, homeLoc(), "2 Jan 15.04")+". Status pengiriman ada di Aktivitas WhatsApp.").FontSize(12)
+		})
+	}
+	label := "Kirim pesan uji"
+	if g.TestMessageSentAt != nil {
+		label = "Kirim lagi"
+	}
+	if a.setup.testBusy {
+		label = "Mengirim…"
+	}
+	cid, gid := st.connection.ID, g.ID
+	if primarySpaceButton(c.Key("wa-test"), label, "send").Disabled(a.setup.testBusy || a.offlineMode()).Clicked() {
+		a.sendWATest(cid, gid)
+	}
+	if a.setup.testErr != "" {
+		ui.Text(c, a.setup.testErr).FontSize(12).TextColor(t.Danger)
 	}
 }
 
@@ -662,6 +725,9 @@ func (a *App) loadWALinkStatus() {
 				}
 				st.link = nil
 				a.access.members.loaded = false
+				if a.setup.division == did && !a.setup.loading {
+					a.setup.fetched = time.Time{}
+				}
 			}
 		}
 	})
@@ -692,7 +758,10 @@ func (a *App) unlinkOwnWA(cl *client.Client) {
 
 func (a *App) waOwnLinkPanel(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c.Key("wa-own")).FillWidth().MinWidth(0).Padding(16, 20).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() { a.waOwnLink(c) })
+	ui.Column(c.Key("wa-own")).FillWidth().MinWidth(0).Padding(16, 20).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+		a.waOwnLink(c)
+		privacyNotice(c, "whatsapp", privacyWhatsAppText)
+	})
 }
 
 // waWhatPanel is "Yang dilakukan bot".

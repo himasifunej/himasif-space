@@ -312,6 +312,22 @@ func (s *Store) ConfigureMembership(ctx context.Context, q Querier, mid id.ID, r
 	return nil
 }
 
+// SetMembershipCustomRoles adds the custom role add to a membership, if
+// not Nil, and takes away the roles of remove, other than add; the
+// membership's other custom roles stay.
+func (s *Store) SetMembershipCustomRoles(ctx context.Context, q Querier, mid, add id.ID, remove []id.ID, now time.Time) error {
+	if _, err := q.Exec(ctx, `delete from membership_custom_roles where membership_id = $1 and role_id = any($2) and role_id <> $3`, mid, remove, add); err != nil {
+		return err
+	}
+	if add != id.Nil {
+		if _, err := q.Exec(ctx, `insert into membership_custom_roles (membership_id, role_id) values ($1, $2) on conflict do nothing`, mid, add); err != nil {
+			return err
+		}
+	}
+	_, err := q.Exec(ctx, `update memberships set updated_at = $2 where id = $1`, mid, now)
+	return err
+}
+
 // RemoveMembership ends a membership, keeping its row for history.
 func (s *Store) RemoveMembership(ctx context.Context, q Querier, mid id.ID, now time.Time) error {
 	_, err := q.Exec(ctx, `update memberships set removed_at = $2, updated_at = $2 where id = $1 and removed_at is null`, mid, now)
