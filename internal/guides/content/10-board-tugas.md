@@ -24,9 +24,9 @@ board
 ## Mengerjakan tugas
 
 1. Buka **Board tugas**. Pakai filter *Milikku* supaya hanya tugasmu yang tampil.
-2. Klik kartu untuk melihat detail: deskripsi, hasil yang diharapkan, dan lampiran.
+2. Klik kartu untuk membuka detail tugas di sisi kanan (di HP satu layar penuh): *Hasil yang diminta*, *Bukti pengerjaan*, *Checklist*, dan *Komentar dan aktivitas*. Detail yang sama terbuka dari Untukku dan Jobdesk saya.
 3. Saat mulai, pindahkan kartu ke **Dikerjakan**, dengan diseret atau lewat menu *…* di kartu.
-4. Kalau sudah selesai, ajukan hasilnya (tautan atau catatan) di detail tugas. Kartu pindah ke **Perlu tinjauan**.
+4. Kalau sudah selesai, tekan **Serahkan hasil** di detail tugas dan kirim tautan atau berkasnya. Kartu pindah ke **Perlu tinjauan**, dan detailnya menulis *Menunggu tinjauan kadiv* sampai hasilmu diterima atau dikembalikan.
 
 ## Dari WhatsApp
 

@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/himasifunej/himasif-space/internal/api"
-	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 // PathLainnya lists, on phones, what the desktop sidebar and Space tabs hold.
@@ -49,7 +48,8 @@ func (a *App) mobileShell(c *ui.Context) {
 		a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinHeight(0).FillWidth().MinWidth(0)
 		a.mobileNav(c)
 	})
-	overlay := a.chrome.appearance || (a.taskBoardVisible() && (a.tasks.draft != nil || a.tasks.forward != nil || (a.workspace != nil && a.workspace.SelectedID() != id.Nil)))
+	tid, sheet := a.sheetTask()
+	overlay := a.chrome.appearance || sheet || (a.taskFormsVisible() && (a.tasks.draft != nil || a.tasks.forward != nil))
 	if overlay {
 		ui.Overlay(c, func() {
 			ui.Column(c.Key("mobile-panel")).Absolute().Left(0).Top(0).Width(w).Height(h).Background(t.Background).Children(func() {
@@ -61,7 +61,9 @@ func (a *App) mobileShell(c *ui.Context) {
 				case a.tasks.forward != nil:
 					a.taskForwardSheet(c)
 				default:
-					a.workspace.Inspector(c)
+					// The task's sheet takes the whole screen, over the tab
+					// bar; its close button leads back.
+					a.taskSheetPanel(c, tid)
 				}
 			})
 		})

@@ -11,7 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
-// Jobdesk saya, "Semua tugasku" of Untukku (canvas 3747dbbac0d0, design
+// Jobdesk saya, linked from Untukku under the same name (canvas 3747dbbac0d0, design
 // 6): the tasks the user is PJ of, from every Space, grouped by progress,
 // with a Space filter; a row opens Detail tugas. The board stays on the
 // Space's "Board tugas" tab.
@@ -22,7 +22,7 @@ type jobdeskUIState struct {
 }
 
 // jobdeskGroup is one heading of the list: Dikerjakan, Belum mulai,
-// Diserahkan (waiting for review), Selesai.
+// Perlu tinjauan (waiting for review), Selesai.
 type jobdeskGroup struct {
 	label    string
 	progress string
@@ -31,7 +31,7 @@ type jobdeskGroup struct {
 var jobdeskGroupsOrder = []jobdeskGroup{
 	{"Dikerjakan", api.TaskDoing},
 	{"Belum mulai", api.TaskTodo},
-	{"Diserahkan", api.TaskSubmitted},
+	{"Perlu tinjauan", api.TaskSubmitted},
 	{"Selesai", api.TaskDone},
 }
 

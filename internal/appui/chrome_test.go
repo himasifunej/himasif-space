@@ -281,11 +281,13 @@ func TestChromeBoardRouteDistinguishesUnloadedAndConfirmedSnapshots(t *testing.T
 		t.Fatal("task did not open its inspector")
 	}
 	h.want(task.Description)
-	// Desktop opens the task as a modal over the board, which keeps its size.
+	// Desktop opens the task as a sheet at the right (canvas 53ef1346e34e,
+	// design 2): the board stays in view on its left, narrower.
 	close := chromeRect(t, h.tt, "Tutup detail tugas")
 	after := chromeRect(t, h.tt, "Kolom board")
-	if after.W != before.W || close.W == 0 {
-		t.Fatalf("detail modal should overlay the board: before=%+v after=%+v close=%+v", before, after, close)
+	sheet := chromeRect(t, h.tt, "Sheet detail tugas")
+	if close.W == 0 || after.W == 0 || after.W > before.W || after.X+after.W > sheet.X+1 {
+		t.Fatalf("detail sheet should sit beside the board: before=%+v after=%+v sheet=%+v", before, after, sheet)
 	}
 }
 

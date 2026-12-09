@@ -117,9 +117,13 @@ func TestUntukTaskMention(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.settle()
 	h.tt.Frame()
-	for _, s := range []string{"Detail tugas", "Deskripsi", "Output yang diharapkan", "Bukti pengerjaan", "Komentar", "Ace memberi tahu Nara Tekno", "Ingatkan aku sebelum tenggat", "Buka di Space", "Orang yang kamu tandai dapat notifikasi dari Ace."} {
+	for _, s := range []string{"Sheet detail tugas", "Deskripsi", "Hasil yang diminta", "Bukti pengerjaan", "Komentar dan aktivitas", "Ace memberi tahu Nara Tekno", "Delegasi tambahan: Nara Tekno", "Orang yang kamu tandai dapat notifikasi dari Ace."} {
 		h.want(s)
 	}
+	// What the old page had at its side is in the sheet's ⋯.
+	h.click("Menu tugas")
+	h.want("Buka di Board tugas")
+	h.click("Menu tugas")
 	h.click("Tulis komentar")
 	h.tt.Type("Sudah aku revisi @")
 	h.tt.Frame()
