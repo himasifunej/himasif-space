@@ -3,6 +3,7 @@ package appui
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -217,5 +218,30 @@ func TestAceNIMs(t *testing.T) {
 	good, bad := aceNIMs(" 2210651001 ,2210651001\nnama@mail.unej.ac.id;12\n")
 	if len(good) != 2 || good[0].NIM != "2210651001" || good[1].Email != "nama@mail.unej.ac.id" || !slices.Equal(bad, []string{"12"}) {
 		t.Fatalf("good %+v bad %q", good, bad)
+	}
+}
+
+// On the web (no island) the kadiv's way never speaks of Windows, the
+// island "up there", or the device settings of the desktop app (demo
+// 1.0.5, finding 7); the desktop keeps its lines (TestAceOnboardingFiveSteps).
+func TestAceOnboardingWebSaysNoWindows(t *testing.T) {
+	h, _ := onbHarness(t, api.RoleKadiv)
+	h.want("1 DARI 3 · PROFIL")
+	h.click("Lewati langkah ini")
+	h.tt.Frame()
+	h.want("Supaya kabar sampai")
+	h.want(aceWebLines[aceStepReach].text)
+	h.want("Satu klik meminta izin notifikasi di browser ini.")
+	h.click("Lanjut")
+	h.tt.Frame()
+	h.want("Ace siap menemani")
+	h.want(aceWebLines[aceStepDone].text)
+	h.want("Notifikasi bisa diubah lagi di Pengaturan.")
+	for _, text := range h.tt.Texts() {
+		for _, s := range []string{"Windows", "Aku nunggu di atas", "Perangkat ini"} {
+			if strings.Contains(text, s) {
+				t.Errorf("web shows %q", text)
+			}
+		}
 	}
 }

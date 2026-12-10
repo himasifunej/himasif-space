@@ -141,7 +141,7 @@ func (a *App) tourFrameStart() {
 // startTour opens the tour on the onboarding Space's Beranda.
 func (a *App) startTour() {
 	a.onb.tour = tourState{open: true, role: a.onboardRole()}
-	a.onb.welcome = false
+	a.onb.welcome, a.onb.welcomeDue = false, false
 	a.guide.panel = false
 	if sp := a.onboardingSpace(); sp != nil {
 		a.selectSpace(sp.ID)

@@ -225,12 +225,15 @@ func TestOnboardingTourForKadiv(t *testing.T) {
 	}
 	pressTourTab(h, "Anggota")
 	h.want("Undang lewat NIM, atur role (Anggota atau Wakil kadiv (45)), dan lihat beban tiap orang.")
-	// The kadiv also sees the handover card on Beranda.
+	// The kadiv has one checklist on Beranda: the handover is a step of
+	// it, not a card of its own (demo 1.0.5, finding 8).
 	h.tt.Key(0, ui.KeyEscape)
 	h.tt.Advance(300 * time.Millisecond)
 	h.settle()
-	h.want("Serah terima divisi")
-	h.want("Undang anggota lewat NIM")
+	h.want("Untuk akunmu")
+	h.want("Baca panduan serah terima")
+	h.dontWant("Serah terima divisi")
+	h.dontWant("Langkah pertama")
 }
 
 func TestOnboardingProfileAndFinish(t *testing.T) {
@@ -514,5 +517,48 @@ func TestOnboardingTourOnlyVisibleTargets(t *testing.T) {
 	h.app.access.spaces[0].Roles[0].Capabilities = append(h.app.access.spaces[0].Roles[0].Capabilities, api.CapPingSend)
 	if steps = tourSteps(api.GuideRole45, h.app.tourVisibleTab); steps[3].target != "tab:Ping" {
 		t.Fatalf("45 steps %+v", steps)
+	}
+}
+
+// After the first sign-in the onboarding progress and the Spaces load side
+// by side. When the progress arrives first, Ace's welcome still opens as
+// soon as the division Space is known (demo 1.0.5, finding 1: the welcome
+// was lost for every role unless the progress came second).
+func TestOnboardingWelcomeWhenSpacesArriveLater(t *testing.T) {
+	for _, role := range []string{api.RoleKadiv, api.Role45, api.RoleMember} {
+		t.Run(role, func(t *testing.T) {
+			h, f := onbHarness(t, role)
+			spaces := h.app.access.spaces
+			// A fresh sign-in: no progress and no Spaces yet.
+			h.app.onb = onboardingState{}
+			h.app.access.spaces = nil
+			h.app.navigate(PathUntukku)
+			h.settle()
+			h.settle()
+			if !h.app.onb.loaded || f.gets == 0 {
+				t.Fatal("progress not fetched before the Spaces")
+			}
+			h.dontWant("Kenalan dengan Space")
+			// The Spaces arrive second.
+			h.app.access.spaces = spaces
+			h.tt.Frame()
+			h.tt.Advance(300 * time.Millisecond)
+			h.tt.Frame()
+			if !h.app.onb.welcome {
+				t.Fatal("welcome lost when the Spaces came after the progress")
+			}
+			h.want("1 DARI ")
+			h.want("PROFIL")
+			// Done once, it does not come back on the next answer.
+			h.click("Lewati semua langkah, pakai bawaan")
+			h.settle()
+			h.app.onb.loaded = false
+			h.app.onb.fetched = time.Time{}
+			h.settle()
+			h.settle()
+			if h.app.onb.welcome {
+				t.Fatal("welcome reopened after it was done")
+			}
+		})
 	}
 }

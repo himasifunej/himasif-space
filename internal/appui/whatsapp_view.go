@@ -228,8 +228,11 @@ func (a *App) finishWALoad(gen int, seq uint64, connection *api.WAConnection, se
 	st.notice = notice
 	st.loaded = true
 	// Siapkan divisi asks again at once: a QR scanned or a group saved.
-	if a.setup.division == st.division && !a.setup.loading {
-		a.setup.fetched = time.Time{}
+	a.refreshSetupSoon(st.division)
+	// The own link's status says whether the bot is ready: read it again
+	// too, or a code is not offered right after the QR is scanned.
+	if st.linkStatus != nil && !st.linkStatus.Linked {
+		st.linkStatusFor = id.Nil
 	}
 	if connection != nil {
 		st.name = connection.DisplayName
