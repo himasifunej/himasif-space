@@ -26,6 +26,6 @@ beranda
 2. Izinkan notifikasi di perangkat yang kamu pakai. Space langsung mengirim notifikasi uji supaya kamu tahu notifikasinya muncul.
 3. Periksa nama tampilanmu. Nama ini yang dilihat rekan di board dan catatan rapat.
 4. Buka **Board tugas** dan lihat apakah sudah ada tugas untukmu.
-5. Ikuti tur singkat. Kalau terlewat, buka lagi dari menu profil → *Ulangi tur*.
+5. Ikuti tur singkat. Kalau terlewat, buka lagi dari menu profil → *Ulangi tur* (di HP: **Lainnya** → *Ulangi tur*).
 
 Kalau bingung, tanya kadiv divisimu lewat tab **Ping** atau di grup WhatsApp divisi.

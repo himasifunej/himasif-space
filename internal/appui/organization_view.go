@@ -22,16 +22,23 @@ func (a *App) organizationAdminView(c *ui.Context) {
 	pageBody(c, "Pengaturan organisasi", func() {
 		a.periodLine(c)
 		muted(c, "Siapkan kepengurusan berikutnya sambil menjaga riwayat periode sebelumnya.")
-		ui.ScrollHorizontal(c).FillWidth().Height(46).Shrink(0).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				for _, tab := range organizationTabs {
-					if spaceButton(c.Key(tab.name), tab.name, tab.icon, a.organization.tab == tab.name).Clicked() {
-						a.cancelOrganizationConfirmation()
-						a.organization.tab = tab.name
-					}
+		tabs := func() {
+			for _, tab := range organizationTabs {
+				if spaceButton(c.Key(tab.name), tab.name, tab.icon, a.organization.tab == tab.name).Clicked() {
+					a.cancelOrganizationConfirmation()
+					a.organization.tab = tab.name
 				}
+			}
+		}
+		if isMobile(c) {
+			// On a phone the tabs wrap: scrolled sideways, Serah terima
+			// and Pemantauan were out of sight (demo 1.0.5 #4).
+			ui.Row(c.Key("org-tabs")).FillWidth().Gap(6).Wrap().AlignItems(ui.Center).Children(tabs)
+		} else {
+			ui.ScrollHorizontal(c).FillWidth().Height(46).Shrink(0).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(tabs)
 			})
-		})
+		}
 		if a.organization.err != "" {
 			pageNotice(c, "alert", "Permintaan belum berhasil", a.organization.err)
 		}

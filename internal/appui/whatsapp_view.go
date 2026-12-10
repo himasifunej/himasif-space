@@ -34,13 +34,16 @@ type whatsappUIState struct {
 	link                                 *api.WALinkChallenge
 	// The member's own link (waOwnLink): status, polled while a code is
 	// open, and the unlink confirmation.
-	linkStatus          *api.WALinkStatus
-	linkStatusFor       id.ID
-	linkStatusLoading   bool
-	linkPollNext        time.Time
-	unlinkAsk           bool
-	linkErr             string
-	linkToast           string
+	linkStatus        *api.WALinkStatus
+	linkStatusFor     id.ID
+	linkStatusLoading bool
+	linkPollNext      time.Time
+	unlinkAsk         bool
+	linkErr           string
+	linkToast         string
+	// copiedAt is when "Salin" copied the code inside Ace's card, which
+	// says so on the button instead of a toast over the card.
+	copiedAt            time.Time
 	mapSpace            id.ID
 	mapJID              string
 	commandsEnabled     bool

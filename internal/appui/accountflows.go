@@ -448,7 +448,7 @@ func (a *App) accountFlowView(c *ui.Context) bool {
 					ui.Text(c, "Pulihkan akun").FontSize(21).Bold()
 					muted(c, "Masukkan email akun. Respons yang sama diberikan untuk menjaga privasi pemilik email.")
 					a.accountInput(c, "Email pemulihan", &a.account.email, false, a.account.busy)
-					if spaceButton(c, "Kirim tautan pemulihan", "mail", false).Disabled(a.account.busy).Clicked() {
+					if spaceButton(c, "Kirim tautan pemulihan", "send", false).Disabled(a.account.busy).Clicked() {
 						a.requestRecovery()
 					}
 				case "reset":
@@ -529,14 +529,16 @@ func (a *App) invitationView(c *ui.Context) {
 		}
 		return
 	}
-	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", timeutil.Full(p.ExpiresAt, homeLoc())}})
+	// The email names the role or BPH title; so does the page (demo 1.0.5
+	// #2).
+	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Sebagai", api.InviteRoleLabel(p.Role, p.Jabatan)}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", timeutil.Full(p.ExpiresAt, homeLoc())}})
 	if p.AccountExists {
 		if a.screen != screenShell || !strings.EqualFold(a.user.Email, p.Email) || a.user.Kind != api.AccountPerson {
 			muted(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")
 			if spaceButton(c, "Masuk dengan email undangan", "user", false).Disabled(a.account.busy).Clicked() {
 				a.invitationLogin()
 			}
-		} else if spaceButton(c, "Terima undangan", "check", false).Disabled(a.account.busy).Clicked() {
+		} else if primarySpaceButton(c, "Terima undangan", "check").Disabled(a.account.busy).Clicked() {
 			a.acceptInvitation()
 		}
 		return
@@ -551,7 +553,7 @@ func (a *App) invitationView(c *ui.Context) {
 	}
 	if a.account.verification == "" {
 		muted(c, "Verifikasi kepemilikan email sebelum membuat akun. Tautan undangan saja belum menjadi bukti email.")
-		if spaceButton(c, "Kirim verifikasi email", "mail", false).Disabled(a.account.busy).Clicked() {
+		if primarySpaceButton(c, "Kirim verifikasi email", "send").Disabled(a.account.busy).Clicked() {
 			a.verifyInvitation()
 		}
 		// Pasting replaces this flow, including its old proof and credentials.
@@ -582,7 +584,7 @@ func (a *App) invitationView(c *ui.Context) {
 	}
 	a.accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy)
 	fieldError(c, fe["confirm"])
-	if spaceButton(c, "Buat akun dan terima undangan", "check", false).Disabled(a.account.busy).Clicked() {
+	if primarySpaceButton(c, "Buat akun dan terima undangan", "check").Disabled(a.account.busy).Clicked() {
 		a.acceptInvitation()
 	}
 }

@@ -321,6 +321,7 @@ func (a *App) lainnyaPage(c *ui.Context) {
 		{"Anggota", members, "users", space("Anggota")},
 		{"Bot WhatsApp", bot, "whatsapp", space("Bot WhatsApp")},
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
+		{"Panduan", "Cara pakai Space, per peran", "book", func() { a.guide.open = ""; a.navigate(PathPanduan) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},
 		{"Tampilan", "Tema, aksen, kepadatan", "palette", func() { a.chrome.appearance = true }},
 	}...)
@@ -366,6 +367,21 @@ func (a *App) lainnyaPage(c *ui.Context) {
 					a.logout()
 				}
 			})
+			// The profile menu of wider windows: the phone's avatar opens
+			// this page, so its entries are here (demo 1.0.5 #14).
+			if a.onboardingActive() || a.tourAvailable() || a.welcomeAvailable() {
+				ui.Row(c.Key("lainnya-profile")).FillWidth().Gap(8).Wrap().Children(func() {
+					if a.onboardingActive() && spaceButton(c, "Ubah profil", "user", false).Clicked() {
+						a.doOnboardingStep(api.OnboardProfile)
+					}
+					if a.tourAvailable() && spaceButton(c, "Ulangi tur", "compass", false).Clicked() {
+						a.startTour()
+					}
+					if a.welcomeAvailable() && spaceButton(c, "Ulangi sambutan Ace", "spark", false).Clicked() {
+						a.replayWelcome()
+					}
+				})
+			}
 			muted(c, "Space · "+a.Version)
 		})
 	})

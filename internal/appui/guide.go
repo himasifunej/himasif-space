@@ -192,6 +192,11 @@ func (a *App) guideView(c *ui.Context) {
 	role := st.role
 	if role == "" {
 		role = a.onboardRole()
+		if a.isAdmin() {
+			// The admin has no role in a division: the kadiv's guide is
+			// the one it reviews first.
+			role = api.GuideRoleKadiv
+		}
 	}
 	ui.Scroll(c.Key("panduan")).Fill().Children(func() {
 		body := ui.Column(c).FillWidth().MinWidth(0).MaxWidth(pageMaxWidth).Padding(28).Gap(16)
@@ -229,8 +234,16 @@ func (a *App) guideView(c *ui.Context) {
 			ui.Row(c.Key("guide-tour")).FillWidth().MaxWidth(pageMaxWidth).Gap(12).Padding(12, 14).Radius(10).AlignItems(ui.Center).Background(spaceMix(t.Border, t.Surface, .55)).Children(func() {
 				ui.Icon(c, spaceIcon("compass")).Size(16, 16).TextColor(t.TextMuted)
 				ui.Text(c, "Tur 5 langkah bisa diulang kapan pun.").FontSize(13).Grow(1).MinWidth(0)
-				if a.onboardingActive() && onbSecondary(c, "Ulangi tur", "Ulangi tur", true).Clicked() {
-					a.startTour()
+				if a.welcomeAvailable() && onbSecondary(c, "Ulangi sambutan Ace", "Sambutan", true).Clicked() {
+					a.replayWelcome()
+				}
+				if a.tourAvailable() && onbSecondary(c, "Ulangi tur", "Ulangi tur", true).Clicked() {
+					if a.isAdmin() {
+						// The admin reviews the tour of the role shown.
+						a.startTourAs(role)
+					} else {
+						a.startTour()
+					}
 				}
 			})
 			if st.builtIn {

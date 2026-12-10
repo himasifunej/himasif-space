@@ -122,7 +122,7 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 }
 
 func (a *App) sidebarFoot(c *ui.Context, collapsed bool) {
-	if !a.isAdmin() && navRow(c, "Panduan", a.router.Path() == PathPanduan, collapsed, iconLead(c, "book"), "", false, nil).Clicked() {
+	if navRow(c, "Panduan", a.router.Path() == PathPanduan, collapsed, iconLead(c, "book"), "", false, nil).Clicked() {
 		a.guide.open = ""
 		a.navigate(PathPanduan)
 	}
@@ -240,15 +240,17 @@ func (a *App) profile(c *ui.Context, collapsed bool) {
 		panel.Width(270).Padding(12).Gap(6).Radius(12).Background(t.Surface).Border(1, t.Border).Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, .35)).MarginStart(8)
 		ui.Text(c, a.user.DisplayName).Bold()
 		muted(c, a.user.Email)
-		if a.onboardingActive() {
-			if spaceButton(c, "Ubah profil", "user", false).FillWidth().Clicked() {
-				a.chrome.profileOpen = false
-				a.doOnboardingStep(api.OnboardProfile)
-			}
-			if spaceButton(c, "Ulangi tur", "compass", false).FillWidth().Clicked() {
-				a.chrome.profileOpen = false
-				a.startTour()
-			}
+		if a.onboardingActive() && spaceButton(c, "Ubah profil", "user", false).FillWidth().Clicked() {
+			a.chrome.profileOpen = false
+			a.doOnboardingStep(api.OnboardProfile)
+		}
+		if a.tourAvailable() && spaceButton(c, "Ulangi tur", "compass", false).FillWidth().Clicked() {
+			a.chrome.profileOpen = false
+			a.startTour()
+		}
+		if a.welcomeAvailable() && spaceButton(c, "Ulangi sambutan Ace", "spark", false).FillWidth().Clicked() {
+			a.chrome.profileOpen = false
+			a.replayWelcome()
 		}
 		if a.isAdmin() && spaceButton(c, "Pengaturan organisasi", "shield", false).FillWidth().Clicked() {
 			a.navigate(PathOrganisasi)

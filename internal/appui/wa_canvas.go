@@ -37,6 +37,11 @@ type waStatus struct {
 	linked, total          int
 	unlinked               []string
 	membersKnown, canWrite bool
+	// For who may not manage the bot, the connection is not loaded: the
+	// bot's state comes from their own link status (botReady), and
+	// selfLinked is whether their WhatsApp is linked. checking is set
+	// while that status is still on its way.
+	botReady, selfLinked, checking bool
 }
 
 func (a *App) waStatus() waStatus {
@@ -65,6 +70,24 @@ func (a *App) waStatus() waStatus {
 				out.unlinked = append(out.unlinked, strings.Fields(strings.TrimPrefix(member.DisplayName, "[DUMMY] ") + " ")[0])
 			}
 		}
+	}
+	if !out.canWrite {
+		// Members do not load the connection (it needs CapWhatsAppManage);
+		// their link status says whether the division's bot is up.
+		ls := st.linkStatus
+		switch {
+		case ls == nil || st.linkStatusFor != st.division:
+			out.checking, out.state = st.linkErr == "", "partial"
+		case ls.BotReady:
+			out.botReady, out.connected, out.selfLinked = true, true, ls.Linked
+			out.state = "ok"
+			if !ls.Linked {
+				out.state = "partial"
+			}
+		default:
+			out.state = "off"
+		}
+		return out
 	}
 	switch {
 	case !out.connected:
@@ -165,6 +188,15 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 		}
 	case "partial":
 		tone = t.Warning
+		if !s.canWrite {
+			title, text = "Bot divisi aktif", "Tautkan WhatsApp-mu di bawah agar ping dan pengingat tenggat sampai ke WhatsApp-mu."
+			if s.checking {
+				title, text, tone = "Memeriksa bot divisi…", "Sebentar, Space sedang memeriksa status bot divisimu.", t.TextMuted
+			} else if !s.botReady {
+				title, text, tone = "Status bot belum bisa diperiksa", "Coba lagi di bagian WhatsApp-mu di bawah.", t.TextMuted
+			}
+			break
+		}
 		if !s.group {
 			title, text = "Bot terhubung, grup belum dipilih", "Pilih grup divisi agar pengingat terkirim ke grup."
 		} else {
@@ -173,7 +205,9 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 		}
 	default:
 		title, text = "Bot berjalan normal", fmt.Sprintf("Terhubung ke grup. Semua %d anggota tertaut.", s.total)
-		if !s.membersKnown {
+		if !s.canWrite {
+			title, text = "Bot divisi aktif", "WhatsApp-mu tertaut. Ping dan pengingat tenggat masuk ke WhatsApp-mu."
+		} else if !s.membersKnown {
 			text = "Terhubung ke grup divisi."
 		}
 	}
@@ -663,9 +697,20 @@ func (a *App) waOwnLink(c *ui.Context) {
 		command := "!link " + st.link.Code
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, command).FontSize(12).Selectable().Padding(6, 10).Radius(7).Background(t.Background).Border(1, t.Border)
-			if spaceButton(c.Key("copy-code"), "Salin", "link", false).Clicked() {
+			label := "Salin"
+			if since := now.Sub(st.copiedAt); since >= 0 && since < 3*time.Second {
+				label = "Disalin"
+				c.After(3*time.Second - since)
+			}
+			if spaceButton(c.Key("copy-code"), label, "link", false).Clicked() {
 				c.WriteClipboard(command)
-				c.AddToast(ui.Toast{Title: "Kode disalin.", Type: "success", Timeout: 4 * time.Second})
+				if a.aceCardOpen() {
+					// A toast would cover Ace's card on a phone (demo
+					// 1.0.5 #16): the button says it.
+					st.copiedAt = now
+				} else {
+					c.AddToast(ui.Toast{Title: "Kode disalin.", Type: "success", Timeout: 4 * time.Second})
+				}
 			}
 		})
 		if st.link.DeepLink != "" {
@@ -738,7 +783,12 @@ func (a *App) loadWALinkStatus() {
 			was := st.linkStatus != nil && st.linkStatus.Linked
 			st.linkStatus, st.linkStatusFor = &status, did
 			if status.Linked && !was && (st.link != nil || status.Pending == nil) {
-				if st.link != nil {
+				switch {
+				case a.aceCardOpen():
+					// Ace's card shows the link itself and moves on; a
+					// toast would cover it on a phone (demo 1.0.5 #16).
+					a.aceLinkedWA()
+				case st.link != nil:
 					st.linkToast = "WhatsApp tertaut."
 				}
 				st.link = nil

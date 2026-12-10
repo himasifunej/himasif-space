@@ -8,6 +8,14 @@ Versi mengikuti aturan sebelum rilis publik:
 ## Belum dirilis
 
 - **Onboarding kadiv (hotfix A)**: kartu sambutan Ace kini selalu muncul saat pertama masuk (sebelumnya hilang bila daftar Space termuat setelah progres onboarding); kadiv punya satu checklist *Siapkan divisi* dengan bagian *Untuk akunmu* (notifikasi, profil, panduan serah terima, tur) menggantikan tiga kartu yang tumpang tindih; urutan langkahnya sama dengan Langkah penyiapan di Bot WhatsApp (bot, grup, pesan uji, WhatsApp-mu) dan banner langsung diperbarui setelah QR dipindai atau grup disimpan; **Tautkan** membuka tautan WhatsApp langsung di atas halaman dengan kode sudah dibuat; Tautkan WhatsApp langsung tercentang dan Ace bersorak "Divisi X siap" di banner dan checklist; tidak ada lagi "Grup Grup …"; di web Ace tidak lagi menyebut izin Windows.
+- **Bot WhatsApp untuk anggota**: halaman Bot WhatsApp tidak lagi bilang "Bot belum terhubung" kepada anggota saat bot divisi sudah tersambung; statusnya kini dibaca dari status tautan anggota itu sendiri ("Bot divisi aktif").
+- **Satu konfirmasi tautan WhatsApp**: kode tautan yang dikirim di chat pribadi kini dijawab satu pesan "Tertaut ✓" saja (bukan "Tertaut ✓" lalu "Terhubung ✓"); pesan uji pribadi hanya dikirim bila kodenya lewat grup. Begitu juga saat PINDAH.
+- **Tur di HP**: langkah pertama tur di HP kini "Navigasi bawah" (bukan "Sidebar") dan menyebut Panduan ada di Lainnya; kartu tur pindah ke atas agar tidak menutupi navigasi bawah yang disorot.
+- **Lainnya di HP**: kini berisi **Panduan**, **Ulangi tur** dan **Ulangi sambutan Ace** (dan Ubah profil), seperti menu profil di desktop.
+- **Ulangi tur untuk admin dan Ulangi sambutan Ace**: akun admin organisasi kini punya Panduan di sidebar dan Ulangi tur (tur kadiv, atau tur peran yang dipilih di Panduan) untuk meninjau tur. Sambutan Ace bisa diulang dari menu profil, Lainnya dan Panduan.
+- **Tautkan WhatsApp dari kartu Ace**: toast "Kode disalin." dan "WhatsApp tertaut." tidak lagi menutupi kartu Ace; tombol Salin berubah jadi "Disalin" dan kartu maju sendiri ke langkah berikutnya begitu WhatsApp tertaut.
+- **Halaman undangan**: kini menyebut peran atau jabatan BPH yang diberikan ("Sebagai: Ketua Umum"), seperti emailnya; tombol utama (Kirim verifikasi email, Buat akun dan terima undangan, Terima undangan) tampil sebagai tombol utama dan ikon email tidak lagi berupa ikon grid.
+- **Organisasi di HP**: tab Organisasi kini terlipat ke baris berikutnya sehingga Serah terima dan Pemantauan terlihat.
 
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
