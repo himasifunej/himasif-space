@@ -16,6 +16,7 @@ var islandQueryState = syscall.NewLazyDLL("shell32.dll").NewProc("SHQueryUserNot
 // of its motion.
 var (
 	procIslandGetForegroundWindow   = islandUser32.NewProc("GetForegroundWindow")
+	procIslandGetClassName          = islandUser32.NewProc("GetClassNameW")
 	procIslandGetDesktopWindow      = islandUser32.NewProc("GetDesktopWindow")
 	procIslandGetShellWindow        = islandUser32.NewProc("GetShellWindow")
 	procIslandGetWindowRect         = islandUser32.NewProc("GetWindowRect")
@@ -41,24 +42,32 @@ var (
 
 func islandSupported() bool { return true }
 
-// Fail closed when Windows cannot tell us whether interruption is welcome.
-// QUNS_ACCEPTS_NOTIFICATIONS=5 excludes busy, D3D fullscreen, presentation,
-// quiet time and locked screens. Borderless fullscreen also needs geometry.
+// islandEnvironmentAllowed tells whether a new notice may interrupt: it
+// fails closed when Windows cannot tell (islandInterruptAllowed), and a
+// borderless fullscreen window also needs geometry.
 func islandEnvironmentAllowed() bool {
 	state, ok := islandUserState()
-	return ok && state == 5 && !islandForegroundFullscreen()
+	return islandInterruptAllowed(state, ok) && islandForegroundFullscreen(0) == ""
 }
 
-// islandObstructed tells whether the island, already on screen, should
-// step aside: a fullscreen app or game (QUNS_BUSY=2, QUNS_RUNNING_D3D_FULL_SCREEN=3,
-// QUNS_APP=7), a presentation (4), a locked screen (QUNS_NOT_PRESENT=1),
-// or a borderless window over the monitor.
-// Quiet time and an unknown state keep it, unlike a new interruption.
-func islandObstructed() bool {
-	if state, ok := islandUserState(); ok && (state == 1 || state == 2 || state == 3 || state == 4 || state == 7) {
+// islandObstructed tells whether the island (its window, 0 before it has
+// one), already on screen, should step aside: a fullscreen app or game, a
+// presentation, a locked screen (islandStateObstructs), or a borderless
+// window over the island's monitor. Quiet time and an unknown state keep
+// it, unlike a new interruption.
+func islandObstructed(island uintptr) bool {
+	if islandStateObstructs(islandUserState()) {
 		return true
 	}
-	return islandForegroundFullscreen()
+	return islandForegroundFullscreen(island) != ""
+}
+
+// islandDiagnose says why the island may not be seen ("" when nothing in
+// Windows keeps it away) and Windows' state, for the log.
+func islandDiagnose(island uintptr) (note, state string) {
+	s, ok := islandUserState()
+	full := islandForegroundFullscreen(island)
+	return islandStateNote(s, ok, full), "quns=" + qunsName(s, ok) + " fullscreen=" + full
 }
 
 func islandUserState() (uint32, bool) {
@@ -67,30 +76,45 @@ func islandUserState() (uint32, bool) {
 	return state, int32(hr) >= 0
 }
 
-func islandForegroundFullscreen() bool {
+// islandForegroundFullscreen is the class of the foreground window when it
+// is a borderless window covering its monitor, the island's one when island
+// is not 0; "" otherwise.
+func islandForegroundFullscreen(island uintptr) string {
 	hwnd, _, _ := procIslandGetForegroundWindow.Call()
-	if hwnd == 0 {
-		return false
+	if hwnd == 0 || hwnd == island {
+		return ""
 	}
-	// The shell desktop covers the monitor too, but is never a fullscreen app.
+	// The shell desktop covers the monitor too, but is never a fullscreen
+	// app; nor is Explorer's WorkerW behind the icons, in front once the
+	// desktop is clicked, nor the taskbar.
 	desktop, _, _ := procIslandGetDesktopWindow.Call()
 	shell, _, _ := procIslandGetShellWindow.Call()
 	if hwnd == desktop || hwnd == shell {
-		return false
+		return ""
+	}
+	class := islandClassName(hwnd)
+	if islandShellClass(class) {
+		return ""
 	}
 	// A window with a title bar is not fullscreen, even maximized over a
 	// monitor whose taskbar hides itself; borderless video and games have
 	// none. Windows reports the other kinds through QUNS above.
 	const wsCaption = 0x00C00000
 	if style, _, _ := procIslandGetWindowLongPtr.Call(hwnd, uintptr(islandGWLStyle)); style&wsCaption == wsCaption {
-		return false
+		return ""
 	}
 	var r islandRect
 	ok, _, _ := procIslandGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
 	if ok == 0 {
-		return false
+		return ""
 	}
 	monitor, _, _ := procIslandMonitorFromWindow.Call(hwnd, 2)
+	// A game on the other monitor leaves Ace on this one.
+	if island != 0 {
+		if own, _, _ := procIslandMonitorFromWindow.Call(island, 2); own != monitor {
+			return ""
+		}
+	}
 	info := struct {
 		Size          uint32
 		Monitor, Work islandRect
@@ -98,13 +122,27 @@ func islandForegroundFullscreen() bool {
 	}{Size: 40}
 	ok, _, _ = procIslandGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {
-		return false
+		return ""
 	}
 	m := info.Monitor
-	return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom
+	if r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom {
+		if class == "" {
+			return "?"
+		}
+		return class
+	}
+	return ""
 }
 
-type islandRect struct{ Left, Top, Right, Bottom int32 }
+// islandClassName is a window's class name, "" when Windows gives none.
+func islandClassName(hwnd uintptr) string {
+	var buf [128]uint16
+	n, _, _ := procIslandGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if n == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:n])
+}
 
 // GWL_STYLE and GWL_EXSTYLE.
 var islandGWLStyle, islandGWLExStyle = int32(-16), int32(-20)
@@ -166,10 +204,7 @@ func islandPosition(hwnd, space uintptr, cursor bool, w, h int, anchor float64) 
 	if !ok {
 		return false
 	}
-	pw, ph := int(float64(w)*scale+.5), int(float64(h)*scale+.5)
-	gap := int(islandTopGap*scale + .5)
-	x := int(work.Left) + gap + int(anchor*float64(int(work.Right-work.Left)-2*gap-pw)+.5)
-	y := int(work.Top) + gap
+	x, y, pw, ph := islandPlace(work, scale, w, h, anchor)
 	// Moving to a monitor of another DPI makes Windows send WM_DPICHANGED
 	// during the move, and MyGo applies the rectangle it suggests, scaled
 	// once more. A second move, now in the new DPI, puts it right.
