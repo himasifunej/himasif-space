@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/mail"
 	"net/textproto"
 	"strings"
@@ -14,16 +15,41 @@ import (
 )
 
 func TestLetterRendersTextAndEscapedHTML(t *testing.T) {
-	m := Letter{To: "a@b.test", Subject: "Undangan", Heading: "Kamu <diundang>", Paragraphs: []string{"Divisi Mediatek & Humas"},
+	m := Letter{To: "a@b.test", Subject: "Undangan", Base: "https://space.test", Island: "Halo <Ace>", Heading: "Kamu <diundang>", Paragraphs: []string{"Divisi Mediatek & Humas"},
+		Facts:  []Fact{{Label: "Divisi", Value: "Mediatek & Humas"}},
 		Button: &Button{Label: "Terima undangan", URL: "https://space.test/#/undangan?token=abc&x=1"}, Notes: []string{"Abaikan bila tidak merasa diundang."}}.Message()
-	for _, want := range []string{"Divisi Mediatek & Humas", "Terima undangan:\nhttps://space.test/#/undangan?token=abc&x=1", "— Space HIMASIF"} {
+	for _, want := range []string{"Kamu <diundang>\n\n", "Divisi Mediatek & Humas", "Divisi: Mediatek & Humas\n", "Terima undangan:\nhttps://space.test/#/undangan?token=abc&x=1", "Space · Ruang Kerja HIMASIF", "https://space.test\n"} {
 		if !strings.Contains(m.Text, want) {
 			t.Errorf("text lacks %q:\n%s", want, m.Text)
 		}
 	}
-	for _, want := range []string{"Kamu &lt;diundang&gt;", "Mediatek &amp; Humas", `href="https://space.test/#/undangan?token=abc&amp;x=1"`, "#fffdf8"} {
+	for _, want := range []string{"Kamu &lt;diundang&gt;", "Halo &lt;Ace&gt;", "Mediatek &amp; Humas", `href="https://space.test/#/undangan?token=abc&amp;x=1"`,
+		"<!--[if mso]><v:roundrect", "<!--[if !mso]><!-->", "@media (prefers-color-scheme:dark)", "[data-ogsc] .tx", "https://space.test/mail/band-sarang.png", "https://space.test/mail/band-sarang-gelap.png", "#fffdf8"} {
 		if !strings.Contains(m.HTML, want) {
 			t.Errorf("html lacks %q", want)
+		}
+	}
+}
+
+func TestLetterStatsShowTheirLabels(t *testing.T) {
+	m := Letter{To: "a@b.test", Subject: "s", Heading: "h", Stats: []Stat{{Value: "18", Label: "tugas selesai"}}}.Message()
+	if !strings.Contains(m.HTML, ">18</div>") || !strings.Contains(m.HTML, ">tugas selesai</div>") || !strings.Contains(m.Text, "18 tugas selesai") {
+		t.Fatalf("stat:\n%s", m.HTML)
+	}
+}
+
+func TestLetterWithoutBaseHasNoImages(t *testing.T) {
+	m := Letter{To: "a@b.test", Subject: "s", Heading: "h"}.Message()
+	if strings.Contains(m.HTML, "<img") || strings.Contains(m.HTML, "url(") {
+		t.Fatalf("images without a base URL:\n%s", m.HTML)
+	}
+}
+
+func TestAssetsHoldTheLettersImages(t *testing.T) {
+	for _, name := range []string{"ace-eyes.png", "band-sarang.png", "band-sarang-gelap.png", "himasif-mark.png"} {
+		b, err := fs.ReadFile(Assets(), name)
+		if err != nil || len(b) < 8 || string(b[1:4]) != "PNG" {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }
