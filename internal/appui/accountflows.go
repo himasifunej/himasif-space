@@ -410,6 +410,12 @@ func (a *App) resetAccountPassword() {
 		err := service.ResetPassword(ctx, req)
 		return func() {
 			a.account.password, a.account.confirm = "", ""
+			var ce *client.Error
+			if errors.As(err, &ce) && ce.Code == api.CodeInvalidToken {
+				// Only how it shows: Tautan tidak berlaku lagi.
+				a.account.gone, a.account.err = true, ""
+				return
+			}
 			if err != nil {
 				a.account.err = errorText(err)
 				return
@@ -435,57 +441,166 @@ func (a *App) accountFlowView(c *ui.Context) bool {
 	if a.account.mode == "invite" && a.account.preview == nil && !a.account.busy && a.account.err == "" && !a.account.gone {
 		a.inspectInvitation()
 	}
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(32).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).FillWidth().MaxWidth(530).Padding(28).Gap(16).Radius(12).Background(c.Theme().Surface).Border(1, c.Theme().Border).Children(func() {
-				brand(c)
-				switch a.account.mode {
-				case "paste":
-					a.accountPasteView(c)
-				case "invite":
-					a.invitationView(c)
-				case "recovery":
-					ui.Text(c, "Pulihkan akun").FontSize(21).Bold()
-					muted(c, "Masukkan email akun. Respons yang sama diberikan untuk menjaga privasi pemilik email.")
-					a.accountInput(c, "Email pemulihan", &a.account.email, false, a.account.busy)
-					if spaceButton(c, "Kirim tautan pemulihan", "send", false).Disabled(a.account.busy).Clicked() {
-						a.requestRecovery()
-					}
-				case "reset":
-					ui.Text(c, "Kata sandi baru").FontSize(21).Bold()
-					muted(c, "Tautan hanya dapat dipakai sekali. Setelah berhasil, seluruh sesi akun akan berakhir.")
-					a.accountInput(c, "Kata sandi baru", &a.account.password, true, a.account.busy)
-					a.accountInput(c, "Ulangi kata sandi baru", &a.account.confirm, true, a.account.busy)
-					if spaceButton(c, "Simpan kata sandi baru", "lock", false).Disabled(a.account.busy).Clicked() {
-						a.resetAccountPassword()
-					}
-				case "admin":
-					a.adminProofView(c)
-				case "success":
-					ui.Text(c, "Keanggotaan tersimpan").FontSize(21).Bold()
-				}
-				if a.account.busy {
-					muted(c, "Menghubungi server…")
-				}
-				accountMessages(c, a.account.err, a.account.message)
-				if spaceButton(c, "Kembali", "arrow", false).Clicked() {
-					a.clearAccountFlow()
-				}
-				muted(c, "Server: "+a.ServerURL)
-			})
+	line, mood := a.accountIsland()
+	a.frontDoor(c, line, mood, func() {
+		switch a.account.mode {
+		case "paste":
+			a.accountPasteView(c)
+		case "invite":
+			a.invitationView(c)
+		case "recovery":
+			a.recoveryView(c)
+		case "reset":
+			a.resetView(c)
+		case "admin":
+			a.adminProofView(c)
+		case "success":
+			doorTitle(c, "Keanggotaan tersimpan")
+			doorLead(c, "Space divisimu sudah muncul di daftar Space.")
+		}
+		doorError(c, a.account.err)
+		if a.account.message != "" && a.account.mode != "recovery" && a.account.mode != "invite" {
+			doorNote(c, "ok", "", a.account.message)
+		}
+		doorLinks(c, "flow", func() {
+			if doorLink(c, "back", "Kembali").Clicked() {
+				a.clearAccountFlow()
+			}
 		})
 	})
 	return true
 }
 
-func (a *App) accountInput(c *ui.Context, label string, value *string, password, disabled bool) {
+// accountIsland is what Ace says over the account flows: what is being
+// sent or checked, what came back, or what this step asks for.
+func (a *App) accountIsland() (string, islandMood) {
+	s := &a.account
+	if s.busy {
+		switch s.mode {
+		case "recovery":
+			return "Mengirim tautan", moodBusy
+		case "reset":
+			return "Menyimpan kata sandi", moodBusy
+		case "invite":
+			switch {
+			case s.preview == nil:
+				return "Memeriksa undangan", moodBusy
+			case s.verification != "":
+				return "Membuat akunmu", moodBusy
+			}
+			return "Mengirim tautan verifikasi", moodBusy
+		}
+		return "Menghubungi server", moodBusy
+	}
+	if s.gone {
+		if s.mode == "reset" {
+			return "Tautan ini sudah tidak berlaku", moodError
+		}
+		return "Undangan ini sudah tidak berlaku", moodError
+	}
+	if s.err != "" || len(s.fieldErr) > 0 {
+		if s.mode == "paste" {
+			return "Tautannya belum bisa dibuka", moodError
+		}
+		return "Ada yang belum beres", moodError
+	}
+	switch s.mode {
+	case "paste":
+		return "Tempel tautan dari emailmu", moodCalm
+	case "recovery":
+		if s.message != "" {
+			return "Cek kotak masuk emailmu", moodCalm
+		}
+		return "Tenang, aku kirim tautannya", moodCalm
+	case "reset":
+		return "Buat kata sandi baru", moodCalm
+	case "admin":
+		return "Serah terima akun admin", moodCalm
+	case "success":
+		return "Selamat bergabung", moodCalm
+	case "invite":
+		p := s.preview
+		switch {
+		case p == nil:
+			return "Memeriksa undangan", moodBusy
+		case p.AccountExists:
+			return "Email ini sudah punya akun", moodCalm
+		case s.message != "":
+			return "Tautan verifikasi sudah dikirim", moodCalm
+		case s.verification != "":
+			return "Satu langkah lagi", moodCalm
+		case p.DivisionName != "":
+			return "Kamu diundang ke " + p.DivisionName, moodCalm
+		}
+		return "Kamu diundang ke Space", moodCalm
+	}
+	return "Halo", moodCalm
+}
+
+// recoveryView asks for the account's email; the answer is the same
+// whether it has an account or not.
+func (a *App) recoveryView(c *ui.Context) {
+	if a.account.message != "" {
+		doorTitle(c, "Cek emailmu")
+		doorLead(c, a.account.message)
+		doorNote(c, "ok", "Tautan berlaku satu jam", "Belum masuk dalam lima menit? Cek folder Spam atau Promosi.")
+		if doorButton(c, "resend", "Kirim ulang", false).Disabled(a.account.busy).Clicked() {
+			a.requestRecovery()
+		}
+		return
+	}
+	doorTitle(c, "Lupa kata sandi")
+	doorLead(c, "Tulis email akunmu. Kalau terdaftar, Space mengirim tautan untuk membuat kata sandi baru.")
+	if a.accountInput(c, "Email pemulihan", &a.account.email, false, a.account.busy).Submitted() {
+		a.requestRecovery()
+	}
+	if doorButton(c, "send", "Kirim tautan", true).Disabled(a.account.busy).Clicked() {
+		a.requestRecovery()
+	}
+}
+
+// resetView sets the new password from a recovery link, or says the link
+// no longer works.
+func (a *App) resetView(c *ui.Context) {
+	if a.account.gone {
+		doorTitle(c, "Tautan tidak berlaku lagi")
+		doorLead(c, "Tautan ini sudah dipakai atau lewat satu jam. Minta tautan baru; yang lama tidak bisa dipakai lagi.")
+		if doorButton(c, "renew", "Minta tautan baru", true).Clicked() {
+			a.openRecovery()
+		}
+		return
+	}
+	doorTitle(c, "Kata sandi baru")
+	doorLead(c, "Tautan ini sekali pakai. Setelah tersimpan, semua sesi akunmu berakhir.")
+	submit := a.accountInput(c, "Kata sandi baru", &a.account.password, true, a.account.busy).Submitted()
+	formHint(c, "Minimal 10 karakter.")
+	if a.accountInput(c, "Ulangi kata sandi baru", &a.account.confirm, true, a.account.busy).Submitted() {
+		submit = true
+	}
+	if doorButton(c, "save", "Simpan kata sandi baru", true).Disabled(a.account.busy).Clicked() {
+		submit = true
+	}
+	if submit {
+		a.resetAccountPassword()
+	}
+}
+
+func (a *App) accountInput(c *ui.Context, label string, value *string, password, disabled bool) ui.Element {
+	var input ui.Element
+	// The front door's inputs are tall; Akun's in settings keep the
+	// settings' size.
+	tall := a.screen != screenShell || a.account.active
 	ui.Field(c, label, func() {
 		if password {
-			a.passwordInput(c, label, value, disabled)
+			input = a.passwordField(c, label, value, disabled, tall)
 			return
 		}
-		ui.TextInput(c.Key(label), value).Disabled(disabled)
+		input = ui.TextInput(c.Key(label), value).Disabled(disabled)
+		if tall {
+			doorInput(c, input)
+		}
 	})
+	return input
 }
 
 func accountMessages(c *ui.Context, err, message string) {
@@ -498,10 +613,13 @@ func accountMessages(c *ui.Context, err, message string) {
 }
 
 func (a *App) accountPasteView(c *ui.Context) {
-	ui.Text(c, "Buka tautan akun").FontSize(21).Bold()
-	muted(c, "Tempel tautan undangan, verifikasi email, pemulihan, atau serah terima admin dari email Space. Tautan hanya digunakan selama alur ini.")
-	a.accountInput(c, "Tautan dari email", &a.account.link, false, a.account.busy)
-	if spaceButton(c, "Buka tautan", "link", false).Clicked() {
+	doorTitle(c, "Buka tautan dari email")
+	doorLead(c, "Tempel tautan undangan, verifikasi email, pemulihan, atau serah terima admin dari email Space. Tautan hanya digunakan selama alur ini.")
+	submit := a.accountInput(c, "Tautan dari email", &a.account.link, false, a.account.busy).Submitted()
+	if doorButton(c, "open", "Buka tautan", true).Clicked() {
+		submit = true
+	}
+	if submit {
 		raw := a.account.link
 		a.account.link = ""
 		if err := a.HandleAccountLink(raw); err != nil {
@@ -511,58 +629,82 @@ func (a *App) accountPasteView(c *ui.Context) {
 }
 
 func (a *App) invitationView(c *ui.Context) {
-	ui.Text(c, "Undangan ke Space").FontSize(21).Bold()
 	p := a.account.preview
 	if p == nil {
 		switch {
 		case a.account.gone:
-			ui.Text(c, "Undangan ini tidak berlaku lagi").FontSize(15).Bold().TextColor(c.Theme().Danger)
-			muted(c, "Undangannya sudah dicabut, sudah dipakai, kedaluwarsa, atau diganti oleh undangan yang dikirim ulang. Minta kadiv divisimu mengirim ulang undangan, lalu buka tautan dari email terbaru.")
+			doorTitle(c, "Undangan ke Space")
+			doorNote(c, "warn", "Undangan ini tidak berlaku lagi", "Undangannya sudah dicabut, sudah dipakai, kedaluwarsa, atau diganti oleh undangan yang dikirim ulang. Minta kadiv divisimu mengirim ulang undangan, lalu buka tautan dari email terbaru.")
 		case a.account.err != "":
-			// The error itself shows below (accountMessages).
-			muted(c, "Undangan belum bisa diperiksa.")
-			if spaceButton(c, "Periksa lagi", "refresh", false).Disabled(a.account.busy).Clicked() {
+			// The error itself shows below (doorError).
+			doorTitle(c, "Undangan ke Space")
+			doorLead(c, "Undangan belum bisa diperiksa.")
+			if doorButton(c, "recheck", "Periksa lagi", true).Disabled(a.account.busy).Clicked() {
 				a.inspectInvitation()
 			}
 		default:
-			muted(c, "Memeriksa undangan dan alamat email…")
+			doorTitle(c, "Undangan ke Space")
+			doorLead(c, "Memeriksa undangan dan alamat email…")
 		}
 		return
 	}
-	// The email names the role or BPH title; so does the page (demo 1.0.5
-	// #2).
-	info(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Sebagai", api.InviteRoleLabel(p.Role, p.Jabatan)}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", timeutil.Full(p.ExpiresAt, homeLoc())}})
+	facts := func() {
+		// The email names the role or BPH title; so does the page (demo
+		// 1.0.5 #2).
+		doorFacts(c, [][2]string{{"Email", p.Email}, {"Divisi", p.DivisionName}, {"Sebagai", api.InviteRoleLabel(p.Role, p.Jabatan)}, {"Periode", p.PeriodLabel}, {"Berlaku sampai", timeutil.Full(p.ExpiresAt, homeLoc())}})
+	}
 	if p.AccountExists {
+		doorTitle(c, "Undangan ke Space")
 		if a.screen != screenShell || !strings.EqualFold(a.user.Email, p.Email) || a.user.Kind != api.AccountPerson {
-			muted(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")
-			if spaceButton(c, "Masuk dengan email undangan", "user", false).Disabled(a.account.busy).Clicked() {
+			doorLead(c, "Email ini sudah memiliki akun. Masuk dahulu, lalu konfirmasikan undangan ini.")
+			facts()
+			if doorButton(c, "invite-login", "Masuk dengan email undangan", true).Disabled(a.account.busy).Clicked() {
 				a.invitationLogin()
 			}
-		} else if primarySpaceButton(c, "Terima undangan", "check").Disabled(a.account.busy).Clicked() {
-			a.acceptInvitation()
+		} else {
+			facts()
+			if doorButton(c, "accept", "Terima undangan", true).Disabled(a.account.busy).Clicked() {
+				a.acceptInvitation()
+			}
 		}
 		return
 	}
 	if a.screen != screenLogin {
-		muted(c, "Undangan ini untuk akun baru. Akhiri sesi saat ini sebelum melanjutkan.")
-		if spaceButton(c, "Lanjut sebagai penerima undangan", "user", false).Clicked() {
+		doorTitle(c, "Undangan ke Space")
+		doorLead(c, "Undangan ini untuk akun baru. Akhiri sesi saat ini sebelum melanjutkan.")
+		facts()
+		if doorButton(c, "as-invitee", "Lanjut sebagai penerima undangan", true).Clicked() {
 			a.invitationLogin()
 			a.account.awaitingLogin, a.account.active = false, true
 		}
 		return
 	}
 	if a.account.verification == "" {
-		muted(c, "Verifikasi kepemilikan email sebelum membuat akun. Tautan undangan saja belum menjadi bukti email.")
-		if primarySpaceButton(c, "Kirim verifikasi email", "send").Disabled(a.account.busy).Clicked() {
+		doorTitle(c, "Undangan ke Space")
+		if a.account.message != "" {
+			doorNote(c, "ok", "Cek emailmu", a.account.message)
+		} else {
+			doorLead(c, "Kamu diundang bergabung ke "+p.DivisionName+" di Space.")
+			facts()
+			doorFine(c, "Verifikasi kepemilikan email sebelum membuat akun. Tautan undangan saja belum menjadi bukti email.")
+		}
+		label := "Kirim verifikasi email"
+		if a.account.message != "" {
+			label = "Kirim ulang verifikasi"
+		}
+		if doorButton(c, "verify", label, a.account.message == "").Disabled(a.account.busy).Clicked() {
 			a.verifyInvitation()
 		}
 		// Pasting replaces this flow, including its old proof and credentials.
-		if spaceButton(c, "Tempel tautan verifikasi", "link", false).Disabled(a.account.busy).Clicked() {
-			a.openAccountLink()
-		}
+		doorLinks(c, "proof", func() {
+			if doorLink(c, "paste-proof", "Tempel tautan verifikasi").Disabled(a.account.busy).Clicked() {
+				a.openAccountLink()
+			}
+		})
 		return
 	}
-	muted(c, "Bukti email diterima dari tautan. Server akan memeriksa keabsahannya saat akun dibuat.")
+	doorTitle(c, "Undangan ke Space")
+	doorLead(c, "Email terverifikasi. Buat akunmu untuk bergabung ke "+p.DivisionName+", periode "+p.PeriodLabel+".")
 	// An error goes as its field is fixed; none appears before the
 	// first try.
 	if fe := a.account.fieldErr; len(fe) > 0 {
@@ -574,41 +716,48 @@ func (a *App) invitationView(c *ui.Context) {
 		}
 	}
 	fe := a.account.fieldErr
-	a.accountInput(c, "Nama lengkap", &a.account.name, false, a.account.busy)
+	submit := a.accountInput(c, "Nama lengkap", &a.account.name, false, a.account.busy).Submitted()
 	fieldError(c, fe["name"])
-	a.accountInput(c, "Kata sandi akun baru", &a.account.password, true, a.account.busy)
+	if a.accountInput(c, "Kata sandi akun baru", &a.account.password, true, a.account.busy).Submitted() {
+		submit = true
+	}
 	if fe["password"] != "" {
 		fieldError(c, fe["password"])
 	} else {
 		formHint(c, "Minimal 10 karakter.")
 	}
-	a.accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy)
+	if a.accountInput(c, "Ulangi kata sandi akun baru", &a.account.confirm, true, a.account.busy).Submitted() {
+		submit = true
+	}
 	fieldError(c, fe["confirm"])
-	if primarySpaceButton(c, "Buat akun dan terima undangan", "check").Disabled(a.account.busy).Clicked() {
+	if doorButton(c, "create", "Buat akun dan terima undangan", true).Disabled(a.account.busy).Clicked() {
+		submit = true
+	}
+	if submit {
 		a.acceptInvitation()
 	}
 }
 
 func (a *App) adminProofView(c *ui.Context) {
-	ui.Text(c, "Verifikasi email admin").FontSize(21).Bold()
+	doorTitle(c, "Verifikasi email admin")
 	if a.screen != screenShell {
-		muted(c, "Masuk dengan akun admin organisasi untuk melanjutkan serah terima. Bukti email disimpan hanya selama alur ini.")
-		if spaceButton(c, "Masuk sebagai admin", "shield", false).Clicked() {
+		doorLead(c, "Masuk dengan akun admin organisasi untuk melanjutkan serah terima. Bukti email disimpan hanya selama alur ini.")
+		if doorButton(c, "admin-login", "Masuk sebagai admin", true).Clicked() {
 			a.email = ""
 			a.pauseAccountForLogin("Masuk dengan akun admin organisasi untuk melanjutkan serah terima.")
 		}
 		return
 	}
 	if !a.isAdmin() {
-		muted(c, "Tautan ini hanya dapat digunakan oleh akun admin organisasi.")
-		if spaceButton(c, "Ganti ke akun admin", "shield", false).Clicked() {
+		doorLead(c, "Tautan ini hanya dapat digunakan oleh akun admin organisasi.")
+		if doorButton(c, "admin-switch", "Ganti ke akun admin", true).Clicked() {
 			a.email = ""
 			a.pauseAccountForLogin("Masuk dengan akun admin organisasi untuk melanjutkan serah terima.")
 		}
 		return
 	}
-	muted(c, "Bukti email siap diperiksa. Isi kembali email baru dan kredensial pada formulir serah terima.")
-	if spaceButton(c, "Ke pengaturan akun admin", "settings", false).Clicked() {
+	doorLead(c, "Bukti email siap diperiksa. Isi kembali email baru dan kredensial pada formulir serah terima.")
+	if doorButton(c, "admin-settings", "Ke pengaturan akun admin", true).Clicked() {
 		a.account.active, a.account.owner = false, a.user.ID
 		a.chrome.settingsTab = "Akun"
 		a.chrome.settingsDetail = true
