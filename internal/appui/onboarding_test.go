@@ -516,3 +516,46 @@ func TestOnboardingTourOnlyVisibleTargets(t *testing.T) {
 		t.Fatalf("45 steps %+v", steps)
 	}
 }
+
+// After the first sign-in the onboarding progress and the Spaces load side
+// by side. When the progress arrives first, Ace's welcome still opens as
+// soon as the division Space is known (demo 1.0.5, finding 1: the welcome
+// was lost for every role unless the progress came second).
+func TestOnboardingWelcomeWhenSpacesArriveLater(t *testing.T) {
+	for _, role := range []string{api.RoleKadiv, api.Role45, api.RoleMember} {
+		t.Run(role, func(t *testing.T) {
+			h, f := onbHarness(t, role)
+			spaces := h.app.access.spaces
+			// A fresh sign-in: no progress and no Spaces yet.
+			h.app.onb = onboardingState{}
+			h.app.access.spaces = nil
+			h.app.navigate(PathUntukku)
+			h.settle()
+			h.settle()
+			if !h.app.onb.loaded || f.gets == 0 {
+				t.Fatal("progress not fetched before the Spaces")
+			}
+			h.dontWant("Kenalan dengan Space")
+			// The Spaces arrive second.
+			h.app.access.spaces = spaces
+			h.tt.Frame()
+			h.tt.Advance(300 * time.Millisecond)
+			h.tt.Frame()
+			if !h.app.onb.welcome {
+				t.Fatal("welcome lost when the Spaces came after the progress")
+			}
+			h.want("1 DARI ")
+			h.want("PROFIL")
+			// Done once, it does not come back on the next answer.
+			h.click("Lewati semua langkah, pakai bawaan")
+			h.settle()
+			h.app.onb.loaded = false
+			h.app.onb.fetched = time.Time{}
+			h.settle()
+			h.settle()
+			if h.app.onb.welcome {
+				t.Fatal("welcome reopened after it was done")
+			}
+		})
+	}
+}
