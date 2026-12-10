@@ -307,7 +307,7 @@ func TestAceOnboardingAnggotaShortWay(t *testing.T) {
 	h.tt.Frame()
 	h.want("2 DARI 3 · WHATSAPP")
 	h.want("Tautkan WhatsApp-mu")
-	h.want("Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot Media dan Teknologi ke WhatsApp-mu. Nomormu tidak terlihat oleh anggota lain.")
+	h.want("Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot Media dan Teknologi ke WhatsApp-mu. Kamu menautkan lewat chat pribadi ke bot, bukan di grup; nomormu tidak terlihat oleh anggota lain.")
 	if lastSaid(ace) != aceLines[aceStepWA].text {
 		t.Fatalf("Ace said %q", ace.said)
 	}
@@ -450,7 +450,7 @@ func TestSetupKadivOneChecklistLinkAndCheer(t *testing.T) {
 	if !h.app.setup.linkOpen || h.app.chrome.tab != tab {
 		t.Fatalf("link open %v, tab %q (was %q)", h.app.setup.linkOpen, h.app.chrome.tab, tab)
 	}
-	h.want("Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot Media dan Teknologi. Ketuk Buka WhatsApp dan kirim; status di sini berubah sendiri.")
+	h.want("Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot Media dan Teknologi. Ketuk Buka WhatsApp dan kirim kodenya ke chat pribadi bot; status di sini berubah sendiri.")
 
 	// The bot got the code: the server says linked.
 	sf.set(func(d *api.DivisionSetup) {

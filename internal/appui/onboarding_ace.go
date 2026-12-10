@@ -444,7 +444,7 @@ func (a *App) aceWAStep(c *ui.Context) {
 		}
 	}
 	ui.Text(c, "Tautkan WhatsApp-mu").FontSize(19).FontWeight(600)
-	muted(c, "Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot "+name+" ke WhatsApp-mu. Nomormu tidak terlihat oleh anggota lain.").FontSize(13)
+	muted(c, "Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot "+name+" ke WhatsApp-mu. Kamu menautkan lewat chat pribadi ke bot, bukan di grup; nomormu tidak terlihat oleh anggota lain.").FontSize(13)
 	if a.onb.data.WhatsAppLinked {
 		ui.Row(c.Key("wa-linked")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("check")).Size(16, 16).TextColor(t.Success).Shrink(0)
