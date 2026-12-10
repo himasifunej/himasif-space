@@ -71,7 +71,7 @@ func (a *App) setupLinkDialog(c *ui.Context) {
 			ui.Scroll(c.Key("setup-link-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Padding(20, 20, 12, 20).Gap(10).Children(func() {
 					ui.Text(c, "Tautkan WhatsApp-mu").FontSize(18).Bold()
-					muted(c, "Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot "+sp.Name+". Ketuk Buka WhatsApp dan kirim; status di sini berubah sendiri.").FontSize(13)
+					muted(c, "Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot "+sp.Name+". Ketuk Buka WhatsApp dan kirim kodenya ke chat pribadi bot; status di sini berubah sendiri.").FontSize(13)
 					if linked && st.cheer && now.Sub(st.lineAt) < setupCelebrateFor {
 						a.aceSaysInCard(c, st.line)
 					}

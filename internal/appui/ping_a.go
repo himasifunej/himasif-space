@@ -235,7 +235,7 @@ func (a *App) pingComposerBody(c *ui.Context) {
 			}
 		})
 	}
-	q := ui.SearchField(c.Key("ping-search"), &a.pingUI.query).Label("Cari nama").Placeholder("Cari nama").FillWidth().AutoFocus()
+	q := pingSearchField(c, "ping-search", &a.pingUI.query, "Cari nama", "Cari nama")
 	matches := pingMatches(people, a.pingUI.query)
 	if q.Submitted() && strings.TrimSpace(a.pingUI.query) != "" && len(matches) > 0 {
 		togglePingPerson(st, matches[0].ID)
@@ -313,17 +313,23 @@ func (a *App) pingComposerFooter(c *ui.Context) {
 				})
 			})
 		}
-		ui.Row(c.Key("ping-send-row")).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(220).Gap(4).Children(func() {
+		// The toggle and its line take the whole width; Kirim sits under
+		// them at the right (the whole width on a phone), so neither
+		// squeezes the other (demo 1.0.6).
+		ui.Column(c.Key("ping-wa-row")).FillWidth().MinWidth(0).Gap(4).Children(func() {
+			ui.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
 				if ui.Switch(c.Key("ping-wa"), &st.whatsapp).Label("Juga ke WhatsApp").Changed() {
 					a.pingUI.whatsapp = st.whatsapp
 				}
-				hint := "Semua menerima di aplikasi Space."
-				if st.whatsapp {
-					hint = "Semua menerima di aplikasi Space; yang sudah menautkan WhatsApp juga di WhatsApp."
-				}
-				ui.Text(c, hint).FontSize(12).TextColor(faint(t))
+				ui.Text(c, "Juga ke WhatsApp").FontSize(13).Grow(1).MinWidth(0).MaxLines(1)
 			})
+			hint := "Semua menerima di aplikasi Space."
+			if st.whatsapp {
+				hint = "Semua menerima di aplikasi Space; yang sudah menautkan WhatsApp juga di WhatsApp."
+			}
+			ui.Text(c, hint).FontSize(12).TextColor(faint(t))
+		})
+		ui.Row(c.Key("ping-send-row")).FillWidth().MinWidth(0).Justify(ui.End).Children(func() {
 			label := pingSendLabel(len(st.recipients))
 			if a.pingUI.failed {
 				label = "Coba kirim lagi"
@@ -331,7 +337,11 @@ func (a *App) pingComposerFooter(c *ui.Context) {
 			if st.busy {
 				label = "Mengirim…"
 			}
-			if primarySpaceButton(c.Key("ping-send"), label, "send").Shrink(0).Disabled(!a.pingCanSend(st)).Clicked() {
+			send := primarySpaceButton(c.Key("ping-send"), label, "send").MinWidth(0).Disabled(!a.pingCanSend(st))
+			if isMobile(c) {
+				send.Grow(1).Justify(ui.Center)
+			}
+			if send.Clicked() {
 				a.pingUI.origin = "dialog"
 				st.device = true
 				a.sendManualPing()
@@ -463,91 +473,111 @@ func (a *App) showPingToast(c *ui.Context) {
 
 // pingNameBox is option C's small box under the header's Ping button:
 // type a name, Enter adds it, Kirim. "Pilih banyak" opens the dialog with
-// the same choice.
+// the same choice. It is the shared popover (labeledPopover), so it stays
+// in the window at every width; the header shows it only where it fits
+// and opens the dialog otherwise (a sheet from the bottom on a phone).
 func (a *App) pingNameBox(c *ui.Context, anchor ui.Element) {
-	ui.PopoverBase(c, anchor, &a.pingUI.boxOpen, func(panel ui.Element) {
-		popPanel(panel, 0)
-		t := c.Theme()
-		w, _ := c.Size()
-		panel.Margin(6, 0, 0, 0).Width(min(float32(380), w-24)).Padding(12).Gap(10).Radius(12).Background(t.Surface).Border(1, t.Border).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .25)).Label("Kirim ping cepat")
+	labeledPopover(c, anchor, &a.pingUI.boxOpen, 380, "Kirim ping cepat", func() {
 		if !a.pingComposerReady() {
 			return
 		}
-		st := &a.notificationSettingsState
-		people := a.pingPeople()
-		if len(st.recipients) > 0 {
-			ui.Row(c.Key("box-chosen")).FillWidth().Wrap().Gap(6).Children(func() {
-				for _, uid := range st.recipients {
-					name := pingPersonName(people, uid)
-					b := ui.ButtonBase(c.Key(uid)).Label("Hapus "+name).Row().Gap(4).AlignItems(ui.Center).Height(28).Padding(0, 6, 0, 10).Radius(7).Background(t.SurfaceHover).Border(1, t.Border).TextColor(t.Text)
-					b.FocusRing(b.FocusVisible()).Children(func() {
-						ui.Text(c, firstName(name)).FontSize(13).MaxLines(1)
-						ui.Icon(c, spaceIcon("close")).Size(12, 12).TextColor(t.TextMuted)
-					})
-					if b.Clicked() {
-						togglePingPerson(st, uid)
-					}
+		ui.Column(c.Key("ping-box")).FillWidth().MinWidth(0).Gap(10).Children(func() { a.pingNameBoxBody(c) })
+	})
+}
+
+func (a *App) pingNameBoxBody(c *ui.Context) {
+	t := c.Theme()
+	st := &a.notificationSettingsState
+	people := a.pingPeople()
+	if len(st.recipients) > 0 {
+		ui.Row(c.Key("box-chosen")).FillWidth().MinWidth(0).Wrap().Gap(6).Children(func() {
+			for _, uid := range st.recipients {
+				name := pingPersonName(people, uid)
+				b := ui.ButtonBase(c.Key(uid)).Label("Hapus "+name).Row().Gap(4).AlignItems(ui.Center).Height(28).MinWidth(0).Padding(0, 6, 0, 10).Radius(7).Background(t.SurfaceHover).Border(1, t.Border).TextColor(t.Text)
+				b.FocusRing(b.FocusVisible()).Children(func() {
+					ui.Text(c, firstName(name)).FontSize(13).MaxLines(1).MinWidth(0)
+					ui.Icon(c, spaceIcon("close")).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
+				})
+				if b.Clicked() {
+					togglePingPerson(st, uid)
 				}
-			})
-		}
-		q := ui.SearchField(c.Key("box-search"), &a.pingUI.query).Label("Ketik nama").Placeholder("Ketik nama, Enter menambah").FillWidth().AutoFocus()
-		query := strings.TrimSpace(a.pingUI.query)
-		var matches []api.PersonRef
-		if query != "" {
-			matches = slices.DeleteFunc(pingMatches(people, query), func(p api.PersonRef) bool { return slices.Contains(st.recipients, p.ID) })
-		}
-		if q.Submitted() && len(matches) > 0 {
-			togglePingPerson(st, matches[0].ID)
-			a.pingUI.query, matches = "", nil
-		}
-		if query != "" {
-			ui.Column(c.Key("box-matches")).FillWidth().Gap(2).Children(func() {
-				if len(matches) == 0 {
-					muted(c, "Tidak ada nama yang cocok.").FontSize(13)
-				}
-				for i, p := range matches[:min(len(matches), 5)] {
-					b := spaceButton(c.Key(p.ID), p.DisplayName, "user", i == 0).FillWidth()
-					if b.Clicked() {
-						togglePingPerson(st, p.ID)
-						a.pingUI.query = ""
-					}
-				}
-			})
-		} else if len(st.recipients) == 0 {
-			ui.Row(c.Key("box-groups")).FillWidth().Wrap().Gap(6).Children(func() {
-				for _, g := range a.pingGroups(people) {
-					g := g
-					if spaceButton(c.Key("box-"+g.key), fmt.Sprintf("%s %d", g.label, len(g.members)), "users", false).Border(1, t.Border).Padding(4, 10).MinHeight(30).Clicked() {
-						togglePingGroup(st, g)
-					}
-				}
-			})
-		}
-		ui.TextInput(c.Key("box-message"), &st.pingMessage).Label("Pesan, boleh dikosongkan").Placeholder(pingDefaultMessage).FillWidth()
-		if a.pingUI.boxErr != "" {
-			ui.Text(c, "Ping belum terkirim. "+a.pingUI.boxErr).FontSize(12).TextColor(t.Danger)
-		}
-		ui.Row(c.Key("box-actions")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Switch(c.Key("box-wa"), &st.whatsapp).Label("Juga ke WhatsApp").Changed() {
-				a.pingUI.whatsapp = st.whatsapp
-			}
-			ui.Text(c, "WhatsApp").FontSize(12).TextColor(t.TextMuted)
-			ui.Box(c).Grow(1)
-			if spaceButton(c.Key("box-more"), "Pilih banyak", "", false).Padding(4, 10).MinHeight(32).Clicked() {
-				a.pingUI.boxOpen = false
-				a.chrome.pingOpen = true
-			}
-			label := pingSendLabel(len(st.recipients))
-			if st.busy {
-				label = "Mengirim…"
-			}
-			if primarySpaceButton(c.Key("box-send"), label, "send").Shrink(0).Disabled(!a.pingCanSend(st)).Clicked() {
-				a.pingUI.origin = "box"
-				st.device = true
-				a.sendManualPing()
 			}
 		})
-	}).AttachTo(anchor, ui.AnchorBottomRight, ui.AnchorTopRight)
+	}
+	q := pingSearchField(c, "box-search", &a.pingUI.query, "Ketik nama", "Ketik nama, Enter menambah")
+	query := strings.TrimSpace(a.pingUI.query)
+	var matches []api.PersonRef
+	if query != "" {
+		matches = slices.DeleteFunc(pingMatches(people, query), func(p api.PersonRef) bool { return slices.Contains(st.recipients, p.ID) })
+	}
+	if q.Submitted() && len(matches) > 0 {
+		togglePingPerson(st, matches[0].ID)
+		a.pingUI.query, matches = "", nil
+	}
+	if query != "" {
+		ui.Column(c.Key("box-matches")).FillWidth().Gap(2).Children(func() {
+			if len(matches) == 0 {
+				muted(c, "Tidak ada nama yang cocok.").FontSize(13)
+			}
+			for i, p := range matches[:min(len(matches), 5)] {
+				b := spaceButton(c.Key(p.ID), p.DisplayName, "user", i == 0).FillWidth()
+				if b.Clicked() {
+					togglePingPerson(st, p.ID)
+					a.pingUI.query = ""
+				}
+			}
+		})
+	} else if len(st.recipients) == 0 {
+		ui.Row(c.Key("box-groups")).FillWidth().Wrap().Gap(6).Children(func() {
+			for _, g := range a.pingGroups(people) {
+				g := g
+				if spaceButton(c.Key("box-"+g.key), fmt.Sprintf("%s %d", g.label, len(g.members)), "users", false).Border(1, t.Border).Padding(4, 10).MinHeight(30).Clicked() {
+					togglePingGroup(st, g)
+				}
+			}
+		})
+	}
+	ui.TextInput(c.Key("box-message"), &st.pingMessage).Label("Pesan, boleh dikosongkan").Placeholder(pingDefaultMessage).FillWidth()
+	if a.pingUI.boxErr != "" {
+		ui.Text(c, "Ping belum terkirim. "+a.pingUI.boxErr).FontSize(12).TextColor(t.Danger)
+	}
+	// The toggle has its own line and the two buttons the next, so
+	// "Kirim ke 12 orang" never runs into "Pilih banyak" (demo 1.0.6).
+	ui.Row(c.Key("box-wa")).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
+		if ui.Switch(c.Key("box-wa-switch"), &st.whatsapp).Label("Juga ke WhatsApp").Changed() {
+			a.pingUI.whatsapp = st.whatsapp
+		}
+		ui.Text(c, "Juga ke WhatsApp").FontSize(13).Grow(1).MinWidth(0).MaxLines(1)
+	})
+	ui.Row(c.Key("box-actions")).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
+		if spaceButton(c.Key("box-more"), "Pilih banyak", "users", false).Padding(4, 10).MinHeight(34).Shrink(0).Clicked() {
+			a.pingUI.boxOpen = false
+			a.chrome.pingOpen = true
+		}
+		ui.Box(c).Grow(1).MinWidth(0)
+		label := pingSendLabel(len(st.recipients))
+		if st.busy {
+			label = "Mengirim…"
+		}
+		if primarySpaceButton(c.Key("box-send"), label, "send").MinWidth(0).Disabled(!a.pingCanSend(st)).Clicked() {
+			a.pingUI.origin = "box"
+			st.device = true
+			a.sendManualPing()
+		}
+	})
+}
+
+// pingSearchField is the composer's name search: a field with the
+// magnifier and an Indonesian placeholder (MyGo's SearchField always
+// shows "Search"). Enter is its Submitted.
+func pingSearchField(c *ui.Context, key string, query *string, label, placeholder string) ui.Element {
+	t := c.Theme()
+	var in ui.Element
+	ui.Row(c.Key(key+"-row")).FillWidth().MinWidth(0).Height(36).Padding(0, 10).Gap(8).AlignItems(ui.Center).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
+		ui.Icon(c, chromeIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
+		in = ui.TextInput(c.Key(key), query).Label(label).Placeholder(placeholder).Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0).AutoFocus()
+	})
+	return in
 }
 
 // pingRemind sends a ping about a task or meeting at once, from its
