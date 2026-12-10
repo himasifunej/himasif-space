@@ -338,14 +338,15 @@ func (a *App) untukkuView(c *ui.Context) {
 	st := &a.untuk
 	items := untukFiltered(all, st.filter)
 	phone := isMobile(c)
+	waiting := (!a.tasks.loaded && a.tasks.err == "") || (!a.reminders.loaded && a.reminders.err == "" && !a.isAdmin()) || st.loading && !st.loaded
 	ui.Scroll(c.Key("untukku")).Fill().Children(func() {
 		ui.Column(c).FillWidth().MaxWidth(1080).Padding(phoneSize(phone, 16, 26), phoneSize(phone, 16, 32), 40, phoneSize(phone, 16, 32)).Gap(16).Children(func() {
-			a.untukHead(c, all, now, loc)
+			a.untukHead(c, all, now, loc, waiting)
 			a.setupChecklist(c, phone)
 			if next, ok := untukNext(all, now); ok {
 				a.untukNextStrip(c, next, now, loc)
 			}
-			a.untukSummary(c, all, now, loc)
+			a.untukSummary(c, all, now, loc, waiting)
 			// What could not be read, each in its own words.
 			for _, err := range []string{a.tasks.err, a.reminders.err} {
 				if err != "" {
@@ -355,7 +356,6 @@ func (a *App) untukkuView(c *ui.Context) {
 			if st.err != "" {
 				muted(c, "Rapat belum dapat dimuat: "+st.err).FontSize(12)
 			}
-			waiting := (!a.tasks.loaded && a.tasks.err == "") || (!a.reminders.loaded && a.reminders.err == "" && !a.isAdmin()) || st.loading && !st.loaded
 			switch {
 			case waiting:
 				// The canvas' Memuat: three rows shimmering.
@@ -411,7 +411,7 @@ func (a *App) untukNextStrip(c *ui.Context, it untukItem, now time.Time, loc *ti
 
 // untukSummary is the counts: late, today's meetings, tasks due this
 // week and tasks due later.
-func (a *App) untukSummary(c *ui.Context, items []untukItem, now time.Time, loc *time.Location) {
+func (a *App) untukSummary(c *ui.Context, items []untukItem, now time.Time, loc *time.Location, waiting bool) {
 	t := c.Theme()
 	today, end, week := startOfDay(now, loc), startOfDay(now, loc).AddDate(0, 0, 1), untukWeekEnd(now, loc)
 	late, meetings, dues, later := 0, 0, 0, 0
@@ -431,9 +431,14 @@ func (a *App) untukSummary(c *ui.Context, items []untukItem, now time.Time, loc 
 	ui.Row(c.Key("untuk-sum")).FillWidth().Wrap().Gap(8).Children(func() {
 		chip := func(n int, label string, bad bool) {
 			ui.Row(c.Key(label)).Gap(4).AlignItems(ui.Center).Padding(3, 10).Radius(8).Border(1, t.Border).Children(func() {
-				num := ui.Text(c, fmt.Sprint(n)).Font(FontMono).FontSize(12).FontWeight(600)
-				if bad && n > 0 {
-					num.TextColor(t.Danger)
+				if waiting {
+					// Not counted yet: a skeleton, never 0 (1.0.7 report).
+					skeletonNumber(c, label, 12)
+				} else {
+					num := ui.Text(c, fmt.Sprint(n)).Font(FontMono).FontSize(12).FontWeight(600)
+					if bad && n > 0 {
+						num.TextColor(t.Danger)
+					}
 				}
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 			})
@@ -615,7 +620,7 @@ func (a *App) untukCompleteReminder(rid id.ID, done bool) {
 
 // untukHead is the canvas' header: the week, today's date as the title,
 // where it all comes from, the filter with its counts and + Pengingat.
-func (a *App) untukHead(c *ui.Context, all []untukItem, now time.Time, loc *time.Location) {
+func (a *App) untukHead(c *ui.Context, all []untukItem, now time.Time, loc *time.Location, waiting bool) {
 	t := c.Theme()
 	st := &a.untuk
 	today := now.In(loc)
@@ -666,6 +671,9 @@ func (a *App) untukHead(c *ui.Context, all []untukItem, now time.Time, loc *time
 				}
 				counts[0]++
 				counts[map[string]int{untukTask: 1, untukMeeting: 2, untukReminder: 3}[it.kind]]++
+			}
+			if waiting {
+				counts = []int{-1, -1, -1, -1}
 			}
 			if i := quietSeg(c, "Tampilkan", []string{"Semua", "Tugas", "Rapat", "Pengingat"}, counts, st.filter); i >= 0 {
 				st.filter = i

@@ -23,10 +23,12 @@ type medhumState struct {
 	policyDirty               bool
 	seq                       uint64
 	space                     id.ID
-	loaded, loading, busy     bool
-	items                     []api.MedhumContent
-	humans, designers         []api.Member
-	draft                     *medhumDraft
+	// tabShown is the sub-tab last scrolled into view.
+	tabShown              string
+	loaded, loading, busy bool
+	items                 []api.MedhumContent
+	humans, designers     []api.Member
+	draft                 *medhumDraft
 	// draftStart is the draft as its sheet opened, for its dirty state.
 	draftStart       medhumDraft
 	err, filter, tab string

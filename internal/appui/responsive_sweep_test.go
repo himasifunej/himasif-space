@@ -14,8 +14,9 @@ import (
 )
 
 // sweepWidths are the widths the owner checks the app at (1.0.1): two
-// phones, a tablet, a small and a usual laptop.
-var sweepWidths = [][2]int{{360, 740}, {390, 844}, {768, 1024}, {1024, 768}, {1440, 900}}
+// phones, a tablet, a small and a usual laptop; and the medium widths of
+// the 1.0.7 report (900, 1100), where the window is a desktop's but narrow.
+var sweepWidths = [][2]int{{360, 740}, {390, 844}, {768, 1024}, {900, 800}, {1024, 768}, {1100, 800}, {1440, 900}}
 
 // sweepRoute is a page of the sweep: open puts the app on it.
 type sweepRoute struct {
@@ -45,6 +46,16 @@ func sweepRoutes() []sweepRoute {
 				{ID: id.New(), Title: "Desain Lesson Learned untuk unggahan Instagram minggu depan", Category: "Desain", Assignee: api.PersonRef{DisplayName: "Ani Wulandari"}, Progress: api.TaskDoing},
 				{ID: id.New(), Title: "Konsep Mingper 11", Category: "Konten", Assignee: api.PersonRef{DisplayName: "PJ Humas"}, Progress: api.TaskTodo},
 			}}
+			h.app.navigate(PathSpaces)
+		}},
+		{"beranda", func(h *harness) {
+			h.app.selectSpace(h.app.access.spaces[0].ID)
+			h.app.chrome.tab = "Beranda"
+			h.app.navigate(PathSpaces)
+		}},
+		{"anggota", func(h *harness) {
+			h.app.selectSpace(h.app.access.spaces[0].ID)
+			h.app.chrome.tab = "Anggota"
 			h.app.navigate(PathSpaces)
 		}},
 		{"space-saya", func(h *harness) {

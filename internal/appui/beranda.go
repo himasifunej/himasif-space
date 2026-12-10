@@ -282,11 +282,11 @@ func (a *App) overviewPage(c *ui.Context, title string, shared bool) {
 			})
 			a.onboardingBeranda(c, phone)
 			if !a.tasks.loaded {
-				detail := "Mengambil pekerjaan dari server."
 				if a.tasks.err != "" {
-					detail = a.tasks.err
+					pageUnavailable(c, "task", "Beranda belum dapat dimuat", a.tasks.err)
+					return
 				}
-				pageUnavailable(c, "task", "Memuat beranda…", detail)
+				a.homeSkeleton(c, phone, wide)
 				return
 			}
 			stats := computeHomeStats(a.tasks.items, a.rangeStart(a.home.rng, now), now)
@@ -325,6 +325,28 @@ func (a *App) overviewPage(c *ui.Context, title string, shared bool) {
 			}
 			_ = t
 		})
+	})
+}
+
+// homeSkeleton is Beranda while its tasks load: the KPIs and the panels in
+// their places, so nothing jumps when the numbers come.
+func (a *App) homeSkeleton(c *ui.Context, phone, wide bool) {
+	cols := 4
+	if phone || viewportMode(c) == layoutTablet {
+		cols = 2
+	}
+	ui.Column(c.Key("home-skeleton")).FillWidth().MinWidth(0).Gap(phoneSize(phone, 12, 16)).Label("Memuat beranda").Children(func() {
+		skeletonTiles(c, "home", cols, 4, !phone)
+		homeRow(c, "sk-row-1", wide, func() {
+			skeletonPanel(c, "ping", 3, 5, wide)
+			skeletonPanel(c, "load", 3, 7, wide)
+		})
+		if !phone {
+			homeRow(c, "sk-row-2", wide, func() {
+				skeletonPanel(c, "due", 4, 7, wide)
+				skeletonPanel(c, "subs", 4, 5, wide)
+			})
+		}
 	})
 }
 

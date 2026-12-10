@@ -67,13 +67,13 @@ func (a *App) taskBoardView(c *ui.Context, personal bool) {
 		}
 		a.taskFeedback(c)
 		if !a.tasks.loaded {
+			if a.tasks.err == "" && a.tasks.scope != id.Nil {
+				// The board's shape while its tasks load (1.0.7 report).
+				skeletonBoard(c, phone)
+				return
+			}
 			ui.Column(c).Fill().Padding(26).Children(func() {
-				title := "Memuat tugas…"
-				detail := "Mengambil pekerjaan dari server."
-				if a.tasks.err != "" {
-					title = "Tugas belum dapat dimuat"
-					detail = a.tasks.err
-				}
+				title, detail := "Tugas belum dapat dimuat", a.tasks.err
 				if a.tasks.scope == id.Nil {
 					title = "Pilih periode atau Space"
 					detail = "Tugas akan ditampilkan setelah ruang kerja dipilih."

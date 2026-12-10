@@ -189,7 +189,9 @@ func (a *App) membersPage(c *ui.Context) {
 				})
 			}
 			if m.loading && !m.loaded {
-				muted(c, "Memuat anggota dan kewenangan…")
+				// The table's shape while it loads (1.0.7 report).
+				skeletonBar(c, "member-search", 0, 0, 32)
+				skeletonRows(c, "members", "Memuat anggota dan kewenangan", 5)
 				return
 			}
 			// An invite's failure shows in its sheet, not behind it.

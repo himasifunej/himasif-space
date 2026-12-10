@@ -215,40 +215,64 @@ func (a *App) medhumCounters(c *ui.Context, phone bool) {
 		}
 		counts[s]++
 	}
+	// Before the contents come the numbers are skeletons, never 0 (1.0.7
+	// report: the counters flashed 0).
+	known := a.medhum.loaded
 	tiles := []struct {
 		label string
 		stage medhumStage
 	}{{"Konsep belum masuk", medhumConcept}, {"Desain dikerjakan", medhumDesign}, {"Bukti perlu tinjauan", medhumReview}, {"Siap posting", medhumReady}, {"Terposting bulan ini", medhumPosted}}
+	// Compact tiles: five across when they fit, else one row that scrolls
+	// sideways at a fixed tile width, on a phone too (the 1.0.7 report:
+	// oversized cards in two columns, labels cut short).
+	wrap := ui.Column(c.Key("medhum-kpis-wrap")).FillWidth().MinWidth(0)
+	avail := wrap.Bounds().W
+	fits := avail > 0 && (avail-4*medhumTileGap)/5 >= medhumTileMin
 	tile := func(label string, stage medhumStage) {
-		box := ui.Column(c.Key(label)).MinWidth(0).Padding(14).Gap(4).Radius(12).Background(t.Surface).Border(1, t.Border)
-		if phone {
-			box.Padding(10)
+		box := ui.Column(c.Key(label)).MinWidth(0).Padding(10, 12).Gap(2).Radius(10).Background(t.Surface).Border(1, t.Border)
+		if !fits {
+			box.Width(medhumTileMin).Shrink(0)
 		}
 		box.Children(func() {
-			ui.Text(c, fmt.Sprint(counts[stage])).FontSize(24).Bold()
+			if known {
+				ui.Text(c, fmt.Sprint(counts[stage])).FontSize(20).Bold().FontFeatures("tnum")
+			} else {
+				skeletonNumber(c, label, 20)
+			}
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(4).Background(medhumStageColor(t, stage)).Shrink(0)
-				l := muted(c, label).MinWidth(0)
-				if phone {
-					l.MaxLines(2)
-				} else {
-					l.MaxLines(1)
-				}
+				muted(c, label).MinWidth(0).MaxLines(1)
 			})
 		})
 	}
-	// On a phone two columns, so no tile is cut at the right edge (QA
-	// rc.1 finding 6).
-	cols, gap := 5, float32(12)
-	if phone {
-		cols, gap = 2, 8
-	}
-	ui.Grid(c.Key("medhum-kpis")).FillWidth().Columns(cols).Gap(gap).Children(func() {
-		for _, k := range tiles {
-			tile(k.label, k.stage)
+	wrap.Label("Jumlah konten per tahap").Children(func() {
+		if fits {
+			ui.Grid(c.Key("medhum-kpis")).FillWidth().Columns(5).Gap(medhumTileGap).Children(func() {
+				for _, k := range tiles {
+					tile(k.label, k.stage)
+				}
+			})
+			return
 		}
+		ui.ScrollHorizontal(c.Key("medhum-kpis-scroll")).FillWidth().Children(func() {
+			ui.Row(c.Key("medhum-kpis")).Gap(medhumTileGap).Children(func() {
+				for _, k := range tiles {
+					tile(k.label, k.stage)
+				}
+			})
+		})
 	})
+	if avail <= 0 {
+		c.Invalidate()
+	}
 }
+
+// medhumTileMin is a stage tile's width when the five do not fit across:
+// room for "Terposting bulan ini" on one line.
+const (
+	medhumTileMin = 168
+	medhumTileGap = 10
+)
 
 func (a *App) medhumTabs(c *ui.Context, phone bool) {
 	t := c.Theme()
@@ -269,25 +293,30 @@ func (a *App) medhumTabs(c *ui.Context, phone bool) {
 		{medhumTabSources, "Sumber dan sinkron", "link"},
 		{medhumTabPolicy, "Aturan jam", "clock"},
 	}
-	row := func() {
-		r := ui.Row(c).Gap(4).Padding(4).Radius(10).Background(t.Surface).Border(1, t.Border)
-		if phone {
-			r.FillWidth().Wrap()
-		}
-		r.Children(func() {
+	// One line that scrolls sideways when the five do not fit, at every
+	// width (the 1.0.7 report: they wrapped onto a second line, or ran
+	// past their frame).
+	ui.ScrollHorizontal(c.Key("medhum-tabs")).FillWidth().MinWidth(0).Label("Sub-tab Medhum").Children(func() {
+		ui.Row(c.Key("medhum-tab-row")).Gap(4).Padding(4).Radius(10).Background(t.Surface).Border(1, t.Border).Shrink(0).Children(func() {
 			for _, tab := range tabs {
 				on := a.medhum.tab == tab.key || a.medhum.tab == "" && tab.key == medhumTabList
-				b := spaceButton(c.Key(tab.key), tab.label, tab.icon, on).Label(tab.label)
+				b := spaceButton(c.Key(tab.key), tab.label, tab.icon, on).Label(tab.label).Shrink(0)
 				if on {
 					b.Background(t.SurfacePressed).TextColor(t.Text)
+					if a.medhum.tabShown != tab.key {
+						// A tab picked off screen (or set from elsewhere)
+						// comes into view once.
+						a.medhum.tabShown = tab.key
+						b.ScrollIntoView()
+					}
 				}
 				if b.Clicked() {
 					a.medhum.tab = tab.key
 				}
 			}
 		})
-	}
-	ui.Row(c.Key("medhum-tabs")).FillWidth().Wrap().Children(row)
+	})
+	_ = phone
 }
 
 func medhumChip(c *ui.Context, stage medhumStage) {
@@ -320,7 +349,7 @@ func (a *App) medhumList(c *ui.Context) {
 		items = append(items, item)
 	}
 	if a.medhum.loading && !a.medhum.loaded {
-		muted(c, "Memuat konten Medhum…")
+		skeletonRows(c, "medhum", "Memuat konten Medhum", 4)
 	}
 	if a.medhum.loaded && len(items) == 0 {
 		if q != "" {
