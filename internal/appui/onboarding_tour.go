@@ -14,13 +14,17 @@ import (
 // the next, and a card beside it. A step on a tab first asks to press the
 // tab, then lights the page it opened, so the page is seen, not only its
 // button. It shows once (welcome → Mulai tur, or
-// the checklist), can be skipped, and replays from the profile menu, the
-// finished checklist and the Panduan.
+// the checklist), can be skipped, and replays from the profile menu (on a
+// phone: Lainnya), the finished checklist and the Panduan. The admin
+// account replays it too, as the role it picks, to review it.
 
 type tourState struct {
 	open bool
 	step int
 	role string
+	// phone is whether the last frame was a phone's, whose first step is
+	// the bottom bar instead of the sidebar.
+	phone bool
 }
 
 // tourStep points at a target: "sidebar", "help", or "tab:<title>"; a
@@ -31,8 +35,14 @@ type tourStep struct{ target, title, body, tab string }
 // (visibleTab, by title): a step may fall back to another tab, as the
 // WhatsApp step to Bot WhatsApp where Ping is not open to the role or is
 // hidden, and is left out when none of its tabs shows. The sidebar and the
-// "?" are always there.
+// "?" are always there; on a phone the first step is the bottom bar, and
+// Panduan sits in Lainnya.
 func tourSteps(role string, visibleTab func(string) bool) []tourStep {
+	return tourStepsFor(role, visibleTab, false)
+}
+
+// tourStepsFor are role's steps on a phone or a wider window.
+func tourStepsFor(role string, visibleTab func(string) bool, phone bool) []tourStep {
 	type choice struct {
 		tab, title, body string
 	}
@@ -47,15 +57,21 @@ func tourSteps(role string, visibleTab func(string) bool) []tourStep {
 	waBot := choice{"Bot WhatsApp", "Bot WhatsApp", "Tautkan nomormu di sini. Ping dari kadiv dan pengingat tenggat lalu masuk ke WhatsApp-mu; di grup, ketik !tugas untuk melihat tugasmu."}
 	sidebar := tourStep{"sidebar", "Sidebar", "Untukku berisi tugas, rapat, dan pengingatmu minggu ini; di bawahnya Space divisimu. Logo membuka daftar Space; Panduan dan Pengaturan ada di bawah.", ""}
 	help := tourStep{"help", "Tombol ?", "Bingung di halaman mana pun? Tombol ini membuka panduan untuk halaman itu di panel samping.", ""}
+	kadivNav := tourStep{"sidebar", "Sidebar", "Divisi yang kamu pimpin, periode aktif, dan Pengaturan. Panduan kadiv ada di bawah.", ""}
+	if phone {
+		sidebar = tourStep{"sidebar", "Navigasi bawah", "Beranda divisimu, Untukku (tugas, rapat, dan pengingatmu minggu ini), Board, dan Medhum ada di bawah. Panduan, Pengaturan, dan Ulangi tur ada di Lainnya.", ""}
+		kadivNav = tourStep{"sidebar", "Navigasi bawah", "Beranda divisi yang kamu pimpin, Untukku, Board, dan Medhum ada di bawah. Panduan kadiv, Pengaturan, dan Ulangi tur ada di Lainnya.", ""}
+		help.body = "Bingung di halaman mana pun? Tombol ini membuka panduan untuk halaman itu."
+	}
 	var out []tourStep
 	switch role {
 	case api.GuideRoleKadiv:
-		out = append(out, tourStep{"sidebar", "Sidebar", "Divisi yang kamu pimpin, periode aktif, dan Pengaturan. Panduan kadiv ada di bawah.", ""})
+		out = append(out, kadivNav)
 		out = pick(out, choice{"Board tugas", "Board tugas", "Buat tugas, pilih PJ dan tenggat. PJ menerima pengingat otomatis di WhatsApp."})
 		out = pick(out, choice{"Catatan", "Catatan rapat", "Pimpin rapat: agenda dengan durasi, timer, dan tindak lanjut yang langsung jadi tugas."})
 		out = pick(out, choice{"Anggota", "Anggota", "Undang lewat NIM, atur role (Anggota atau Wakil kadiv (45)), dan lihat beban tiap orang."},
 			choice{"Ping", "Ping & bot WA", "Ping: colek anggota di Space dan (opsional) WhatsApp."}, waBot)
-		help.body = "Panduan kadiv ada di sini: serah terima, pergantian periode, dan lainnya."
+		help.body = "Panduan kadiv untuk halaman yang terbuka ada di sini: serah terima, pergantian periode, dan lainnya."
 	case api.GuideRole45:
 		out = append(out, sidebar)
 		out = pick(out, choice{"Board tugas", "Board tugas", "Kamu bisa membuat dan membagi tugas. Mengatur anggota tetap di tangan kadiv."})
@@ -97,7 +113,7 @@ func (a *App) tourAsksFor(title string) bool {
 	if !st.open {
 		return false
 	}
-	steps := tourSteps(st.role, a.tourVisibleTab)
+	steps := tourStepsFor(st.role, a.tourVisibleTab, st.phone)
 	if st.step < 0 || st.step >= len(steps) {
 		return false
 	}
@@ -138,9 +154,27 @@ func (a *App) tourFrameStart() {
 	clear(a.onb.targets)
 }
 
-// startTour opens the tour on the onboarding Space's Beranda.
+// tourAvailable tells whether the tour can be replayed: during onboarding,
+// and for the admin account where a division Space shows, so the owner can
+// review it.
+func (a *App) tourAvailable() bool {
+	return a.onboardingActive() || a.isAdmin() && a.onboardingSpace() != nil
+}
+
+// startTour opens the tour on the onboarding Space's Beranda, for the
+// account's role; the admin, who has none, sees the kadiv's.
 func (a *App) startTour() {
-	a.onb.tour = tourState{open: true, role: a.onboardRole()}
+	role := a.onboardRole()
+	if a.isAdmin() {
+		role = api.GuideRoleKadiv
+	}
+	a.startTourAs(role)
+}
+
+// startTourAs opens the tour of role, as Panduan does for the role it
+// shows.
+func (a *App) startTourAs(role string) {
+	a.onb.tour = tourState{open: true, role: role, phone: a.onb.tour.phone}
 	a.onb.welcome = false
 	a.guide.panel = false
 	if sp := a.onboardingSpace(); sp != nil {
@@ -159,9 +193,30 @@ func (a *App) endTour() {
 	a.markOnboarding(api.OnboardTour)
 }
 
+// welcomeAvailable tells whether Ace's welcome can be replayed: only
+// during onboarding, where it is drawn.
+func (a *App) welcomeAvailable() bool {
+	return a.onboardingActive()
+}
+
+// replayWelcome opens Ace's welcome again from its first step, as on the
+// first login; finishing or skipping it changes nothing on the server.
+func (a *App) replayWelcome() {
+	if !a.welcomeAvailable() {
+		return
+	}
+	a.onb.tour.open = false
+	a.onb.ace = aceWizardState{}
+	a.onb.welcome = true
+	a.guide.panel = false
+}
+
 func (a *App) tourOverlay(c *ui.Context) {
 	st := &a.onb.tour
-	steps := tourSteps(st.role, a.tourVisibleTab)
+	w, h := c.Size()
+	phone := w < mobileMaxWidth
+	st.phone = phone
+	steps := tourStepsFor(st.role, a.tourVisibleTab, phone)
 	st.step = max(0, min(st.step, len(steps)-1))
 	step := steps[st.step]
 	if c.Shortcut(0, ui.KeyEscape) {
@@ -169,8 +224,6 @@ func (a *App) tourOverlay(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
 	pressing := a.tourPressing(step)
 	target, found := a.onb.targets[step.target]
 	page := step.tab != "" && !pressing
@@ -221,7 +274,9 @@ func b2f(b bool) float32 {
 
 // tourCard is the step's card, beside the spotlight: right of the
 // sidebar, else below the target (above it near the bottom); on a phone
-// along the bottom. Each step's card enters on its own.
+// along the bottom, or under the top bar when what it lights is in the
+// lower half (the bottom bar), so the card never covers it. Each step's
+// card enters on its own.
 func (a *App) tourCard(c *ui.Context, steps []tourStep, r ui.Rect, found, phone bool, w, h float32) {
 	t := c.Theme()
 	st := &a.onb.tour
@@ -230,6 +285,8 @@ func (a *App) tourCard(c *ui.Context, steps []tourStep, r ui.Rect, found, phone 
 	card := ui.Column(c.Key(fmt.Sprintf("tour-card-%d", st.step))).Absolute().Padding(16, 18).Gap(6).Radius(12).Background(t.Surface).Border(1, t.Border).
 		Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .22)).Transition(onbPop)
 	switch {
+	case phone && found && r.H < h/3 && r.Y+r.H/2 > h/2:
+		card.Left(12).Width(w - 24).Top(68)
 	case phone:
 		card.Left(12).Width(w - 24).Bottom(12)
 	case !found:
@@ -303,4 +360,19 @@ func (a *App) tourCard(c *ui.Context, steps []tourStep, r ui.Rect, found, phone 
 			}
 		})
 	})
+}
+
+// aceCardOpen tells whether Ace's welcome card is on screen.
+func (a *App) aceCardOpen() bool {
+	return a.onboardingActive() && a.onb.welcome && !a.onb.tour.open
+}
+
+// aceLinkedWA is a link made from Ace's WhatsApp step: the step is done,
+// so the card goes on to the next.
+func (a *App) aceLinkedWA() {
+	a.onb.data.WhatsAppLinked = true
+	steps := a.aceSteps()
+	if st := &a.onb.ace; st.step >= 0 && st.step < len(steps)-1 && steps[st.step] == aceStepWA {
+		st.step++
+	}
 }

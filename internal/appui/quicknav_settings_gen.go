@@ -221,6 +221,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"WhatsApp", "WhatsApp-mu", "", "heading", ""},
 	{"WhatsApp", "Tautkan WhatsApp", "", "button", ""},
 	{"WhatsApp", "Buat kode", "", "button", ""},
+	{"WhatsApp", "Disalin", "", "button", ""},
 	{"WhatsApp", "Buka WhatsApp dan kirim", "", "button", ""},
 	{"WhatsApp", "Buat kode baru", "", "button", ""},
 	{"WhatsApp", "Simpan jadwal", "", "button", ""},

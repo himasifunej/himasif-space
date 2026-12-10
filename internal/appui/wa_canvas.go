@@ -683,9 +683,20 @@ func (a *App) waOwnLink(c *ui.Context) {
 		command := "!link " + st.link.Code
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, command).FontSize(12).Selectable().Padding(6, 10).Radius(7).Background(t.Background).Border(1, t.Border)
-			if spaceButton(c.Key("copy-code"), "Salin", "link", false).Clicked() {
+			label := "Salin"
+			if since := now.Sub(st.copiedAt); since >= 0 && since < 3*time.Second {
+				label = "Disalin"
+				c.After(3*time.Second - since)
+			}
+			if spaceButton(c.Key("copy-code"), label, "link", false).Clicked() {
 				c.WriteClipboard(command)
-				c.AddToast(ui.Toast{Title: "Kode disalin.", Type: "success", Timeout: 4 * time.Second})
+				if a.aceCardOpen() {
+					// A toast would cover Ace's card on a phone (demo
+					// 1.0.5 #16): the button says it.
+					st.copiedAt = now
+				} else {
+					c.AddToast(ui.Toast{Title: "Kode disalin.", Type: "success", Timeout: 4 * time.Second})
+				}
 			}
 		})
 		if st.link.DeepLink != "" {
@@ -758,7 +769,12 @@ func (a *App) loadWALinkStatus() {
 			was := st.linkStatus != nil && st.linkStatus.Linked
 			st.linkStatus, st.linkStatusFor = &status, did
 			if status.Linked && !was && (st.link != nil || status.Pending == nil) {
-				if st.link != nil {
+				switch {
+				case a.aceCardOpen():
+					// Ace's card shows the link itself and moves on; a
+					// toast would cover it on a phone (demo 1.0.5 #16).
+					a.aceLinkedWA()
+				case st.link != nil:
 					st.linkToast = "WhatsApp tertaut."
 				}
 				st.link = nil

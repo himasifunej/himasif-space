@@ -9,6 +9,10 @@ Versi mengikuti aturan sebelum rilis publik:
 
 - **Bot WhatsApp untuk anggota**: halaman Bot WhatsApp tidak lagi bilang "Bot belum terhubung" kepada anggota saat bot divisi sudah tersambung; statusnya kini dibaca dari status tautan anggota itu sendiri ("Bot divisi aktif").
 - **Satu konfirmasi tautan WhatsApp**: kode tautan yang dikirim di chat pribadi kini dijawab satu pesan "Tertaut ✓" saja (bukan "Tertaut ✓" lalu "Terhubung ✓"); pesan uji pribadi hanya dikirim bila kodenya lewat grup. Begitu juga saat PINDAH.
+- **Tur di HP**: langkah pertama tur di HP kini "Navigasi bawah" (bukan "Sidebar") dan menyebut Panduan ada di Lainnya; kartu tur pindah ke atas agar tidak menutupi navigasi bawah yang disorot.
+- **Lainnya di HP**: kini berisi **Panduan**, **Ulangi tur** dan **Ulangi sambutan Ace** (dan Ubah profil), seperti menu profil di desktop.
+- **Ulangi tur untuk admin dan Ulangi sambutan Ace**: akun admin organisasi kini punya Panduan di sidebar dan Ulangi tur (tur kadiv, atau tur peran yang dipilih di Panduan) untuk meninjau tur. Sambutan Ace bisa diulang dari menu profil, Lainnya dan Panduan.
+- **Tautkan WhatsApp dari kartu Ace**: toast "Kode disalin." dan "WhatsApp tertaut." tidak lagi menutupi kartu Ace; tombol Salin berubah jadi "Disalin" dan kartu maju sendiri ke langkah berikutnya begitu WhatsApp tertaut.
 
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
