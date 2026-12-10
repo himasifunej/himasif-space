@@ -614,7 +614,7 @@ func (a *App) setupChecklist(c *ui.Context, phone bool) {
 		}
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, "KADIV "+toUpper(d.DivisionName)).FontSize(11).TextColor(faint(t))
+				ui.Text(c, toUpper(spaceKadivTitle(a.setupSpace())+" "+d.DivisionName)).FontSize(11).TextColor(faint(t))
 				ui.Text(c, "Siapkan divisi").FontSize(15).Bold()
 			})
 			ui.Text(c, fmt.Sprintf("%d dari 5", n)).Font(FontMono).FontSize(12).TextColor(t.TextMuted)

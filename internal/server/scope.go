@@ -24,6 +24,7 @@ type scope struct {
 	monitor  bool              // the caller opens it through org.monitor (OPEN-15)
 	binding  authz.Binding
 	caps     []string // effective in an open period
+	jabatan  string   // the member's BPH title, if any
 }
 
 // loadScope loads the scope of r's path, reading the period with lock.
@@ -71,6 +72,7 @@ func (s *Server) loadScope(ctx context.Context, q store.Querier, r *http.Request
 	}
 	sc.member = &m
 	sc.binding = bindingOf(m, rolesByID(roles))
+	sc.jabatan = jabatanOf(div, m, rolesByID(roles))
 	sc.caps = sc.binding.Capabilities()
 	return sc, nil
 }
@@ -121,6 +123,7 @@ func (sc *scope) access() api.Access {
 	case sc.member != nil:
 		a.Roles = sc.binding.Roles()
 		a.CustomRoleIDs = nonNil(sc.member.CustomRoleIDs)
+		a.Jabatan = sc.jabatan
 	case sc.monitor:
 		a.Roles = []string{api.RoleMonitor}
 	}
@@ -229,7 +232,7 @@ func (s *Server) spaceViewsMode(ctx context.Context, q store.Querier, p *princip
 				c = authz.ReadOnly(c)
 			}
 			bindings = append(bindings, api.Access{DivisionID: d.ID, Roles: b.Roles(), CustomRoleIDs: nonNil(m.CustomRoleIDs),
-				Capabilities: c, PeriodStatus: period.Status, ReadOnly: closed})
+				Capabilities: c, PeriodStatus: period.Status, ReadOnly: closed, Jabatan: jabatanOf(d, m, roles)})
 		}
 		switch {
 		case len(bindings) > 0:

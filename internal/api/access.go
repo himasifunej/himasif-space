@@ -89,6 +89,10 @@ type Access struct {
 	Capabilities  []string `json:"capabilities"`
 	PeriodStatus  string   `json:"periodStatus"`
 	ReadOnly      bool     `json:"readOnly"`
+	// Jabatan is the caller's BPH title in this division (JabatanKetuaUmum,
+	// …), so their role reads "Ketua Umum" rather than "Kadiv"; empty
+	// elsewhere, and from a server that predates it (1.0.5 and older).
+	Jabatan string `json:"jabatan,omitempty"`
 }
 
 // Space is a space the caller may open. Divisions names the divisions of

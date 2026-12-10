@@ -11,7 +11,8 @@ Setiap request memeriksa akun/sesi dan scope periode/divisi kembali. Perubahan d
 ## Endpoint untuk navigasi UI
 
 - `GET /api/periods/{periodId}/spaces`: hanya Space yang benar-benar boleh diakses pemanggil. `GET /api/spaces/{spaceId}` memakai aturan yang sama; Space terlarang menjawab 403.
-- `GET /api/periods/{periodId}/divisions/{divisionId}/access`: role, kemampuan efektif, status, read-only untuk scope divisi tersebut.
+- `GET /api/periods/{periodId}/divisions/{divisionId}/access`: role, kemampuan efektif, status, read-only untuk scope divisi tersebut. Sejak 1.0.6 `Access` (juga di `roles` tiap Space dari `GET /api/periods/{p}/spaces`) membawa `jabatan` (opsional, `ketua_umum|sekretaris|bendahara`) milik pemanggil di BPH, agar aplikasi menulis "Ketua Umum · BPH", bukan "Kadiv · BPH". Klien lama mengabaikannya.
+- `GET /api/spaces/{spaceId}/meeting-candidates[?scope=space]`: nama dan ID orang di Space. Di BPH tanpa `scope` ikut semua kadiv divisi (Rapat pengurus, MTG-06); dengan `scope=space` (1.0.6, chip anggota header dan Beban kerja) hanya anggota Space itu sendiri. Server lama mengabaikan `scope`.
 - `GET /api/periods/{periodId}/divisions/{divisionId}/members`: anggota aktif yang boleh dibaca anggota divisi/admin. Arsip Space saja tidak membuka direktori divisi lain.
 - `GET /api/periods/{periodId}/divisions/{divisionId}/invitations`: hanya kadiv asli/admin; tidak untuk pendamping/45.
 - `GET /api/periods/{periodId}/divisions/{divisionId}/roles`: role kustom divisi; anggota boleh membaca.

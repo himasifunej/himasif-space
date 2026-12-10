@@ -384,7 +384,7 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 			for _, r := range a.access.members.roles {
 				ui.Row(c.Key(r.ID)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
 					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(84).Shrink(0).MaxLines(2)
-					ui.Text(c, memberCapLabels(r.Capabilities)+".").FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
+					ui.Text(c, customRoleSummary(r)).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}
 			if a.memberCan(api.CapRolesManage) {

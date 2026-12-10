@@ -127,7 +127,7 @@ func (a *App) aceWizard(c *ui.Context) {
 	steps := a.aceSteps()
 	st.step = min(max(st.step, 0), len(steps)-1)
 	key := steps[st.step]
-	line := aceLines[key]
+	line := a.aceLineFor(key)
 	a.aceSpeak(key, line)
 	open := true
 	ui.DialogBase(c.Key("ace-wizard"), &open, func(backdrop, panel ui.Element) {
@@ -224,7 +224,7 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 			ui.Text(c, a.onb.profileErr).FontSize(12).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			onbRoleChip(c, a.onboardRole())
+			onbRoleLabelChip(c, a.onboardRole(), a.onboardRoleLabel())
 			if sp := a.onboardingSpace(); sp != nil {
 				muted(c, sp.Name).FontSize(13)
 			}
