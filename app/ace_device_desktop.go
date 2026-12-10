@@ -38,18 +38,88 @@ func (a aceDevice) SetIntroduced() {
 	}
 }
 
+// Say has Ace speak during the onboarding, which the user is looking at:
+// Windows' busy state does not keep it away (before, quiet time after a
+// new or upgraded Windows did, and Ace never spoke).
 func (a aceDevice) Say(line, face string) bool {
 	if !islandSupported() || !a.d.prefs.IslandEnabled {
 		return false
 	}
 	n := appui.Notice{Kind: appui.NoticeAce, Title: "Ace", Body: line, Face: face, Tag: aceSayTag}
-	return a.d.island.offerHeld(n, aceSayHold) == nil
+	return a.d.island.offerForced(n, aceSayHold) == nil
 }
 
 func (a aceDevice) Hush() { a.d.island.drop(aceSayTag) }
 
+// Try shows the sample notice, asked for by a click: on the island
+// whatever Windows' state, as a toast where the island is off.
 func (a aceDevice) Try() {
+	p := a.d.island
+	p.force, p.forceUntil = true, time.Now().Add(aceShowFor)
+	defer func() { p.force = false }()
 	_ = a.d.app.Notifier.Present(aceTryNotice())
+}
+
+// aceShowFor is how long Ace, asked for, stays on screen whatever Windows'
+// state: long enough to see it and read its line.
+const aceShowFor = 12 * time.Second
+
+func (a aceDevice) Enabled() bool { return islandSupported() && a.d.prefs.IslandEnabled }
+
+// SetEnabled turns the island on or off, as Pengaturan › Perangkat ini.
+func (a aceDevice) SetEnabled(on bool) {
+	if a.d.prefs.IslandEnabled == on {
+		return
+	}
+	a.d.prefs.IslandEnabled = on
+	a.d.save()
+	islandLogf("island turned %s from the onboarding", map[bool]string{true: "on", false: "off"}[on])
+	if on {
+		a.d.island.wake()
+	} else {
+		a.d.island.reset(true)
+	}
+}
+
+// Show has Ace come up now and say line, as a test the user asked for. It
+// reports why Ace may not be seen, "" when nothing keeps it away.
+func (a aceDevice) Show(line string) string {
+	switch {
+	case !islandSupported():
+		return "Pulau Ace hanya ada di aplikasi Space untuk Windows."
+	case !a.d.prefs.IslandEnabled:
+		return "Pulau Ace mati. Nyalakan dulu di atas."
+	}
+	n := appui.Notice{Kind: appui.NoticeAce, Title: "Ace", Body: line, Face: appui.AceFaceHappy, Tag: aceSayTag}
+	if err := a.d.island.offerForced(n, aceShowFor); err != nil {
+		islandLogf("test pop refused: %v", err)
+		return "Ace belum bisa muncul. Tutup Space dari tray (Keluar aplikasi), buka lagi, lalu coba sekali lagi."
+	}
+	note, state := a.d.island.diagnose()
+	islandLogf("test pop asked (%s)", state)
+	return note
+}
+
+// Retry makes the island's window again, at the top of the monitor Space
+// is on, and shows Ace: for when Show brought nothing to see.
+func (a aceDevice) Retry(line string) string {
+	p := a.d.island
+	if islandSupported() && !a.d.prefs.IslandEnabled {
+		a.SetEnabled(true)
+	}
+	if p.win != nil {
+		p.win.Hide()
+		p.win.Destroy()
+		p.win = nil
+	}
+	p.forget()
+	p.idleSince = time.Time{}
+	islandLogf("Coba lagi: island window made again")
+	note := a.Show(line)
+	if note == "" && a.d.logPath != "" {
+		note = "Masih belum terlihat? Kirim berkas log ini ke pengurus Space: " + a.d.logPath
+	}
+	return note
 }
 
 func aceTryNotice() appui.Notice {
@@ -128,6 +198,14 @@ func (p *islandPresenter) offerHeld(n appui.Notice, hold time.Duration) error {
 	p.hold = hold
 	defer func() { p.hold = 0 }()
 	return p.offer(n, nil)
+}
+
+// offerForced is offerHeld for what the user asked to see now: it comes
+// up, and stays a while, whatever Windows' busy state.
+func (p *islandPresenter) offerForced(n appui.Notice, hold time.Duration) error {
+	p.force, p.forceUntil = true, time.Now().Add(min(hold, aceShowFor))
+	defer func() { p.force = false }()
+	return p.offerHeld(n, hold)
 }
 
 // drop takes the notice tagged tag away, shown or waiting.

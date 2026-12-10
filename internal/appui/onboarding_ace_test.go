@@ -27,6 +27,10 @@ type fakeAce struct {
 	speaks           bool
 	quietNow         bool
 	autostartChanged int
+	// The island step (AceIsland): off, Coba lagi asked, and its answer.
+	off     bool
+	retries int
+	retry   string
 }
 
 func newFakeAce() *fakeAce {
@@ -56,6 +60,13 @@ func (f *fakeAce) SetAutostart(on bool) error {
 	f.autostart = on
 	f.autostartChanged++
 	return nil
+}
+func (f *fakeAce) Enabled() bool      { return !f.off }
+func (f *fakeAce) SetEnabled(on bool) { f.off = !on }
+func (f *fakeAce) Retry(line string) string {
+	f.retries++
+	f.said = append(f.said, line)
+	return f.retry
 }
 func (f *fakeAce) AutoUpdate() bool      { return f.auto }
 func (f *fakeAce) SetAutoUpdate(on bool) { f.auto = on }
@@ -93,12 +104,38 @@ func TestAceOnboardingFiveSteps(t *testing.T) {
 	// A kadiv keeps Ace's steps; an anggota has the short way
 	// (TestAceOnboardingAnggotaShortWay).
 	h, f, ace := aceHarness(t, api.RoleKadiv)
-	h.want("1 DARI 5 · PROFIL")
+	h.want("1 DARI 6 · PROFIL")
 	// The island speaks, so the card does not repeat the line.
 	h.dontWant("Halo, aku Ace! Aku nyolek kamu kalau ada tugas, ping, atau rapat.")
 	h.click("Simpan dan lanjut")
 	h.tt.Frame()
-	h.want("2 DARI 5 · KENALAN DENGAN ACE")
+	// Aktifkan Ace di desktop: on, a sample notice, Coba lagi.
+	h.want("2 DARI 6 · AKTIFKAN ACE")
+	h.want("Aktifkan Ace di desktop")
+	h.dontWant("Tidak ada Ace di atas layar?")
+	h.click("Coba kabar")
+	h.tt.Frame()
+	h.want("Tidak ada Ace di atas layar?")
+	ace.retry = "Ada aplikasi layar penuh atau game; Ace muncul lagi setelah selesai."
+	h.click("Tidak muncul? Coba lagi")
+	h.tt.Frame()
+	h.want(ace.retry)
+	if ace.tries != 1 || ace.retries != 1 || lastSaid(ace) != aceLines[aceStepIsland].text {
+		t.Fatalf("ace %+v", ace)
+	}
+	// Off, the sample is gone; on again, Ace says the line again.
+	h.click("Tampilkan pulau Ace")
+	h.tt.Frame()
+	if !ace.off {
+		t.Fatal("island still on")
+	}
+	h.dontWant("Coba kabar")
+	h.click("Tampilkan pulau Ace")
+	h.tt.Frame()
+	h.want("Coba kabar")
+	h.click("Lanjut")
+	h.tt.Frame()
+	h.want("3 DARI 6 · KENALAN DENGAN ACE")
 	h.want("Gaya pulau Ace")
 	h.click("Kanan")
 	h.tt.Frame()
@@ -110,8 +147,8 @@ func TestAceOnboardingFiveSteps(t *testing.T) {
 	h.want("Kapan Ace muncul")
 	h.click("Saat ada kabar")
 	h.click("Jam tenang")
-	h.click("Coba kabar")
 	h.tt.Frame()
+	h.dontWant("Coba kabar") // the island step has it
 	if ace.alwaysOn || !ace.quiet || ace.from != 22 || ace.to != 6 || ace.tries != 1 {
 		t.Fatalf("ace %+v", ace)
 	}
@@ -133,8 +170,10 @@ func TestAceOnboardingFiveSteps(t *testing.T) {
 	if !f.marked(api.OnboardWelcome) || !ace.introduced || ace.hushed == 0 {
 		t.Fatalf("welcome %v introduced %v hushed %d", f.marked(api.OnboardWelcome), ace.introduced, ace.hushed)
 	}
-	wantFaces := []string{AceFaceHappy, AceFaceLook, "", AceFaceWink, AceFaceHappy}
-	if !slices.Equal(ace.faces, wantFaces) || len(ace.said) != 5 {
+	// Profile, the island step twice (on again), look, when, reach, done;
+	// said has Coba lagi's line too.
+	wantFaces := []string{AceFaceHappy, AceFaceHappy, AceFaceHappy, AceFaceLook, "", AceFaceWink, AceFaceHappy}
+	if !slices.Equal(ace.faces, wantFaces) || len(ace.said) != 8 {
 		t.Fatalf("faces %q said %q", ace.faces, ace.said)
 	}
 	h.dontWant("Ace siap menemani")
@@ -158,7 +197,7 @@ func TestAceOnboardingKadivInvites(t *testing.T) {
 	sp := &h.app.access.spaces[0]
 	sp.Roles[0].Capabilities = append(sp.Roles[0].Capabilities, api.CapInvitationsManage)
 	h.tt.Frame()
-	h.want("1 DARI 6 · PROFIL")
+	h.want("1 DARI 7 · PROFIL")
 	h.click("Lewati langkah ini")
 	h.tt.Frame()
 	h.want("Siapkan Media dan Teknologi")
@@ -171,7 +210,7 @@ func TestAceOnboardingKadivInvites(t *testing.T) {
 	if len(inv.invites) != 2 || inv.invites[0].NIM != "2210651001" || inv.invites[1].NIM != "2210651014" {
 		t.Fatalf("invites %+v", inv.invites)
 	}
-	h.want("3 DARI 6 · KENALAN DENGAN ACE")
+	h.want("3 DARI 7 · AKTIFKAN ACE")
 }
 
 // An account onboarded before meets Ace once after the update: one dialog
@@ -237,6 +276,13 @@ func TestAceOnboardingWebSaysNoWindows(t *testing.T) {
 	h.want("Ace siap menemani")
 	h.want(aceWebLines[aceStepDone].text)
 	h.want("Notifikasi bisa diubah lagi di Pengaturan.")
+	// No island on the web: no "Aktifkan Ace di desktop", for any role.
+	if slices.Contains(h.app.aceSteps(), aceStepIsland) {
+		t.Errorf("web steps %q", h.app.aceSteps())
+	}
+	if hm, _ := onbHarness(t, api.RoleMember); slices.Contains(hm.app.aceSteps(), aceStepIsland) {
+		t.Errorf("web anggota steps %q", hm.app.aceSteps())
+	}
 	for _, text := range h.tt.Texts() {
 		for _, s := range []string{"Windows", "Aku nunggu di atas", "Perangkat ini"} {
 			if strings.Contains(text, s) {

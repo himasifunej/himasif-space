@@ -236,7 +236,12 @@ type islandPresenter struct {
 	expanded bool
 	shown    bool // the window shows a frame of this presenter's
 	watching bool // a goroutine waits for fullscreen to end
-	swap     bool // the second activity was clicked: it leads
+	// force: the notice being offered was asked for by the user, and comes
+	// up whatever Windows' state; forceUntil keeps it on screen till then.
+	force       bool
+	forceUntil  time.Time
+	loggedState string // Windows' state last logged while hidden
+	swap        bool   // the second activity was clicked: it leads
 	// Ace's life: blinks and glances, the gaze after the pointer, breath.
 	blink    island.Eyes
 	gaze     island.Gaze
@@ -279,8 +284,26 @@ func (p *islandPresenter) obstructed() bool {
 	if p.environmentCheck != nil {
 		return !p.environmentCheck()
 	}
-	return islandObstructed()
+	var hwnd uintptr
+	if p.win != nil {
+		hwnd = p.win.NativeHandle()
+	}
+	return islandObstructed(hwnd)
 }
+
+// diagnose says why the island may not be seen now, "" when nothing in
+// Windows keeps it away, and Windows' state for the log.
+func (p *islandPresenter) diagnose() (note, state string) {
+	var hwnd uintptr
+	if p.win != nil {
+		hwnd = p.win.NativeHandle()
+	}
+	return islandDiagnose(hwnd)
+}
+
+// forced tells whether the user just asked to see Ace (the onboarding,
+// Munculkan Ace, Coba lagi): then Windows' busy state does not hide it.
+func (p *islandPresenter) forced(now time.Time) bool { return now.Before(p.forceUntil) }
 
 type islandNotifier struct {
 	appui.Notifier
@@ -310,7 +333,12 @@ func (p *islandPresenter) reportFallback(err error) {
 
 func (p *islandPresenter) offer(n appui.Notice, fallback func()) error {
 	prefs := p.d.notificationPrefs.Load().(devicePreferences)
-	if !islandSupported() || !prefs.IslandEnabled || !p.environmentAllowed() {
+	switch {
+	case !islandSupported() || !prefs.IslandEnabled:
+		return errIslandUnavailable
+	case !p.force && !p.environmentAllowed():
+		_, state := p.diagnose()
+		islandLogf("notice %q kept off the island: Windows does not accept interruptions (%s)", n.Kind, state)
 		return errIslandUnavailable
 	}
 	// Hold account lock through enqueue so logout/reset cannot race a delivery.
@@ -371,7 +399,7 @@ func (p *islandPresenter) offer(n appui.Notice, fallback func()) error {
 			return
 		}
 		p.ensureWindow()
-		if p.watching {
+		if p.watching && !p.forced(time.Now()) {
 			return // shown when fullscreen ends.
 		}
 		if !p.win.IsVisible() {
@@ -439,6 +467,8 @@ func (p *islandPresenter) show() {
 	p.position()
 	p.cut()
 	p.win.ShowInactive()
+	b := p.win.Bounds()
+	islandLogf("shown at %d,%d %dx%d (anchor %.2f)", b.X, b.Y, b.Width, b.Height, p.anchor)
 }
 
 // cut fits the window's region to the shape where the island draws it.
@@ -562,7 +592,8 @@ func (p *islandPresenter) position() {
 	if a.Width == 0 {
 		a = mygo.Screen.PrimaryDisplay().WorkArea
 	}
-	p.win.SetPosition(a.X+islandTopGap+int(p.anchor*float64(a.Width-2*islandTopGap-w)+.5), a.Y+islandTopGap)
+	x, y, _, _ := islandPlace(islandRect{int32(a.X), int32(a.Y), int32(a.X + a.Width), int32(a.Y + a.Height)}, 1, w, h, p.anchor)
+	p.win.SetPosition(x, y)
 }
 
 func (p *islandPresenter) refreshPosition() {
@@ -645,7 +676,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 		return
 	}
 	now := c.Now()
-	if p.obstructed() {
+	if !p.forced(now) && p.obstructed() {
 		if p.obstructedSince.IsZero() {
 			p.obstructedSince = now
 		}
@@ -1164,6 +1195,10 @@ func (p *islandPresenter) wake() {
 // goroutine, once a second, and draws nothing meanwhile.
 func (p *islandPresenter) suspend() {
 	p.obstructedSince = time.Time{}
+	if _, state := p.diagnose(); state != p.loggedState {
+		p.loggedState = state
+		islandLogf("hidden while Windows is busy (%s)", state)
+	}
 	if p.win != nil && p.win.IsVisible() {
 		p.win.Hide()
 	}
@@ -1182,6 +1217,8 @@ func (p *islandPresenter) suspend() {
 		}
 		p.d.win.Update(func() {
 			p.watching = false
+			p.loggedState = ""
+			islandLogf("Windows is free again: back on screen")
 			p.resume()
 		})
 	}()
@@ -1206,7 +1243,11 @@ func (p *islandPresenter) resume() {
 	if !has && !prefs.IslandAlwaysOn {
 		return
 	}
+	created := p.win == nil
 	p.ensureWindow()
+	if created {
+		islandLogf("window made for Ace at rest (always on %v)", prefs.IslandAlwaysOn)
+	}
 	if !p.win.IsVisible() {
 		p.forget()
 		p.show()
