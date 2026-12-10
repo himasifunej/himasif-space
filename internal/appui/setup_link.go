@@ -2,6 +2,8 @@ package appui
 
 import (
 	"github.com/egoist/mygo/ui"
+
+	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 // Tautkan WhatsApp-mu, straight from Siapkan divisi (demo 1.0.5, finding
@@ -18,6 +20,11 @@ func (a *App) openSetupLink() {
 	}
 	a.selectSpace(sp.ID)
 	a.setup.linkOpen, a.setup.linkAsked = true, false
+	// Ask for the link status afresh: one read before the bot connected
+	// says the bot is not ready, and no code would be made.
+	if ws := &a.whatsapp; ws.space == sp.ID && (ws.linkStatus == nil || !ws.linkStatus.Linked) {
+		ws.linkStatus, ws.linkStatusFor, ws.linkErr = nil, id.Nil, ""
+	}
 }
 
 // setupLinkDialog is the open link: it makes the one-time code as soon as
@@ -40,7 +47,7 @@ func (a *App) setupLinkDialog(c *ui.Context) {
 	ws := &a.whatsapp
 	ls := ws.linkStatus
 	linked := ls != nil && ls.Linked && ws.linkStatusFor == ws.division
-	if !st.linkAsked && ls != nil && !ls.Linked && ls.BotReady && ls.Pending == nil && ws.link == nil && ws.linkErr == "" {
+	if !st.linkAsked && ls != nil && ws.linkStatusFor == ws.division && !ws.linkStatusLoading && !ls.Linked && ls.BotReady && ls.Pending == nil && ws.link == nil && ws.linkErr == "" {
 		if cl, ok := a.waClient(); ok {
 			st.linkAsked = true
 			a.createOwnWALink(cl)

@@ -118,7 +118,7 @@ func (a *App) whatsappSettings(c *ui.Context) {
 					if s.canWrite {
 						// The kadiv's own link is a step of Siapkan divisi:
 						// in sight, not under step 4 (demo 1.0.5, finding 11).
-						if ls := a.whatsapp.linkStatus; ls == nil || !ls.Linked {
+						if ownLinkFirst(s, a.whatsapp.linkStatus) {
 							a.waOwnLinkPanel(c)
 						}
 						a.waSteps(c, s, phone)
@@ -133,7 +133,7 @@ func (a *App) whatsappSettings(c *ui.Context) {
 					right.Width(380).Shrink(0)
 				}
 				right.Children(func() {
-					if ls := a.whatsapp.linkStatus; s.canWrite && ls != nil && ls.Linked {
+					if s.canWrite && !ownLinkFirst(s, a.whatsapp.linkStatus) {
 						a.waOwnLinkPanel(c)
 					}
 					a.waWhatPanel(c)
@@ -143,6 +143,13 @@ func (a *App) whatsappSettings(c *ui.Context) {
 			pageNotice(c, "link", "Medhum memakai bot Humas", "Grup bersama Medhum diatur dari Space Humas.")
 		})
 	})
+}
+
+// ownLinkFirst tells whether the manager's own link leads the page: once
+// the bot is connected and until the number is linked. Before, it waits in
+// the side column, since a code needs a connected bot.
+func ownLinkFirst(s waStatus, ls *api.WALinkStatus) bool {
+	return s.connected && (ls == nil || !ls.Linked)
 }
 
 // waHero is the status sentence with the one next step.

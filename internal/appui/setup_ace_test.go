@@ -437,7 +437,15 @@ func TestSetupKadivOneChecklistLinkAndCheer(t *testing.T) {
 	h.tt.Frame()
 	h.want("Tinggal satu yang wajib: tautkan WhatsApp-mu, biar pengingatku sampai ke HP-mu juga.")
 	tab := h.app.chrome.tab
+	// A link status read before the bot connected (bot not ready) is
+	// asked again, or no code would be made (seen on the local instance).
+	h.app.ensureWhatsApp()
+	h.app.whatsapp.linkStatus = &api.WALinkStatus{BotReady: false}
+	h.app.whatsapp.linkStatusFor = h.app.whatsapp.division
 	h.click("Tautkan: Tautkan WhatsApp-mu")
+	if h.app.whatsapp.linkStatus != nil && !h.app.whatsapp.linkStatus.BotReady {
+		t.Fatal("stale link status kept when Tautkan opened")
+	}
 	h.tt.Frame()
 	if !h.app.setup.linkOpen || h.app.chrome.tab != tab {
 		t.Fatalf("link open %v, tab %q (was %q)", h.app.setup.linkOpen, h.app.chrome.tab, tab)
