@@ -327,6 +327,9 @@ func (a *App) doOnboardingStep(key string) {
 		}
 	case api.OnboardTour:
 		a.startTour()
+	case api.OnboardHandover:
+		a.openGuidePanel("serah-terima-kadiv")
+		a.markOnboarding(api.OnboardHandover)
 	}
 }
 
@@ -337,8 +340,12 @@ func (a *App) onboardingBeranda(c *ui.Context, phone bool) {
 		return
 	}
 	ui.Column(c.Key("onb-beranda")).FillWidth().MinWidth(0).Gap(12).Children(func() {
-		// Siapkan divisi leads for a kadiv (setup_ace.go).
-		a.setupChecklist(c, phone)
+		// A kadiv has one checklist: Siapkan divisi with their own steps
+		// (setup_ace.go).
+		if a.setupSpace() != nil {
+			a.setupChecklist(c, phone)
+			return
+		}
 		if !a.onb.data.Done(api.OnboardChecklistHidden) {
 			a.onboardingChecklist(c, phone)
 		}
@@ -562,6 +569,7 @@ func (a *App) onboardingOverlays(c *ui.Context) {
 	if a.onb.tour.open {
 		a.tourOverlay(c)
 	}
+	a.setupLinkDialog(c)
 	a.aceUpdateDialog(c)
 	if isMobile(c) && a.guide.panel {
 		a.guideSheet(c)

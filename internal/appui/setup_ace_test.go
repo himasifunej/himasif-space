@@ -110,11 +110,11 @@ func TestSetupAceGuidesKadiv(t *testing.T) {
 	// The bot is scanned on a phone: the next answer has it connected.
 	sf.set(func(d *api.DivisionSetup) { d.BotConnected, d.BotStatus = true, "connected" })
 	h.refreshSetup()
-	if len(ace.said) != said+1 || lastSaid(ace) != "Yes! Bot Media dan Teknologi sudah terhubung. Berikutnya: tautkan WhatsApp-mu." || ace.faces[len(ace.faces)-1] != AceFaceHappy {
+	if len(ace.said) != said+1 || lastSaid(ace) != "Yes! Bot Media dan Teknologi sudah terhubung. Berikutnya: masukkan bot ke grup, lalu pilih grupnya." || ace.faces[len(ace.faces)-1] != AceFaceHappy {
 		t.Fatalf("cheer %q", ace.said)
 	}
 	h.want("Siapkan divisi Media dan Teknologi: 1 dari 5")
-	h.want("Yes! Bot Media dan Teknologi sudah terhubung. Berikutnya: tautkan WhatsApp-mu.")
+	h.want("Yes! Bot Media dan Teknologi sudah terhubung. Berikutnya: masukkan bot ke grup, lalu pilih grupnya.")
 	// Asked again with nothing new: no second cheer.
 	h.refreshSetup()
 	if len(ace.said) != said+1 {
@@ -130,7 +130,7 @@ func TestSetupAceGuidesKadiv(t *testing.T) {
 	}
 	ace.quietNow = false
 	h.tt.Frame()
-	if !strings.HasPrefix(lastSaid(ace), "Psst, Siapkan divisi Media dan Teknologi masih 1 dari 5. Tautkan WhatsApp-mu dulu") {
+	if !strings.HasPrefix(lastSaid(ace), "Psst, Siapkan divisi Media dan Teknologi masih 1 dari 5. Masukkan bot ke grup WhatsApp Media dan Teknologi") {
 		t.Fatalf("nudge %q", lastSaid(ace))
 	}
 
@@ -149,7 +149,8 @@ func TestSetupAceGuidesKadiv(t *testing.T) {
 	gid := id.New()
 	sf.set(func(d *api.DivisionSetup) { d.GroupID, d.GroupName = &gid, "Grup Mediatek 26/27" })
 	h.refreshSetup()
-	if !strings.HasPrefix(lastSaid(ace), "Grup Grup Mediatek 26/27 sudah dipilih.") {
+	// A group whose name starts with "Grup" is not called "Grup Grup".
+	if lastSaid(ace) != "Grup Mediatek 26/27 sudah dipilih. Berikutnya: kirim pesan uji ke grup." {
 		t.Fatalf("group cheer %q", lastSaid(ace))
 	}
 	h.click("Kirim pesan uji: Kirim pesan uji ke grup")
@@ -402,5 +403,77 @@ func TestSetupInviteStepOpensInviteForm(t *testing.T) {
 	h.app.selectSpace(id.Nil)
 	if h.app.access.openInvite {
 		t.Fatal("openInvite kept after leaving the Space")
+	}
+}
+
+// The kadiv's flow from the onboarding demo (1.0.5, findings 8, 9, 11, 12):
+// one checklist on Beranda, Tautkan opens the link itself over the page,
+// and linking the last mandatory step ticks it everywhere at once and is
+// cheered in the banner and the checklist before they settle.
+func TestSetupKadivOneChecklistLinkAndCheer(t *testing.T) {
+	h, sf, _ := setupHarness(t, false)
+	// Their own steps show again in the same card.
+	sf.mu.Lock()
+	delete(sf.onbFake.data.Marks, api.OnboardChecklistHidden)
+	sf.mu.Unlock()
+	delete(h.app.onb.data.Marks, api.OnboardChecklistHidden)
+	gid := id.New()
+	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	sf.set(func(d *api.DivisionSetup) {
+		d.BotConnected, d.BotStatus = true, "connected"
+		d.GroupID, d.GroupName = &gid, "Grup Uji Divisi"
+		d.TestMessageSentAt = &at
+	})
+	h.refreshSetup()
+	h.want("KADIV MEDIA DAN TEKNOLOGI")
+	h.want("Untuk akunmu")
+	h.want("Baca panduan serah terima")
+	h.dontWant("Langkah pertama")
+	h.dontWant("Serah terima divisi")
+	h.want("Grup: Grup Uji Divisi")
+	// Bot, group and test done: once the cheer is over, banner and
+	// checklist point to the link.
+	h.tt.Advance(setupCelebrateFor + time.Second)
+	h.tt.Frame()
+	h.want("Tinggal satu yang wajib: tautkan WhatsApp-mu, biar pengingatku sampai ke HP-mu juga.")
+	tab := h.app.chrome.tab
+	h.click("Tautkan: Tautkan WhatsApp-mu")
+	h.tt.Frame()
+	if !h.app.setup.linkOpen || h.app.chrome.tab != tab {
+		t.Fatalf("link open %v, tab %q (was %q)", h.app.setup.linkOpen, h.app.chrome.tab, tab)
+	}
+	h.want("Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot Media dan Teknologi. Ketuk Buka WhatsApp dan kirim; status di sini berubah sendiri.")
+
+	// The bot got the code: the server says linked.
+	sf.set(func(d *api.DivisionSetup) {
+		d.OwnWhatsAppLinked, d.KadivWhatsAppLinked, d.KadivOnboarded = true, true, true
+	})
+	h.app.whatsapp.linkStatus = &api.WALinkStatus{Linked: true, BotReady: true, Phone: "62812••••90"}
+	h.app.whatsapp.linkStatusFor = h.app.whatsapp.division
+	h.refreshSetup()
+	if !h.app.onb.data.WhatsAppLinked {
+		t.Fatal("Tautkan WhatsApp not ticked until the next refresh")
+	}
+	cheer := "Mantap, WhatsApp-mu tertaut! Divisi Media dan Teknologi siap: pengingat sudah bisa jalan."
+	h.want(cheer)
+	h.want("Divisi Media dan Teknologi siap")
+	h.click("Selesai")
+	h.tt.Frame()
+	if h.app.setup.linkOpen {
+		t.Fatal("link still open")
+	}
+	h.want(cheer)
+	// After the cheer the banner goes; the checklist keeps one line.
+	h.tt.Advance(setupCelebrateFor + time.Second)
+	h.tt.Frame()
+	h.dontWant(cheer)
+	h.want("Divisi Media dan Teknologi siap")
+}
+
+func TestGroupLabel(t *testing.T) {
+	for in, want := range map[string]string{"Grup Uji Divisi": "Grup Uji Divisi", "grup mediatek": "grup mediatek", "Mediatek 26/27": "Grup Mediatek 26/27", "Group A": "Group A", "": "Grupnya", "Grupie": "Grup Grupie"} {
+		if got := groupLabel(in); got != want {
+			t.Errorf("groupLabel(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

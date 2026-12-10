@@ -604,7 +604,7 @@ func (a *App) aceInviteStep(c *ui.Context) {
 		name = sp.Name
 	}
 	ui.Text(c, "Siapkan "+name).FontSize(19).FontWeight(600)
-	muted(c, "Lima langkah supaya divisimu siap, urutan bebas: WhatsApp-mu, bot divisi (QR), grup, pesan uji, dan undang anggota. Aku menunjuk langkah berikutnya dan mengingatkan yang belum; daftarnya ada di Untukku dan Beranda.").FontSize(13)
+	muted(c, "Lima langkah supaya divisimu siap, urutan bebas: bot divisi (QR), grup, pesan uji, WhatsApp-mu, dan undang anggota. Aku menunjuk langkah berikutnya dan mengingatkan yang belum; daftarnya ada di Untukku dan Beranda.").FontSize(13)
 	if d := a.setup.data; d != nil {
 		steps := a.setupSteps(*d)
 		ui.Column(c.Key("ace-setup-steps")).FillWidth().Gap(6).Children(func() {

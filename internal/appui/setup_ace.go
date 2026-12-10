@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -85,6 +86,13 @@ type setupState struct {
 	testErr        string
 	// waStep opens a step of Bot WhatsApp once its state is ready.
 	waStep int
+	// again asks once more as soon as the answer under way is in: a QR
+	// scanned or a group saved while it was asked would otherwise wait for
+	// the next refresh, and the banner would point to a step already done.
+	again bool
+	// linkOpen is Tautkan WhatsApp-mu open over the page (setup_link.go);
+	// linkAsked: its code was asked for.
+	linkOpen, linkAsked bool
 	// The admin's alerts.
 	alerts        []api.WAAlert
 	alertsFetched time.Time
@@ -195,6 +203,20 @@ func (a *App) ensureSetup(now time.Time) {
 	})
 }
 
+// refreshSetupSoon asks for the setup of division did at the next frame,
+// or right after the answer under way.
+func (a *App) refreshSetupSoon(did id.ID) {
+	st := &a.setup
+	if did == id.Nil || st.division != did {
+		return
+	}
+	if st.loading {
+		st.again = true
+		return
+	}
+	st.fetched = time.Time{}
+}
+
 // applySetup takes an answer: a step that became done since the last one
 // is celebrated by Ace (the last such step, and the whole when it is).
 func (a *App) applySetup(data api.DivisionSetup, now time.Time) {
@@ -206,6 +228,9 @@ func (a *App) applySetup(data api.DivisionSetup, now time.Time) {
 	}
 	newAlert := data.Alert != nil && (st.data == nil || st.data.Alert == nil || st.data.Alert.ID != data.Alert.ID)
 	st.data, st.done = &data, cur
+	if data.OwnWhatsAppLinked && a.onb.loaded {
+		a.onb.data.WhatsAppLinked = true
+	}
 	if newAlert {
 		st.dismissed = false
 	}
@@ -224,7 +249,11 @@ func (a *App) applySetup(data api.DivisionSetup, now time.Time) {
 	a.setupSay(a.setupCheerLine(just, data), now, true)
 }
 
-var setupStepKeys = []string{api.SetupStepOwnWA, api.SetupStepBot, api.SetupStepGroup, api.SetupStepTest, api.SetupStepInvite}
+// setupStepKeys are the steps in the order of Bot WhatsApp's Langkah
+// penyiapan (bot, group, test message, then the numbers), so the banner,
+// the checklist and that page point to the same next step (demo 1.0.5,
+// finding 9).
+var setupStepKeys = []string{api.SetupStepBot, api.SetupStepGroup, api.SetupStepTest, api.SetupStepOwnWA, api.SetupStepInvite}
 
 // setupSteps are the five steps as they stand.
 func (a *App) setupSteps(d api.DivisionSetup) []setupStep {
@@ -250,10 +279,10 @@ func (a *App) setupSteps(d api.DivisionSetup) []setupStep {
 		inviteDetail = fmt.Sprintf("%d anggota, %d undangan menunggu.", d.Members, d.PendingInvitations)
 	}
 	return []setupStep{
-		{api.SetupStepOwnWA, "Tautkan WhatsApp-mu", ownDetail, "Tautkan", d.OwnWhatsAppLinked, connected, false},
 		{api.SetupStepBot, "Hubungkan bot WhatsApp divisi", "Pindai QR dengan HP nomor bot: nomor khusus divisi atau nomormu sendiri.", "Hubungkan", connected, true, false},
 		{api.SetupStepGroup, "Masukkan bot ke grup, lalu pilih grupnya", groupDetail, "Pilih grup", group, connected, false},
 		{api.SetupStepTest, "Kirim pesan uji ke grup", testDetail, "Kirim pesan uji", d.TestMessageSentAt != nil, connected && group, false},
+		{api.SetupStepOwnWA, "Tautkan WhatsApp-mu", ownDetail, "Tautkan", d.OwnWhatsAppLinked, connected, false},
 		{api.SetupStepInvite, "Undang anggota", inviteDetail, "Undang", d.Done(api.SetupStepInvite), true, true},
 	}
 }
@@ -285,13 +314,13 @@ func setupCount(steps []setupStep) int {
 func setupPointLine(key, division string) aceLine {
 	switch key {
 	case api.SetupStepOwnWA:
-		return aceLine{"Tautkan WhatsApp-mu dulu, biar pengingatku sampai ke HP-mu juga.", AceFaceWink}
+		return aceLine{"Tinggal satu yang wajib: tautkan WhatsApp-mu, biar pengingatku sampai ke HP-mu juga.", AceFaceWink}
 	case api.SetupStepBot:
 		return aceLine{"Langkah berikutnya: hubungkan bot " + division + ". Siapkan HP nomor bot, lalu pindai QR.", AceFaceLook}
 	case api.SetupStepGroup:
 		return aceLine{"Masukkan bot ke grup WhatsApp " + division + ", lalu pilih grupnya di sini.", AceFaceLook}
 	case api.SetupStepTest:
-		return aceLine{"Tinggal satu yang wajib: kirim pesan uji ke grup, lalu cek pesannya muncul.", AceFaceWink}
+		return aceLine{"Kirim pesan uji ke grup, lalu cek pesannya muncul.", AceFaceWink}
 	case api.SetupStepInvite:
 		return aceLine{"Yang wajib sudah beres! Mau undang anggota sekarang? Boleh nanti juga.", AceFaceHappy}
 	}
@@ -303,7 +332,7 @@ func (a *App) setupCheerLine(key string, d api.DivisionSetup) aceLine {
 	cheer := map[string]string{
 		api.SetupStepOwnWA:  "Mantap, WhatsApp-mu tertaut!",
 		api.SetupStepBot:    "Yes! Bot " + d.DivisionName + " sudah terhubung.",
-		api.SetupStepGroup:  "Grup " + d.GroupName + " sudah dipilih.",
+		api.SetupStepGroup:  groupLabel(d.GroupName) + " sudah dipilih.",
 		api.SetupStepTest:   "Pesan uji meluncur. Cek grupnya ya!",
 		api.SetupStepInvite: "Undangan sudah jalan.",
 	}[key]
@@ -315,6 +344,19 @@ func (a *App) setupCheerLine(key string, d api.DivisionSetup) aceLine {
 		return aceLine{cheer + " Berikutnya: " + lowerFirst(steps[i].title) + ".", AceFaceHappy}
 	}
 	return aceLine{cheer, AceFaceHappy}
+}
+
+// groupLabel names a WhatsApp group in a sentence: "Grup X", unless its
+// name already starts with "Grup" (demo 1.0.5: "Grup Grup Uji Divisi").
+func groupLabel(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "Grupnya"
+	}
+	if f := strings.Fields(name); strings.EqualFold(f[0], "grup") || strings.EqualFold(f[0], "group") {
+		return name
+	}
+	return "Grup " + name
 }
 
 // setupAlertLine is Ace telling of a bot that dropped out.
@@ -407,7 +449,7 @@ func (a *App) doSetupStep(key string) {
 	}
 	switch key {
 	case api.SetupStepOwnWA:
-		a.openBotStep(sp.ID, 4)
+		a.openSetupLink()
 	case api.SetupStepBot:
 		a.openBotStep(sp.ID, 1)
 	case api.SetupStepGroup:
@@ -524,27 +566,33 @@ func (a *App) setupBanner(c *ui.Context, phone bool) {
 		})
 		return
 	}
-	if d.Mandatory() || st.dismissed {
+	// The step that finishes the mandatory ones is cheered here too
+	// before the banner goes (demo 1.0.5, finding 12).
+	cheering := st.cheer && now.Sub(st.lineAt) < setupCelebrateFor
+	if (d.Mandatory() && !cheering) || st.dismissed {
 		return
 	}
 	steps := a.setupSteps(*d)
 	n := setupCount(steps)
 	next := setupNext(steps)
 	line := a.setupLineNow(now, steps)
-	if st.cheer && now.Sub(st.lineAt) < setupCelebrateFor {
+	if cheering {
 		c.After(setupCelebrateFor - now.Sub(st.lineAt))
 	}
 	setupStrip(c, "setup-banner", spaceMix(t.Accent, t.Surface, .9), spaceMix(t.Accent, t.Surface, .6), phone, func() {
 		aceEyes(c, line.face, .8)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			head := fmt.Sprintf("Siapkan divisi %s: %d dari 5", d.DivisionName, n)
-			if phone {
+			switch {
+			case d.Mandatory():
+				head = "Divisi " + d.DivisionName + " siap"
+			case phone:
 				head = fmt.Sprintf("Siapkan divisi %d/5", n)
 			}
 			ui.Text(c, head).FontSize(13).FontWeight(600).MaxLines(1)
 			muted(c, line.text).FontSize(12).MaxLines(2)
 		})
-		if next >= 0 {
+		if next >= 0 && !d.Mandatory() {
 			s := steps[next]
 			if onbPrimary(c, s.action+": "+s.title, s.action, true).Disabled(s.key == api.SetupStepTest && st.testBusy).Clicked() {
 				a.doSetupStep(s.key)
@@ -579,57 +627,152 @@ func setupClose(c *ui.Context, label string) ui.Element {
 	return b
 }
 
-// setupChecklist is "Siapkan divisi" on Untukku and Beranda: the five
-// steps with Ace's line; once the mandatory ones are done, one line.
+// setupChecklist is the kadiv's one checklist on Untukku and Beranda
+// (demo 1.0.5, finding 8: Siapkan divisi, Langkah pertama and Serah terima
+// divisi used to be three cards counting differently): the five steps of
+// Siapkan divisi with Ace's line, then what is left for the kadiv's own
+// account (kadivOwnSteps). Once the mandatory steps are done the first
+// part is one line, cheered when it just happened.
 func (a *App) setupChecklist(c *ui.Context, phone bool) {
 	st := &a.setup
+	if a.setupSpace() == nil {
+		return
+	}
 	d := st.data
-	if d == nil || a.setupSpace() == nil {
+	now := c.Now()
+	cheering := st.cheer && now.Sub(st.lineAt) < setupCelebrateFor
+	var steps []setupStep
+	if d != nil {
+		steps = a.setupSteps(*d)
+	}
+	showSetup := d != nil && (setupCount(steps) < len(steps) || cheering)
+	own := a.kadivOwnSteps()
+	if !showSetup && len(own) == 0 {
 		return
 	}
 	t := c.Theme()
-	now := c.Now()
-	steps := a.setupSteps(*d)
-	n := setupCount(steps)
-	if n == len(steps) {
-		return
-	}
 	card := ui.Column(c.Key("setup-checklist")).Transition(onbEnter).FillWidth().MinWidth(0).Padding(16, 20).Gap(4).Radius(12).Background(t.Surface).Border(1, t.Border)
 	if phone {
 		card.Padding(14, 16)
 	}
 	card.Children(func() {
-		if d.Mandatory() {
-			ui.Row(c.Key("setup-ready")).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
-				onbCheck(c, true, 26)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, "Divisi "+d.DivisionName+" siap").FontSize(15).Bold()
-					muted(c, "Bot terhubung, grup dipilih, pesan uji terkirim. Undang anggota kapan saja.").FontSize(12)
-				})
-				if onbSecondary(c, "Undang anggota", "Undang anggota", true).Clicked() {
-					a.doSetupStep(api.SetupStepInvite)
-				}
-			})
-			return
+		if showSetup {
+			a.setupChecklistSteps(c, *d, steps, phone, now, cheering)
 		}
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, "KADIV "+toUpper(d.DivisionName)).FontSize(11).TextColor(faint(t))
-				ui.Text(c, "Siapkan divisi").FontSize(15).Bold()
-			})
-			ui.Text(c, fmt.Sprintf("%d dari 5", n)).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-		})
-		onbProgress(c, "setup-progress", float32(n)/5)
-		line := a.setupLineNow(now, steps)
-		if a.Ace == nil || st.cheer {
-			a.aceSaysInCard(c, line)
-		}
-		muted(c, "Wajib untuk kadiv, urutan bebas; aplikasi tetap bisa dipakai. Ace mengingatkan yang belum.").FontSize(12)
-		next := setupNext(steps)
-		for i, s := range steps {
-			a.setupRow(c, s, i, i == next, phone)
+		if len(own) > 0 {
+			a.kadivOwnSection(c, own, phone, showSetup)
 		}
 	})
+}
+
+// setupChecklistSteps is the checklist's Siapkan divisi part.
+func (a *App) setupChecklistSteps(c *ui.Context, d api.DivisionSetup, steps []setupStep, phone bool, now time.Time, cheering bool) {
+	st := &a.setup
+	t := c.Theme()
+	n := setupCount(steps)
+	if d.Mandatory() {
+		if cheering {
+			c.After(setupCelebrateFor - now.Sub(st.lineAt))
+		}
+		ui.Row(c.Key("setup-ready")).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Transition(onbPop).Children(func() {
+			ui.Box(c.Key("burst")).Size(26, 26).Shrink(0).Children(func() {
+				onbCheck(c, true, 26)
+				if cheering {
+					onbBurst(c, st.lineAt, now)
+				}
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, "Divisi "+d.DivisionName+" siap").FontSize(15).Bold()
+				note := "Bot terhubung, grup dipilih, pesan uji terkirim, WhatsApp-mu tertaut. Undang anggota kapan saja."
+				if n == len(steps) {
+					note = "Bot terhubung, grup dipilih, pesan uji terkirim, WhatsApp-mu tertaut, anggota diundang."
+				}
+				muted(c, note).FontSize(12)
+			})
+			if !d.Done(api.SetupStepInvite) && onbSecondary(c, "Undang anggota", "Undang anggota", true).Clicked() {
+				a.doSetupStep(api.SetupStepInvite)
+			}
+		})
+		if cheering {
+			a.aceSaysInCard(c, st.line)
+		}
+		return
+	}
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, "KADIV "+toUpper(d.DivisionName)).FontSize(11).TextColor(faint(t))
+			ui.Text(c, "Siapkan divisi").FontSize(15).Bold()
+		})
+		ui.Text(c, fmt.Sprintf("%d dari 5", n)).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+	})
+	onbProgress(c, "setup-progress", float32(n)/5)
+	line := a.setupLineNow(now, steps)
+	if a.Ace == nil || st.cheer {
+		a.aceSaysInCard(c, line)
+	}
+	muted(c, "Wajib untuk kadiv, urutan bebas; aplikasi tetap bisa dipakai. Ace mengingatkan yang belum.").FontSize(12)
+	next := setupNext(steps)
+	for i, s := range steps {
+		a.setupRow(c, s, i, i == next, phone)
+	}
+}
+
+// kadivOwnSteps are the kadiv's own steps still to show after Siapkan
+// divisi: notifications on this device, the profile, the handover guide
+// and the tour. WhatsApp is Siapkan divisi's own step, so it is not here
+// twice. None once hidden or all done.
+func (a *App) kadivOwnSteps() []onbStep {
+	if !a.onboardingActive() || a.onb.data.Done(api.OnboardChecklistHidden) {
+		return nil
+	}
+	var out []onbStep
+	pending := false
+	for _, s := range a.onboardingSteps() {
+		switch s.key {
+		case "wa", api.OnboardTasks:
+			continue
+		case api.OnboardTour:
+			out = append(out, onbStep{api.OnboardHandover, "Baca panduan serah terima", "Catatan dari kadiv lama, role Wakil kadiv (45), dan apa yang disiapkan ulang tiap periode.", "Baca panduan", "book", a.onb.data.Done(api.OnboardHandover)})
+		}
+		out = append(out, s)
+	}
+	for _, s := range out {
+		pending = pending || !s.done
+	}
+	if !pending {
+		return nil
+	}
+	return out
+}
+
+// kadivOwnSection is the checklist's part for the kadiv's own account.
+func (a *App) kadivOwnSection(c *ui.Context, steps []onbStep, phone, below bool) {
+	t := c.Theme()
+	n, next := 0, -1
+	for i, s := range steps {
+		if s.done {
+			n++
+		} else if next < 0 {
+			next = i
+		}
+	}
+	head := ui.Row(c.Key("own-head")).FillWidth().AlignItems(ui.Center).Gap(10)
+	if below {
+		head.Margin(12, 0, 0, 0)
+	}
+	head.Children(func() {
+		ui.Text(c, "Untuk akunmu").FontSize(13).FontWeight(600)
+		ui.Text(c, fmt.Sprintf("%d dari %d", n, len(steps))).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+		ui.Box(c).Grow(1)
+		if onbLink(c, "Sembunyikan langkah untuk akunmu", "Sembunyikan").Clicked() {
+			a.markOnboarding(api.OnboardChecklistHidden)
+		}
+	})
+	for i, s := range steps {
+		// The division's steps lead: while they show, none of these is
+		// the primary button.
+		a.checklistRow(c, s, i == next && !below, phone)
+	}
 }
 
 func toUpper(s string) string {

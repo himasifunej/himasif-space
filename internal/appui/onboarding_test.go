@@ -225,12 +225,15 @@ func TestOnboardingTourForKadiv(t *testing.T) {
 	}
 	pressTourTab(h, "Anggota")
 	h.want("Undang lewat NIM, atur role (Anggota atau Wakil kadiv (45)), dan lihat beban tiap orang.")
-	// The kadiv also sees the handover card on Beranda.
+	// The kadiv has one checklist on Beranda: the handover is a step of
+	// it, not a card of its own (demo 1.0.5, finding 8).
 	h.tt.Key(0, ui.KeyEscape)
 	h.tt.Advance(300 * time.Millisecond)
 	h.settle()
-	h.want("Serah terima divisi")
-	h.want("Undang anggota lewat NIM")
+	h.want("Untuk akunmu")
+	h.want("Baca panduan serah terima")
+	h.dontWant("Serah terima divisi")
+	h.dontWant("Langkah pertama")
 }
 
 func TestOnboardingProfileAndFinish(t *testing.T) {

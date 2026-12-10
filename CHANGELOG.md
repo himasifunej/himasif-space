@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Onboarding kadiv (hotfix A)**: kartu sambutan Ace kini selalu muncul saat pertama masuk (sebelumnya hilang bila daftar Space termuat setelah progres onboarding); kadiv punya satu checklist *Siapkan divisi* dengan bagian *Untuk akunmu* (notifikasi, profil, panduan serah terima, tur) menggantikan tiga kartu yang tumpang tindih; urutan langkahnya sama dengan Langkah penyiapan di Bot WhatsApp (bot, grup, pesan uji, WhatsApp-mu) dan banner langsung diperbarui setelah QR dipindai atau grup disimpan; **Tautkan** membuka tautan WhatsApp langsung di atas halaman dengan kode sudah dibuat; Tautkan WhatsApp langsung tercentang dan Ace bersorak "Divisi X siap" di banner dan checklist; tidak ada lagi "Grup Grup …"; di web Ace tidak lagi menyebut izin Windows.
+
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
 Satu pola untuk seluruh aplikasi: satu dialog konfirmasi (termasuk Lepas tautan WhatsApp), satu toast, satu sheet buat/ubah, empty/error state dan error di bawah kolom; ditambah **Tarik kembali** hasil sebelum ditinjau, satu format tanggal dan jam 24 jam, pesan izin yang menyebut siapa yang bisa, dan satu glosarium istilah. Server, web dan aplikasi desktop berubah (endpoint baru `POST /api/tasks/{id}/evidence/{evidenceId}/withdraw`); tanpa migrasi, bridge WhatsApp tidak berubah.

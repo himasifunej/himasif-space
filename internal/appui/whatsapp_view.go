@@ -228,9 +228,7 @@ func (a *App) finishWALoad(gen int, seq uint64, connection *api.WAConnection, se
 	st.notice = notice
 	st.loaded = true
 	// Siapkan divisi asks again at once: a QR scanned or a group saved.
-	if a.setup.division == st.division && !a.setup.loading {
-		a.setup.fetched = time.Time{}
-	}
+	a.refreshSetupSoon(st.division)
 	if connection != nil {
 		st.name = connection.DisplayName
 		st.language = connection.Language

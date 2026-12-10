@@ -78,7 +78,7 @@ func (a *App) waStatus() waStatus {
 }
 
 // waLinkMessage is what "Kirim cara menautkan" copies for the group.
-const waLinkMessage = "Halo! Supaya pengingat dari Space sampai ke WhatsApp kamu: buka Space → tab Bot WhatsApp → Tautkan nomormu → Buat kode, lalu kirim kodenya di grup ini. Cukup sekali."
+const waLinkMessage = "Halo! Supaya pengingat dari Space sampai ke WhatsApp kamu: buka Space → tab Bot WhatsApp → Tautkan WhatsApp, lalu ketuk Buka WhatsApp dan kirim (kodenya terkirim ke bot lewat chat pribadi). Cukup sekali per periode."
 
 func (a *App) whatsappSettings(c *ui.Context) {
 	phone := isMobile(c)
@@ -116,6 +116,11 @@ func (a *App) whatsappSettings(c *ui.Context) {
 				}
 				left.Children(func() {
 					if s.canWrite {
+						// The kadiv's own link is a step of Siapkan divisi:
+						// in sight, not under step 4 (demo 1.0.5, finding 11).
+						if ls := a.whatsapp.linkStatus; ls == nil || !ls.Linked {
+							a.waOwnLinkPanel(c)
+						}
 						a.waSteps(c, s, phone)
 						a.waAdvanced(c, phone)
 					} else {
@@ -128,6 +133,9 @@ func (a *App) whatsappSettings(c *ui.Context) {
 					right.Width(380).Shrink(0)
 				}
 				right.Children(func() {
+					if ls := a.whatsapp.linkStatus; s.canWrite && ls != nil && ls.Linked {
+						a.waOwnLinkPanel(c)
+					}
 					a.waWhatPanel(c)
 					a.waMembersPanel(c, s)
 				})
@@ -494,7 +502,6 @@ func (a *App) waMembersStep(c *ui.Context, s waStatus) {
 		c.WriteClipboard(waLinkMessage)
 		c.AddToast(ui.Toast{Title: "Pesan disalin. Tempel di grup WhatsApp divisi.", Type: "success", Timeout: 4 * time.Second})
 	}
-	a.waOwnLink(c)
 }
 
 // waReminderStep: the division's reminder schedule, with its preview.
@@ -729,8 +736,10 @@ func (a *App) loadWALinkStatus() {
 				}
 				st.link = nil
 				a.access.members.loaded = false
-				if a.setup.division == did && !a.setup.loading {
-					a.setup.fetched = time.Time{}
+				a.refreshSetupSoon(did)
+				// Langkah pertama and Ace's steps tick at once too.
+				if a.onb.loaded {
+					a.onb.data.WhatsAppLinked = true
 				}
 			}
 		}
