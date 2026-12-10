@@ -119,7 +119,9 @@ func (a *App) membersPage(c *ui.Context) {
 		}
 		body.Children(func() {
 			head := ui.Column(c).FillWidth().MinWidth(0).Gap(12)
-			wide := head.Bounds().W >= 640
+			// Not Bounds alone: on the first frame nothing has a size yet,
+			// and the narrow layout would show for a frame.
+			wide := a.memberPageWidth(c, head) >= 640
 			if wide {
 				head.Row().AlignItems(ui.Center)
 			}
@@ -271,8 +273,11 @@ func (a *App) inviteActions(inv api.Invitation, busy bool, resend, revoke func()
 	}
 }
 
-// memberActionsWidth is the Anggota table's actions column: Ping and ⋯.
-const memberActionsWidth = 124
+// memberActionsWidth is the Anggota table's actions column: room for the
+// longest primary, "Lihat tugas" (alone when the viewer may not ping or
+// edit, as BPH monitoring another division), and the ⋯ slot. 124 cut it
+// to "Liha…" at 1440 (live check 1.0.7).
+const memberActionsWidth = rowActionsWidth
 
 func (a *App) memberActionsSpec(member api.Member, stacked bool) rowActionsSpec {
 	m := &a.access.members
@@ -311,7 +316,7 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 	t := c.Theme()
 	invites := a.memberCan(api.CapInvitationsManage)
 	row := ui.Column(c.Key("member-bottom")).FillWidth().MinWidth(0).Gap(12)
-	wide := row.Bounds().W >= 760
+	wide := a.memberPageWidth(c, row) >= 760
 	if wide {
 		row.Row().AlignItems(ui.Start)
 	}

@@ -341,7 +341,7 @@ func (a *App) memberToolbar(c *ui.Context, phone bool, now time.Time) {
 	t := c.Theme()
 	m := &a.access.members
 	box := ui.Column(c).FillWidth().MinWidth(0).Gap(8)
-	wide := !phone && box.Bounds().W >= 900
+	wide := !phone && a.memberPageWidth(c, box) >= 900
 	if wide {
 		box.Row().AlignItems(ui.Center)
 	}
@@ -379,6 +379,25 @@ func (a *App) memberToolbar(c *ui.Context, phone bool, now time.Time) {
 	})
 }
 
+// memberPageWidth is el's width on the Anggota page: its bounds once laid
+// out; before that, on the first frame of the tab, the window less the
+// sidebar (rail or full, as the sidebar decides) and the page's padding,
+// so the first frame already picks the table or the cards it will keep.
+func (a *App) memberPageWidth(c *ui.Context, el ui.Element) float32 {
+	if w := el.Bounds().W; w > 0 {
+		return w
+	}
+	w, _ := c.Size()
+	if isMobile(c) {
+		return float32(w) - 32
+	}
+	side := float32(248)
+	if a.chrome.preferences.SidebarCollapsed || viewportMode(c) == layoutTablet {
+		side = 60
+	}
+	return float32(w) - side - 48
+}
+
 func (a *App) memberTable(c *ui.Context, phone bool) {
 	t := c.Theme()
 	m := &a.access.members
@@ -390,7 +409,9 @@ func (a *App) memberTable(c *ui.Context, phone bool) {
 	a.memberToolbar(c, phone, now)
 	rows := a.visibleMembers(now)
 	panel := ui.Column(c).FillWidth().MinWidth(0).Radius(12).Background(t.Surface).Border(1, t.Border)
-	table := !phone && panel.Bounds().W >= 900
+	// The window's estimate until the panel has a size: the first frame
+	// of the tab picks the table, not the cards, at a wide window.
+	table := !phone && a.memberPageWidth(c, panel) >= 900
 	groups := memberHasGroups(m.members)
 	cols := memberColumns(groups)
 	panel.Children(func() {
