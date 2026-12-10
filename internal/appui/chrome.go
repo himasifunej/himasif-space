@@ -45,6 +45,8 @@ type chromeState struct {
 	settingsCursor int
 	// bell is the bell popover's paging.
 	bell bellState
+	// rowMenu is the list row whose ⋯ menu is open (rowActions), by key.
+	rowMenu string
 }
 
 func (a *App) resetWorkspace() {

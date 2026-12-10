@@ -174,25 +174,18 @@ func (a *App) monitorMeetingsView(c *ui.Context) {
 	now := c.Now()
 	homePanel(c, "Rapat lintas divisi", fmt.Sprintf("%d rapat", len(a.monitoring.meetings)), 12, false, func() {
 		shown := 0
-		for _, m := range a.monitoring.meetings {
-			if !monitorMeetingMatches(m, a.monitoring.meetingFilter) {
-				continue
-			}
-			shown++
-			at := m.StartsAt.In(timeZoneOrLocal(m.TimeZone))
-			ui.Row(c.Key(m.ID)).FillWidth().MinWidth(0).Gap(14).Padding(10, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-				ui.Column(c).Width(96).Shrink(0).Gap(2).Children(func() {
-					ui.Text(c, fmt.Sprintf("%s %d %s", dayShort(at.Weekday()), at.Day(), monthName(at.Month())[:3])).FontSize(12).Bold()
-					muted(c, fmt.Sprintf("%02d.%02d", at.Hour(), at.Minute())).FontSize(12)
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					title := m.Title
-					if m.Cancelled {
-						title += " (dibatalkan)"
-					}
-					ui.Text(c, title).FontSize(13).Bold().MaxLines(1)
-					muted(c, meetingKindLabel(m.Kind)+" · "+m.SpaceName).FontSize(12).MaxLines(1)
-				})
+		list := ui.Column(c.Key("monitor-meetings")).FillWidth().MinWidth(0)
+		list.Children(func() {
+			for _, m := range a.monitoring.meetings {
+				if !monitorMeetingMatches(m, a.monitoring.meetingFilter) {
+					continue
+				}
+				shown++
+				at := m.StartsAt.In(timeZoneOrLocal(m.TimeZone))
+				title := m.Title
+				if m.Cancelled {
+					title += " (dibatalkan)"
+				}
 				status := "Belum ada notulen"
 				switch {
 				case m.NoteID != nil:
@@ -200,16 +193,38 @@ func (a *App) monitorMeetingsView(c *ui.Context) {
 				case m.StartsAt.After(now):
 					status = "Akan datang"
 				}
-				muted(c, status).FontSize(12).MaxLines(1).MinWidth(0)
-				label := "Buka rapat " + m.Title
+				// One action, by the rule of rowActions: "Buka" in the fixed
+				// column, its full name for assistive technology.
+				act := rowAction{key: "open", text: "Buka", label: "Buka rapat " + m.Title, icon: "arrow", disabled: a.monitoring.opening != id.Nil, run: func() { a.openMonitorMeeting(m) }}
 				if m.NoteID != nil {
-					label = "Buka notulen " + m.Title
+					act.text, act.label = "Buka notulen", "Buka notulen "+m.Title
 				}
-				if spaceButton(c, label, "arrow", false).Disabled(a.monitoring.opening != id.Nil).Clicked() {
-					a.openMonitorMeeting(m)
+				wide := listWidth(c, list) >= 720
+				row := ui.Row(c.Key(m.ID)).FillWidth().MinWidth(0).Gap(14).Padding(10, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border)
+				if !wide {
+					row.Column().AlignItems(ui.Stretch).Gap(8)
 				}
-			})
-		}
+				row.Children(func() {
+					ui.Row(c.Key("what")).Grow(1).MinWidth(0).Gap(14).AlignItems(ui.Center).Children(func() {
+						ui.Column(c).Width(96).Shrink(0).Gap(2).Children(func() {
+							ui.Text(c, fmt.Sprintf("%s %d %s", dayShort(at.Weekday()), at.Day(), monthName(at.Month())[:3])).FontSize(12).Bold()
+							muted(c, fmt.Sprintf("%02d.%02d", at.Hour(), at.Minute())).FontSize(12)
+						})
+						ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+							ui.Text(c, title).FontSize(13).Bold().MaxLines(1).Tooltip(title)
+							muted(c, meetingKindLabel(m.Kind)+" · "+m.SpaceName).FontSize(12).MaxLines(1)
+							if !wide {
+								muted(c, status).FontSize(12).MaxLines(1)
+							}
+						})
+					})
+					if wide {
+						muted(c, status).FontSize(12).MaxLines(1).Width(200).Shrink(0).Tooltip(status)
+					}
+					a.rowActions(c, rowActionsSpec{key: m.ID.String(), title: m.Title, primary: &act, stacked: !wide, solo: true})
+				})
+			}
+		})
 		if shown == 0 {
 			muted(c, "Tidak ada rapat untuk filter ini.")
 		}

@@ -323,7 +323,7 @@ func memberColumns(groups bool) []memberColumn {
 	if groups {
 		cols = append(cols, memberColumn{"Kelompok", 80})
 	}
-	return append(cols, memberColumn{"Beban aktif", 116}, memberColumn{"WhatsApp", 112}, memberColumn{"", 104})
+	return append(cols, memberColumn{"Beban aktif", 116}, memberColumn{"WhatsApp", 112}, memberColumn{"", memberActionsWidth})
 }
 
 // memberHasGroups reports whether any member belongs to a group.
@@ -491,7 +491,7 @@ func (a *App) memberRow(c *ui.Context, member api.Member, now time.Time, groups 
 				ui.Text(c, "Pemilik divisi").FontSize(12).TextColor(faint(t))
 				return
 			}
-			a.memberActions(c, member)
+			a.memberActions(c, member, false)
 		})
 	})
 }
@@ -530,21 +530,9 @@ func (a *App) memberCard(c *ui.Context, member api.Member, now time.Time) {
 					}
 				})
 			})
-			if canPing(a.selectedSpace()) && member.UserID != a.user.ID {
-				ui.Box(c).Shrink(0).Children(func() {
-					if spaceIconButton(c, "Ping "+member.DisplayName, "send").Size(44, 44).Clicked() {
-						a.pingMember(member.UserID)
-					}
-				})
-			}
 		})
-		if a.memberCanEdit(member) {
-			ui.Row(c).FillWidth().Gap(4).Justify(ui.End).Children(func() {
-				if memberAction(c, "Ubah akses", "Ubah akses "+member.DisplayName, m.editing == member.UserID).Height(36).Disabled(m.busy).Clicked() {
-					a.openMemberAccess(member)
-				}
-			})
-		}
+		// The same actions as the table's row, the whole width (rowActions).
+		a.memberActions(c, member, true)
 	})
 }
 

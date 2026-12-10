@@ -249,101 +249,51 @@ func memberAction(c *ui.Context, text, label string, on bool) ui.Element {
 	return b
 }
 
-// memberActions are a row's Ping and its ⋯, which holds the rest: they
-// fit the table's last column.
-func (a *App) memberActions(c *ui.Context, member api.Member) {
-	if canPing(a.selectedSpace()) && member.UserID != a.user.ID {
-		if memberAction(c, "Ping", "Ping "+member.DisplayName, false).Shrink(0).Clicked() {
-			a.pingMember(member.UserID)
-		}
-	}
-	a.memberRowMenu(c, member)
+// memberActions are a row's actions by the rule of rowActions: Ping (to
+// others, for who may ping) shown, and in ⋯ Ubah role & akses (for who
+// may edit them), Lihat tugas, and Keluarkan… (for who may remove members:
+// the drawer's removal dialog, with its check of active tasks). stacked is
+// the card of a phone or narrow window.
+func (a *App) memberActions(c *ui.Context, member api.Member, stacked bool) {
+	a.rowActions(c, a.memberActionsSpec(member, stacked))
 }
 
-// memberRowMenu is the row's ⋯: who it is for, then Ubah role & akses (for
-// who may edit them), Lihat tugas, and Keluarkan… apart, for who may
-// remove members (the drawer's removal dialog, with its check of active
-// tasks).
-func (a *App) memberRowMenu(c *ui.Context, member api.Member) {
+// inviteStatusWidth is the status column of a wide invitation row.
+const inviteStatusWidth = 300
+
+// inviteActions are a pending invitation's actions by the rule of
+// rowActions: Kirim ulang shown, Cabut… in ⋯ (both lists of Undangan
+// tertunda, Anggota and Organisasi › Kepengurusan).
+func (a *App) inviteActions(inv api.Invitation, busy bool, resend, revoke func(), stacked bool) rowActionsSpec {
+	return rowActionsSpec{key: "invite-" + inv.ID.String(), title: inv.Email, stacked: stacked, width: 180,
+		primary: &rowAction{key: "resend", text: "Kirim ulang", label: "Kirim ulang " + inv.Email + " sebagai " + invitationRoleLabel(inv), icon: "send", disabled: busy, run: resend},
+		more:    []rowAction{{key: "revoke", text: "Cabut undangan…", label: "Cabut undangan " + inv.Email, hint: "Tautan di emailnya tidak berlaku lagi", icon: "close", danger: true, disabled: busy, run: revoke}},
+	}
+}
+
+// memberActionsWidth is the Anggota table's actions column: Ping and ⋯.
+const memberActionsWidth = 124
+
+func (a *App) memberActionsSpec(member api.Member, stacked bool) rowActionsSpec {
 	m := &a.access.members
-	canEdit := a.memberCanEdit(member)
-	canRemove := a.memberCan(api.CapMembersManage) && member.Role != api.RoleKadiv && !m.access.ReadOnly
-	if a.selectedSpace() == nil && !canRemove && !canEdit {
-		return
+	spec := rowActionsSpec{key: "member-" + member.UserID.String(), title: member.DisplayName, stacked: stacked, width: memberActionsWidth}
+	if canPing(a.selectedSpace()) && member.UserID != a.user.ID {
+		spec.primary = &rowAction{key: "ping", text: "Ping", label: "Ping " + member.DisplayName, icon: "send", run: func() { a.pingMember(member.UserID) }}
 	}
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key("row-more")).Label("Lainnya untuk "+member.DisplayName).Tooltip("Lainnya").Size(30, 30).Shrink(0).Center().Radius(7).TextColor(t.TextMuted)
-	open := m.rowMenu == member.UserID
-	if open || m.editing == member.UserID {
-		b.Background(accentSoft(t)).TextColor(t.Text)
-	} else if b.Hovered() {
-		b.Background(t.SurfaceHover).TextColor(t.Text)
+	if a.memberCanEdit(member) {
+		spec.more = append(spec.more, rowAction{key: "access", text: "Ubah role & akses", label: "Ubah akses " + member.DisplayName, hint: "Role dasar, 45, kelompok, role kustom", icon: "shield", disabled: m.busy, run: func() { a.openMemberAccess(member) }})
 	}
-	b.FocusRing(b.FocusVisible()).Children(func() { ui.Icon(c, spaceIcon("more")).Size(16, 16) })
-	if b.Clicked() {
-		if open {
-			m.rowMenu = id.Nil
-		} else {
-			m.rowMenu = member.UserID
-		}
-		open = !open
+	if a.selectedSpace() != nil {
+		spec.more = append(spec.more, rowAction{key: "tasks", text: "Lihat tugas", label: "Lihat tugas " + member.DisplayName, hint: "Board tugas, hanya miliknya", icon: "board", run: func() { a.showMemberTasks(member, id.Nil) }})
 	}
-	popover(c, b, &open, 248, func() {
-		item := func(key, label, text, hint, icon string, danger, disabled bool) bool {
-			e := ui.ButtonBase(c.Key(key)).Label(label).Row().FillWidth().MinHeight(40).Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(8).TextColor(t.Text).Disabled(disabled)
-			ink := t.TextMuted
-			if danger {
-				e.TextColor(t.Danger)
-				ink = t.Danger
-			}
-			if e.Hovered() {
-				e.Background(t.SurfaceHover)
-				if danger {
-					e.Background(spaceMix(t.Danger, t.Surface, .88))
-				}
-			}
-			clicked := e.Clicked()
-			e.FocusRing(e.FocusVisible()).Children(func() {
-				ui.Box(c).Size(28, 28).Shrink(0).Radius(7).Center().Background(t.SurfacePressed).Children(func() {
-					ui.Icon(c, spaceIcon(icon)).Size(15, 15).TextColor(ink)
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, text).FontSize(13).FontWeight(500).MaxLines(1)
-					if hint != "" {
-						ui.Text(c, hint).FontSize(11).TextColor(faint(t)).MaxLines(1)
-					}
-				})
-			})
-			return clicked
-		}
-		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Padding(2, 4, 8, 4).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Margin(0, 0, 4, 0).Children(func() {
-			avatar(c, member.DisplayName, 28)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, member.DisplayName).FontSize(13).FontWeight(600).MaxLines(1)
-				ui.Text(c, memberTitle(member)).FontSize(11).TextColor(faint(t)).MaxLines(1)
-			})
-		})
-		if canEdit && item("menu-access", "Ubah akses "+member.DisplayName, "Ubah role & akses", "Role dasar, 45, kelompok, role kustom", "shield", false, m.busy) {
-			m.rowMenu = id.Nil
+	if a.memberCan(api.CapMembersManage) && member.Role != api.RoleKadiv && !m.access.ReadOnly {
+		spec.more = append(spec.more, rowAction{key: "remove", text: "Keluarkan…", hint: "Dari divisi ini", icon: "logout", danger: true, disabled: m.busy, run: func() {
 			a.openMemberAccess(member)
-		}
-		if a.selectedSpace() != nil && item("menu-tasks", "Lihat tugas "+member.DisplayName, "Lihat tugas", "Board tugas, hanya miliknya", "board", false, false) {
-			m.rowMenu = id.Nil
-			a.showMemberTasks(member, id.Nil)
-		}
-		if canRemove {
-			ui.Box(c).FillWidth().Height(1).Background(t.Border).Margin(4, 0)
-			if item("menu-remove", "Keluarkan…", "Keluarkan…", "Dari divisi ini", "logout", true, m.busy) {
-				m.rowMenu = id.Nil
-				a.openMemberAccess(member)
-				m.removeAsk = true
-				a.loadMemberRemoveTasks(member)
-			}
-		}
-	})
-	if !open && m.rowMenu == member.UserID {
-		m.rowMenu = id.Nil
+			m.removeAsk = true
+			a.loadMemberRemoveTasks(member)
+		}})
 	}
+	return spec
 }
 
 // memberRoleSummary is the short "Kewenangan role" of the bottom panel.
@@ -509,13 +459,13 @@ func (a *App) memberInvitations(c *ui.Context) {
 		}
 		for _, inv := range open {
 			row := ui.Column(c.Key(inv.ID)).FillWidth().MinWidth(0).Gap(6).Padding(6, 0)
-			wide := row.Bounds().W >= 560
+			wide := listWidth(c, row) >= 560
 			if wide {
 				row.Row().AlignItems(ui.Center).Gap(12)
 			}
 			row.Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, inv.Email).FontSize(13).MaxLines(1).MinWidth(0).Shrink(1)
+					ui.Text(c, inv.Email).FontSize(13).MaxLines(1).MinWidth(0).Shrink(1).Tooltip(inv.Email)
 					role := invitationRoleLabel(inv)
 					ui.Row(c.Key("inv-role")).Height(22).Padding(0, 8).Radius(6).AlignItems(ui.Center).Background(t.SurfacePressed).Shrink(0).Label("Diundang sebagai " + role).Children(func() {
 						ui.Text(c, role).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
@@ -529,21 +479,23 @@ func (a *App) memberInvitations(c *ui.Context) {
 					if reason == "" {
 						reason = "Email tidak sampai."
 					}
-					ui.Text(c, "Tidak terkirim · "+reason).FontSize(12).TextColor(t.Danger).MinWidth(0).MaxLines(2).Tooltip("Periksa NIM atau alamatnya. Bila salah, cabut lalu undang ulang; bila benar, kirim ulang.")
+					bounced := ui.Text(c, "Tidak terkirim · "+reason).FontSize(12).TextColor(t.Danger).MinWidth(0).MaxLines(2).Tooltip("Periksa NIM atau alamatnya. Bila salah, cabut lalu undang ulang; bila benar, kirim ulang.")
+					if wide {
+						bounced.Width(inviteStatusWidth).Shrink(0)
+					}
 				} else {
-					ui.Text(c, status).FontSize(12).TextColor(t.TextMuted).Shrink(0)
+					st := ui.Text(c, status).FontSize(12).TextColor(t.TextMuted).MaxLines(1).Tooltip(status)
+					if wide {
+						// A fixed column, so Kirim ulang lines up on every row.
+						st.Width(inviteStatusWidth).Shrink(0)
+					}
 				}
-				ui.Row(c).Gap(4).Shrink(0).Children(func() {
-					if memberAction(c, "Kirim ulang", "Kirim ulang "+inv.Email+" sebagai "+invitationRoleLabel(inv), false).Disabled(m.busy).Clicked() {
-						a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
-							_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
-							return err
-						})
-					}
-					if memberAction(c, "Cabut", "Cabut undangan "+inv.Email, false).Disabled(m.busy).Clicked() {
-						m.revokeOpen, m.revokeInvite = true, inv
-					}
-				})
+				a.rowActions(c, a.inviteActions(inv, m.busy, func() {
+					a.memberWrite(api.CapInvitationsManage, "Undangan dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
+						_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
+						return err
+					})
+				}, func() { m.revokeOpen, m.revokeInvite = true, inv }, !wide))
 			})
 		}
 	})
