@@ -255,6 +255,9 @@ func TestMemberAccessDrawerRemoval(t *testing.T) {
 // row action has a 36 px target.
 func TestMemberAccessSheetOnPhone(t *testing.T) {
 	h, _, _, _ := memberAccessHarness(t, 390, 844)
+	// On a phone the card's ⋯ opens a sheet from the bottom (rowActions).
+	h.click("Lainnya untuk Nara Tekno")
+	h.tt.Frame()
 	h.click("Ubah akses Nara Tekno")
 	h.tt.Frame()
 	for _, s := range []string{"Ubah akses · Nara Tekno", "Role dasar Anggota", "Simpan akses", "Batal"} {

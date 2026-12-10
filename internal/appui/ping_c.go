@@ -370,9 +370,12 @@ func (a *App) pingUnseenPanel(c *ui.Context, sp *api.Space) {
 							}
 							muted(c, why).FontSize(12).MaxLines(2)
 						})
-						if canPing(sp) && spaceButton(c.Key("ping-one"), "Ping", "send", false).Label("Ping "+r.ref.DisplayName).Padding(4, 10).MinHeight(30).Shrink(0).Clicked() {
-							st := a.pingComposerState(sp)
-							st.recipients = []id.ID{r.ref.ID}
+						if canPing(sp) {
+							// One action, in the fixed column of rowActions.
+							a.rowActions(c, rowActionsSpec{key: "unseen-" + r.ref.ID.String(), title: r.ref.DisplayName, width: memberActionsWidth, solo: true, primary: &rowAction{key: "ping", text: "Ping", label: "Ping " + r.ref.DisplayName, icon: "send", run: func() {
+								st := a.pingComposerState(sp)
+								st.recipients = []id.ID{r.ref.ID}
+							}}})
 						}
 					})
 				}

@@ -537,34 +537,48 @@ func (a *App) untukRow(c *ui.Context, it untukItem, now time.Time, loc *time.Loc
 			}
 		})
 		if !phone {
-			if it.status != "" {
-				ui.Text(c, it.status).FontSize(12).TextColor(t.TextMuted).Padding(3, 8).Radius(6).Border(1, t.Border).Shrink(0).MaxLines(1)
-			}
-			w := ui.Text(c, when).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Shrink(0).MaxLines(1)
+			// Fixed columns: status, when and the Space's tile line up on
+			// every row, empty ones keeping their room.
+			ui.Row(c.Key("status-col")).Width(118).Shrink(0).Justify(ui.End).Children(func() {
+				if it.status != "" {
+					ui.Text(c, it.status).FontSize(12).TextColor(t.TextMuted).Padding(3, 8).Radius(6).Border(1, t.Border).MinWidth(0).MaxLines(1).Tooltip(it.status)
+				}
+			})
+			w := ui.Text(c, when).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Width(140).Shrink(0).TextAlign(ui.End).MaxLines(1).Tooltip(when)
 			if it.late {
 				w.TextColor(t.Danger)
 			}
-			if it.index >= 0 {
-				spaceTile(c, it.space)
-			}
+			ui.Box(c.Key("space-col")).Width(24).Shrink(0).Children(func() {
+				if it.index >= 0 {
+					spaceTile(c, it.space)
+				}
+			})
 		}
-		if it.kind == untukReminder && (it.action == "Selesai" || it.action == "Buka lagi") {
-			act := ui.ButtonBase(c.Key("act")).Label(it.action+" "+it.title).Height(32).Padding(0, 10).Radius(7).Border(1, t.Border).Center().Shrink(0)
-			if act.Hovered() {
-				act.Background(t.Background)
+		// A fixed last column (the rule of rowActions): a reminder's
+		// Selesai and the others' arrow end at the same place, so when and
+		// the status line up on every row.
+		ui.Row(c.Key("act-col")).Width(untukActionWidth).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+			if it.kind == untukReminder && (it.action == "Selesai" || it.action == "Buka lagi") {
+				act := ui.ButtonBase(c.Key("act")).Label(it.action+" "+it.title).Tooltip(it.action+" "+it.title).Height(32).Padding(0, 10).Radius(7).Border(1, t.Border).Center().Shrink(0)
+				if act.Hovered() {
+					act.Background(t.Background)
+				}
+				act.FocusRing(act.FocusVisible()).Children(func() { ui.Text(c, it.action).FontSize(12).MaxLines(1) })
+				if act.Clicked() {
+					a.untukCompleteReminder(it.id, !it.done)
+				}
+				return
 			}
-			act.FocusRing(act.FocusVisible()).Children(func() { ui.Text(c, it.action).FontSize(12) })
-			if act.Clicked() {
-				a.untukCompleteReminder(it.id, !it.done)
-			}
-			return
-		}
-		ui.Icon(c, spaceIcon("right")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+			ui.Icon(c, spaceIcon("right")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+		})
 	})
 	if row.Clicked() {
 		a.untukOpen(it)
 	}
 }
+
+// untukActionWidth is a row's last column: room for "Buka lagi".
+const untukActionWidth = 84
 
 // untukOpen opens a row: a task's details here, a meeting in its Space's
 // Rapat, a reminder in Reminder pribadi.

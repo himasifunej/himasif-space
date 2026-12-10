@@ -58,8 +58,6 @@ type memberManagementState struct {
 	removeTasksFor     id.ID
 	removeTasksLoading bool
 	removeTasksLocal   bool
-	// rowMenu is the member whose row menu ⋯ is open (stage A4).
-	rowMenu id.ID
 	// roleDialog is the Role kustom dialog (members_roles.go).
 	roleDialog roleDialogState
 }
