@@ -118,6 +118,13 @@ func (s *Store) PendingKadivInvitation(ctx context.Context, q Querier, pid, did 
 		and role = 'kadiv' and revoked_at is null and accepted_at is null and expires_at > $3 order by created_at desc limit 1`, pid, did, now))
 }
 
+// PendingJabatanInvitation returns the newest pending invitation of
+// division did in period pid that gives the BPH title jabatan.
+func (s *Store) PendingJabatanInvitation(ctx context.Context, q Querier, pid, did id.ID, jabatan string, now time.Time) (Invitation, error) {
+	return oneInvitation(q.Query(ctx, `select `+invitationColumns+` from invitations where period_id = $1 and division_id = $2
+		and jabatan = $3 and revoked_at is null and accepted_at is null and expires_at > $4 order by created_at desc limit 1`, pid, did, jabatan, now))
+}
+
 // InvitationInScope returns an invitation of a scope, locked as lock says.
 func (s *Store) InvitationInScope(ctx context.Context, q Querier, pid, did, iid id.ID, lock string) (Invitation, error) {
 	return oneInvitation(q.Query(ctx, `select `+invitationColumns+` from invitations where period_id = $1 and division_id = $2 and id = $3`+lock, pid, did, iid))

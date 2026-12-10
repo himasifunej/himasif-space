@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.6",
+    "date": "2026-12-10",
+    "title": "Onboarding lebih jelas bersama Ace",
+    "notes": [
+      "Sambutan Ace kini selalu muncul saat pertama masuk, dan bisa diulang dari menu profil atau Lainnya.",
+      "Kadiv punya satu checklist Siapkan divisi; Tautkan WhatsApp langsung dari sana.",
+      "Jabatan BPH (Ketua Umum, Sekretaris, Bendahara) tampil di sidebar dan Ace, satu orang per jabatan.",
+      "Undangan menyebut peran atau jabatannya; admin melihat undangan tertunda di Kepengurusan.",
+      "Di HP: Panduan dan Ulangi tur ada di Lainnya, tab Organisasi tidak lagi terpotong."
+    ]
+  },
+  {
     "version": "1.0.5",
     "date": "2026-12-09",
     "title": "Satu pola untuk dialog, sheet dan teks",

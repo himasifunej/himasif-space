@@ -34,13 +34,16 @@ type whatsappUIState struct {
 	link                                 *api.WALinkChallenge
 	// The member's own link (waOwnLink): status, polled while a code is
 	// open, and the unlink confirmation.
-	linkStatus          *api.WALinkStatus
-	linkStatusFor       id.ID
-	linkStatusLoading   bool
-	linkPollNext        time.Time
-	unlinkAsk           bool
-	linkErr             string
-	linkToast           string
+	linkStatus        *api.WALinkStatus
+	linkStatusFor     id.ID
+	linkStatusLoading bool
+	linkPollNext      time.Time
+	unlinkAsk         bool
+	linkErr           string
+	linkToast         string
+	// copiedAt is when "Salin" copied the code inside Ace's card, which
+	// says so on the button instead of a toast over the card.
+	copiedAt            time.Time
 	mapSpace            id.ID
 	mapJID              string
 	commandsEnabled     bool
@@ -228,8 +231,11 @@ func (a *App) finishWALoad(gen int, seq uint64, connection *api.WAConnection, se
 	st.notice = notice
 	st.loaded = true
 	// Siapkan divisi asks again at once: a QR scanned or a group saved.
-	if a.setup.division == st.division && !a.setup.loading {
-		a.setup.fetched = time.Time{}
+	a.refreshSetupSoon(st.division)
+	// The own link's status says whether the bot is ready: read it again
+	// too, or a code is not offered right after the QR is scanned.
+	if st.linkStatus != nil && !st.linkStatus.Linked {
+		st.linkStatusFor = id.Nil
 	}
 	if connection != nil {
 		st.name = connection.DisplayName

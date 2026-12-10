@@ -59,10 +59,14 @@ type onboardingState struct {
 	data    api.Onboarding
 	fetched time.Time
 	// welcome is the onboarding guided by Ace (onboarding_ace.go), open
-	// until finished or skipped once.
-	welcome bool
-	ace     aceWizardState
-	tour    tourState
+	// until finished or skipped once. welcomeDue is a welcome the first
+	// answer asked for, opened as soon as the account's division Space is
+	// known: the progress and the Spaces load side by side after sign-in,
+	// and either may arrive first.
+	welcome    bool
+	welcomeDue bool
+	ace        aceWizardState
+	tour       tourState
 	// profile is the "Lengkapi profil" dialog.
 	profileOpen bool
 	profileName string
@@ -153,6 +157,7 @@ func (a *App) ensureOnboarding(now time.Time) {
 	if st.user != a.user.ID {
 		*st = onboardingState{user: a.user.ID}
 	}
+	a.openDueWelcome()
 	if st.loading || st.off {
 		return
 	}
@@ -188,11 +193,30 @@ func (a *App) ensureOnboarding(now time.Time) {
 			first := !st.loaded
 			st.loaded, st.err = true, ""
 			st.data = mergeOnboarding(st.data, data)
-			if first && !st.data.Done(api.OnboardWelcome) && a.onboardingSpace() != nil {
-				st.welcome = true
+			if first && !st.data.Done(api.OnboardWelcome) {
+				st.welcomeDue = true
+				a.openDueWelcome()
 			}
 		}
 	})
+}
+
+// openDueWelcome opens the welcome the first answer asked for once the
+// division Space it points at is there. Asking for the Space only when
+// the answer arrives lost the welcome whenever the Spaces came second
+// (demo 1.0.5, finding 1).
+func (a *App) openDueWelcome() {
+	st := &a.onb
+	switch {
+	case !st.welcomeDue:
+		return
+	case st.data.Done(api.OnboardWelcome):
+		st.welcomeDue = false
+		return
+	case !st.loaded || a.onboardingSpace() == nil:
+		return
+	}
+	st.welcomeDue, st.welcome = false, true
 }
 
 // mergeOnboarding keeps marks set on this device that the answer does not
@@ -303,6 +327,9 @@ func (a *App) doOnboardingStep(key string) {
 		}
 	case api.OnboardTour:
 		a.startTour()
+	case api.OnboardHandover:
+		a.openGuidePanel("serah-terima-kadiv")
+		a.markOnboarding(api.OnboardHandover)
 	}
 }
 
@@ -313,8 +340,12 @@ func (a *App) onboardingBeranda(c *ui.Context, phone bool) {
 		return
 	}
 	ui.Column(c.Key("onb-beranda")).FillWidth().MinWidth(0).Gap(12).Children(func() {
-		// Siapkan divisi leads for a kadiv (setup_ace.go).
-		a.setupChecklist(c, phone)
+		// A kadiv has one checklist: Siapkan divisi with their own steps
+		// (setup_ace.go).
+		if a.setupSpace() != nil {
+			a.setupChecklist(c, phone)
+			return
+		}
 		if !a.onb.data.Done(api.OnboardChecklistHidden) {
 			a.onboardingChecklist(c, phone)
 		}
@@ -538,6 +569,7 @@ func (a *App) onboardingOverlays(c *ui.Context) {
 	if a.onb.tour.open {
 		a.tourOverlay(c)
 	}
+	a.setupLinkDialog(c)
 	a.aceUpdateDialog(c)
 	if isMobile(c) && a.guide.panel {
 		a.guideSheet(c)

@@ -27,7 +27,7 @@ Ikuti [Menjalankan untuk pengembangan](README.md#menjalankan-untuk-pengembangan)
 | `docs/` | Dokumentasi saja | `docs/contributing` |
 | `release/` | Penampung satu rilis | `release/0.4.6-rc3` |
 
-- Buat branch dari `main` (atau dari `release/…` yang sedang dibuka bila pemelihara memintanya).
+- Buat branch dari `dev` (lihat [docs/branching.md](docs/branching.md)); hotfix untuk yang live dari `main`.
 - Satu branch untuk satu topik. Nama pendek, huruf kecil, dipisah `-`.
 
 ## Commit
@@ -72,7 +72,7 @@ cd bridge && npm test            # bila mengubah bridge WhatsApp
 
 ## Pull request
 
-1. Push branch-mu lalu buka PR ke `main` (atau ke `release/…` yang ditunjuk). Buka sebagai **draft** selama belum siap ditinjau.
+1. Push branch-mu lalu buka PR ke `dev`. Buka sebagai **draft** selama belum siap ditinjau.
 2. Judul mengikuti gaya commit: `Area: apa yang berubah`.
 3. Deskripsi berisi:
    - **Apa dan mengapa**, dengan tautan issue atau ID kebutuhan PRD bila ada.
@@ -94,10 +94,10 @@ Hal yang membuat PR ditolak atau ditahan:
 
 Rilis hanya dilakukan pemelihara, karena butuh kunci penanda tangan pembaruan. Gambaran besarnya:
 
-1. Fitur digabung ke branch `release/<versi>` (mis. `release/0.4.6-rc3`) dengan commit `Merge feat/x ke release/…`.
+1. Fitur sudah ada di `dev` dan dicoba di pratinjau spacedev.himasif.id.
 2. Commit rilis menaikkan versi di `app/mygo.json` **dan** `app/main.go`, memindahkan "Belum dirilis" di `CHANGELOG.md` menjadi bagian versi, dan menambahkan 3–6 butir untuk pengguna di `internal/appui/changelog.json`.
 3. Installer dibangun (`scripts/release/build_release.py`), diuji kering, lalu diterbitkan ke kanal `rc` atau `stable` dengan `scripts/release/publish_update.py`.
-4. `release/…` digabung ke `main`. Server di-deploy hanya bila berubah; CHANGELOG mencatatnya.
+4. `dev` digabung ke `main` lewat PR "Rilis X.Y.Z". Server di-deploy hanya bila berubah; CHANGELOG mencatatnya.
 
 Aturan versi sebelum 1.0: patch naik di setiap pembaruan, minor untuk pembaruan besar. Pre-release memakai `X.Y.Z-rc.N` (bagian angka dibandingkan sebagai angka). Rincian lengkap: [docs/operations/auto-update.md](docs/operations/auto-update.md#langkah-rilis).
 

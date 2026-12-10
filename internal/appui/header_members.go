@@ -113,6 +113,12 @@ func (a *App) headerMemberCount(sp *api.Space) (int, bool) {
 	return 0, false
 }
 
+// spacePeopleAPI lists a Space's own people (client.SpacePeople); a
+// service without it falls back to the meeting candidates.
+type spacePeopleAPI interface {
+	SpacePeople(context.Context, id.ID) ([]api.PersonRef, error)
+}
+
 func (a *App) loadHeaderMembers() {
 	svc, ok := a.meetingsService()
 	if !ok {
@@ -122,7 +128,15 @@ func (a *App) loadHeaderMembers() {
 	sid, gen := a.chrome.members.space, a.gen
 	a.chrome.members.loading = true
 	a.async(func() func() {
-		items, err := svc.MeetingCandidates(context.Background(), sid)
+		// The Space's own people: in BPH, meeting candidates also hold
+		// every division's kadiv (MTG-06), which the chip must not count.
+		var items []api.PersonRef
+		var err error
+		if people, ok := svc.(spacePeopleAPI); ok {
+			items, err = people.SpacePeople(context.Background(), sid)
+		} else {
+			items, err = svc.MeetingCandidates(context.Background(), sid)
+		}
 		return func() {
 			if gen != a.gen || a.selectedSpaceID() != sid || a.chrome.members.space != sid {
 				return

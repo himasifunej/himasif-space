@@ -81,10 +81,19 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) er
 		return err
 	}
 	var out api.Invitation
-	err = s.write(r, p, api.CapInvitationsManage, store.LockShare, func(q store.Querier, sc *scope) error {
+	// A title has one holder (jabatanTaken): its invitations are made one
+	// at a time, with the period locked for update.
+	lock := store.LockShare
+	if strings.TrimSpace(req.Jabatan) != "" {
+		lock = store.LockUpdate
+	}
+	err = s.write(r, p, api.CapInvitationsManage, lock, func(q store.Querier, sc *scope) error {
 		ctx, now := r.Context(), s.now()
 		role, jabatan, err := inviteGrant(req, sc)
 		if err != nil {
+			return err
+		}
+		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, jabatan, id.Nil, id.Nil, now); err != nil {
 			return err
 		}
 		if role == api.RoleKadiv {
@@ -166,6 +175,9 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request, p *pri
 			return conflict("Undangan ini sudah diterima.")
 		case api.InvitationRevoked:
 			return conflict("Undangan ini sudah dicabut; buat undangan baru.")
+		}
+		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, inv.Jabatan, inv.ID, id.Nil, now); err != nil {
+			return err
 		}
 		if err := s.allowMail(inv.Email); err != nil {
 			return err

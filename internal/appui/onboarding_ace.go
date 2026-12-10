@@ -46,6 +46,31 @@ var aceLines = map[string]aceLine{
 	aceStepDone:    {"Ace siap menemani! Aku nunggu di atas ya.", AceFaceHappy},
 }
 
+// aceWebLines are Ace's lines on the web, where there is no island and no
+// Windows: the desktop's would ask for Windows' permission and wait "up
+// there" (demo 1.0.5, finding 7).
+var aceWebLines = map[string]aceLine{
+	aceStepReach: {"Biar kabarku sampai selama Space terbuka di browser ini, izinkan notifikasinya.", AceFaceWink},
+	aceStepDone:  {"Siap! Aku menunjuk langkah berikutnya di Beranda. Bantuan ada di tombol ?.", AceFaceHappy},
+}
+
+// aceLineFor is Ace's line on a step for this device, naming the BPH
+// title instead of "kadiv" for the Ketua Umum.
+func (a *App) aceLineFor(key string) aceLine {
+	if l, ok := aceWebLines[key]; ok && a.Ace == nil {
+		return l
+	}
+	line := aceLines[key]
+	if key == aceStepTeam {
+		if s := a.onboardingSpace(); s != nil {
+			if j, ok := spaceJabatan(*s); ok && j.Role == api.RoleKadiv {
+				line.text = "Kamu " + j.Name + " " + s.Name + "! Aku pandu Siapkan divisi: lima langkah, urutan bebas. Mulai dengan ajak timmu?"
+			}
+		}
+	}
+	return line
+}
+
 // aceUpdateLine is Ace's line in the dialog after an update.
 var aceUpdateLine = aceLine{"Psst, aku sekarang bisa dipindah dan ganti baju.", AceFaceWink}
 
@@ -127,7 +152,7 @@ func (a *App) aceWizard(c *ui.Context) {
 	steps := a.aceSteps()
 	st.step = min(max(st.step, 0), len(steps)-1)
 	key := steps[st.step]
-	line := aceLines[key]
+	line := a.aceLineFor(key)
 	a.aceSpeak(key, line)
 	open := true
 	ui.DialogBase(c.Key("ace-wizard"), &open, func(backdrop, panel ui.Element) {
@@ -224,7 +249,7 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 			ui.Text(c, a.onb.profileErr).FontSize(12).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			onbRoleChip(c, a.onboardRole())
+			onbRoleLabelChip(c, a.onboardRole(), a.onboardRoleLabel())
 			if sp := a.onboardingSpace(); sp != nil {
 				muted(c, sp.Name).FontSize(13)
 			}
@@ -279,7 +304,11 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 			}
 		})
 	case aceStepReach:
-		title("Supaya kabar sampai", "Satu klik meminta izin. Sisanya sudah menyala; matikan bila tidak perlu.")
+		note := "Satu klik meminta izin. Sisanya sudah menyala; matikan bila tidak perlu."
+		if a.Ace == nil {
+			note = "Satu klik meminta izin notifikasi di browser ini."
+		}
+		title("Supaya kabar sampai", note)
 		a.aceReachRows(c)
 	case aceStepWA:
 		a.aceWAStep(c)
@@ -293,7 +322,11 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 			})
 		}
 	case aceStepDone:
-		title("Ace siap menemani", "Semua bisa diubah lagi di Pengaturan › Perangkat ini.")
+		note := "Semua bisa diubah lagi di Pengaturan › Perangkat ini."
+		if a.Ace == nil {
+			note = "Notifikasi bisa diubah lagi di Pengaturan."
+		}
+		title("Ace siap menemani", note)
 		for _, line := range a.aceSummary() {
 			ui.Row(c.Key(line)).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, spaceIcon("check")).Size(15, 15).TextColor(t.Success).Shrink(0)
@@ -580,7 +613,7 @@ func (a *App) aceInviteStep(c *ui.Context) {
 		name = sp.Name
 	}
 	ui.Text(c, "Siapkan "+name).FontSize(19).FontWeight(600)
-	muted(c, "Lima langkah supaya divisimu siap, urutan bebas: WhatsApp-mu, bot divisi (QR), grup, pesan uji, dan undang anggota. Aku menunjuk langkah berikutnya dan mengingatkan yang belum; daftarnya ada di Untukku dan Beranda.").FontSize(13)
+	muted(c, "Lima langkah supaya divisimu siap, urutan bebas: bot divisi (QR), grup, pesan uji, WhatsApp-mu, dan undang anggota. Aku menunjuk langkah berikutnya dan mengingatkan yang belum; daftarnya ada di Untukku dan Beranda.").FontSize(13)
 	if d := a.setup.data; d != nil {
 		steps := a.setupSteps(*d)
 		ui.Column(c.Key("ace-setup-steps")).FillWidth().Gap(6).Children(func() {

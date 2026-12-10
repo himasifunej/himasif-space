@@ -353,9 +353,13 @@ func (a *App) memberAccessBody(c *ui.Context, member api.Member) {
 			}()
 			for _, r := range m.roles {
 				on := slices.Contains(m.roleIDs, r.ID)
+				taken := a.jabatanTakenFor(r, member)
 				ui.Column(c.Key(r.ID)).FillWidth().MinWidth(0).Gap(2).Children(func() {
 					before := on
-					ui.Checkbox(c, &on, r.Name).Disabled(m.busy)
+					ui.Checkbox(c, &on, r.Name).Disabled(m.busy || taken != "" && !on)
+					if taken != "" && !on {
+						ui.Text(c, taken+" Satu jabatan untuk satu orang.").FontSize(12).TextColor(t.TextMuted).Padding(0, 0, 0, 28)
+					}
 					if on != before {
 						if on {
 							m.roleIDs = append(m.roleIDs, r.ID)
@@ -772,4 +776,28 @@ func memberToggleChip(c *ui.Context, text, label string, on bool) ui.Element {
 		ui.Text(c, text).FontSize(13)
 	})
 	return b
+}
+
+// jabatanTakenFor says why the BPH title role r cannot be given to member
+// in Ubah akses: another member holds it, or an invitation for it waits,
+// as in the invite form (markTakenChoices). "" when it can, when member
+// holds it already, or for any other role. The server refuses it too
+// (jabatanTaken).
+func (a *App) jabatanTakenFor(r api.CustomRole, member api.Member) string {
+	j, ok := api.JabatanByRoleName(r.Name)
+	if !ok || slices.Contains(member.CustomRoleIDs, r.ID) {
+		return ""
+	}
+	if d := a.memberDivisionInfo(); d == nil || d.Slug != api.DivisionSlugBPH {
+		return ""
+	}
+	m := &a.access.members
+	others := make([]api.Member, 0, len(m.members))
+	for _, o := range m.members {
+		if o.UserID != member.UserID {
+			others = append(others, o)
+		}
+	}
+	marked := markTakenChoices([]inviteChoice{{key: j.Key}}, others, m.invitations)
+	return marked[0].taken
 }

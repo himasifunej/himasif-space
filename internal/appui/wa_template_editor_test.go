@@ -43,6 +43,11 @@ func TestWALegacyTemplateLoads(t *testing.T) {
 // with Tutup pratinjau. Chips insert their word where the caret is.
 func TestWATemplateEditor(t *testing.T) {
 	h := waHarness(t, 1440, 1600, "connected", true, []bool{true})
+	// The kadiv has linked their own number: until then that panel leads
+	// the page and pushes the templates below this window.
+	h.app.whatsapp.linkStatus = &api.WALinkStatus{Linked: true}
+	h.app.whatsapp.linkStatusFor = h.app.whatsapp.division
+	h.tt.Frame()
 	h.click("Pengaturan lanjutan")
 	st := &h.app.whatsapp
 	if st.previewOpen != "" {

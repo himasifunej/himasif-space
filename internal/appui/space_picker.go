@@ -44,6 +44,9 @@ func spaceRoleLabel(s api.Space) string {
 			role = "Pendamping"
 		}
 	}
+	if j, ok := spaceJabatan(s); ok {
+		role = j.Name
+	}
 	if s.ReadOnly {
 		role += " · hanya baca"
 	}
@@ -313,12 +316,12 @@ func (a *App) pickerRow(c *ui.Context, r spacePickerRow, phone bool) {
 		name(pickerColumns[0].grow)
 		ui.Row(c).Grow(pickerColumns[1].grow).Basis(0).MinWidth(0).Children(func() {
 			chip := ui.Row(c).Padding(2, 7).Radius(6).Border(1, t.Border)
-			if strings.HasPrefix(r.role, "Kadiv") {
+			if pickerLeadRole(r.role) {
 				chip.BorderColor(t.Accent)
 			}
 			chip.Children(func() {
 				tx := ui.Text(c, r.role).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
-				if strings.HasPrefix(r.role, "Kadiv") {
+				if pickerLeadRole(r.role) {
 					tx.TextColor(t.Accent)
 				}
 			})

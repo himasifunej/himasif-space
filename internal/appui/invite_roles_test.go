@@ -113,7 +113,8 @@ func inviteRolesHarness(t *testing.T, w, hgt int, caps []string) (*harness, *inv
 
 var adminDivisionCaps = []string{api.CapSpaceRead, api.CapMembersRead, api.CapInvitationsManage, api.CapMembersManage, api.CapRolesManage, api.CapArchivesManage, api.CapKadivManage}
 
-// The BPH invite form offers the titles; Ketua Umum warns that the
+// The BPH invite form offers the titles; a title held or invited to
+// already cannot be picked (hotfix 1.0.6); Ketua Umum warns that the
 // current kadiv becomes Anggota; the request carries the title; the
 // privacy notice says who sees the NIM.
 func TestBPHInviteFormSendsJabatan(t *testing.T) {
@@ -121,10 +122,22 @@ func TestBPHInviteFormSendsJabatan(t *testing.T) {
 	h.app.access.members.inviteOpen = true
 	h.tt.Frame()
 	h.want("Jabatan di BPH")
-	for _, label := range []string{"Undang sebagai Ketua Umum", "Undang sebagai Sekretaris", "Undang sebagai Bendahara", "Undang sebagai Anggota BPH"} {
+	for _, label := range []string{
+		"Ketua Umum tidak tersedia. Sudah dipegang Pengurus A.",
+		"Sekretaris tidak tersedia. Sudah dipegang Pengurus B.",
+		"Bendahara tidak tersedia. Undangan ke 232410101009@mail.unej.ac.id masih menunggu.",
+		"Undang sebagai Anggota BPH",
+	} {
 		if _, ok := h.tt.Find(label); !ok {
 			t.Fatalf("%s missing", label)
 		}
+	}
+	// The admin took the title from the kadiv: the next Ketua Umum may be
+	// invited, replacing them.
+	h.app.access.members.members[0].Jabatan = ""
+	h.tt.Frame()
+	if _, ok := h.tt.Find("Undang sebagai Ketua Umum"); !ok {
+		t.Fatal("Ketua Umum not offered once the title is free")
 	}
 	h.want("Siapa yang bisa melihat")
 	h.want(privacyInviteText)

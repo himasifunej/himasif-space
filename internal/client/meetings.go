@@ -53,6 +53,15 @@ func (c *Client) MeetingCandidates(ctx context.Context, sid id.ID) ([]api.Person
 	return out.Items, err
 }
 
+// SpacePeople lists the people of a space without BPH's extra meeting
+// candidates (the other divisions' kadiv). A server older than 1.0.6
+// ignores the scope and answers as MeetingCandidates.
+func (c *Client) SpacePeople(ctx context.Context, sid id.ID) ([]api.PersonRef, error) {
+	var out api.List[api.PersonRef]
+	err := c.do(ctx, http.MethodGet, "/api/spaces/"+sid.String()+"/meeting-candidates?scope=space", nil, &out)
+	return out.Items, err
+}
+
 // MeetingTimer runs one action of the shared meeting timer (stage T2).
 func (c *Client) MeetingTimer(ctx context.Context, mid id.ID, req api.MeetingTimerRequest) (api.Meeting, error) {
 	var out api.Meeting

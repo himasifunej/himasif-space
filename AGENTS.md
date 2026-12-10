@@ -88,7 +88,7 @@ CI (`.github/workflows/ci.yml`) runs `make fmt vet`, the contributors check, and
 
 - **Language.** UI text, bot messages, commit messages, CHANGELOG, README/CONTRIBUTING and most docs are in **Indonesian**. Code comments, identifiers and this file are in English. Match the surrounding comment density and style.
 - **Commits:** `Area: what changed` in Indonesian, e.g. `Untukku: tes tidak bergantung pada jam saat dijalankan`. One coherent change per commit, tests and docs included.
-- **Branches:** `feat/…`, `fix/…`, `design/…`, `docs/…`, `chore/…`, `release/<version>`. Features merge into a `release/…` branch, which merges into `main`. Until 1.0.0, open draft PRs against `release/1.0.0`.
+- **Branches:** `main` is what is live; `dev` is general development (preview at spacedev.himasif.id). Work branches `feat/…`, `fix/…`, `design/…`, `docs/…`, `chore/…` start from `dev` and merge into `dev`; releases go `dev` → `main`. Old unmerged branches are kept as `archive/<branch>` tags. See [docs/branching.md](docs/branching.md).
 - **Versions:** `app/mygo.json` `"version"` and `var version` in `app/main.go` must match. Pre-1.0: patch per update, minor for big updates; pre-releases `X.Y.Z-rc.N`. Version numbers during development are free; the first stable release is `1.0.0`, fixes after it are `1.0.x`.
 - **Changelogs:** user-visible changes go under the top "Belum dirilis" section of `CHANGELOG.md` (create it above the latest release if it is missing; one line per PR). At release, `internal/appui/changelog.json` gets 3–6 short user-facing notes (≤ 600 chars total, they are signed into the update manifest).
 - **Time:** instants are `timestamptz` (UTC); dates without time use `timeutil.Date`; default zone `Asia/Jakarta`. Tests must not depend on the wall clock or the machine's zone.
@@ -117,10 +117,10 @@ CI (`.github/workflows/ci.yml`) runs `make fmt vet`, the contributors check, and
 
 ## How to contribute
 
-1. Branch from `main` with the right prefix.
+1. Branch from `dev` with the right prefix (see [docs/branching.md](docs/branching.md)).
 2. Make the change with tests; run `make check` (and `make test-db` for server/store).
 3. Add a line to "Belum dirilis" in `CHANGELOG.md` if users will notice.
-4. Open a draft PR to `main` (or the open `release/…` branch): what and why, how it was tested, screenshots for UI changes, migration/server impact.
+4. Open a draft PR to `dev`: what and why, how it was tested, screenshots for UI changes, migration/server impact.
 5. Contributors add themselves to [`contributors.json`](contributors.json) (format: [docs/contributors.md](docs/contributors.md)) and copy it to `internal/appui/contributors.json`, which the app's Kredit page embeds (`TestContributorsEmbedded` checks they match).
 
 Full guide: [CONTRIBUTING.md](CONTRIBUTING.md). Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). License: MIT.
