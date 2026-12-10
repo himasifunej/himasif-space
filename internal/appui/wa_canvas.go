@@ -234,9 +234,20 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 			}
 			ui.Icon(c, spaceIcon(icon)).Size(22, 22).TextColor(tone)
 		})
+		// The announcement button's label is long: beside the text it would
+		// squeeze the text to a sliver on narrow desktops, so it goes below.
+		copyAnnouncement := s.canWrite && s.state == "partial" && s.group
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			ui.Text(c, title).FontSize(16).FontWeight(600)
 			muted(c, text).FontSize(13)
+			if copyAnnouncement {
+				ui.Row(c).Padding(4, 0, 0, 0).MinWidth(0).Children(func() {
+					if primarySpaceButton(c.Key("hero-cta"), "Salin pengumuman untuk grup divisi", "link").Shrink(1).MinWidth(0).Clicked() {
+						c.WriteClipboard(waLinkMessage)
+						c.AddToast(ui.Toast{Title: waLinkCopied, Type: "success", Timeout: 4 * time.Second})
+					}
+				})
+			}
 		})
 		if !s.canWrite {
 			return
@@ -251,9 +262,6 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 				if primarySpaceButton(c.Key("hero-cta"), "Pilih grup", "users").Shrink(0).Clicked() {
 					a.whatsapp.step = 2
 				}
-			} else if primarySpaceButton(c.Key("hero-cta"), "Salin pengumuman untuk grup divisi", "link").Shrink(1).MinWidth(0).Clicked() {
-				c.WriteClipboard(waLinkMessage)
-				c.AddToast(ui.Toast{Title: waLinkCopied, Type: "success", Timeout: 4 * time.Second})
 			}
 		default:
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 10).Radius(999).Background(t.SurfaceHover).Shrink(0).Children(func() {
