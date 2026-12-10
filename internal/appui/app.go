@@ -173,6 +173,7 @@ type App struct {
 	archives                  archiveAdminUIState
 	account                   accountFlowState
 	spaceTabs                 spaceTabsUIState
+	loads                     loadCache
 	jobdesk                   jobdeskUIState
 	home                      homeUIState
 	onb                       onboardingState

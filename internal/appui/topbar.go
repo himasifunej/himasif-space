@@ -55,8 +55,11 @@ func (a *App) header(c *ui.Context) {
 			}
 			ui.Text(c, title).FontSize(20).FontWeight(600).MaxLines(1)
 		})
-		a.syncPill(c, narrow)
+		// The pill sits right of the spacer, so a longer or shorter title
+		// never moves it (the owner's 1.0.7 report: it jumped on every tab
+		// and Space).
 		ui.Box(c).Grow(1).MinWidth(0)
+		a.syncPill(c, narrow)
 		if narrow {
 			a.headerSearchButton(c)
 		} else {
@@ -254,6 +257,11 @@ func (a *App) syncState(t *ui.Theme) syncState {
 	return s
 }
 
+// syncPillWidth is the pill's width beside the title: room for
+// "Tersinkron · 23.59" and "Menyinkronkan…", so the minute ticking or the
+// state changing never resizes it.
+const syncPillWidth = 148
+
 // syncPill shows the connection and sync state in the topbar. A click
 // syncs; with changes queued or in conflict it opens Pengaturan ›
 // Sinkronisasi too. compact keeps the dot and the time alone.
@@ -261,6 +269,9 @@ func (a *App) syncPill(c *ui.Context, compact bool) {
 	t := c.Theme()
 	s := a.syncState(t)
 	b := ui.ButtonBase(c.Key("sync-pill")).Label(s.label).Tooltip(s.tip).Row().AlignItems(ui.Center).Gap(6).Shrink(0).Padding(4, 10).Radius(999).Background(t.SurfaceHover).TextColor(t.TextMuted).Transition(motionState)
+	if !compact {
+		b.Width(syncPillWidth)
+	}
 	if b.Hovered() {
 		b.TextColor(t.Text)
 	}
@@ -277,7 +288,7 @@ func (a *App) syncPill(c *ui.Context, compact bool) {
 				text = text[i+len(" · "):]
 			}
 		}
-		ui.Text(c, text).FontSize(12).MaxLines(1)
+		ui.Text(c, text).FontSize(12).FontFeatures("tnum").MaxLines(1).MinWidth(0)
 	})
 	if b.Clicked() {
 		a.ping(c.Now())

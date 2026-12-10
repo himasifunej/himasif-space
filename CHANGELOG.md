@@ -8,6 +8,7 @@ Versi mengikuti aturan sebelum rilis publik:
 ## Belum dirilis
 
 - **Tabel Anggota rapi sejak bingkai pertama**: tombol "Lihat tugas" di tabel Anggota tidak lagi terpotong menjadi "Liha…" di 1440 px, dan tab Anggota langsung tampil sebagai tabel di layar lebar tanpa sekilas memakai tampilan kartu.
+- **Pindah tab dan Space lebih mulus**: selagi data dimuat, Beranda, Board tugas, Anggota, Jobdesk dan Konten Medhum menampilkan kerangka (skeleton) sesuai bentuk halamannya, bukan halaman kosong. Kembali ke Space yang sudah dibuka langsung menampilkan tugas terakhirnya lalu diperbarui di belakang. Angka (jumlah anggota, kartu tahap Konten, hitungan Untukku) tidak lagi berkedip 0 sebelum dimuat. Pil "Tersinkron" kini diam di kanan header dengan lebar tetap. Di lebar 700–1100 px: filter role Panduan dan sub-tab Konten tetap satu baris dan bisa digeser, kartu tahap Konten ringkas, petunjuk "NIM ke email kampus" tidak lagi turun satu huruf per baris, dan tab Space yang aktif selalu terlihat.
 
 ## 1.0.7 — 2026-12-10 · Pintu masuk dan email Sarang, Ace di Windows, aksi baris rapi
 

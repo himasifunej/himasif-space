@@ -65,7 +65,16 @@ func (a *App) guidedEmptyView(c *ui.Context, e guidedEmpty) {
 			}
 			facts.Children(func() {
 				for i, f := range e.facts {
-					ui.Column(c.Key(i)).Grow(1).Width(0).MinWidth(0).Gap(2).Padding(8, 0, 0, 0).BorderWidth(2, 0, 0, 0).BorderColor(t.Border).
+					fact := ui.Column(c.Key(i)).MinWidth(0)
+					if phone {
+						// Stacked: each fact as wide as the page. Width(0)
+						// with Grow in a column left it 0 px wide, one
+						// letter a line (the owner's 1.0.7 report).
+						fact.FillWidth()
+					} else {
+						fact.Grow(1).Width(0)
+					}
+					fact.Gap(2).Padding(8, 0, 0, 0).BorderWidth(2, 0, 0, 0).BorderColor(t.Border).
 						Transition(ui.ElementTransition{Animation: &ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut, Delay: time.Duration(i+2) * 60 * time.Millisecond}, Enter: &ui.Motion{Opacity: 0, Y: 6}}).Children(func() {
 						ui.Text(c, f[0]).FontSize(13).FontWeight(500)
 						ui.Text(c, f[1]).FontSize(12).TextColor(faint(t))

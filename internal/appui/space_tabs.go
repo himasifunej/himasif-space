@@ -83,6 +83,10 @@ type spaceTabsUIState struct {
 	// compact: the tabs do not fit, so Atur tab shows its icon only and a
 	// chevron scrolls to the hidden tabs (QA rc.1 finding 7).
 	compact bool
+	// shown is the Space and tab last brought into view: a tab picked
+	// from elsewhere (quick navigation, a card, Beranda's links) scrolls
+	// into the row once, not past its right edge (the 1.0.7 report).
+	shown string
 	// reviewFilter is the Tinjauan page's filter: a task match status.
 	reviewFilter string
 	// rejecting is the evidence whose "Tidak cocok" reason is being typed
@@ -461,6 +465,16 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 		}
 	})
 	a.tourTarget("tab:"+tab.title, b)
+	if on {
+		if key := sp.ID.String() + "/" + tab.title; a.spaceTabs.shown != key {
+			if b.Bounds().W > 0 {
+				a.spaceTabs.shown = key
+			} else {
+				c.Invalidate()
+			}
+			b.ScrollIntoView()
+		}
+	}
 	if a.tourAsksFor(tab.title) {
 		// The tour asks to press this tab: bring it into view.
 		b.ScrollIntoView()
