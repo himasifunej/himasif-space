@@ -33,18 +33,15 @@ func (a *App) header(c *ui.Context) {
 	if (path == PathSpaces || path == PathMedhum) && a.selectedSpace() != nil {
 		crumb = strings.TrimSuffix("Space · "+crumb, " · ")
 	}
-	searchWidth := float32(250)
-	switch {
-	case w < 900:
-		searchWidth = 150
-	case w < 1100:
-		searchWidth = 200
-	}
-	// Narrow (canvas A · Tablet, or a drawer beside the page): no
-	// breadcrumb, the pill a dot, search and Ping as icon buttons, so the
-	// title is not cut.
-	narrow := w < 900
 	bar := ui.Row(c.Key("topbar")).FillWidth().Height(60).Shrink(0).Padding(0, 28).Gap(12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border)
+	// The width the bar had last frame, when known, rather than the
+	// window's less the sidebar: a zoomed page or a sidebar of another
+	// width then still picks the layout that fits (demo 1.0.6).
+	if bw := bar.Bounds().W; bw > 0 {
+		w = bw
+	}
+	header := headerLayoutFor(w)
+	searchWidth, narrow := header.search, header.narrow
 	if narrow {
 		bar.Padding(0, 16).Gap(8)
 	}
@@ -65,12 +62,12 @@ func (a *App) header(c *ui.Context) {
 		} else {
 			a.headerSearch(c, searchWidth)
 		}
-		a.headerMembers(c, w >= 900)
+		a.headerMembers(c, header.membersLabel)
 		a.helpButton(c, 34)
 		a.headerBell(c)
 		if canPing(a.selectedSpace()) && path == PathSpaces {
 			ping := ui.ButtonBase(c).Label("Ping").Tooltip("Kirim ping ke anggota").Row().AlignItems(ui.Center).Justify(ui.Center).Gap(8).Height(36).Shrink(0).Padding(0, 12).Radius(8).Border(1, t.Border).TextColor(t.Text)
-			if narrow {
+			if !header.pingLabel {
 				ping.Width(36).Padding(0)
 			}
 			if ping.Hovered() || a.chrome.pingOpen || a.pingUI.boxOpen {
@@ -78,7 +75,7 @@ func (a *App) header(c *ui.Context) {
 			}
 			ping.FocusRing(ping.FocusVisible()).Children(func() {
 				ui.Icon(c, chromeIcon("ping")).Size(16, 16)
-				if !narrow {
+				if header.pingLabel {
 					ui.Text(c, "Ping")
 				}
 			})
@@ -97,6 +94,28 @@ func (a *App) header(c *ui.Context) {
 		}
 		a.taskHeaderAction(c)
 	})
+}
+
+// headerLayout is what the topbar shows at a width: the search field's
+// width, the members chip's "3 anggota", Ping's word, and whether it is
+// narrow (no breadcrumb, the pill a dot, search and Ping as icon buttons,
+// Ping opening the dialog instead of the name box).
+type headerLayout struct {
+	search                  float32
+	narrow                  bool
+	membersLabel, pingLabel bool
+}
+
+func headerLayoutFor(w float32) headerLayout {
+	switch {
+	case w < 900:
+		return headerLayout{search: 150, narrow: true}
+	case w < 1100:
+		// Room for the title first: the chip and Ping lose their words.
+		return headerLayout{search: 180}
+	default:
+		return headerLayout{search: 250, membersLabel: true, pingLabel: true}
+	}
 }
 
 // searchPlaceholder says what quick navigation finds.

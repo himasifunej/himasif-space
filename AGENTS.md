@@ -113,6 +113,8 @@ CI (`.github/workflows/ci.yml`) runs `make fmt vet`, the contributors check, and
 - Don't publish releases, change the update feed, deploy the server, or change GitHub repository settings unless the maintainer explicitly asks. Releasing needs the signing key and is the maintainer's job.
 - Don't push to `main` or merge PRs; open a (draft) PR instead.
 - Don't invent product behaviour that isn't in the PRD or decision register; ask.
+- Never stop processes by name (`pkill`, `killall`, `pkill -f space-server`): the live Space API on the same host runs as `space-server` and is killed with them (outage of 10 December 2026). Stop a test server by the PID you started it with (`kill $PID`) or by its own port (`fuser -k 8787/tcp`, never a stable port).
+- Local and test instances run as `bin/space-server-test` (`make server`) and never use the stable instance's ports (8790 API, 8791 bridge, 55490 Postgres), its `himasif-space-stable-*` systemd units, its env files, or its database.
 - Don't add Flutter or another mobile frontend, CMS features, or SOP behaviour that runs without an active SOP policy; these were decided against or deferred.
 
 ## How to contribute

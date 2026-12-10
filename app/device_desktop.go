@@ -156,6 +156,8 @@ type desktopDevice struct {
 	activeUser          id.ID
 	pendingLink         string
 	root                string
+	logPath             string // the log file, "" when it could not be opened
+	islandNote          string // what Coba lagi found keeps Ace away
 	prefs               devicePreferences
 	win                 *mygo.Window
 	app                 *appui.App
@@ -205,9 +207,11 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		return
 	}
 	d := &desktopDevice{root: filepath.Join(root, "himasif-space", "device"), win: win, app: app, journal: map[string]string{}}
+	d.logPath = openDeviceLog(d.root)
 	data, _ := os.ReadFile(filepath.Join(d.root, "preferences.json"))
 	prefs, legacy := loadDevicePreferences(data)
 	d.prefs = prefs
+	islandLogf("Space %s started: island supported %v, on %v, always on %v, anchor %.2f", appVersion(), islandSupported(), prefs.IslandEnabled, prefs.IslandAlwaysOn, prefs.IslandAnchor)
 	// After Space updated itself: what the version brought, once. A fresh
 	// install starts with onboarding instead, and has seen this version.
 	// It counts as seen once shown, closed or not.

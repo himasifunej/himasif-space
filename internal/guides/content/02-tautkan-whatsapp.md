@@ -20,7 +20,7 @@ whatsapp
 
 1. Buka Space divisimu → tab **Bot WhatsApp** → **Tautkan nomormu**.
 2. Tekan **Buat kode**. Kode berlaku beberapa menit.
-3. Tekan tombol yang membuka WhatsApp. Kodenya sudah terisi, kamu tinggal menekan *Kirim*.
+3. Tekan tombol yang membuka WhatsApp. WhatsApp terbuka di **chat pribadi bot** (bukan grup divisi) dengan kode sudah terisi; kamu tinggal menekan *Kirim*.
 4. Kalau bot belum bisa dihubungi langsung, kirim kodenya di grup WhatsApp divisi.
 
 Setelah tertaut, status di Space berubah menjadi *Tertaut* dan langkah ini di Beranda tercentang sendiri. Bot membalas satu pesan "Tertaut ✓" di chat pribadimu. Kalau kodenya kamu kirim lewat grup, bot juga mengirim pesan uji "Terhubung ✓" ke chat pribadimu, sekali saja, supaya kamu tahu pesannya sampai.

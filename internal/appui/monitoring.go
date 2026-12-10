@@ -312,52 +312,16 @@ func (a *App) monitoringPage(c *ui.Context, r *ui.Route) {
 			}
 		})
 		homePanel(c, "Divisi", fmt.Sprintf("beban berat: %d tugas berjalan atau lebih", o.HeavyLoad), 12, false, func() {
-			for _, s := range o.Spaces {
-				s := s
-				row := ui.Column(c.Key(s.SpaceID)).FillWidth().MinWidth(0).Gap(8).Padding(10, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border)
-				wide := row.Bounds().W >= 760
+			list := ui.Column(c.Key("monitor-rows")).FillWidth().MinWidth(0)
+			wide := listWidth(c, list) >= monitorGridMin
+			list.Children(func() {
 				if wide {
-					row.Row().AlignItems(ui.Center).Gap(14)
+					monitorGridHead(c)
 				}
-				row.Children(func() {
-					name := s.Name
-					if s.Kind == api.SpaceShared {
-						name += " (bersama)"
-					}
-					head := ui.Column(c).MinWidth(0).Gap(3)
-					if wide {
-						head.Width(170).Shrink(0)
-					}
-					head.Children(func() {
-						ui.Text(c, name).FontSize(13).Bold().MaxLines(1)
-						muted(c, fmt.Sprintf("%d berjalan · %s", s.Running, monitorStatus(s))).FontSize(12)
-					})
-					ui.Row(c).Grow(1).MinWidth(80).Height(8).Radius(4).Background(t.SurfaceHover).Clip().Children(func() {
-						if s.Progress > 0 {
-							ui.Box(c).WidthPercent(float32(s.Progress)).FillHeight().Background(homeDoing)
-						}
-					})
-					muted(c, fmt.Sprintf("%d%% · beban berat %d", s.Progress, s.Heavy)).FontSize(12).MaxLines(1)
-					muted(c, monitorDate(s)).FontSize(12).MaxLines(1).MinWidth(0)
-					muted(c, "SOP: "+monitorSOP(s)).FontSize(12).MaxLines(1).MinWidth(0)
-					open := "Lihat " + s.Name
-					if a.monitoring.opening == s.SpaceID {
-						open = "Membuka…"
-					}
-					if spaceButton(c, open, "arrow", false).Disabled(a.monitoring.opening != id.Nil).Clicked() {
-						a.openMonitoredSpace(s.SpaceID)
-					}
-					if !s.Own && len(s.Kadiv) > 0 {
-						label := "Ping kadiv " + s.Name
-						if sent, ok := a.monitoring.pinged[s.SpaceID]; ok {
-							label = fmt.Sprintf("Kadiv di-ping %02d.%02d", sent.Hour(), sent.Minute())
-						}
-						if spaceButton(c, label, "send", false).Disabled(a.monitoring.pinging[s.SpaceID] || a.conn != connOnline).Clicked() {
-							a.pingMonitoredKadiv(s)
-						}
-					}
-				})
-			}
+				for _, s := range o.Spaces {
+					a.monitorSpaceRow(c, s, wide)
+				}
+			})
 		})
 		homePanel(c, "Beban kerja per orang", "tugas berjalan, semua divisi", 12, false, func() {
 			if len(o.Workload) == 0 {

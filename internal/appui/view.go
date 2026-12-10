@@ -65,87 +65,73 @@ func muted(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).FontSize(12).TextColor(c.Theme().TextMuted)
 }
 
-// brand draws the approved Space identity.
-func brand(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Image(c, spaceBrand()).Size(40, 40).Fit(ui.Contain)
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, "Space").FontSize(28).Bold()
-			ui.Text(c, "Ruang Kerja HIMASIF").TextColor(t.TextMuted)
-		})
-	})
-}
-
-// card builds a centered box of at most 380 DIPs wide.
-func card(c *ui.Context, fn func()) {
-	t := c.Theme()
-	ui.Column(c).Fill().Center().Padding(24).Children(func() {
-		ui.Column(c).FillWidth().MaxWidth(380).Padding(28).Gap(16).Radius(12).
-			Background(t.Surface).Border(1, t.Border).Children(fn)
-	})
-}
-
+// starting is the door while a saved session is confirmed: Ace runs on
+// the island, nothing to fill in yet.
 func (a *App) starting(c *ui.Context) {
-	ui.Column(c).Fill().Center().Gap(12).Children(func() {
-		ui.Text(c, "Space").FontSize(28).Bold()
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Spinner(c).Label("Menyambungkan")
-			muted(c, "Menyambungkan…")
-		})
+	a.frontDoor(c, "Menyambungkan…", moodBusy, func() {
+		doorTitle(c, "Space")
+		doorLead(c, "Memuat tugas, rapat, dan catatan divisimu.")
 	})
 }
 
+// offline is the door when the server could not be reached: the saved
+// session stays, and Coba lagi starts again.
 func (a *App) offline(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		brand(c)
-		ui.Text(c, "Tidak ada koneksi").Bold()
-		ui.Text(c, a.startErr).TextColor(t.TextMuted)
-		if ui.PrimaryButton(c, "Coba lagi").Disabled(a.inflight > 0).Clicked() {
+	a.frontDoor(c, "Server belum terjangkau", moodError, func() {
+		doorTitle(c, "Tidak ada koneksi")
+		doorLead(c, "Space belum bisa menghubungi server. Periksa internet atau Wi-Fi, lalu coba lagi.")
+		if a.startErr != "" {
+			doorError(c, a.startErr)
+		}
+		if doorButton(c, "retry", "Coba lagi", true).Disabled(a.inflight > 0).Clicked() {
 			a.Start()
 		}
-		muted(c, "Server: "+a.ServerURL)
 	})
 }
 
+// loginView is the door's login. The order of focus is the form's:
+// email, password, its eye, Masuk, then the two links.
 func (a *App) loginView(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		brand(c)
+	farewell := a.farewellGen == a.gen && a.gen > 0 && a.loginErr == "" && !a.busy
+	line, mood := loginIsland(a.busy, a.loginErr, a.notice, farewell)
+	a.frontDoor(c, line, mood, func() {
+		if farewell && a.notice == "" {
+			doorTitle(c, "Kamu sudah keluar")
+			doorLead(c, "Sesi di perangkat ini berakhir. Masuk lagi kapan saja.")
+		} else {
+			doorTitle(c, "Masuk ke Space")
+			doorLead(c, "Pakai email dan kata sandi akunmu.")
+		}
 		if a.notice != "" {
-			ui.Text(c, a.notice).TextColor(t.Warning)
+			doorNote(c, "warn", "", a.notice)
 		}
 		submit := false
 		ui.Field(c, "Email", func() {
-			if ui.TextInput(c.Key("email"), &a.email).Placeholder("nama@email.com").AutoFocus().Disabled(a.busy).Submitted() {
+			if doorInput(c, ui.TextInput(c.Key("email"), &a.email).Placeholder("nama@email.com").AutoFocus().Disabled(a.busy)).Submitted() {
 				submit = true
 			}
 		})
 		ui.Field(c, "Kata sandi", func() {
-			if a.passwordInput(c, "password", &a.password, a.busy).Submitted() {
+			if a.passwordField(c, "password", &a.password, a.busy, true).Submitted() {
 				submit = true
 			}
 		})
-		if a.loginErr != "" {
-			ui.Text(c, a.loginErr).TextColor(t.Danger)
-		}
-		if ui.PrimaryButton(c, "Masuk").Disabled(a.busy).Clicked() {
+		doorError(c, a.loginErr)
+		if doorButton(c, "login", "Masuk", true).Disabled(a.busy).Clicked() {
 			submit = true
 		}
 		if submit {
 			a.login()
 		}
-		if spaceButton(c, "Lupa kata sandi", "lock", false).Disabled(a.busy).Clicked() {
-			a.openRecovery()
-		}
-		if spaceButton(c, "Buka tautan undangan", "users", false).Disabled(a.busy).Clicked() {
-			a.openAccountLink()
-		}
-		ui.Column(c).Gap(4).Children(func() {
-			muted(c, "Akun dibuat lewat undangan dari kadiv.")
-			muted(c, "Server: "+a.ServerURL)
+		doorLinks(c, "login", func() {
+			if doorLink(c, "forgot", "Lupa kata sandi?").Disabled(a.busy).Clicked() {
+				a.openRecovery()
+			}
+			if doorLink(c, "paste", "Buka tautan dari email").Disabled(a.busy).Clicked() {
+				a.openAccountLink()
+			}
 		})
+		doorFine(c, "Akun dibuat lewat undangan dari kadiv.")
 	})
 }
 

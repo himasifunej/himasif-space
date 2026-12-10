@@ -114,10 +114,11 @@ func (a *App) archivePeriodCard(c *ui.Context, p api.Period) {
 			ui.Text(c, "Hanya baca · akses mengikuti izin arsip").FontSize(11).TextColor(t.TextMuted)
 		})
 		ui.Box(c).Height(4)
-		if spaceButton(c, "Buka (hanya baca)", "", false).Border(1, t.Border).Padding(6, 10).MinHeight(32).Label("Lihat ruang " + p.Label).Clicked() {
+		// One action, by the rule of rowActions, at the card's foot.
+		a.rowActions(c, rowActionsSpec{key: "archive-" + p.ID.String(), title: p.Label, stacked: true, solo: true, primary: &rowAction{key: "open", text: "Buka (hanya baca)", label: "Lihat ruang " + p.Label, icon: "arrow", run: func() {
 			a.changePeriod(p.ID)
 			a.navigate(PathSpaces)
-		}
+		}}})
 	})
 }
 
@@ -129,10 +130,10 @@ func (a *App) archiveHandoverCard(c *ui.Context) {
 		ui.Text(c, "Serah terima").FontSize(14).Bold()
 		ui.Text(c, "Catat pengurus baru, pengelola akun, bot, rencana izin arsip, dan pekerjaan tersisa sebelum periode ditutup.").FontSize(12).TextColor(t.TextMuted)
 		ui.Box(c).Height(4)
-		if spaceButton(c, "Siapkan serah terima", "", false).Border(1, t.Border).Padding(6, 10).MinHeight(32).Clicked() {
+		a.rowActions(c, rowActionsSpec{key: "archive-handover", title: "Serah terima", stacked: true, solo: true, primary: &rowAction{key: "handover", text: "Siapkan serah terima", icon: "arrow", run: func() {
 			a.cancelOrganizationConfirmation()
 			a.organization.tab = "Serah terima"
 			a.navigate(PathOrganisasi)
-		}
+		}}})
 	})
 }

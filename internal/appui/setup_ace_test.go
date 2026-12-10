@@ -302,12 +302,16 @@ func (h *harness) navigateUntukku() {
 // the tour; while the division's bot is not ready, a line says so.
 func TestAceOnboardingAnggotaShortWay(t *testing.T) {
 	h, f, ace := aceHarness(t, api.RoleMember)
-	h.want("1 DARI 3 · PROFIL")
+	h.want("1 DARI 4 · PROFIL")
 	h.click("Simpan dan lanjut")
 	h.tt.Frame()
-	h.want("2 DARI 3 · WHATSAPP")
+	// On the desktop the short way has Ace's island step too.
+	h.want("2 DARI 4 · AKTIFKAN ACE")
+	h.click("Lanjut")
+	h.tt.Frame()
+	h.want("3 DARI 4 · WHATSAPP")
 	h.want("Tautkan WhatsApp-mu")
-	h.want("Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot Media dan Teknologi ke WhatsApp-mu. Nomormu tidak terlihat oleh anggota lain.")
+	h.want("Pengingat tenggat, ping dari kadiv, dan undangan rapat dikirim bot Media dan Teknologi ke WhatsApp-mu. Kamu menautkan lewat chat pribadi ke bot, bukan di grup; nomormu tidak terlihat oleh anggota lain.")
 	if lastSaid(ace) != aceLines[aceStepWA].text {
 		t.Fatalf("Ace said %q", ace.said)
 	}
@@ -324,7 +328,7 @@ func TestAceOnboardingAnggotaShortWay(t *testing.T) {
 	h.want("WhatsApp-mu sudah tertaut.")
 	h.click("Lanjut")
 	h.tt.Frame()
-	h.want("3 DARI 3 · TUR")
+	h.want("4 DARI 4 · TUR")
 	h.want("Notifikasi di perangkat ini")
 	h.want("WhatsApp tertaut")
 	h.click("Mulai tur · 1 menit")
@@ -450,7 +454,7 @@ func TestSetupKadivOneChecklistLinkAndCheer(t *testing.T) {
 	if !h.app.setup.linkOpen || h.app.chrome.tab != tab {
 		t.Fatalf("link open %v, tab %q (was %q)", h.app.setup.linkOpen, h.app.chrome.tab, tab)
 	}
-	h.want("Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot Media dan Teknologi. Ketuk Buka WhatsApp dan kirim; status di sini berubah sendiri.")
+	h.want("Pengingat pribadi dan ping sampai ke WhatsApp-mu lewat bot Media dan Teknologi. Ketuk Buka WhatsApp dan kirim kodenya ke chat pribadi bot; status di sini berubah sendiri.")
 
 	// The bot got the code: the server says linked.
 	sf.set(func(d *api.DivisionSetup) {

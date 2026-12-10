@@ -190,6 +190,8 @@ func TestBPHTitlesAndRevokeConfirm(t *testing.T) {
 	if _, ok := h.tt.Find("Diundang sebagai Bendahara"); !ok {
 		t.Fatal("pending invitation does not say its role")
 	}
+	// Cabut is in the row's ⋯ menu (rowActions), Kirim ulang shown.
+	h.click("Lainnya untuk 232410101009@mail.unej.ac.id")
 	h.click("Cabut undangan 232410101009@mail.unej.ac.id")
 	h.want("Cabut undangan untuk 232410101009@mail.unej.ac.id?")
 	if len(f.revoked) != 0 {
@@ -200,6 +202,7 @@ func TestBPHTitlesAndRevokeConfirm(t *testing.T) {
 	if len(f.revoked) != 0 || h.app.access.members.revokeOpen {
 		t.Fatal("Batal revoked or left the dialog open")
 	}
+	h.click("Lainnya untuk 232410101009@mail.unej.ac.id")
 	h.click("Cabut undangan 232410101009@mail.unej.ac.id")
 	h.click("Cabut undangan")
 	h.settle()

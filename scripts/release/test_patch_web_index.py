@@ -61,8 +61,16 @@ class PatchWebIndex(unittest.TestCase):
         for text in ('Memuat Space…', 'Menyiapkan…', 'Menyambungkan…', 'mencoba lagi ('):
             self.assertIn(text, page)
         # The splash's colours and sizes.
-        for style in ('#151411', '#f7f5ef', '#2b2821', 'rgb(215 195 160 / .2)', 'width: 320px', 'width: 120px'):
+        for style in ('#11110f', '#f7f5ef', '#2b2821', 'rgb(215 195 160 / .2)', 'width: 420px', 'width: 160px', 'width: 300px', 'width: 120px'):
             self.assertIn(style, page)
+        # Sarang: the honeycomb tile, its cells changing only opacity, the
+        # island at the top, as the Dynamic Island on a phone.
+        self.assertIn('class="sb-hex"', page)
+        self.assertIn('background-size: 84px 144px', page)
+        self.assertIn('@keyframes sb-cell { 0%, 36%, 100% { opacity: 0; } 18% { opacity: .09; } }', page)
+        self.assertIn('@media (max-width: 719px)', page)
+        self.assertLess(len(web.HEX_DARK), 1024)
+        self.assertNotIn('blur(', page)
         self.assertIn('@media (prefers-reduced-motion: reduce)', page)
         self.assertIn('localStorage.getItem("space.appearance")', page)
 

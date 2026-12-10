@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"slices"
 	"strings"
@@ -143,21 +142,35 @@ func digestText(d monitorDigest, loc *time.Location) string {
 	return b.String()
 }
 
-// digestMail is the email: the same numbers, with a table per division.
-func digestMail(to string, d monitorDigest, loc *time.Location) mail.Message {
+// digestMail is the email: the same numbers in design B, with a table per
+// division. base is the instance's public URL, for the letter's images.
+func digestMail(to, base string, d monitorDigest, loc *time.Location) mail.Message {
 	r := digestRange(d, loc) + " " + fmt.Sprint(d.To.In(loc).AddDate(0, 0, -1).Year())
-	var rows strings.Builder
+	table := &mail.Table{Head: []string{"Divisi", "Selesai", "Terlambat"}}
 	for _, dv := range d.Divisions {
-		fmt.Fprintf(&rows, `<tr><td style="padding:4px 12px 4px 0">%s</td><td style="padding:4px 12px">%d</td><td style="padding:4px 12px">%d</td></tr>`, html.EscapeString(dv.Name), dv.Done, dv.Overdue)
+		table.Rows = append(table.Rows, []string{dv.Name, fmt.Sprint(dv.Done), fmt.Sprint(dv.Overdue)})
 	}
-	body := fmt.Sprintf(`<p><b>Ringkasan Space · %s</b></p>
-<p>Menunggu tinjauan: %d bukti · Rapat: %d, notulen belum tertaut %d</p>
-<table style="border-collapse:collapse"><tr><th align="left" style="padding:4px 12px 4px 0">Divisi</th><th align="left" style="padding:4px 12px">Selesai</th><th align="left" style="padding:4px 12px">Terlambat</th></tr>%s</table>
-<p><a href="%s">Buka pemantauan</a></p>
-<p style="color:#777">Dikirim ke pemegang izin pemantauan organisasi. Matikan di Space: Pengaturan → Ringkasan mingguan.</p>`,
-		html.EscapeString(r), d.AwaitingReview, d.Meetings, d.MeetingsNoNotes, rows.String(), html.EscapeString(d.Link))
-	text := strings.ReplaceAll(digestText(d, loc), "*", "") + "\n\nMatikan di Space: Pengaturan → Ringkasan mingguan."
-	return mail.Message{To: to, Subject: "Ringkasan Space · " + r, Text: text, HTML: body}
+	return mail.Letter{
+		To:         to,
+		Subject:    "Ringkasan Space · " + r,
+		Preheader:  fmt.Sprintf("%d tugas selesai, %d terlambat di %d divisi.", d.Done, d.Overdue, len(d.Divisions)),
+		Base:       base,
+		Island:     "Ini ringkasan minggumu",
+		Heading:    "Ringkasan minggu ini",
+		Paragraphs: []string{"Pemantauan BPH untuk " + r + "."},
+		Stats: []mail.Stat{
+			{Value: fmt.Sprint(d.Done), Label: "tugas selesai"},
+			{Value: fmt.Sprint(d.Overdue), Label: "terlambat"},
+			{Value: fmt.Sprint(d.Meetings), Label: "rapat"},
+		},
+		Facts: []mail.Fact{
+			{Label: "Menunggu tinjauan", Value: fmt.Sprintf("%d bukti", d.AwaitingReview)},
+			{Label: "Notulen belum tertaut", Value: fmt.Sprintf("%d rapat", d.MeetingsNoNotes)},
+		},
+		Table:  table,
+		Button: &mail.Button{Label: "Buka Pemantauan", URL: d.Link},
+		Notes:  []string{"Kamu menerima ringkasan ini sebagai pemegang izin pemantauan organisasi. Matikan di Space › Pengaturan › Ringkasan mingguan."},
+	}.Message()
 }
 
 // digestPreference returns a person's choice, the default when none.
@@ -272,7 +285,7 @@ func (s *Server) sendMonitorDigest(ctx context.Context, period api.Period, uid i
 	if err != nil || mailTo == "" {
 		return err
 	}
-	sendErr := s.send(ctx, digestMail(mailTo, digest, loc))
+	sendErr := s.send(ctx, digestMail(mailTo, s.cfg.PublicURL, digest, loc))
 	msg := ""
 	var sent *time.Time
 	if sendErr != nil {

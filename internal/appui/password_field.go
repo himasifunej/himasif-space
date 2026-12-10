@@ -29,10 +29,19 @@ func (a *App) hidePasswords() { clear(a.shownPasswords) }
 // it toggles, and it never submits the form the input belongs to. It
 // returns the input, for Submitted.
 func (a *App) passwordInput(c *ui.Context, key string, value *string, disabled bool) ui.Element {
+	return a.passwordField(c, key, value, disabled, false)
+}
+
+// passwordField is passwordInput; tall is the front door's, 44 high in
+// its well.
+func (a *App) passwordField(c *ui.Context, key string, value *string, disabled, tall bool) ui.Element {
 	t := c.Theme()
 	shown := a.passwordShown(key)
 	var input ui.Element
 	box := ui.Row(c.Key(key+"-password")).FillWidth().AlignItems(ui.Center).PaddingEnd(3).Radius(t.Radius).Background(t.Surface).Border(1, t.Border)
+	if tall {
+		box.MinHeight(44).Radius(10).Background(doorInputBg(t)).PaddingEnd(4)
+	}
 	box.Children(func() {
 		// The text stops before the button: a long password scrolls
 		// within the input rather than under the eye.
@@ -45,6 +54,10 @@ func (a *App) passwordInput(c *ui.Context, key string, value *string, disabled b
 			label, icon = hidePasswordLabel, "eye-off"
 		}
 		b := ui.ButtonBase(c.Key(key+"-eye")).Label(label).Tooltip(label).Size(30, 28).Shrink(0).Center().Radius(6).TextColor(t.TextMuted).Transition(motionState)
+		if tall {
+			b.Size(36, 36).Radius(8)
+			touchTarget(c, b)
+		}
 		switch {
 		case b.Pressed():
 			b.Background(t.SurfacePressed).TextColor(t.Text)

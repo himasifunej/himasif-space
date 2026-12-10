@@ -79,41 +79,67 @@ TOUCH_PAN = '''      ;(() => {
 
 # The opening of the page, until the app draws: the desktop splash's first
 # act (internal/appui/splash.go) in HTML, so it shows at first paint, before
-# the 8 MB of WebAssembly arrive. Ace, the black pill with two eyes, fades
-# in at the middle and blinks; while the download is still running after
-# 1.1 s it stretches into the track and its fill is the download, the eyes
-# riding the tip, or runs the track in a loop when the size is unknown. Once
-# the app runs it shrinks back to the pill saying "Menyambungkan…", where
-# the app's own splash begins, and fades out as the app's first frame shows.
-# Colours and sizes are the splash's; the theme is the one saved in the
-# browser (space.appearance), dark by default. Less motion: no animation.
+# the 8 MB of WebAssembly arrive. Sarang (direction B of canvas
+# 50a3046c12de): the honeycomb, one small SVG tile faded around Ace's
+# island, with a dozen cells lighting up in a ripple (opacity only, no
+# blur); Ace, the black pill with two eyes, at the top where the front
+# door's island is (on a phone as the Dynamic Island), fades in and
+# blinks; while the download is still running after 1.1 s it stretches
+# into the track and its fill is the download, the eyes riding the tip,
+# or runs the track in a loop when the size is unknown. Once the app runs
+# it shrinks back to the pill saying "Menyambungkan…", where the app's own
+# splash begins, and fades out as the app's first frame shows. Colours and
+# sizes are the splash's; the theme is the one saved in the browser
+# (space.appearance), dark by default. Less motion: no animation, the
+# honeycomb still.
+HEX_DARK = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='144'%3E"
+            "%3Cpath d='M42 0 84 24v48L42 96 0 72V24zM42 96v48' fill='none' stroke='%23302d26'/%3E%3C/svg%3E\")")
+HEX_LIGHT = HEX_DARK.replace("%23302d26", "%23e2dccf")
 STYLE = '''    <style>
-      html { background: #151411; color: #aaa294; }
+      html { background: #11110f; color: #aaa294; }
       html.sb-light { background: #f7f5ef; color: #6d6c60; }
       body { color: inherit; }
-      #space-boot { position: fixed; inset: 0; z-index: 2147483646; background: inherit; transition: opacity .3s ease-out; }
+      #space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: inherit; transition: opacity .3s ease-out; }
       #space-boot.sb-gone { opacity: 0; pointer-events: none; }
-      .sb-ace { position: absolute; left: 50%; top: 50%; width: 120px; height: 32px; box-sizing: border-box; overflow: hidden;
-        transform: translate(-50%, -50%); border-radius: 16px; background: #000; border: 1px solid #2b2821;
+      .sb-hex { position: absolute; inset: 0; background-image: @HEX_DARK@; background-size: 84px 144px;
+        -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 20%, #000 0, rgba(0, 0, 0, .35) 55%, transparent 85%);
+        mask-image: radial-gradient(ellipse 70% 80% at 50% 20%, #000 0, rgba(0, 0, 0, .35) 55%, transparent 85%); }
+      .sb-light .sb-hex { background-image: @HEX_LIGHT@; }
+      .sb-cell { position: absolute; width: 84px; height: 96px; background: #d7c3a0; opacity: 0;
+        clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: sb-cell 9s ease-in-out infinite; }
+      .sb-ace { position: absolute; left: 50%; top: 96px; width: 160px; height: 52px; box-sizing: border-box; overflow: hidden;
+        transform: translateX(-50%); border-radius: 26px; background: #000; border: 1px solid #2b2821;
         transition: width .5s cubic-bezier(.65, 0, .35, 1); animation: sb-in .4s cubic-bezier(.33, 1, .68, 1) both; }
-      .sb-fill { position: absolute; left: -1px; top: -1px; height: 32px; width: 0; border-radius: 16px; background: rgb(215 195 160 / .2);
+      .sb-fill { position: absolute; left: -1px; top: -1px; height: 52px; width: 0; border-radius: 26px; background: rgb(215 195 160 / .2);
         transition: width .25s linear, opacity .3s ease-out; }
-      .sb-eyes { position: absolute; top: 8px; left: 45px; display: flex; gap: 10px; transition: left .25s linear; }
-      .sb-eyes i { width: 9px; height: 14px; border-radius: 5px; background: #fff; animation: sb-open .25s .5s cubic-bezier(.33, 1, .68, 1) both, sb-blink .16s .9s ease-in-out; }
-      .sb-ace.sb-track { width: 320px; }
+      .sb-eyes { position: absolute; top: 15px; left: 60px; display: flex; gap: 14px; transition: left .25s linear; }
+      .sb-eyes i { width: 12px; height: 19px; border-radius: 6px; background: #fff; animation: sb-open .25s .5s cubic-bezier(.33, 1, .68, 1) both, sb-blink .16s .9s ease-in-out; }
+      .sb-ace.sb-track { width: 420px; }
       .sb-ace.sb-busy .sb-fill { animation: sb-run 1.4s cubic-bezier(.65, 0, .35, 1) infinite; }
       .sb-ace.sb-busy .sb-eyes { animation: sb-ride 1.4s cubic-bezier(.65, 0, .35, 1) infinite; }
-      .sb-status { position: absolute; left: 0; right: 0; top: calc(50% + 32px); margin: 0; text-align: center;
+      .sb-status { position: absolute; left: 0; right: 0; top: 162px; margin: 0; text-align: center;
         font: 12px/16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;
         animation: sb-in .4s .6s cubic-bezier(.33, 1, .68, 1) both; }
+      @media (max-width: 719px) {
+        .sb-hex { -webkit-mask-image: radial-gradient(ellipse 95% 70% at 50% 8%, #000 0, rgba(0, 0, 0, .4) 60%, transparent 90%);
+          mask-image: radial-gradient(ellipse 95% 70% at 50% 8%, #000 0, rgba(0, 0, 0, .4) 60%, transparent 90%); }
+        .sb-ace { top: 10px; width: 120px; height: 38px; border-radius: 19px; }
+        .sb-ace.sb-track { width: 300px; }
+        .sb-fill { height: 38px; border-radius: 19px; }
+        .sb-eyes { top: 11px; left: 45px; gap: 10px; }
+        .sb-eyes i { width: 9px; height: 14px; border-radius: 5px; }
+        .sb-status { top: 62px; }
+      }
       @keyframes sb-in { from { opacity: 0; } }
       @keyframes sb-open { from { transform: scaleY(.1); } }
       @keyframes sb-blink { 50% { transform: scaleY(.1); } }
-      @keyframes sb-run { from { width: 0; } to { width: 320px; } }
-      @keyframes sb-ride { from, 16% { left: 13px; } to { left: 281px; } }
+      @keyframes sb-run { from { width: 0; } to { width: 100%; } }
+      @keyframes sb-ride { from, 16% { left: 13px; } to { left: calc(100% - 52px); } }
+      @keyframes sb-cell { 0%, 36%, 100% { opacity: 0; } 18% { opacity: .09; } }
       @media (prefers-reduced-motion: reduce) {
         #space-boot, .sb-ace, .sb-fill, .sb-eyes { transition: none; }
-        .sb-ace, .sb-eyes i, .sb-status, .sb-ace.sb-busy .sb-fill, .sb-ace.sb-busy .sb-eyes { animation: none; }
+        .sb-ace, .sb-eyes i, .sb-status, .sb-ace.sb-busy .sb-fill, .sb-ace.sb-busy .sb-eyes, .sb-cell { animation: none; }
+        .sb-cell { opacity: .05; }
       }
     </style>
     <script>
@@ -125,15 +151,33 @@ STYLE = '''    <style>
         }
       } catch (e) {}
     </script>
-'''
+'''.replace("@HEX_DARK@", HEX_DARK).replace("@HEX_LIGHT@", HEX_LIGHT)
 
 BOOT = '''    <div id="space-boot" role="progressbar" aria-label="Memuat Space">
+      <div class="sb-hex" aria-hidden="true"></div>
       <div class="sb-ace"><div class="sb-fill"></div><div class="sb-eyes"><i></i><i></i></div></div>
       <p class="sb-status">Memuat Space…</p>
     </div>
 '''
 
-LOADER = TOUCH_PAN + '''      const go = new Go()
+# The cells that light up: the dozen nearest Ace's island, as the app's
+# (sarangCells), each later in the ripple as it is farther.
+CELLS = '''      ;(() => {
+        const el = document.getElementById("space-boot"), w = innerWidth, h = innerHeight
+        const cx = w / 2, cy = w < 720 ? 29 : 122, cs = []
+        for (let j = -1; j <= h / 144 + 1; j++) for (let i = -1; i <= w / 84 + 1; i++) cs.push([42 + 84 * i, 48 + 144 * j], [84 * i, 120 + 144 * j])
+        cs.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy))
+        for (const n of [1, 2, 4, 6, 9, 11, 15, 19, 24, 30, 37, 45]) {
+          const [x, y] = cs[n], c = document.createElement("i")
+          c.className = "sb-cell"
+          c.setAttribute("aria-hidden", "true")
+          c.style.cssText = "left:" + (x - 42) + "px;top:" + (y - 48) + "px;animation-delay:" + (Math.hypot(x - cx, y - cy) / 140).toFixed(2) + "s"
+          el.insertBefore(c, el.children[1])
+        }
+      })()
+'''
+
+LOADER = TOUCH_PAN + CELLS + '''      const go = new Go()
       const space_wasm = @WASM@
       // The WebAssembly's size before compression: the server and
       // Cloudflare send it compressed, and fetch counts what it unpacks.
@@ -142,16 +186,18 @@ LOADER = TOUCH_PAN + '''      const go = new Go()
         const el = document.getElementById("space-boot")
         const ace = el.querySelector(".sb-ace"), fill = el.querySelector(".sb-fill"), eyes = el.querySelector(".sb-eyes"), status = el.querySelector(".sb-status")
         const t0 = performance.now()
+        const phone = matchMedia("(max-width: 719px)").matches
+        const PILL = phone ? 120 : 160, TRACK = phone ? 300 : 420, EYES = phone ? 28 : 38
         let phase = "pill", part = 0, frame = 0, grow = 0
         const draw = () => {
           frame = 0
           const track = phase === "load" || phase === "prep"
           ace.classList.toggle("sb-track", track)
           ace.classList.toggle("sb-busy", track && part < 0)
-          const w = track ? 320 : 120, fw = track && part >= 0 ? w * part : 0
+          const w = track ? TRACK : PILL, fw = track && part >= 0 ? w * part : 0
           fill.style.width = fw + "px"
           fill.style.opacity = phase === "run" ? 0 : 1
-          eyes.style.left = (track && part >= 0 ? Math.max(14, fw - 38) : (w - 28) / 2) - 1 + "px"
+          eyes.style.left = (track && part >= 0 ? Math.max(14, fw - EYES - 10) : (w - EYES) / 2) - 1 + "px"
           if (part >= 0) el.setAttribute("aria-valuenow", Math.floor(part * 100)); else el.removeAttribute("aria-valuenow")
         }
         const later = () => { if (!frame) frame = requestAnimationFrame(draw) }
@@ -260,7 +306,7 @@ def patch(html, wasm_size, exec_version):
     if not spinners:
         raise ValueError("spinner not found; MyGo changed its page")
     html = html.replace('content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"')
-    html = html.replace("<title>", '<meta name="theme-color" content="#141310">\n    <title>', 1)
+    html = html.replace("<title>", '<meta name="theme-color" content="#11110f">\n    <title>', 1)
     html = html.replace("  </head>", STYLE + "  </head>", 1)
     # wasm_exec.js must match the Go that built the WebAssembly: naming its
     # version in the URL lets browsers keep it for good and fetch the new

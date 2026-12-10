@@ -352,6 +352,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /t/{id}", s.openCard("tugas"))
 	mux.HandleFunc("GET /r/{id}", s.openCard("rapat"))
 	mux.HandleFunc("GET /unduh/windows", s.downloadWindows)
+	// The emails' images (mail.Letter), loaded by mail clients from Space
+	// itself; they change only with a release, so they are cached long.
+	mux.Handle("GET "+mail.AssetPath, mailAssets())
 	mux.Handle("POST /api/notes/{noteId}/links", s.handle(s.addNoteLink))
 	mux.Handle("DELETE /api/notes/{noteId}/links/{linkId}", s.handle(s.deleteNoteLink))
 
@@ -613,4 +616,17 @@ func acceptsEncoding(r *http.Request, encoding string) bool {
 		return true
 	}
 	return false
+}
+
+// mailAssets serves the emails' images from the binary.
+func mailAssets() http.Handler {
+	files := http.StripPrefix(strings.TrimSuffix(mail.AssetPath, "/"), http.FileServerFS(mail.Assets()))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=604800")
+		files.ServeHTTP(w, r)
+	})
 }

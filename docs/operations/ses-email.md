@@ -11,7 +11,7 @@ Status 10 Nov 2026:
   - `disabled` menolak mengirim, sehingga undangan gagal dengan pesan "Email tidak dapat dikirim saat ini";
   - `log` hanya mencatat penerima dan subjek;
   - `smtp` benar-benar mengirim. Mematikan email cukup dengan mengganti nilai ini lalu restart API.
-- **Format**: setiap email dikirim sebagai teks dan HTML sederhana bergaya Space (`internal/mail/template.go`). Desain final dari canvas email cukup mengganti berkas itu.
+- **Format**: setiap email dikirim sebagai multipart/alternative: teks polos dan HTML desain B "Sarang" dari canvas email (`internal/mail/template.go`; tabel dan gaya sebaris, tombol VML untuk Outlook Windows, mode gelap lewat `prefers-color-scheme` dan `[data-ogsc]`, preheader). Gambar (mata Ace, pita sarang lebah terang/gelap, logo HIMASIF) disematkan di binary dan dilayani server sendiri di `SPACE_PUBLIC_URL/mail/…`, jadi tidak ada pihak ketiga dan tidak ada pelacak. Bila gambar diblokir, warna latar cadangan tetap tampil. Contoh setiap email ada di `internal/server/testdata/mail/` (golden test; perbarui dengan `go test ./internal/server -run TestMailGolden -update`).
 - **Batas kirim**:
   - `SPACE_MAIL_PER_MINUTE` (bawaan 20) membatasi semua alamat sekaligus. Kelebihannya ditolak dengan 429 "Terlalu banyak email…", tanpa antre.
   - Per alamat tetap berlaku 5 email per 15 menit.

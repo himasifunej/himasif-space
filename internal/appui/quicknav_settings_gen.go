@@ -224,7 +224,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"WhatsApp", "Kirim pesan uji", "", "button", ""},
 	{"WhatsApp", "Kirim lagi", "", "button", ""},
 	{"WhatsApp", "Mengirim", "", "button", ""},
-	{"WhatsApp", "Salin pesan untuk grup", "", "button", ""},
+	{"WhatsApp", "Salin pengumuman untuk grup divisi", "", "button", ""},
 	{"WhatsApp", "Simpan jadwal", "", "button", ""},
 	{"WhatsApp", "Pengaturan lanjutan", "Pengaturan lanjutan", "section", ""},
 	{"WhatsApp", "Nama bot", "Pengaturan lanjutan", "field", ""},

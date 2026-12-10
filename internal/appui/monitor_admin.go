@@ -153,6 +153,9 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 		for _, cand := range a.monitorAdmin.grants.Candidates {
 			cand := cand
 			row := ui.Row(c.Key(cand.UserID)).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Padding(10, 0)
+			if isMobile(c) {
+				row.Column().AlignItems(ui.Stretch).Gap(8)
+			}
 			row.Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, cand.DisplayName).FontSize(13).Bold()
@@ -163,29 +166,31 @@ func (a *App) organizationMonitorView(c *ui.Context) {
 						muted(c, "BPH · "+cand.Role+" · belum memegang izin pemantauan").FontSize(12)
 					}
 				})
+				// One action per row, in the fixed column of rowActions;
+				// Cabut izin asks first in the shared confirm dialog.
 				blocked := a.monitorAdmin.busy || a.conn != connOnline || closed
-				switch {
-				case cand.Grant == nil:
-					if spaceButton(c, "Beri izin "+cand.DisplayName, "eye", false).Disabled(blocked).Clicked() {
-						uid := cand.UserID
-						a.writeMonitorAdmin("Izin pemantauan diberikan. Pembukaan divisi tercatat di log.", func(s MonitorAdminAPI, p id.ID) error {
-							_, err := s.GrantMonitor(context.Background(), p, api.MonitorGrantRequest{UserID: uid})
-							return err
-						})
-					}
-				case a.monitorAdmin.confirmRevoke == cand.Grant.ID:
-					if spaceButton(c, "Konfirmasi cabut izin", "check", true).Disabled(blocked).Clicked() {
-						gid := cand.Grant.ID
+				act := rowAction{key: "grant", text: "Beri izin", label: "Beri izin " + cand.DisplayName, icon: "eye", disabled: blocked, run: func() {
+					uid := cand.UserID
+					a.writeMonitorAdmin("Izin pemantauan diberikan. Pembukaan divisi tercatat di log.", func(s MonitorAdminAPI, p id.ID) error {
+						_, err := s.GrantMonitor(context.Background(), p, api.MonitorGrantRequest{UserID: uid})
+						return err
+					})
+				}}
+				if cand.Grant != nil {
+					gid := cand.Grant.ID
+					act = rowAction{key: "revoke", text: "Cabut izin…", label: "Cabut izin " + cand.DisplayName, icon: "lock", danger: true, disabled: blocked, run: func() { a.monitorAdmin.confirmRevoke = gid }}
+				}
+				a.rowActions(c, rowActionsSpec{key: "monitor-" + cand.UserID.String(), title: cand.DisplayName, primary: &act, stacked: isMobile(c), solo: true})
+				if cand.Grant != nil && a.monitorAdmin.confirmRevoke == cand.Grant.ID {
+					open := true
+					gid := cand.Grant.ID
+					if confirmDialogView(c, &open, confirmDialog{key: "monitor-revoke", title: "Cabut izin pemantauan " + cand.DisplayName + "?", body: cand.DisplayName + " tidak bisa lagi membuka divisi lain atau ping kadiv dari Pemantauan. Pencabutan tercatat di log.", action: "Cabut izin", busy: a.monitorAdmin.busy}) {
 						a.writeMonitorAdmin("Izin pemantauan dicabut.", func(s MonitorAdminAPI, p id.ID) error {
 							return s.RevokeMonitor(context.Background(), p, gid)
 						})
 					}
-					if spaceButton(c, "Batal", "close", false).Disabled(a.monitorAdmin.busy).Clicked() {
+					if !open && !a.monitorAdmin.busy {
 						a.monitorAdmin.confirmRevoke = id.Nil
-					}
-				default:
-					if spaceButton(c, "Cabut izin "+cand.DisplayName, "lock", false).Disabled(blocked).Clicked() {
-						a.monitorAdmin.confirmRevoke = cand.Grant.ID
 					}
 				}
 			})

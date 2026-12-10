@@ -312,7 +312,7 @@ func TestBotWhatsAppStates(t *testing.T) {
 	h.want("Nara dan Raka belum menerima pengingat pribadi.")
 	h.want("3/5 tertaut")
 	h.want("3 dari 5 anggota sudah menautkan.")
-	h.want("Kirim cara menautkan")
+	h.want("Salin pengumuman untuk grup divisi")
 	captureNativeUI(t, h, "wa-a-partial")
 
 	h = waHarness(t, 1440, 900, "connected", true, []bool{true, true, true, true, true})
@@ -323,7 +323,7 @@ func TestBotWhatsAppStates(t *testing.T) {
 	h.app.whatsapp.connection.Groups[0].TestMessageSentAt = &at
 	h.tt.Frame()
 	h.want("5 dari 5 selesai")
-	h.dontWant("Kirim cara menautkan")
+	h.dontWant("Salin pengumuman untuk grup divisi")
 }
 
 func TestBotWhatsAppAdvancedAndPreview(t *testing.T) {

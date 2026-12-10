@@ -272,7 +272,7 @@ func (a *App) setupSteps(d api.DivisionSetup) []setupStep {
 	}
 	ownDetail := "Pengingat pribadi dan ping sampai ke nomormu."
 	if !connected && !d.OwnWhatsAppLinked {
-		ownDetail = "Bisa setelah bot divisi terhubung: kodenya dikirim ke bot."
+		ownDetail = "Bisa setelah bot divisi terhubung: kodenya dikirim ke chat pribadi bot."
 	}
 	inviteDetail := "Opsional sekarang · lewat NIM, dari tab Anggota."
 	if n := d.Members + d.PendingInvitations; n > 0 {

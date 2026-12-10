@@ -51,7 +51,7 @@ Sesi bot dan tautan nomor berlaku per periode. Pemetaan grup, role custom, templ
 
 1. Pasang bot lewat tab **Bot WhatsApp** (pindai QR). Grup lama sudah terpilih bila dibawa.
 2. Pilih atau cek grup divisi, lalu kirim pesan uji.
-3. Minta anggota menautkan nomornya. Ada pesan siap salin di halaman itu.
+3. Minta anggota menautkan nomornya: **Salin pengumuman untuk grup divisi** lalu tempel di grup. Tiap anggota menautkan lewat chat pribadi ke bot, bukan di grup.
 
 ## 5. Tugas dari periode lama
 

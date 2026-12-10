@@ -45,6 +45,8 @@ type chromeState struct {
 	settingsCursor int
 	// bell is the bell popover's paging.
 	bell bellState
+	// rowMenu is the list row whose ⋯ menu is open (rowActions), by key.
+	rowMenu string
 }
 
 func (a *App) resetWorkspace() {
@@ -151,10 +153,22 @@ func spaceIconButton(c *ui.Context, label, icon string) ui.Element {
 	return b
 }
 func popover(c *ui.Context, anchor ui.Element, open *bool, width float32, fn func()) {
+	labeledPopover(c, anchor, open, width, "", fn)
+}
+
+// labeledPopover is popover with a name for assistive technology. The
+// panel is never wider than the window less a margin on each side, so a
+// narrow window or a zoomed page keeps it whole (demo 1.0.6, the Ping box
+// cut at the left edge).
+func labeledPopover(c *ui.Context, anchor ui.Element, open *bool, width float32, label string, fn func()) {
 	ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
 		t := c.Theme()
-		_, wh := c.Size()
+		ww, wh := c.Size()
+		width = max(min(width, ww-24), 0)
 		popPanel(panel, 1).Margin(6, 0, 0, 0).Width(width).MaxHeight(min(420, wh-72)).Clip().Padding(12).Gap(6).Radius(12).Background(t.Surface).Border(1, t.Border).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .25))
+		if label != "" {
+			panel.Label(label)
+		}
 		// What does not fit scrolls inside the panel, never past it.
 		ui.Scroll(c).FillWidth().Grow(1).Shrink(1).MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Gap(6).Children(fn)

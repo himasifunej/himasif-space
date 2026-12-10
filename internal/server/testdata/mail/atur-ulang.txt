@@ -1,0 +1,19 @@
+Atur ulang kata sandi
+
+Ada permintaan membuat kata sandi baru untuk akun Space dengan email ini.
+
+Diminta: 10 Des 2026 · 08.42 WIB
+Akun: nadia.putri@contoh.test
+
+Buat kata sandi baru:
+https://space.himasif.id/#/pemulihan?token=CONTOH
+
+Tautan berlaku satu jam dan hanya sekali pakai. Setelah kata sandi diganti, semua sesi akunmu berakhir.
+
+Tidak memintanya? Abaikan email ini; kata sandimu tidak berubah.
+
+—
+Space · Ruang Kerja HIMASIF
+HIMASIF · Sistem Informasi · Universitas Jember
+Email otomatis; balasan ke alamat ini tidak dibaca.
+https://space.himasif.id

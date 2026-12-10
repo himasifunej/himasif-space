@@ -100,8 +100,19 @@ func (a *App) waStatus() waStatus {
 	return out
 }
 
-// waLinkMessage is what "Kirim cara menautkan" copies for the group.
-const waLinkMessage = "Halo! Supaya pengingat dari Space sampai ke WhatsApp kamu: buka Space → tab Bot WhatsApp → Tautkan WhatsApp, lalu ketuk Buka WhatsApp dan kirim (kodenya terkirim ke bot lewat chat pribadi). Cukup sekali per periode."
+// waLinkMessage is the announcement "Salin pengumuman untuk grup divisi"
+// copies: the kadiv posts it in the division's group, and each member
+// links in a private chat with the bot, not in the group (demo 1.0.6: the
+// owner was unsure which one members message).
+const waLinkMessage = "Halo! Supaya pengingat dari Space sampai ke WhatsApp kamu: buka Space → Bot WhatsApp → Tautkan WhatsApp → Buka WhatsApp, lalu kirim kodenya. Kodenya otomatis terkirim ke chat pribadi bot (bukan ke grup ini). Cukup sekali per periode."
+
+// waLinkCopyHint is the line under "Salin pengumuman untuk grup divisi"
+// (spelled out at each button, for the Ctrl K index); waLinkCopied its
+// toast.
+const (
+	waLinkCopyHint = "Tempel di grup divisi. Anggota menautkan lewat chat pribadi ke bot."
+	waLinkCopied   = "Pengumuman disalin. Tempel di grup WhatsApp divisi."
+)
 
 func (a *App) whatsappSettings(c *ui.Context) {
 	phone := isMobile(c)
@@ -223,9 +234,20 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 			}
 			ui.Icon(c, spaceIcon(icon)).Size(22, 22).TextColor(tone)
 		})
+		// The announcement button's label is long: beside the text it would
+		// squeeze the text to a sliver on narrow desktops, so it goes below.
+		copyAnnouncement := s.canWrite && s.state == "partial" && s.group
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			ui.Text(c, title).FontSize(16).FontWeight(600)
 			muted(c, text).FontSize(13)
+			if copyAnnouncement {
+				ui.Row(c).Padding(4, 0, 0, 0).MinWidth(0).Children(func() {
+					if primarySpaceButton(c.Key("hero-cta"), "Salin pengumuman untuk grup divisi", "link").Shrink(1).MinWidth(0).Clicked() {
+						c.WriteClipboard(waLinkMessage)
+						c.AddToast(ui.Toast{Title: waLinkCopied, Type: "success", Timeout: 4 * time.Second})
+					}
+				})
+			}
 		})
 		if !s.canWrite {
 			return
@@ -240,9 +262,6 @@ func (a *App) waHero(c *ui.Context, s waStatus, phone bool) {
 				if primarySpaceButton(c.Key("hero-cta"), "Pilih grup", "users").Shrink(0).Clicked() {
 					a.whatsapp.step = 2
 				}
-			} else if primarySpaceButton(c.Key("hero-cta"), "Kirim cara menautkan", "link").Shrink(0).Clicked() {
-				c.WriteClipboard(waLinkMessage)
-				c.AddToast(ui.Toast{Title: "Pesan disalin. Tempel di grup WhatsApp divisi.", Type: "success", Timeout: 4 * time.Second})
 			}
 		default:
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 10).Radius(999).Background(t.SurfaceHover).Shrink(0).Children(func() {
@@ -265,7 +284,7 @@ func (a *App) waSteps(c *ui.Context, s waStatus, phone bool) {
 		{"Hubungkan nomor WhatsApp divisi", "Pindai kode QR dari ponsel yang memegang nomor divisi.", "Hubungkan", s.connected},
 		{"Pilih grup divisi", "Bot hanya mengirim ke grup yang kamu pilih.", "Pilih grup", s.group},
 		{"Kirim pesan uji ke grup", "Satu pesan dari bot; cek pesannya muncul di grup.", "Kirim pesan uji", s.tested},
-		{"Anggota menautkan nomornya", "Agar pengingat pribadi sampai ke WhatsApp masing-masing.", "Lihat anggota", s.membersKnown && s.linked == s.total},
+		{"Anggota menautkan nomornya", "Tiap anggota menautkan lewat chat pribadi ke bot, agar pengingat sampai ke WhatsApp masing-masing.", "Lihat anggota", s.membersKnown && s.linked == s.total},
 		{"Atur jadwal pengingat", "Bawaan: H-2, H-1, hari H pukul 06.00.", "Ubah", st.connection != nil},
 	}
 	doneCount := 0
@@ -539,10 +558,11 @@ func (a *App) waMembersStep(c *ui.Context, s waStatus) {
 		muted(c, "Belum menautkan: "+strings.Join(s.unlinked, ", ")+".").FontSize(13)
 	}
 	ui.Text(c, waLinkMessage).FontSize(13).Selectable().Padding(10, 12).Radius(8).Background(c.Theme().Background).Border(1, c.Theme().Border)
-	if primarySpaceButton(c.Key("copy-link"), "Salin pesan untuk grup", "link").Clicked() {
+	if primarySpaceButton(c.Key("copy-link"), "Salin pengumuman untuk grup divisi", "link").MinWidth(0).Clicked() {
 		c.WriteClipboard(waLinkMessage)
-		c.AddToast(ui.Toast{Title: "Pesan disalin. Tempel di grup WhatsApp divisi.", Type: "success", Timeout: 4 * time.Second})
+		c.AddToast(ui.Toast{Title: waLinkCopied, Type: "success", Timeout: 4 * time.Second})
 	}
+	muted(c, waLinkCopyHint).FontSize(12)
 }
 
 // waReminderStep: the division's reminder schedule, with its preview.
@@ -692,7 +712,7 @@ func (a *App) waOwnLink(c *ui.Context) {
 			if primarySpaceButton(c.Key("open-wa"), "Buka WhatsApp dan kirim", "send").Clicked() {
 				c.OpenURL(st.link.DeepLink)
 			}
-			muted(c, "WhatsApp terbuka dengan kode sudah terketik; ketuk Kirim. Status di sini berubah sendiri.").FontSize(12)
+			muted(c, "WhatsApp terbuka di chat pribadi bot dengan kode sudah terketik; ketuk Kirim. Status di sini berubah sendiri.").FontSize(12)
 		}
 		command := "!link " + st.link.Code
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
@@ -714,7 +734,7 @@ func (a *App) waOwnLink(c *ui.Context) {
 			}
 		})
 		if st.link.DeepLink != "" {
-			muted(c, "Cara lain: kirim kode ini di grup WhatsApp divisi.").FontSize(12)
+			muted(c, "Cara lain: salin kodenya dan kirim sendiri ke chat pribadi bot.").FontSize(12)
 		} else {
 			muted(c, "Kirim kode ini di grup WhatsApp divisi.").FontSize(12)
 		}

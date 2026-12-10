@@ -485,18 +485,13 @@ func (a *App) organizationInvitations(c *ui.Context, open []api.Invitation) {
 			if !writable {
 				return
 			}
-			ui.Row(c).Gap(4).Wrap().Children(func() {
-				blocked := a.organizationWriteBlocked()
-				if memberAction(c, "Kirim ulang", "Kirim ulang "+inv.Email+" sebagai "+invitationRoleLabel(inv), false).Disabled(blocked).Clicked() {
-					a.organizationInvitationWrite("Undangan ke "+inv.Email+" dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
-						_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
-						return err
-					})
-				}
-				if memberAction(c, "Cabut", "Cabut undangan "+inv.Email, false).Disabled(blocked).Clicked() {
-					o.revoke = &inv
-				}
-			})
+			blocked := a.organizationWriteBlocked()
+			a.rowActions(c, a.inviteActions(inv, blocked, func() {
+				a.organizationInvitationWrite("Undangan ke "+inv.Email+" dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
+					_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
+					return err
+				})
+			}, func() { o.revoke = &inv }, true))
 		})
 	}
 	if inv := o.revoke; inv != nil {

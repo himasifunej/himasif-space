@@ -8,10 +8,11 @@ import (
 )
 
 // The opening animation, option C of canvas 9b55464a544c (the owner's
-// pick, "Ace jadi garis progres"): Ace appears in the middle, blinks, then
+// pick, "Ace jadi garis progres"), drawn in Sarang since 1.0.7: Ace
+// appears at the top, where the front door's island is, blinks, then
 // stretches into the progress track with its eyes riding the tip; once
-// full it shrinks and settles under the Space logo, which rises in with
-// its name, and the credit comes last. 4.8 s.
+// full it shrinks back to the island, the Space logo rises in under it
+// with its name, and the credit comes last. 4.8 s.
 //
 // It shows at launch, also the launch after an update (its line says so),
 // and never holds back an app that is ready: the app shows as soon as it
@@ -157,23 +158,44 @@ func rise(e ui.Element, x float32) ui.Element {
 	return e.Opacity(x).Translate(0, 12*(1-x))
 }
 
-// splashView draws frame f.
+// splashView draws frame f, in Sarang (direction B of canvas
+// 50a3046c12de): Ace stays where the door's island will be, at the top,
+// over the honeycomb, running the track wider than the old 320; the logo
+// rises in under it. splashAt's frame is in the old units (a 120 pill, a
+// 320 track), scaled here to the island's.
 func (a *App) splashView(c *ui.Context, f splashFrame) {
 	t := c.Theme()
-	ui.Column(c.Key("splash")).Fill().AlignItems(ui.Center).Background(t.Background).Label("Space sedang dibuka").Children(func() {
-		ui.Column(c.Key("stage")).Grow(1).FillWidth().MinHeight(0).Center().Children(func() {
-			ui.Column(c.Key("brand")).AlignItems(ui.Center).Margin(0, 0, 48, 0).Children(func() {
-				ui.Image(c, spaceBrand()).Size(64, 64).Fit(ui.Contain).Opacity(f.logo).Scale(.94+.06*f.logo, .94+.06*f.logo)
-				rise(ui.Text(c, "Space").FontSize(28).FontWeight(600).Margin(20, 0, 0, 0), f.word)
-				rise(ui.Text(c, "Ruang Kerja HIMASIF").FontSize(13).TextColor(t.TextMuted).Margin(4, 0, 0, 0), f.tag)
-			})
-			ui.Column(c.Key("ace-group")).AlignItems(ui.Center).Gap(16).Translate(0, f.groupY).Children(func() {
-				ui.Row(c.Key("ace-wrap")).Size(320, 32).Justify(ui.Center).Children(func() {
-					ui.Box(c.Key("ace")).Size(f.width, 32).Radius(16).Background(ui.Hex("#000000")).Border(1, ui.Hex("#2b2821")).Clip().Opacity(f.ace).Label("Ace").Children(func() {
-						ui.Box(c.Key("fill")).Absolute().Left(0).Top(0).Size(f.fill, 32).Radius(16).Background(ui.RGBA(215, 195, 160, .2*f.fillOpacity))
-						ui.Row(c.Key("eyes")).Absolute().Left(f.eyesX).Top(9).Gap(10).Children(func() {
+	d := doorDimsFor(c)
+	bg, _ := sarangColors(t)
+	pill, track, h := float32(160), float32(420), d.islandH
+	eyeW, eyeH, gap := float32(12), float32(19), float32(14)
+	logoTop := d.islandTop + h + 60
+	if d.phone {
+		pill, track = 120, 300
+		eyeW, eyeH, gap = 9, 14, 10
+		logoTop = d.islandTop + h + 200
+	}
+	k := max(0, (f.width-120)/200)
+	w := pill + k*(track-pill)
+	fill := float32(0)
+	if f.width > 0 {
+		fill = f.fill / f.width * w
+	}
+	eyes := 2*eyeW + gap
+	ex := (w - eyes) / 2
+	if f.width > 28 {
+		ex = f.eyesX / (f.width - 28) * (w - eyes)
+	}
+	still := c.Preferences().ReduceMotion
+	ui.Box(c.Key("splash")).Fill().Background(bg).Clip().Label("Space sedang dibuka").Draw(a.sarangPainter(c, &a.sarangDoor, d.islandTop+h/2, d.phone, still)).Children(func() {
+		ui.Column(c.Key("stage")).Fill().AlignItems(ui.Center).Padding(d.islandTop, 16, 0, 16).Children(func() {
+			ui.Column(c.Key("ace-group")).AlignItems(ui.Center).Gap(14).Children(func() {
+				ui.Row(c.Key("ace-wrap")).Size(track, h).Justify(ui.Center).Children(func() {
+					ui.Box(c.Key("ace")).Size(w, h).Radius(h/2).Background(islandBlack).Border(1, islandBorder).Clip().Opacity(f.ace).Label("Ace").Children(func() {
+						ui.Box(c.Key("fill")).Absolute().Left(0).Top(0).Size(fill, h).Radius(h / 2).Background(sarangAccent.Alpha(.2 * f.fillOpacity))
+						ui.Row(c.Key("eyes")).Absolute().Left(ex).Top((h-eyeH)/2 - 1).Gap(gap).Children(func() {
 							for i := range 2 {
-								ui.Box(c.Key(i)).Size(9, 14).Radius(5).Background(ui.Hex("#ffffff")).Scale(1, f.eyesY)
+								ui.Box(c.Key(i)).Size(eyeW, eyeH).Radius(eyeW/2).Background(islandEye).Scale(1, f.eyesY)
 							}
 						})
 					})
@@ -192,7 +214,13 @@ func (a *App) splashView(c *ui.Context, f splashFrame) {
 					}
 				})
 			})
+			ui.Column(c.Key("brand")).AlignItems(ui.Center).Margin(logoTop-d.islandTop-h-30, 0, 0, 0).Children(func() {
+				ui.Image(c, spaceBrand()).Size(56, 56).Fit(ui.Contain).Opacity(f.logo).Scale(.94+.06*f.logo, .94+.06*f.logo)
+				rise(ui.Text(c, "Space").FontSize(30).FontWeight(600).Margin(14, 0, 0, 0), f.word)
+				rise(ui.Text(c, "Ruang Kerja HIMASIF").FontSize(13).TextColor(t.TextMuted).Margin(4, 0, 0, 0), f.tag)
+			})
+			ui.Box(c.Key("splash-gap")).Grow(1)
+			ui.Text(c, "by HIMASIF ASTRA 25/26").FontSize(12).TextColor(faint(t)).Margin(0, 0, 28, 0).Opacity(f.credit)
 		})
-		ui.Text(c, "by HIMASIF ASTRA 25/26").FontSize(12).TextColor(faint(t)).Margin(0, 0, 32, 0).Opacity(f.credit)
 	})
 }

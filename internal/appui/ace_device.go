@@ -17,6 +17,21 @@ const (
 	AceFaceWink  = "wink"  // the left eye shut
 )
 
+// AceIsland is an AceDevice whose island can be turned on and checked
+// from the onboarding's "Aktifkan Ace di desktop" step. It is apart from
+// AceDevice so that a device without it keeps building.
+type AceIsland interface {
+	// Enabled tells whether the island is on; SetEnabled turns it on or
+	// off and saves, as Pengaturan › Perangkat ini.
+	Enabled() bool
+	SetEnabled(bool)
+	// Retry makes the island's window again at the top of the screen and
+	// has Ace say line, whatever Windows' busy state. It returns what to
+	// tell the user if Ace may still not be seen ("" when nothing keeps it
+	// away), such as a fullscreen app or where the log is.
+	Retry(line string) string
+}
+
 // AceDevice is this device's Ace and start-up, for the onboarding: the
 // desktop sets it; the web has none, and its onboarding leaves those steps
 // out. Every setter saves at once.

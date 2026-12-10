@@ -66,7 +66,7 @@ func TestMemberRowActionsFitAndMenu(t *testing.T) {
 		}
 		// The last column starts 16 DIPs after WhatsApp (112 wide); the
 		// row's padding (16) is left after it.
-		if right := more.X + more.W; right > head.X+112+16+104+0.5 {
+		if right := more.X + more.W; right > head.X+112+16+memberActionsWidth+0.5 {
 			t.Fatalf("width %d: ⋯ ends at %v, past its column", w, right)
 		}
 		h.dontWant("Ubah akses Nara Tekno")

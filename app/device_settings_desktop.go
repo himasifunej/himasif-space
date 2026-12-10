@@ -144,7 +144,22 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 		})
 		appui.SettingRow(c, "Coba Ace", "Kirim kabar percobaan. Arahkan kursor 300 ms atau klik untuk membuka detail.", func() {
 			if appui.SettingButton(c, "Coba Ace", "play").Clicked() {
+				// Asked for: on the island whatever Windows' busy state.
+				d.island.force, d.island.forceUntil = true, time.Now().Add(aceShowFor)
 				_ = d.app.Notifier.Present(appui.Notice{Kind: appui.NoticeTest, Title: "Pulau Ace siap", Body: "Arahkan kursor selama 300 ms atau klik untuk membuka detail.", Tag: "island-test"})
+				d.island.force = false
+			}
+		})
+		note := d.islandNote
+		if note == "" {
+			note = "Pulau Ace dibuat ulang di atas layar Space."
+			if d.logPath != "" {
+				note += " Catatan kejadiannya ada di " + d.logPath + "."
+			}
+		}
+		appui.SettingRow(c, "Ace tidak muncul?", note, func() {
+			if appui.SettingButton(c, "Coba lagi", "").Clicked() {
+				d.islandNote = aceDevice{d}.Retry("Ini aku, Ace! Aku di sini.")
 			}
 		})
 	})
