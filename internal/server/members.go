@@ -185,6 +185,20 @@ func (s *Server) updateMember(w http.ResponseWriter, r *http.Request, p *princip
 				return badRequest("Ada role kustom yang bukan milik divisi ini.")
 			}
 		}
+		// A BPH title newly given here is one person's, as in an
+		// invitation: refused while another member holds it or is invited
+		// to it.
+		if sc.division.Slug == api.DivisionSlugBPH {
+			for _, rid := range roleIDs {
+				j, ok := api.JabatanByRoleName(byID[rid].Name)
+				if !ok || slices.Contains(before.CustomRoleIDs, rid) {
+					continue
+				}
+				if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, j.Key, id.Nil, uid, s.now()); err != nil {
+					return err
+				}
+			}
+		}
 		if err := s.store.ConfigureMembership(ctx, q, before.ID, *req.Role, groups, roleIDs, s.now()); err != nil {
 			return err
 		}

@@ -226,12 +226,13 @@ func (s *Server) applyJabatan(r *http.Request, q store.Querier, p *principal, ac
 }
 
 // jabatanTaken refuses a second holder of a BPH title: an invitation (or
-// its resend, except) for key while an active member of BPH holds it, or
-// while another invitation for it waits. "" is never taken. A BPH kadiv
+// its resend, except), or a member self given it in Anggota › Ubah akses,
+// while another active member of BPH holds it, or while another
+// invitation for it waits. "" is never taken. A BPH kadiv
 // without the Ketua Umum title does not hold it: the admin may take the
 // title away and invite the next Ketua Umum, who replaces the kadiv on
 // accepting, as a Kadiv invitation does.
-func (s *Server) jabatanTaken(ctx context.Context, q store.Querier, pid id.ID, bph api.Division, key string, except id.ID, now time.Time) error {
+func (s *Server) jabatanTaken(ctx context.Context, q store.Querier, pid id.ID, bph api.Division, key string, except, self id.ID, now time.Time) error {
 	j, ok := api.JabatanByKey(key)
 	if !ok {
 		return nil
@@ -246,7 +247,7 @@ func (s *Server) jabatanTaken(ctx context.Context, q store.Querier, pid id.ID, b
 	}
 	byID := rolesByID(roles)
 	for _, m := range ms {
-		if jabatanOf(bph, m, byID) == key {
+		if m.UserID != self && jabatanOf(bph, m, byID) == key {
 			return conflict("BPH sudah punya " + j.Name + " (" + m.DisplayName + "). Satu jabatan untuk satu orang; lepas jabatannya dulu di Anggota › Ubah akses.")
 		}
 	}
@@ -345,6 +346,11 @@ func (s *Server) setJabatan(w http.ResponseWriter, r *http.Request, p *principal
 			return conflict("Ketua Umum adalah kadiv BPH; tetapkan dia sebagai kadiv BPH terlebih dahulu.")
 		case j.Role != api.RoleKadiv && m.Role == api.RoleKadiv:
 			return conflict("Kadiv BPH memegang jabatan Ketua Umum; " + j.Name + " untuk anggota BPH lain.")
+		}
+		if key != "" && current.Jabatan != key {
+			if err := s.jabatanTaken(r.Context(), q, sc.period.ID, sc.division, key, id.Nil, uid, s.now()); err != nil {
+				return err
+			}
 		}
 		if err := s.applyJabatan(r, q, p, nil, sc.period, sc.division, m, key, p.User.ID); err != nil {
 			return err

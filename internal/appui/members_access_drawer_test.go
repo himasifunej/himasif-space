@@ -566,3 +566,44 @@ func TestSharedSpaceMembersNameDivisionAndOthers(t *testing.T) {
 	h.want("Tara Humas")
 	h.dontWant("Divisi Medhum")
 }
+
+// One person per BPH title in Ubah akses, as in the invite form: a title
+// another member holds, or one an invitation waits for, cannot be ticked
+// and says who; the holder still sees their own title ticked.
+func TestMemberAccessLocksTakenJabatan(t *testing.T) {
+	h, f, aruna, nara := memberAccessHarness(t, 1440, 1500)
+	sp := &h.app.access.spaces[0]
+	sp.Divisions[0].Slug, sp.Divisions[0].Name = api.DivisionSlugBPH, "BPH"
+	sek := api.CustomRole{ID: id.New(), Name: "Sekretaris"}
+	ben := api.CustomRole{ID: id.New(), Name: "Bendahara"}
+	m := &h.app.access.members
+	m.roles = append(m.roles, sek, ben)
+	f.roles = slices.Clone(m.roles)
+	for i := range m.members {
+		if m.members[i].UserID == aruna.UserID {
+			m.members[i].Jabatan, m.members[i].CustomRoleIDs = api.JabatanSekretaris, []id.ID{sek.ID}
+		}
+	}
+	m.invitations = []api.Invitation{{ID: id.New(), Email: "benda@contoh.test", Jabatan: api.JabatanBendahara, Status: api.InvitationPending}}
+	h.tt.Frame()
+
+	openMemberAccessMenu(h, nara.DisplayName)
+	h.tt.Frame()
+	h.want("Sudah dipegang Aruna Desain. Satu jabatan untuk satu orang.")
+	h.want("Undangan ke benda@contoh.test masih menunggu. Satu jabatan untuk satu orang.")
+	if slices.Contains(m.roleIDs, sek.ID) || slices.Contains(m.roleIDs, ben.ID) {
+		t.Fatal("a taken title is ticked for Nara")
+	}
+	if got := h.app.jabatanTakenFor(sek, nara); got == "" {
+		t.Fatal("Sekretaris not locked for Nara")
+	}
+	h.click("Tutup ubah akses")
+	h.tt.Frame()
+
+	openMemberAccessMenu(h, aruna.DisplayName)
+	h.tt.Frame()
+	h.dontWant("Sudah dipegang Aruna Desain. Satu jabatan untuk satu orang.")
+	if !slices.Contains(m.roleIDs, sek.ID) {
+		t.Fatal("Aruna's own Sekretaris is not ticked")
+	}
+}

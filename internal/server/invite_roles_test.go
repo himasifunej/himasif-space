@@ -506,3 +506,60 @@ func TestBPHJabatanOneHolder(t *testing.T) {
 		}
 	}
 }
+
+// One person per BPH title in Anggota › Ubah akses too (PATCH member with
+// the title's custom role, and PUT …/jabatan): refused with 409 while
+// another member holds it or an invitation for it waits, as for an
+// invitation; keeping one's own title, or a plain role, still saves.
+func TestBPHJabatanOneHolderInUbahAkses(t *testing.T) {
+	o := newOrg(t)
+	bph := o.scope(o.period.ID, "bph")
+	kTok, _ := o.kadiv("bph", "kadivbph@himasif.test")
+	var l api.List[api.CustomRole]
+	if c := o.call("POST", bph+"/roles/jabatan", o.admin, nil, &l); c != 200 || len(l.Items) != 3 {
+		t.Fatalf("ensure = %d", c)
+	}
+	roleOf := map[string]id.ID{}
+	for _, r := range l.Items {
+		if j, ok := api.JabatanByRoleName(r.Name); ok {
+			roleOf[j.Key] = r.ID
+		}
+	}
+	_, a := o.join(kTok, o.period.ID, "bph", "satu@himasif.test", "Anggota Satu")
+	_, b := o.join(kTok, o.period.ID, "bph", "dua@himasif.test", "Anggota Dua")
+	role := api.RoleMember
+	patch := func(u id.ID, roles ...id.ID) (int, string) {
+		return o.errCode("PATCH", bph+"/members/"+u.String(), o.admin, api.UpdateMemberRequest{Role: &role, Groups: []string{}, CustomRoleIDs: append([]id.ID{}, roles...)})
+	}
+	if c, _ := patch(a.User.ID, roleOf[api.JabatanSekretaris]); c != 200 {
+		t.Fatalf("first Sekretaris = %d", c)
+	}
+	// Saving the holder again (own title kept) is fine.
+	if c, _ := patch(a.User.ID, roleOf[api.JabatanSekretaris]); c != 200 {
+		t.Fatalf("Sekretaris saved again = %d", c)
+	}
+	if c, code := patch(b.User.ID, roleOf[api.JabatanSekretaris]); c != 409 || code != api.CodeConflict {
+		t.Fatalf("second Sekretaris in Ubah akses = %d %s; want 409", c, code)
+	}
+	jab := func(u id.ID, key string) int {
+		c, _ := o.errCode("PUT", bph+"/members/"+u.String()+"/jabatan", o.admin, api.SetJabatanRequest{Jabatan: key})
+		return c
+	}
+	if c := jab(b.User.ID, api.JabatanSekretaris); c != 409 {
+		t.Fatalf("second Sekretaris by PUT jabatan = %d; want 409", c)
+	}
+	// A waiting Bendahara invitation holds the title too.
+	if c := o.call("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: "benda@himasif.test", Jabatan: api.JabatanBendahara}, nil); c != 201 {
+		t.Fatalf("Bendahara invite = %d", c)
+	}
+	if c, _ := patch(b.User.ID, roleOf[api.JabatanBendahara]); c != 409 {
+		t.Fatalf("Bendahara while invited = %d; want 409", c)
+	}
+	// Free again once the holder lets go.
+	if c, _ := patch(a.User.ID); c != 200 {
+		t.Fatalf("Sekretaris taken away = %d", c)
+	}
+	if c, _ := patch(b.User.ID, roleOf[api.JabatanSekretaris]); c != 200 {
+		t.Fatalf("Sekretaris after release = %d", c)
+	}
+}

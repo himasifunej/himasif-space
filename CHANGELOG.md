@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Satu orang per jabatan BPH juga di Ubah akses**: Ketua Umum, Sekretaris atau Bendahara yang sudah dipegang anggota lain atau sedang diundang tidak bisa dicentang di Anggota › Ubah akses (menyebut siapa), dan server menolaknya (409), sama seperti form undangan.
 - **Onboarding kadiv (hotfix A)**: kartu sambutan Ace kini selalu muncul saat pertama masuk (sebelumnya hilang bila daftar Space termuat setelah progres onboarding); kadiv punya satu checklist *Siapkan divisi* dengan bagian *Untuk akunmu* (notifikasi, profil, panduan serah terima, tur) menggantikan tiga kartu yang tumpang tindih; urutan langkahnya sama dengan Langkah penyiapan di Bot WhatsApp (bot, grup, pesan uji, WhatsApp-mu) dan banner langsung diperbarui setelah QR dipindai atau grup disimpan; **Tautkan** membuka tautan WhatsApp langsung di atas halaman dengan kode sudah dibuat; Tautkan WhatsApp langsung tercentang dan Ace bersorak "Divisi X siap" di banner dan checklist; tidak ada lagi "Grup Grup …"; di web Ace tidak lagi menyebut izin Windows.
 - **Bot WhatsApp untuk anggota**: halaman Bot WhatsApp tidak lagi bilang "Bot belum terhubung" kepada anggota saat bot divisi sudah tersambung; statusnya kini dibaca dari status tautan anggota itu sendiri ("Bot divisi aktif").
 - **Satu konfirmasi tautan WhatsApp**: kode tautan yang dikirim di chat pribadi kini dijawab satu pesan "Tertaut ✓" saja (bukan "Tertaut ✓" lalu "Terhubung ✓"); pesan uji pribadi hanya dikirim bila kodenya lewat grup. Begitu juga saat PINDAH.

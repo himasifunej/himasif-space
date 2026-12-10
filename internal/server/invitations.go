@@ -93,7 +93,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, p *principal) er
 		if err != nil {
 			return err
 		}
-		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, jabatan, id.Nil, now); err != nil {
+		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, jabatan, id.Nil, id.Nil, now); err != nil {
 			return err
 		}
 		if role == api.RoleKadiv {
@@ -176,7 +176,7 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request, p *pri
 		case api.InvitationRevoked:
 			return conflict("Undangan ini sudah dicabut; buat undangan baru.")
 		}
-		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, inv.Jabatan, inv.ID, now); err != nil {
+		if err := s.jabatanTaken(ctx, q, sc.period.ID, sc.division, inv.Jabatan, inv.ID, id.Nil, now); err != nil {
 			return err
 		}
 		if err := s.allowMail(inv.Email); err != nil {
