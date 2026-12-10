@@ -1,0 +1,16 @@
+Verifikasi emailmu
+
+Satu langkah lagi untuk membuat akun Space. Tekan tombol ini dari perangkat tempat kamu membuka undangan.
+
+Verifikasi email:
+https://space.himasif.id/#/undangan?token=CONTOH&verification=BUKTI
+
+Tautan berlaku satu jam dan hanya sekali pakai.
+
+Tidak memintanya? Abaikan email ini.
+
+—
+Space · Ruang Kerja HIMASIF
+HIMASIF · Sistem Informasi · Universitas Jember
+Email otomatis; balasan ke alamat ini tidak dibaca.
+https://space.himasif.id
