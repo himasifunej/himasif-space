@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+## 1.0.7 — 2026-12-10 · Pintu masuk dan email Sarang, Ace di Windows, aksi baris rapi
+
 - **Email bergaya Sarang**: undangan, verifikasi email, atur ulang kata sandi, verifikasi email pemulihan admin dan ringkasan mingguan BPH kini memakai desain B "Sarang": pita sarang lebah dengan pulau Ace yang membawa pesannya, kartu dengan rincian (divisi, sebagai, periode, berlaku sampai; waktu permintaan dan akun di atur ulang; angka dan tabel per divisi di ringkasan), tombol hitam seperti pulau, dan mode gelap. Setiap email punya bagian teks polos yang sama isinya. Gambarnya dilayani Space sendiri (`/mail/…`), tanpa font atau pelacak pihak ketiga. Tautan dan tokennya tidak berubah.
 - **Ping di header muat di layar**: kotak Ping kini memakai popover bersama dan tidak lagi keluar dari tepi kiri layar; header memilih tata letaknya dari lebar sebenarnya (chip anggota dan Ping jadi ikon di 900–1100 px, dialog Ping di bawah 900 px, sheet dari bawah di HP). Sakelar WhatsApp, Pilih banyak dan Kirim tidak lagi bertabrakan, dan kolom cari nama berplaceholder Indonesia (bukan "Search").
 - **Pengumuman tautan WhatsApp lebih jelas**: tombol di langkah "Anggota menautkan nomornya" kini **Salin pengumuman untuk grup divisi** dengan petunjuk "Tempel di grup divisi. Anggota menautkan lewat chat pribadi ke bot."; pesannya menyebut kode otomatis terkirim ke chat pribadi bot, bukan ke grup. Ace, checklist Siapkan divisi dan halaman Bot WhatsApp memakai kalimat yang sama.

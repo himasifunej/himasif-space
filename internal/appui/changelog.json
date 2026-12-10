@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.7",
+    "date": "2026-12-10",
+    "title": "Pintu masuk dan email baru bergaya Sarang",
+    "notes": [
+      "Layar masuk, undangan dan email kini bergaya Sarang, dengan Ace yang menyapa dan memberi tahu bila ada yang salah.",
+      "Ace kini muncul di aplikasi Windows; ada langkah Aktifkan Ace di desktop dan tombol Ace tidak muncul? Coba lagi.",
+      "Tombol di ujung baris rapi: satu aksi utama plus menu ⋯, dan Pemantauan jadi tabel yang sejajar.",
+      "Kotak Ping di header muat di layar, dan jadi sheet di HP.",
+      "Pengumuman tautan WhatsApp untuk grup divisi menjelaskan bahwa anggota menautkan lewat chat pribadi ke bot."
+    ]
+  },
+  {
     "version": "1.0.6",
     "date": "2026-12-10",
     "title": "Onboarding lebih jelas bersama Ace",
