@@ -1,0 +1,16 @@
+Verifikasi email pemulihan admin
+
+Email ini diajukan sebagai email pemulihan akun admin organisasi HIMASIF di Space. Tekan tombol ini untuk menyelesaikan serah terima admin.
+
+Verifikasi email:
+https://space.himasif.id/#/organisasi/serah-terima-admin?verification=BUKTI
+
+Tautan berlaku satu jam dan hanya sekali pakai.
+
+Tidak terlibat serah terima admin? Abaikan email ini.
+
+—
+Space · Ruang Kerja HIMASIF
+HIMASIF · Sistem Informasi · Universitas Jember
+Email otomatis; balasan ke alamat ini tidak dibaca.
+https://space.himasif.id
