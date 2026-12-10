@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Jabatan BPH dan undangan admin (hotfix 1.0.6, temuan demo onboarding 1.0.5 #3, #4, #18–#20)**: jabatan BPH kini tampil di mana pun perannya tampil: sidebar ("Ketua Umum · BPH", "Sekretaris · BPH"), pemilih Space, kartu Ace ("Kamu Ketua Umum BPH!", chip jabatan, "Tur untuk Sekretaris") dan judul checklist Siapkan divisi; Kewenangan role menjelaskan Ketua Umum, Sekretaris dan Bendahara (bukan "."); jumlah dan avatar anggota di header BPH serta Beban kerja hanya memuat anggota BPH (bukan kadiv divisi lain), sama dengan tab Anggota. Di Organisasi › Kadiv, setelah Kirim undangan muncul konfirmasi dan toast, jabatan kembali ke Anggota, dan undangan tertunda tampil di Kepengurusan dengan **Kirim ulang** dan **Cabut**; jabatan yang sudah dipegang atau sedang diundang tidak bisa dipilih lagi, dan server menolak undangan Ketua Umum/Sekretaris/Bendahara kedua (409). Tab Organisasi membungkus di HP, dan teks kaki tidak lagi menyebut "email kampus" untuk email lain. Server, web dan desktop berubah; tanpa migrasi.
+
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
 Satu pola untuk seluruh aplikasi: satu dialog konfirmasi (termasuk Lepas tautan WhatsApp), satu toast, satu sheet buat/ubah, empty/error state dan error di bawah kolom; ditambah **Tarik kembali** hasil sebelum ditinjau, satu format tanggal dan jam 24 jam, pesan izin yang menyebut siapa yang bisa, dan satu glosarium istilah. Server, web dan aplikasi desktop berubah (endpoint baru `POST /api/tasks/{id}/evidence/{evidenceId}/withdraw`); tanpa migrasi, bridge WhatsApp tidak berubah.

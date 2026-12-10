@@ -17,6 +17,9 @@ import (
 // inviteChoice is one option of the role picker.
 type inviteChoice struct {
 	key, label, hint string
+	// taken says who holds the BPH title or is invited to it already
+	// (markTakenChoices); a taken choice cannot be picked.
+	taken string
 }
 
 // Choice keys: a built-in role, or a BPH title.
@@ -34,8 +37,8 @@ func inviteChoices(bph, kadiv, roles bool) []inviteChoice {
 			return nil
 		}
 		return []inviteChoice{
-			{inviteChoiceMember, "Anggota", "Onboarding anggota: profil, WhatsApp, tur."},
-			{inviteChoiceKadiv, "Kadiv", "Onboarding kadiv + checklist Siapkan divisi."},
+			{key: inviteChoiceMember, label: "Anggota", hint: "Onboarding anggota: profil, WhatsApp, tur."},
+			{key: inviteChoiceKadiv, label: "Kadiv", hint: "Onboarding kadiv + checklist Siapkan divisi."},
 		}
 	}
 	if !roles {
@@ -46,9 +49,39 @@ func inviteChoices(bph, kadiv, roles bool) []inviteChoice {
 		if j.Role == api.RoleKadiv && !kadiv {
 			continue
 		}
-		out = append(out, inviteChoice{j.Key, j.Name, j.Summary})
+		out = append(out, inviteChoice{key: j.Key, label: j.Name, hint: j.Summary})
 	}
-	return append(out, inviteChoice{inviteChoiceMember, "Anggota BPH", "Seperti Anggota."})
+	return append(out, inviteChoice{key: inviteChoiceMember, label: "Anggota BPH", hint: "Seperti Anggota."})
+}
+
+// markTakenChoices marks the BPH titles that have a holder already: an
+// active member with the title or a pending invitation for it. One title, one person; the
+// server refuses a second one too (jabatanTaken).
+func markTakenChoices(choices []inviteChoice, members []api.Member, invites []api.Invitation) []inviteChoice {
+	out := make([]inviteChoice, len(choices))
+	copy(out, choices)
+	for i, ch := range out {
+		j, ok := api.JabatanByKey(ch.key)
+		if !ok {
+			continue
+		}
+		for _, m := range members {
+			if m.Jabatan == j.Key {
+				out[i].taken = "Sudah dipegang " + m.DisplayName + "."
+				break
+			}
+		}
+		if out[i].taken != "" {
+			continue
+		}
+		for _, inv := range invites {
+			if inv.Jabatan == j.Key && inv.Status == api.InvitationPending {
+				out[i].taken = "Undangan ke " + inv.Email + " masih menunggu."
+				break
+			}
+		}
+	}
+	return out
 }
 
 // inviteRequestFor adds the chosen role to the request of the NIM field.
@@ -104,13 +137,26 @@ func inviteFormView(c *ui.Context, input, choice *string, choices []inviteChoice
 	target := inviteTarget(*input)
 	var out *api.InviteRequest
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		muted(c, "Dikirim ke email kampus. Berlaku 7 hari.").FontSize(12).Grow(1).MinWidth(0)
+		// Its own line on a phone rather than squeezed beside the button.
+		ui.Column(c).Grow(1).Basis(220).MinWidth(0).Children(func() {
+			muted(c, inviteFootText(*input)).FontSize(12)
+		})
 		if primarySpaceButton(c, inviteSubmitLabel(choices, *choice), "send").Disabled(busy || target.req == nil).Clicked() && target.req != nil {
 			req := inviteRequestFor(*target.req, *choice)
 			out = &req
 		}
 	})
 	return out
+}
+
+// inviteFootText is the line beside Kirim undangan: "email kampus" only
+// for a NIM, whose address is the student one; a typed email is shown
+// above it as it is.
+func inviteFootText(input string) string {
+	if t := inviteTarget(input); t.email != "" && !api.IsStudentEmail(t.email) {
+		return "Dikirim ke email di atas. Berlaku 7 hari."
+	}
+	return "Dikirim ke email kampus. Berlaku 7 hari."
 }
 
 // inviteSubmitLabel is the invite's action: "Kirim undangan", or with
@@ -127,8 +173,9 @@ func inviteSubmitLabel(choices []inviteChoice, choice string) string {
 // what is wrong with it) under it, the role, and who sees the NIM.
 func inviteFormFields(c *ui.Context, input, choice *string, choices []inviteChoice, division, kadiv string, busy bool) {
 	t := c.Theme()
-	// Anggota until another role is picked.
-	if len(choices) > 0 && !inviteChoiceValid(choices, *choice) {
+	// Anggota until another role is picked, and again when the title
+	// picked is taken meanwhile.
+	if len(choices) > 0 && (!inviteChoiceValid(choices, *choice) || inviteChoiceTaken(choices, *choice) != "") {
 		*choice = inviteChoiceMember
 	}
 	target := inviteTarget(*input)
@@ -155,13 +202,21 @@ func inviteFormFields(c *ui.Context, input, choice *string, choices []inviteChoi
 		ui.Column(c.Key("invite-roles")).FillWidth().MinWidth(0).Gap(6).Label(title).Children(func() {
 			for _, ch := range choices {
 				on := *choice == ch.key
-				b := ui.ButtonBase(c.Key("invite-role-"+ch.key)).Label("Undang sebagai "+ch.label).Row().FillWidth().MinWidth(0).MinHeight(44).Padding(8, 12).Gap(10).AlignItems(ui.Center).Radius(8).Border(1, t.Border).Disabled(busy)
-				if on {
+				taken := ch.taken != ""
+				label := "Undang sebagai " + ch.label
+				if taken {
+					label = ch.label + " tidak tersedia. " + ch.taken
+				}
+				b := ui.ButtonBase(c.Key("invite-role-"+ch.key)).Label(label).Row().FillWidth().MinWidth(0).MinHeight(44).Padding(8, 12).Gap(10).AlignItems(ui.Center).Radius(8).Border(1, t.Border).Disabled(busy || taken)
+				switch {
+				case taken:
+					b.Opacity(.6)
+				case on:
 					b.Background(accentSoft(t)).BorderColor(spaceMix(t.Accent, t.Background, .45))
-				} else if b.Hovered() {
+				case b.Hovered():
 					b.Background(t.SurfaceHover)
 				}
-				if b.Clicked() {
+				if b.Clicked() && !taken {
 					*choice = ch.key
 				}
 				b.FocusRing(b.FocusVisible()).Children(func() {
@@ -171,7 +226,11 @@ func inviteFormFields(c *ui.Context, input, choice *string, choices []inviteChoi
 					}
 					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 						ui.Text(c, ch.label).FontSize(13).FontWeight(600).MaxLines(1)
-						ui.Text(c, ch.hint).FontSize(12).TextColor(t.TextMuted).MaxLines(2)
+						if taken {
+							ui.Text(c, ch.taken).FontSize(12).TextColor(t.Warning).MaxLines(3)
+						} else {
+							ui.Text(c, ch.hint).FontSize(12).TextColor(t.TextMuted).MaxLines(2)
+						}
 					})
 				})
 			}
@@ -190,6 +249,15 @@ func inviteChoiceValid(choices []inviteChoice, key string) bool {
 		}
 	}
 	return false
+}
+
+func inviteChoiceTaken(choices []inviteChoice, key string) string {
+	for _, ch := range choices {
+		if ch.key == key {
+			return ch.taken
+		}
+	}
+	return ""
 }
 
 func inviteChoiceLabel(choices []inviteChoice, key string) string {

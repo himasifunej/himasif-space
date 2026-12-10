@@ -1,6 +1,8 @@
 package appui
 
 import (
+	"context"
+	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -22,15 +24,15 @@ func (a *App) organizationAdminView(c *ui.Context) {
 	pageBody(c, "Pengaturan organisasi", func() {
 		a.periodLine(c)
 		muted(c, "Siapkan kepengurusan berikutnya sambil menjaga riwayat periode sebelumnya.")
-		ui.ScrollHorizontal(c).FillWidth().Height(46).Shrink(0).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				for _, tab := range organizationTabs {
-					if spaceButton(c.Key(tab.name), tab.name, tab.icon, a.organization.tab == tab.name).Clicked() {
-						a.cancelOrganizationConfirmation()
-						a.organization.tab = tab.name
-					}
+		// The tabs wrap onto a second line on a phone: scrolled sideways,
+		// Serah terima and Pemantauan were out of sight (demo 1.0.5 #4).
+		ui.Row(c.Key("org-tabs")).FillWidth().MinWidth(0).Wrap().Gap(6).AlignItems(ui.Center).Shrink(0).Label("Tab organisasi").Children(func() {
+			for _, tab := range organizationTabs {
+				if spaceButton(c.Key(tab.name), tab.name, tab.icon, a.organization.tab == tab.name).Clicked() {
+					a.cancelOrganizationConfirmation()
+					a.organization.tab = tab.name
 				}
-			})
+			}
 		})
 		if a.organization.err != "" {
 			pageNotice(c, "alert", "Permintaan belum berhasil", a.organization.err)
@@ -231,15 +233,17 @@ func (a *App) organizationKadivView(c *ui.Context) {
 		if !o.membersLoaded {
 			return
 		}
-		if len(o.members) == 0 {
+		pending := organizationOpenInvites(o.invitations)
+		if len(o.members) == 0 && len(pending) == 0 {
 			emptyState(c, "users", "Belum ada pengurus", "Divisi ini belum punya anggota atau kadiv. Undang pengurus atau tetapkan kadiv di bawah.", "", nil)
 		}
 		for _, member := range o.members {
 			ui.Column(c.Key(member.UserID)).FillWidth().MinWidth(0).Gap(3).Padding(7, 0).Children(func() {
 				ui.Text(c, member.DisplayName).FontSize(13).Bold()
-				muted(c, memberRoleLabels(member.Roles)).FontSize(11)
+				muted(c, memberTitle(member)).FontSize(11)
 			})
 		}
+		a.organizationInvitations(c, pending)
 	})
 	if !a.organizationPeriodWritable() {
 		pageNotice(c, "lock", "Kepengurusan hanya baca", "Kadiv pada periode yang telah ditutup tidak dapat diganti.")
@@ -418,10 +422,87 @@ func (a *App) organizationInviteView(c *ui.Context) {
 	}
 	pageSection(c, "Undang pengurus "+div.Name, "Untuk yang belum punya akun Space. Pilih role yang didapat saat undangan diterima.", func() {
 		ui.Column(c.Key("org-invite")).FillWidth().MinWidth(0).Gap(10).Children(func() {
-			choices := inviteChoices(div.Slug == api.DivisionSlugBPH, true, true)
+			choices := markTakenChoices(inviteChoices(div.Slug == api.DivisionSlugBPH, true, true), o.members, o.invitations)
 			if req := inviteFormView(c, &o.inviteInput, &o.inviteChoice, choices, div.Name, kadiv, a.organizationWriteBlocked()); req != nil {
 				a.organizationInvite(*req)
 			}
+			if o.inviteSent != "" {
+				pageNotice(c, "check", "Undangan terkirim", o.inviteSent)
+			}
 		})
 	})
+}
+
+// organizationOpenInvites are the invitations still to be accepted:
+// pending or expired (expired ones can be sent again).
+func organizationOpenInvites(all []api.Invitation) []api.Invitation {
+	var out []api.Invitation
+	for _, inv := range all {
+		if inv.Status == api.InvitationPending || inv.Status == api.InvitationExpired {
+			out = append(out, inv)
+		}
+	}
+	return out
+}
+
+// organizationInvitations is Kepengurusan's "Undangan tertunda": who was
+// invited as what, until when, with Kirim ulang and Cabut (the API of the
+// Anggota tab, for the admin who holds invitations.manage everywhere).
+func (a *App) organizationInvitations(c *ui.Context, open []api.Invitation) {
+	o := &a.organization
+	t := c.Theme()
+	if len(open) == 0 {
+		return
+	}
+	writable := a.organizationPeriodWritable()
+	ui.Text(c, fmt.Sprintf("Undangan tertunda · %d", len(open))).FontSize(12).FontWeight(600).Margin(8, 0, 0, 0)
+	for _, inv := range open {
+		inv := inv
+		ui.Column(c.Key("inv-"+inv.ID.String())).FillWidth().MinWidth(0).Gap(4).Padding(7, 0).Children(func() {
+			ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, inv.Email).FontSize(13).Bold().MaxLines(1).MinWidth(0).Shrink(1).Selectable()
+				role := invitationRoleLabel(inv)
+				ui.Row(c.Key("role")).Height(22).Padding(0, 8).Radius(6).AlignItems(ui.Center).Background(t.SurfacePressed).Shrink(0).Label("Diundang sebagai " + role).Children(func() {
+					ui.Text(c, role).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+				})
+			})
+			if inv.BouncedAt != nil {
+				reason := inv.BounceReason
+				if reason == "" {
+					reason = "Email tidak sampai."
+				}
+				ui.Text(c, "Tidak terkirim · "+reason).FontSize(11).TextColor(t.Danger).MaxLines(2)
+			} else {
+				muted(c, inviteStatus(inv, a.homeZone())).FontSize(11)
+			}
+			if !writable {
+				return
+			}
+			ui.Row(c).Gap(4).Wrap().Children(func() {
+				blocked := a.organizationWriteBlocked()
+				if memberAction(c, "Kirim ulang", "Kirim ulang "+inv.Email+" sebagai "+invitationRoleLabel(inv), false).Disabled(blocked).Clicked() {
+					a.organizationInvitationWrite("Undangan ke "+inv.Email+" dikirim ulang. Tautan sebelumnya tidak berlaku.", func(s WorkspaceAPI, p, d id.ID) error {
+						_, err := s.ResendInvitation(context.Background(), p, d, inv.ID)
+						return err
+					})
+				}
+				if memberAction(c, "Cabut", "Cabut undangan "+inv.Email, false).Disabled(blocked).Clicked() {
+					o.revoke = &inv
+				}
+			})
+		})
+	}
+	if inv := o.revoke; inv != nil {
+		open := true
+		body := "Tautan di email " + inv.Email + " tidak bisa dipakai lagi. Undangan sebagai " + invitationRoleLabel(*inv) + " ini hilang dari Undangan tertunda; untuk mengundang lagi, buat undangan baru."
+		if confirmDialogView(c, &open, confirmDialog{key: "org-revoke-invite", title: "Cabut undangan untuk " + inv.Email + "?", body: body, action: "Cabut undangan", busy: o.busy}) {
+			target, email := inv.ID, inv.Email
+			o.revoke = nil
+			a.organizationInvitationWrite("Undangan ke "+email+" dicabut.", func(s WorkspaceAPI, p, d id.ID) error {
+				return s.RevokeInvitation(context.Background(), p, d, target)
+			})
+		} else if !open {
+			o.revoke = nil
+		}
+	}
 }

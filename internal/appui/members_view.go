@@ -404,7 +404,7 @@ func (a *App) memberInviteForm(c *ui.Context) {
 	if d := a.memberDivisionInfo(); d != nil {
 		div = *d
 	}
-	choices := inviteChoices(div.Slug == api.DivisionSlugBPH, a.memberCan(api.CapKadivManage), a.memberCan(api.CapRolesManage))
+	choices := markTakenChoices(inviteChoices(div.Slug == api.DivisionSlugBPH, a.memberCan(api.CapKadivManage), a.memberCan(api.CapRolesManage)), m.members, m.invitations)
 	kadiv := ""
 	for _, member := range m.members {
 		if member.Role == api.RoleKadiv {
@@ -415,7 +415,7 @@ func (a *App) memberInviteForm(c *ui.Context) {
 	a.sideSheet(c, formSheet{
 		key: "invite-sheet", title: "Undang anggota", context: div.Name + " · Anggota",
 		dirty: strings.TrimSpace(m.email) != "", discard: "Buang undangan yang belum dikirim?",
-		busy: m.busy, err: m.err, state: "Dikirim ke email kampus. Berlaku 7 hari.",
+		busy: m.busy, err: m.err, state: inviteFootText(m.email),
 		submit: inviteSubmitLabel(choices, m.inviteChoice), icon: "send", blocked: target.req == nil,
 		onSubmit: func() {
 			target := inviteTarget(m.email)

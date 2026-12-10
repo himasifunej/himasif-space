@@ -26,6 +26,9 @@ type organizationFixture struct {
 	handovers                  map[id.ID]api.Handover
 	spaces                     map[id.ID][]api.Space
 	members                    map[organizationFixtureScope][]api.Member
+	invitations                map[organizationFixtureScope][]api.Invitation
+	inviteRequests             []api.InviteRequest
+	resent                     []id.ID
 	serverPeriods              map[id.ID]api.Period
 	usersCalls, writeCalls     int
 	memberCalls                []organizationFixtureScope
@@ -210,6 +213,53 @@ func (f *organizationFixture) Members(_ context.Context, p, d id.ID) ([]api.Memb
 		<-gate
 	}
 	return members, nil
+}
+
+func (f *organizationFixture) Invitations(_ context.Context, p, d id.ID) ([]api.Invitation, error) {
+	f.orgMu.Lock()
+	defer f.orgMu.Unlock()
+	return slices.Clone(f.invitations[organizationFixtureScope{period: p, division: d}]), nil
+}
+
+// Invite records the request and keeps a pending invitation, as the
+// server would; no email leaves the fixture.
+func (f *organizationFixture) Invite(_ context.Context, p, d id.ID, req api.InviteRequest) (api.Invitation, error) {
+	f.orgMu.Lock()
+	defer f.orgMu.Unlock()
+	f.inviteRequests = append(f.inviteRequests, req)
+	role := req.Role
+	if j, ok := api.JabatanByKey(req.Jabatan); ok {
+		role = j.Role
+	}
+	if role == "" {
+		role = api.RoleMember
+	}
+	email := req.Email
+	if email == "" {
+		email = api.StudentEmail(req.NIM)
+	}
+	inv := api.Invitation{ID: id.New(), PeriodID: p, DivisionID: d, Email: email, Status: api.InvitationPending, Role: role, Jabatan: req.Jabatan}
+	if f.invitations == nil {
+		f.invitations = map[organizationFixtureScope][]api.Invitation{}
+	}
+	key := organizationFixtureScope{period: p, division: d}
+	f.invitations[key] = append(f.invitations[key], inv)
+	return inv, nil
+}
+
+func (f *organizationFixture) ResendInvitation(_ context.Context, p, d, i id.ID) (api.Invitation, error) {
+	f.orgMu.Lock()
+	defer f.orgMu.Unlock()
+	f.resent = append(f.resent, i)
+	return api.Invitation{ID: i}, nil
+}
+
+func (f *organizationFixture) RevokeInvitation(_ context.Context, p, d, i id.ID) error {
+	f.orgMu.Lock()
+	defer f.orgMu.Unlock()
+	key := organizationFixtureScope{period: p, division: d}
+	f.invitations[key] = slices.DeleteFunc(f.invitations[key], func(inv api.Invitation) bool { return inv.ID == i })
+	return nil
 }
 
 func (f *organizationFixture) ArchiveGrants(context.Context, id.ID, id.ID) ([]api.ArchiveGrant, error) {
