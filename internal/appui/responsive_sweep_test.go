@@ -14,9 +14,11 @@ import (
 )
 
 // sweepWidths are the widths the owner checks the app at (1.0.1): two
-// phones, a tablet, a small and a usual laptop; and the medium widths of
-// the 1.0.7 report (900, 1100), where the window is a desktop's but narrow.
-var sweepWidths = [][2]int{{360, 740}, {390, 844}, {768, 1024}, {900, 800}, {1024, 768}, {1100, 800}, {1440, 900}}
+// phones (and a big one), a tablet, a small and a usual laptop; the
+// medium widths of the 1.0.7 report (900, 1100), where the window is a
+// desktop's but narrow; and both sides of the phone layout's gap (#108:
+// phone below 768, desktop from 800).
+var sweepWidths = [][2]int{{360, 740}, {390, 844}, {430, 932}, {767, 1024}, {768, 1024}, {800, 1024}, {900, 800}, {1024, 768}, {1100, 800}, {1440, 900}}
 
 // sweepRoute is a page of the sweep: open puts the app on it.
 type sweepRoute struct {

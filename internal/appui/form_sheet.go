@@ -58,7 +58,7 @@ var formSheetDiscard string
 // sideSheet draws f with body as its sections.
 func (a *App) sideSheet(c *ui.Context, f formSheet, body func()) {
 	t := c.Theme()
-	vw, _ := c.Size()
+	vw, _ := viewSize(c)
 	phone := isMobile(c) || vw < 720
 	open := true
 	if f.open != nil {
@@ -205,7 +205,7 @@ func formSection(c *ui.Context, title, lead string, fn func()) {
 
 // formPair puts two fields side by side, under each other on a phone.
 func formPair(c *ui.Context, left, right func()) {
-	vw, _ := c.Size()
+	vw, _ := viewSize(c)
 	if isMobile(c) || vw < 720 {
 		ui.Column(c).FillWidth().MinWidth(0).Gap(16).Children(func() {
 			ui.Column(c.Key("left")).FillWidth().MinWidth(0).Children(left)

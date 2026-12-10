@@ -486,7 +486,7 @@ func (a *App) memberReplace45Dialog(c *ui.Context, member api.Member) {
 }
 
 func mustWidth(c *ui.Context) float32 {
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	return w
 }
 

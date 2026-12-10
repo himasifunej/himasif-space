@@ -207,7 +207,7 @@ func contributorRow(c *ui.Context, p Contributor) {
 // kreditSettings is the Kredit page.
 func (a *App) kreditSettings(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	stacked := w < 1100
 	ui.Scroll(c.Key("kredit-page")).Fill().Label("Kredit").Children(func() {
 		page := ui.Column(c).FillWidth().MinWidth(0).MaxWidth(1088).Padding(28, 40, 64, 40).Gap(28)

@@ -107,6 +107,10 @@ func sectionTitle(c *ui.Context, title, note string) {
 func (a *App) boardToolbar(c *ui.Context) {
 	t := c.Theme()
 	phone := isMobile(c)
+	if phone {
+		a.boardChips(c)
+		return
+	}
 	ui.Row(c.Key("board-toolbar")).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		if !phone {
 			a.cardColorChoices(c)
@@ -594,4 +598,76 @@ func (a *App) deleteTaskChecklistWithUndo(cl checklistAPI, t api.Task, item api.
 			a.loadTasks()
 		},
 	})
+}
+
+// boardChips is the board's toolbar on a phone: filters as chips in a row
+// that scrolls sideways (canvas 32706e367026, B with A's chips).
+func (a *App) boardChips(c *ui.Context) {
+	t := c.Theme()
+	late := 0
+	now := time.Now()
+	for _, task := range a.tasks.items {
+		if task.Progress != api.TaskCancelled && taskLate(task, now) {
+			late++
+		}
+	}
+	text := strings.TrimSpace(a.tasks.filter) != "" || a.tasks.showCancelled
+	ui.ScrollHorizontal(c.Key("board-chips")).FillWidth().Label("Filter board").ScrollbarInsets(0, 0, -(t.ScrollbarWidth + 8), 0).Children(func() {
+		ui.Row(c).Gap(6).Padding(0, 0, 2, 0).Children(func() {
+			if filterChip(c, "Semua", "", !a.tasks.mineOnly && !a.tasks.lateOnly && !text).Clicked() {
+				a.tasks.mineOnly, a.tasks.lateOnly, a.tasks.filter, a.tasks.showCancelled = false, false, "", false
+				a.projectTasks()
+			}
+			if filterChip(c, "Punyaku", "", a.tasks.mineOnly).Clicked() {
+				a.tasks.mineOnly = !a.tasks.mineOnly
+				a.projectTasks()
+			}
+			label := "Lewat tenggat"
+			if late > 0 {
+				label = fmt.Sprintf("Lewat tenggat · %d", late)
+			}
+			if filterChip(c, label, "", a.tasks.lateOnly).Clicked() {
+				a.tasks.lateOnly = !a.tasks.lateOnly
+				a.projectTasks()
+			}
+			f := filterChip(c, "Filter", "filter", text)
+			if f.Clicked() {
+				a.tasks.filterOpen = !a.tasks.filterOpen
+			}
+			popover(c, f, &a.tasks.filterOpen, 280, func() {
+				ui.Text(c, "Filter board").Bold()
+				in := ui.TextInput(c.Key("task-filter"), &a.tasks.filter).Label("Filter tugas").Placeholder("Judul, label, atau PJ…").FillWidth()
+				if in.Changed() {
+					a.projectTasks()
+				}
+				if spaceButton(c.Key("show-cancelled"), "Tampilkan yang dibatalkan", "archive", a.tasks.showCancelled).FillWidth().Clicked() {
+					a.tasks.showCancelled = !a.tasks.showCancelled
+					a.projectTasks()
+				}
+				if spaceButton(c.Key("filter-reload"), "Muat ulang tugas", "refresh", false).FillWidth().Disabled(a.tasks.loading || a.tasks.busy).Clicked() {
+					a.loadTasks()
+				}
+			})
+		})
+	})
+}
+
+// filterChip is a pill that filters a list, lit while on: 36 DIPs, a
+// finger's height with the row's padding.
+func filterChip(c *ui.Context, label, icon string, on bool) ui.Element {
+	t := c.Theme()
+	b := ui.ButtonBase(c.Key("chip-"+label)).Label(label).Row().Gap(6).AlignItems(ui.Center).Height(36).Padding(0, 14).Radius(18).Shrink(0).Border(1, t.Border).TextColor(t.TextMuted).Transition(motionState)
+	switch {
+	case on:
+		b.Background(accentSoft(t)).BorderColor(t.Accent).TextColor(t.Text)
+	case b.Pressed():
+		b.Background(t.SurfacePressed)
+	}
+	b.FocusRing(b.FocusVisible()).Children(func() {
+		if icon != "" {
+			ui.Icon(c, spaceIcon(icon)).Size(14, 14)
+		}
+		ui.Text(c, label).FontSize(13).MaxLines(1)
+	})
+	return b
 }

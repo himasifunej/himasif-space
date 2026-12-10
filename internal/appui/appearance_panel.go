@@ -174,9 +174,10 @@ func (a *App) appearanceSettings(c *ui.Context) {
 	t := c.Theme()
 	p := &a.chrome.preferences
 	settingsPageView(c, "Tampilan", "Disimpan di perangkat ini; tidak ikut ke perangkat lain.", true, func() { SettingsSaved(c, time.Time{}) }, func() {
-		w, _ := c.Size()
+		w, _ := viewSize(c)
 		controls := func() {
 			ui.Column(c.Key("appearance-rows")).Grow(1).MinWidth(0).Gap(28).Children(func() {
+				a.layoutSection(c)
 				SettingSection(c, "Tema", "", func() {
 					SettingRow(c, "Mode", "Ikuti sistem mengikuti mode gelap/terang Windows atau browser.", func() {
 						modes := []string{"dark", "light", "system"}

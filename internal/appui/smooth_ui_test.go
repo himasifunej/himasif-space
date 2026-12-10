@@ -78,6 +78,21 @@ func TestMedhumTabsAndTilesCompact(t *testing.T) {
 				t.Errorf("%d: %q on another line (%+v, first %+v)", w, label, r, first)
 			}
 		}
+		if w < mobileMaxWidth {
+			// A phone shows one bar with the stages as chips (#108),
+			// each name whole.
+			flow, ok := h.tt.Find("Alur konten")
+			if !ok || flow.X+flow.W > float32(w)+.5 {
+				t.Errorf("%d: the flow card at %+v", w, flow)
+			}
+			for _, label := range medhumStageShort {
+				r, ok := h.tt.Find(label)
+				if nat := naturalTextSize(label, 12); !ok || r.W < nat.W-1 {
+					t.Errorf("%d: chip %q cut to %+v (whole %+v)", w, label, r, nat)
+				}
+			}
+			continue
+		}
 		tiles, ok := h.tt.Find("Jumlah konten per tahap")
 		if !ok || tiles.H > 90 || tiles.X+tiles.W > float32(w)+.5 {
 			t.Errorf("%d: stage tiles at %+v: not one compact row", w, tiles)

@@ -43,15 +43,14 @@ func (s *State) view(c *ui.Context, inlineInspector bool) ui.Element {
 	if s.selecting && !s.menuOpen && c.Shortcut(0, ui.KeyEscape) {
 		s.SetSelecting(false)
 	}
-	vw, _ := c.Size()
-	phone := vw < 720
+	vw, phone := viewport(c)
 	pad, titleSize := float32(22), float32(22)
 	if phone {
 		pad, titleSize = 12, 18
 	}
 	root := ui.Row(c).Grow(1).FillHeight().MinWidth(0).Gap(0)
 	root.Children(func() {
-		ui.Column(c.Key("board-area")).Transition(ui.ElementTransition{Duration: 260 * time.Millisecond, Size: true, Position: true}).Grow(1).MinWidth(0).FillHeight().Gap(16).Padding(pad).Children(func() {
+		ui.Column(c.Key("board-area")).Transition(ui.ElementTransition{Duration: 260 * time.Millisecond, Size: true, Position: true}).Grow(1).MinWidth(0).FillHeight().Gap(phoneGap(phone)).Padding(pad).Children(func() {
 			head := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12)
 			// A narrow board (phone, or a drawer beside it) stacks the
 			// toolbar under the title instead of squeezing the title.
@@ -59,6 +58,12 @@ func (s *State) view(c *ui.Context, inlineInspector bool) ui.Element {
 				head.Column().AlignItems(ui.Start)
 			}
 			head.Children(func() {
+				if phone && s.Toolbar != nil {
+					// The Space's tab row already names the board.
+					s.Toolbar(c)
+					s.selectToggle(c)
+					return
+				}
 				ui.Column(c).Grow(1).MinWidth(min(float32(220), vw/2)).Gap(4).Children(func() {
 					ui.Text(c, "Board tugas").FontSize(titleSize).Bold()
 					subtitle := s.Subtitle
@@ -76,6 +81,12 @@ func (s *State) view(c *ui.Context, inlineInspector bool) ui.Element {
 			})
 			s.selectionBar(c)
 
+			if phone {
+				// A phone shows one lane at a time, picked by a row of
+				// counts above its cards (#108, canvas option B).
+				s.phoneBoard(c)
+				return
+			}
 			scroll := ui.ScrollHorizontal(c.Key("board-scroll")).Grow(1).MinHeight(0).FillWidth().TrackScroll(&s.boardScroll).Label("Kolom board")
 			count := 4
 			if s.hasLane(Cancelled) {
@@ -182,7 +193,7 @@ func (s *State) lane(c *ui.Context, lane Lane, width float32, dragging *bool) {
 				}
 				if s.OnAdd != nil && lane <= Done {
 					add := ui.ButtonBase(c.Key("lane-add")).Label("Tambah tugas di "+lane.String()).FillWidth().Row().AlignItems(ui.Center).Gap(8).Padding(8, 10).Radius(8).TextColor(t.TextMuted)
-					if vw, _ := c.Size(); vw < 720 {
+					if _, phone := viewport(c); phone {
 						add.MinHeight(44)
 					}
 					if add.Hovered() {
@@ -272,7 +283,7 @@ func (s *State) card(c *ui.Context, task Task, dragging *bool) {
 				})
 				if s.OnMove != nil && !task.ReadOnly && !selecting {
 					more := ui.ButtonBase(c.Key("move-menu")).Label("Pindahkan "+task.Title).Size(26, 22).Radius(6).Center()
-					if vw, _ := c.Size(); vw < 720 {
+					if _, phone := viewport(c); phone {
 						// A finger's 44 px on a phone (audit A-05); the
 						// negative margin keeps the card's row as short.
 						more.Size(44, 44).Margin(-11, -9, -11, 0)
@@ -616,4 +627,93 @@ func (s *State) selectionBar(c *ui.Context) {
 			s.SetSelecting(false)
 		}
 	})
+}
+
+// phoneLaneNames are the lanes' short names on a phone's lane picker.
+var phoneLaneNames = [...]string{"Belum", "Dikerjakan", "Tinjauan", "Selesai", "Batal"}
+
+// phoneBoard is the board on a phone: the lanes as a row of counts, then
+// the picked lane's cards in a list that scrolls. A card dragged onto a
+// count moves to that lane.
+func (s *State) phoneBoard(c *ui.Context) {
+	t := c.Theme()
+	last := Done
+	if s.hasLane(Cancelled) {
+		last = Cancelled
+	}
+	if s.phoneLane > last {
+		s.phoneLane = Todo
+	}
+	var counts [5]int
+	for _, task := range s.tasks {
+		counts[task.Lane]++
+	}
+	if !s.phoneLanePicked && counts[s.phoneLane] == 0 {
+		// Until one is picked, the first lane with cards.
+		for lane := Todo; lane <= last; lane++ {
+			if counts[lane] > 0 {
+				s.phoneLane = lane
+				break
+			}
+		}
+	}
+	ui.Row(c.Key("phone-lanes")).FillWidth().Shrink(0).Padding(3).Gap(2).Radius(12).Background(t.Surface).Border(1, t.Border).Label("Kolom board").Children(func() {
+		for lane := Todo; lane <= last; lane++ {
+			on := s.phoneLane == lane
+			b := ui.ButtonBase(c.Key(lane)).Label(fmt.Sprintf("%s · %d", lane, counts[lane])).Grow(1).Basis(0).MinWidth(0).Column().Center().Gap(1).MinHeight(48).Padding(4, 2).Radius(9).TextColor(t.TextMuted).
+				Transition(ui.ElementTransition{Duration: 160 * time.Millisecond})
+			if on {
+				b.Background(t.SurfaceHover).TextColor(t.Text)
+			}
+			b.FocusRing(b.FocusVisible()).Children(func() {
+				n := ui.Text(c, fmt.Sprint(counts[lane])).FontSize(16).Bold().FontFeatures("tnum")
+				if on {
+					n.TextColor(s.laneColor(t, lane))
+				}
+				ui.Text(c, phoneLaneNames[lane]).FontSize(11).MaxLines(1)
+			})
+			if b.Clicked() {
+				s.phoneLane, s.phoneLanePicked = lane, true
+			}
+			if s.OnMove != nil && lane <= Done {
+				if _, over := ui.DragOver[taskDrag](b); over {
+					b.Border(1, t.Accent)
+				}
+				s.drop(b, lane, id.Nil, t.Accent)
+			}
+		}
+	})
+	lane := s.phoneLane
+	ui.Scroll(c.Key(fmt.Sprintf("phone-lane-%d", lane))).Grow(1).MinHeight(0).FillWidth().TrackScroll(&s.lanes[lane]).Label("Kolom " + lane.String()).Children(func() {
+		ui.Column(c).FillWidth().Gap(10).Padding(1, 1, 12, 1).Children(func() {
+			dragging := false
+			for _, task := range s.tasks {
+				if task.Lane == lane {
+					s.card(c.Key(task.ID), task, &dragging)
+				}
+			}
+			if counts[lane] == 0 {
+				ui.Column(c.Key("lane-empty")).FillWidth().MinHeight(96).Padding(12).Radius(10).Border(1.5, t.Border).BorderStyle(ui.BorderDashed).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "Belum ada tugas di "+lane.String()).FontSize(12).TextColor(t.TextMuted)
+				})
+			}
+			if s.OnAdd != nil && lane <= Done {
+				add := ui.ButtonBase(c.Key("lane-add")).Label("Tambah tugas di "+lane.String()).FillWidth().Row().AlignItems(ui.Center).Gap(8).MinHeight(44).Padding(8, 10).Radius(8).TextColor(t.TextMuted)
+				add.FocusRing(add.FocusVisible()).Children(func() {
+					ui.Icon(c, plusIcon).Size(15, 15)
+					ui.Text(c, "Tambah tugas").FontSize(13)
+				})
+				if add.Clicked() {
+					s.OnAdd(lane)
+				}
+			}
+		})
+	})
+}
+
+func phoneGap(phone bool) float32 {
+	if phone {
+		return 10
+	}
+	return 16
 }

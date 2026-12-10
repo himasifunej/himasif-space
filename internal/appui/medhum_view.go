@@ -18,6 +18,10 @@ type medhumDraft struct {
 	calendar, assignment                                 bool
 }
 type medhumState struct {
+	// stage filters Daftar konten by a stage while stageOn: a phone's
+	// stage chips (medhumFlow).
+	stage                     medhumStage
+	stageOn                   bool
 	policy                    api.MedhumPolicy
 	postingClock, designClock string
 	policyDirty               bool

@@ -154,7 +154,7 @@ func (a *App) updateCardView(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	width := min(float32(340), w-32)
 	bottom := float32(16)
 	if isMobile(c) {

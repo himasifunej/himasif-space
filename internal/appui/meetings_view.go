@@ -141,7 +141,7 @@ func (a *App) meetingsPage(c *ui.Context) {
 		}
 		// The detail keeps room to read (the sidebar and the detail's own
 		// columns); the list gives way first.
-		w, _ := c.Size()
+		w, _ := viewSize(c)
 		listW = min(listW, meetingListMax(w))
 		narrow := listW < meetingListCompact
 		ui.Row(c).Grow(1).MinHeight(0).FillWidth().Children(func() {

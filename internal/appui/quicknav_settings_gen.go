@@ -70,6 +70,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"Darurat", "Pilih CSV perubahan darurat", "Rekonsiliasi setelah pulih", "button", ""},
 	{"Darurat", "Muat ulang pratinjau server", "Rekonsiliasi setelah pulih", "button", ""},
 	{"Tampilan", "Tampilan", "Tampilan", "section", ""},
+	{"Tampilan", "Tata letak", "Tata letak", "section", ""},
 	{"Tampilan", "Tema", "Tema", "section", ""},
 	{"Tampilan", "Mode", "Tema", "field", ""},
 	{"Tampilan", "Palet", "Tema", "field", ""},

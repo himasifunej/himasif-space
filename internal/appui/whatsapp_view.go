@@ -381,7 +381,7 @@ func (a *App) commandSettings(c *ui.Context) {
 				})
 			}
 		})
-		w, _ := c.Size()
+		w, _ := viewSize(c)
 		list := func() {
 			l := ui.Column(c.Key("command-list")).Width(220).Shrink(0)
 			if commandPanesStacked(w) {
@@ -604,8 +604,7 @@ func (a *App) whatsappActivity(c *ui.Context) {
 		// A phone has no room for five columns (1.0.1: the dates broke a
 		// letter a line, the status ran into the note): each job is a
 		// small card of lines instead.
-		w, _ := c.Size()
-		phone := w < mobileMaxWidth
+		phone := isMobile(c)
 		ui.Column(c.Key("activity")).FillWidth().Radius(12).Background(t.Surface).Border(1, t.Border).Clip().Children(func() {
 			if phone {
 				shown := 0
