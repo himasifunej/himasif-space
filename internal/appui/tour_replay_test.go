@@ -59,6 +59,10 @@ func TestLainnyaHasPanduanAndReplays(t *testing.T) {
 	h.app.endTour()
 	h.app.navigate(PathLainnya)
 	h.settle()
+	// The last row of Lainnya is under the bottom bar until the page is
+	// scrolled, as a finger would.
+	h.tt.Scroll(195, 400, 0, 2000)
+	h.settle()
 	h.click("Ulangi sambutan Ace")
 	h.settle()
 	if !h.app.onb.welcome || h.app.onb.ace.step != 0 {
