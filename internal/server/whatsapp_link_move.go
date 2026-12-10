@@ -154,31 +154,42 @@ func (s *Server) consumeWALink(r *http.Request, q store.Querier, period api.Peri
 		After: map[string]any{"inboundId": in.ID, "groupId": group.ID, "jid": in.SenderJID, "source": source}}); err != nil {
 		return "", err
 	}
-	if err = s.waLinkHello(r, q, uid, in); err != nil {
+	// A code sent in a private chat is answered there: that one reply also
+	// says pings arrive here, so the member gets one confirmation, not two
+	// (demo 1.0.5 #17). A code sent in a group gets the private hello.
+	if err = s.waLinkHello(r, q, uid, in, direct); err != nil {
 		return "", err
 	}
-	return "Tertaut ✓\nWhatsApp ini sekarang terhubung ke akun Space " + waWho(u, direct) + ".\nBukan kamu? Di Space buka Bot WhatsApp → Lepas tautan.", nil
+	reply := "Tertaut ✓\nWhatsApp ini sekarang terhubung ke akun Space " + waWho(u, direct) + "."
+	if direct {
+		reply += "\nKamu akan menerima ping dan pengingat dari Space di sini."
+	}
+	return reply + "\nBukan kamu? Di Space buka Bot WhatsApp → Lepas tautan.", nil
 }
 
-// waLinkHelloText is the test message after a first link.
+// waLinkHelloText is the test message after a first link through a group.
 const waLinkHelloText = "Terhubung ✓\nKamu akan menerima ping dan pengingat dari Space di sini."
 
 // waLinkHello queues, once per account, a short test message to the number
-// just linked, in a private chat (also when the code came through a
-// group), a few seconds after the reply: the member sees on WhatsApp
-// itself that pings and reminders will arrive there.
-func (s *Server) waLinkHello(r *http.Request, q store.Querier, uid id.ID, in waInbound) error {
+// just linked when the code came through a group, in a private chat, a few
+// seconds after the reply: the member sees on WhatsApp itself that pings
+// and reminders will arrive there. A code sent privately (direct) is
+// answered in that chat already, so only the mark is set.
+func (s *Server) waLinkHello(r *http.Request, q store.Querier, uid id.ID, in waInbound, direct bool) error {
 	ctx := r.Context()
 	o, err := s.store.Onboarding(ctx, q, uid)
 	if err != nil || o.Done(api.OnboardWAHello) || !waUserJID.MatchString(in.SenderJID) {
 		return err
+	}
+	now := s.now()
+	if direct {
+		return s.store.SetOnboardingMark(ctx, q, uid, api.OnboardWAHello, false, now)
 	}
 	req := whatsapp.SendRequest{ID: id.New(), ToJID: in.SenderJID, Text: waLinkHelloText, Mentions: []string{}}
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
-	now := s.now()
 	if _, err = q.Exec(ctx, `insert into wa_outbox(id,event_key,connection_id,group_id,source_kind,actor_id,payload,available_at,created_at,updated_at) values($1,$2,$3,null,'link_dm',$4,$5,$6,$7,$7) on conflict(event_key) do nothing`,
 		req.ID, "link-hello:"+uid.String(), in.ConnectionID, uid, payload, now.Add(3*time.Second), now); err != nil {
 		return err
@@ -228,8 +239,13 @@ func (s *Server) moveWALink(r *http.Request, q store.Querier, period api.Period,
 		Before: map[string]any{"userId": otherID}, After: map[string]any{"userId": uid, "inboundId": in.ID, "jid": in.SenderJID}}); err != nil {
 		return "", err
 	}
-	if err = s.waLinkHello(r, q, uid, in); err != nil {
+	direct := group.ID == id.Nil
+	if err = s.waLinkHello(r, q, uid, in, direct); err != nil {
 		return "", err
 	}
-	return "Dipindahkan ✓\nWhatsApp ini sekarang terhubung ke akun Space " + waWho(u, group.ID == id.Nil) + ".\nAkun " + other.DisplayName + " tidak lagi menerima pengingat di nomor ini.", nil
+	reply := "Dipindahkan ✓\nWhatsApp ini sekarang terhubung ke akun Space " + waWho(u, direct) + ".\nAkun " + other.DisplayName + " tidak lagi menerima pengingat di nomor ini."
+	if direct {
+		reply += "\nPing dan pengingat untukmu sekarang masuk ke sini."
+	}
+	return reply, nil
 }

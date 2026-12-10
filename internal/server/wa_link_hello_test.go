@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/himasifunej/himasif-space/internal/api"
@@ -10,8 +11,10 @@ import (
 	"github.com/himasifunej/himasif-space/internal/whatsapp"
 )
 
-// The first link of an account queues one test message to that number in
-// a private chat, after the reply; linking again sends no second one.
+// The first link of an account through a group queues one test message to
+// that number in a private chat, after the reply; linking again sends no
+// second one. A code sent in a private chat gets one reply only, which
+// already says pings arrive there (demo 1.0.5 #17).
 func TestWALinkHelloOnce(t *testing.T) {
 	o := newTaskOrg(t)
 	ctx := context.Background()
@@ -48,7 +51,13 @@ func TestWALinkHelloOnce(t *testing.T) {
 		return out
 	}
 	phone := "6282222222222@s.whatsapp.net"
-	if _, state, _ := waTestInbound(t, o, cid, nil, "", phone, code()); state != "applied" {
+	gid := id.New()
+	gjid := "120363000000000002@g.us"
+	if _, err := o.st.DB().Exec(ctx, `insert into wa_groups(id,connection_id,space_id,period_id,jid,name,commands_enabled) values($1,$2,$3,$4,$5,'Grup Mediatek',true)`,
+		gid, cid, o.spaces["division-mediatek"], o.period.ID, gjid); err != nil {
+		t.Fatal(err)
+	}
+	if _, state, _ := waTestInbound(t, o, cid, &gid, gjid, phone, "!link "+code()); state != "applied" {
 		t.Fatalf("link state %s", state)
 	}
 	h := hellos()
@@ -73,5 +82,40 @@ func TestWALinkHelloOnce(t *testing.T) {
 	}
 	if len(hellos()) != 1 {
 		t.Fatal("second hello queued")
+	}
+}
+
+// A first link in a private chat is confirmed by its one reply: no test
+// message follows, and the mark is still set so a later group link sends
+// none either.
+func TestWALinkDirectOneConfirmation(t *testing.T) {
+	o := newTaskOrg(t)
+	ctx := context.Background()
+	scope := o.scope(o.period.ID, "mediatek")
+	cid := id.New()
+	if _, err := o.st.DB().Exec(ctx, `insert into wa_connections(id,period_id,division_id,display_name,enabled,status,account_jid,created_by,updated_at) values($1,$2,$3,'Bot Mediatek',true,'connected','6281111111111@s.whatsapp.net',$4,now())`,
+		cid, o.period.ID, o.div["mediatek"].ID, o.memberID); err != nil {
+		t.Fatal(err)
+	}
+	var l api.WALinkChallenge
+	if c := o.call("POST", scope+"/whatsapp-link", o.member, nil, &l); c != 201 {
+		t.Fatalf("code = %d", c)
+	}
+	phone := "6283333333333@s.whatsapp.net"
+	_, state, reply := waTestInbound(t, o, cid, nil, "", phone, l.Code)
+	if state != "applied" || !strings.HasPrefix(reply, "Tertaut ✓") || !strings.Contains(reply, "ping dan pengingat dari Space di sini") {
+		t.Fatalf("direct link state=%s reply=%q", state, reply)
+	}
+	var n int
+	if err := o.st.DB().QueryRow(ctx, `select count(*) from wa_outbox where event_key like 'link-hello:%'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("%d private test messages queued after a direct link", n)
+	}
+	var on api.Onboarding
+	o.call("GET", "/api/me/onboarding", o.member, nil, &on)
+	if !on.Done(api.OnboardWAHello) {
+		t.Fatal("hello mark not set")
 	}
 }
