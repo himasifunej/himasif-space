@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Tabel Anggota rapi sejak bingkai pertama**: tombol "Lihat tugas" di tabel Anggota tidak lagi terpotong menjadi "Liha…" di 1440 px, dan tab Anggota langsung tampil sebagai tabel di layar lebar tanpa sekilas memakai tampilan kartu.
+
 ## 1.0.7 — 2026-12-10 · Pintu masuk dan email Sarang, Ace di Windows, aksi baris rapi
 
 - **Email bergaya Sarang**: undangan, verifikasi email, atur ulang kata sandi, verifikasi email pemulihan admin dan ringkasan mingguan BPH kini memakai desain B "Sarang": pita sarang lebah dengan pulau Ace yang membawa pesannya, kartu dengan rincian (divisi, sebagai, periode, berlaku sampai; waktu permintaan dan akun di atur ulang; angka dan tabel per divisi di ringkasan), tombol hitam seperti pulau, dan mode gelap. Setiap email punya bagian teks polos yang sama isinya. Gambarnya dilayani Space sendiri (`/mail/…`), tanpa font atau pelacak pihak ketiga. Tautan dan tokennya tidak berubah.
