@@ -7,6 +7,9 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Bot WhatsApp untuk anggota**: halaman Bot WhatsApp tidak lagi bilang "Bot belum terhubung" kepada anggota saat bot divisi sudah tersambung; statusnya kini dibaca dari status tautan anggota itu sendiri ("Bot divisi aktif").
+- **Satu konfirmasi tautan WhatsApp**: kode tautan yang dikirim di chat pribadi kini dijawab satu pesan "Tertaut ✓" saja (bukan "Tertaut ✓" lalu "Terhubung ✓"); pesan uji pribadi hanya dikirim bila kodenya lewat grup. Begitu juga saat PINDAH.
+
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
 Satu pola untuk seluruh aplikasi: satu dialog konfirmasi (termasuk Lepas tautan WhatsApp), satu toast, satu sheet buat/ubah, empty/error state dan error di bawah kolom; ditambah **Tarik kembali** hasil sebelum ditinjau, satu format tanggal dan jam 24 jam, pesan izin yang menyebut siapa yang bisa, dan satu glosarium istilah. Server, web dan aplikasi desktop berubah (endpoint baru `POST /api/tasks/{id}/evidence/{evidenceId}/withdraw`); tanpa migrasi, bridge WhatsApp tidak berubah.
