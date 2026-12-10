@@ -153,7 +153,7 @@ func (a *App) settings(c *ui.Context, r *ui.Route) {
 			a.whatsappSettings(c)
 		}
 	}
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	if w >= 900 {
 		ui.Row(c).Fill().MinWidth(0).Children(func() {
 			ui.Scroll(c.Key("settings-navigation")).Width(248).Shrink(0).FillHeight().Background(t.Surface).BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Label("Tab pengaturan").Children(func() {

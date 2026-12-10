@@ -24,6 +24,10 @@ type Preferences struct {
 	// DisplayScale is the size of everything in the window, in percent as
 	// Windows' "Scale" (100 to 200 in steps of 25); 0 follows the system.
 	DisplayScale int `json:"displayScale,omitempty"`
+	// Layout is Tampilan's choice on this device: "" (Otomatis: the phone
+	// layout on a narrow window), "phone" (Selalu HP) or "desktop"
+	// (Selalu desktop).
+	Layout string `json:"layout,omitempty"`
 	// SpaceTabs keeps each account's Space tab bar, by "user/space" ID. It
 	// is a pointer, replaced on every change, so Preferences stays
 	// comparable.
@@ -45,6 +49,11 @@ func NormalizePreferences(p Preferences) Preferences {
 	p.MeetingListWidth = meetingListWidth(p.MeetingListWidth)
 	if !slices.Contains(displayScales, p.DisplayScale) {
 		p.DisplayScale = 0
+	}
+	switch p.Layout {
+	case layoutAuto, layoutPinPhone, layoutPinDesktop:
+	default:
+		p.Layout = layoutAuto
 	}
 	p.Palette = strings.ToLower(strings.TrimSpace(p.Palette))
 	switch p.Palette {

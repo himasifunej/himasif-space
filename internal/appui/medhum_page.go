@@ -150,7 +150,11 @@ func (a *App) medhumPage(c *ui.Context) {
 		}
 		body.Children(func() {
 			a.medhumHeader(c, phone)
-			a.medhumCounters(c, phone)
+			if phone {
+				a.medhumFlow(c)
+			} else {
+				a.medhumCounters(c, phone)
+			}
 			a.medhumTabs(c, phone)
 			if a.medhum.err != "" && a.medhum.draft == nil {
 				pageNotice(c, "alert", "Permintaan belum selesai", a.medhum.err)
@@ -345,6 +349,11 @@ func (a *App) medhumList(c *ui.Context) {
 	for _, item := range a.medhumSorted() {
 		if q != "" && !strings.Contains(strings.ToLower(item.Title+" "+item.HumasPJName+" "+item.DesignPJName), q) {
 			continue
+		}
+		if a.medhum.stageOn {
+			if s, _ := a.medhumStageOf(item); s != a.medhum.stage {
+				continue
+			}
 		}
 		items = append(items, item)
 	}

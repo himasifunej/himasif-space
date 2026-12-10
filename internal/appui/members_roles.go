@@ -98,8 +98,8 @@ func (a *App) memberRolesDialog(c *ui.Context) {
 		m.roleDialog.open = false
 		return
 	}
-	w, _ := c.Size()
-	phone := w < mobileMaxWidth
+	w, _ := viewSize(c)
+	phone := isMobile(c) || w < mobileMaxWidth
 	title := "Role kustom"
 	editing := m.roleDialog.editing && m.roleDialog.deleting == id.Nil
 	f := formSheet{

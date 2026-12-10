@@ -373,6 +373,7 @@ func TestWebAppCaching(t *testing.T) {
 	for name, body := range map[string]string{
 		"index.html": "<!doctype html><title>Space</title>", "space.abc123.wasm": "\x00asm",
 		"space.abc123.wasm.gz": "gzipped", "space.abc123.wasm.br": "brotli", "wasm_exec.js": "// go", "icon.png": "png",
+		"manifest.webmanifest": `{"name":"Space"}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -400,12 +401,16 @@ func TestWebAppCaching(t *testing.T) {
 		{"/wasm_exec.js?v=0c949f4996f9", "", "public, max-age=31536000, immutable", "", "// go"},
 		{"/wasm_exec.js", "", "public, max-age=3600", "", "// go"},
 		{"/icon.png", "", "public, max-age=3600", "", "png"},
+		{"/manifest.webmanifest", "", "no-cache", "", `{"name":"Space"}`},
 	} {
 		r := get(c.path, c.accept, "")
 		etag := r.Header().Get("ETag")
 		if r.Code != 200 || r.Header().Get("Cache-Control") != c.cache || r.Header().Get("Content-Encoding") != c.encoding || r.Body.String() != c.body || etag == "" {
 			t.Errorf("%s (%s) = %d cache %q encoding %q etag %q body %q", c.path, c.accept, r.Code, r.Header().Get("Cache-Control"), r.Header().Get("Content-Encoding"), etag, r.Body.String())
 			continue
+		}
+		if strings.HasSuffix(c.path, ".webmanifest") && r.Header().Get("Content-Type") != "application/manifest+json" {
+			t.Errorf("%s: type %q", c.path, r.Header().Get("Content-Type"))
 		}
 		if strings.HasSuffix(c.path, ".wasm") && (r.Header().Get("Content-Type") != "application/wasm" || r.Header().Get("Vary") != "Accept-Encoding") {
 			t.Errorf("%s (%s): type %q vary %q", c.path, c.accept, r.Header().Get("Content-Type"), r.Header().Get("Vary"))

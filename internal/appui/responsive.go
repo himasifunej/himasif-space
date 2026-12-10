@@ -4,14 +4,16 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/workspaceui"
 )
 
 // PathLainnya lists, on phones, what the desktop sidebar and Space tabs hold.
 const PathLainnya = "/lainnya"
 
 // layoutMode follows the window width, not the device: the web app and a
-// narrowed desktop window share one layout per width. The breakpoints match
-// the approved canvas (phone 390, tablet 768, desktop 1440).
+// narrowed desktop window share one layout per width. Settings › Tampilan
+// can pin it to the phone or the desktop layout (canvas 32706e367026,
+// option B, #108).
 type layoutMode int
 
 const (
@@ -21,14 +23,96 @@ const (
 )
 
 const (
-	mobileMaxWidth = 720
+	// phoneBelow is where Otomatis switches to the phone layout, and
+	// desktopFrom where it switches back: the gap keeps a window dragged
+	// across the line from flickering between the two. Both are DIPs,
+	// after Skala tampilan.
+	phoneBelow     = 768
+	desktopFrom    = 800
 	tabletMaxWidth = 1024
+	// mobileMaxWidth is phoneBelow under its older name, for code that
+	// sizes a phone part by the width alone.
+	mobileMaxWidth = phoneBelow
+	// phoneColumn is the phone layout's width on a wider window when
+	// Tampilan is Selalu HP: one column in the middle.
+	phoneColumn = 480
 )
+
+// Layout preference values (Preferences.Layout).
+const (
+	layoutAuto       = ""
+	layoutPinPhone   = "phone"
+	layoutPinDesktop = "desktop"
+)
+
+// frameLayout is this frame's layout, decided once by App.decideLayout
+// before anything is built; set is false outside a frame of the app (a
+// part built alone in a test), where the width alone decides.
+var frameLayout struct {
+	set   bool
+	phone bool
+	// window is the window's width the decision was made for: a context
+	// of another size (a part built alone) decides by its own width.
+	window float32
+	// x and w are the phone column on a wider window (Selalu HP); w is 0
+	// when the phone layout takes the whole window.
+	x, w float32
+}
+
+// phoneLayout decides the layout for a window w DIPs wide: the
+// preference first, then the width with the gap between phoneBelow and
+// desktopFrom, where the layout stays as it was (wasPhone).
+func phoneLayout(pref string, w float32, wasPhone bool) bool {
+	switch pref {
+	case layoutPinPhone:
+		return true
+	case layoutPinDesktop:
+		return false
+	}
+	if wasPhone {
+		return w < desktopFrom
+	}
+	return w < phoneBelow
+}
+
+// decideLayout fixes this frame's layout, before the shell is built.
+func (a *App) decideLayout(c *ui.Context) {
+	w, _ := c.Size()
+	a.chrome.phone = phoneLayout(a.chrome.preferences.Layout, w, a.chrome.phone)
+	frameLayout.set, frameLayout.phone, frameLayout.window, frameLayout.x, frameLayout.w = true, a.chrome.phone, w, 0, 0
+	if a.chrome.phone && w > phoneColumn+48 && a.chrome.preferences.Layout == layoutPinPhone {
+		frameLayout.w = phoneColumn
+		frameLayout.x = float32(int((w - phoneColumn) / 2))
+	}
+}
+
+// The board (workspaceui) follows the same layout as the rest of the app.
+func init() {
+	workspaceui.Viewport = func(c *ui.Context) (float32, bool) {
+		w, _ := viewSize(c)
+		return w, isMobile(c)
+	}
+}
+
+// frameDecided reports whether this frame's layout applies to c.
+func frameDecided(c *ui.Context) bool {
+	w, _ := c.Size()
+	return frameLayout.set && frameLayout.window == w
+}
 
 func viewportMode(c *ui.Context) layoutMode {
 	w, _ := c.Size()
+	if frameDecided(c) {
+		switch {
+		case frameLayout.phone:
+			return layoutMobile
+		case w < tabletMaxWidth:
+			return layoutTablet
+		}
+		return layoutDesktop
+	}
 	switch {
-	case w < mobileMaxWidth:
+	case w < phoneBelow:
 		return layoutMobile
 	case w < tabletMaxWidth:
 		return layoutTablet
@@ -38,55 +122,24 @@ func viewportMode(c *ui.Context) layoutMode {
 
 func isMobile(c *ui.Context) bool { return viewportMode(c) == layoutMobile }
 
-// mobileShell is the phone layout: a top bar, the page, and a bottom tab
-// bar. Panels that sit beside the board on desktop open full screen.
-func (a *App) mobileShell(c *ui.Context) {
-	t := c.Theme()
+// viewSize is the size the page is laid out in: the window, or the phone
+// column when Selalu HP keeps the phone layout on a wider window.
+func viewSize(c *ui.Context) (float32, float32) {
 	w, h := c.Size()
-	ui.Column(c.Key("mobile-shell")).Fill().Children(func() {
-		a.mobileTopBar(c)
-		a.setupBanner(c, true)
-		a.router.View(c, func(r *ui.Route) { a.page(c, r) }).Grow(1).MinHeight(0).FillWidth().MinWidth(0)
-		a.mobileNav(c)
-	})
-	tid, sheet := a.sheetTask()
-	overlay := a.chrome.appearance || sheet || (a.taskFormsVisible() && (a.tasks.draft != nil || a.tasks.forward != nil))
-	if overlay {
-		ui.Overlay(c, func() {
-			ui.Column(c.Key("mobile-panel")).Absolute().Left(0).Top(0).Width(w).Height(h).Background(t.Background).Children(func() {
-				switch {
-				case a.chrome.appearance:
-					a.appearance(c)
-				case a.tasks.draft != nil:
-					a.taskSheet(c)
-				case a.tasks.forward != nil:
-					a.taskForwardSheet(c)
-				default:
-					// The task's sheet takes the whole screen, over the tab
-					// bar; its close button leads back.
-					a.taskSheetPanel(c, tid)
-				}
-			})
-		})
-		return
+	if frameDecided(c) && frameLayout.phone && frameLayout.w > 0 {
+		return frameLayout.w, h
 	}
-	if a.mobileShowsCreate() {
-		ui.Overlay(c, func() {
-			b := ui.ButtonBase(c.Key("mobile-fab")).Label("Buat tugas").Tooltip("Buat tugas").Absolute().Left(w-72).Top(h-64-72).Size(56, 56).Radius(16).Center().Background(t.Accent).TextColor(t.AccentText).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .35))
-			b.FocusRing(b.FocusVisible()).Children(func() { ui.Icon(c, spaceIcon("plus")).Size(24, 24) })
-			if b.Clicked() {
-				a.startTaskFromAnywhere()
-			}
-		})
-	}
+	return w, h
 }
 
-func (a *App) mobileShowsCreate() bool {
-	if a.isAdmin() || len(a.manageableDivisions()) == 0 {
-		return false
+// viewLeft is where the page's column starts in the window: 0, or the
+// phone column's left edge (Selalu HP on a wider window). Overlays that
+// place themselves in window coordinates add it.
+func viewLeft() float32 {
+	if frameLayout.set && frameLayout.phone {
+		return frameLayout.x
 	}
-	p := a.router.Path()
-	return p == PathJobdesk || (p == PathSpaces && a.selectedSpace() != nil && (a.chrome.tab == "Beranda" || a.chrome.tab == "Board tugas"))
+	return 0
 }
 
 // startTaskFromAnywhere opens the creation form on the selected Space's
@@ -122,75 +175,6 @@ func spaceCan(s api.Space, capability string) bool {
 	return false
 }
 
-func (a *App) mobileTopBar(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
-	ui.Row(c.Key("mobile-top")).FillWidth().Height(56).Shrink(0).Padding(0, 8, 0, 12).Gap(6).AlignItems(ui.Center).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		ui.Image(c, spaceBrand()).Size(30, 30).Shrink(0).Fit(ui.Contain)
-		title := map[string]string{PathUntukku: "Untukku", PathUntukTask: "Detail tugas", PathUntukRapat: "Rapat", PathJobdesk: "Jobdesk saya", PathReminder: "Pengingat pribadi", PathArsip: "Arsip periode", PathPengaturan: "Pengaturan", PathOrganisasi: "Organisasi", PathEvaluasi: "Evaluasi SOP", PathLainnya: "Lainnya", PathPanduan: "Panduan", PathPemantauan: "Pemantauan"}[a.router.Path()]
-		if title == "" {
-			title = a.spaceTitle()
-		}
-		anchor := ui.ButtonBase(c.Key("mobile-space")).Label("Pindah Space").Row().Gap(4).AlignItems(ui.Center).MinHeight(44).Padding(0, 6).Radius(8).MinWidth(0).Shrink(1)
-		anchor.FocusRing(anchor.FocusVisible()).Children(func() {
-			ui.Text(c, title).FontSize(16).Bold().MaxLines(1).MinWidth(0)
-			ui.Icon(c, spaceIcon("down")).Size(14, 14).Shrink(0)
-		})
-		if anchor.Clicked() {
-			a.chrome.periodOpen = !a.chrome.periodOpen
-			a.chrome.notificationsOpen = false
-		}
-		popover(c, anchor, &a.chrome.periodOpen, min(w-24, 320), func() {
-			ui.Text(c, "Pindah Space").Bold().Padding(4)
-			for _, s := range a.access.spaces {
-				if sidebarRow(c.Key(s.ID), s.Name, a.selectedSpaceID() == s.ID && a.router.Path() == PathSpaces).Clicked() {
-					a.selectSpace(s.ID)
-					a.chrome.tab = defaultSpaceTab(s)
-					a.navigate(PathSpaces)
-					a.chrome.periodOpen = false
-				}
-			}
-			ui.Box(c).FillWidth().Height(1).Background(t.Border)
-			ui.Text(c, "Periode").Bold().Padding(4)
-			for _, p := range a.periods {
-				if sidebarRow(c.Key("period-"+p.ID.String()), periodLabel(p), a.periodID == p.ID).Clicked() {
-					a.changePeriod(p.ID)
-					a.chrome.periodOpen = false
-				}
-			}
-		})
-		ui.Box(c).Grow(1)
-		a.helpButton(c, touchMin)
-		// The phone canvas keeps the sync state to a dot; a tap syncs, and
-		// opens the queue when changes wait or conflict.
-		sync := a.syncState(t)
-		dot := ui.ButtonBase(c.Key("mobile-sync")).Label(sync.label).Tooltip(sync.text).Size(touchMin, touchMin).Center()
-		dot.FocusRing(dot.FocusVisible()).Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(sync.color)
-		})
-		if dot.Clicked() {
-			a.ping(c.Now())
-			a.refreshOffline(true)
-			if sync.review || sync.queued > 0 {
-				a.chrome.settingsTab = "Sinkronisasi"
-				a.chrome.settingsDetail = true
-				a.navigate(PathPengaturan)
-			}
-		}
-		bell := a.bellButton(c, "mobile-bell", 44, 20, bellUnread(a.bell(c.Now())))
-		a.bellPanel(c, bell, min(w-24, 420))
-		me := ui.ButtonBase(c.Key("mobile-me")).Label("Menu profil").Size(44, 44).Radius(10).Center()
-		me.FocusRing(me.FocusVisible()).Children(func() {
-			ui.Box(c).Size(30, 30).Radius(15).Center().Background(t.Accent).Children(func() {
-				ui.Text(c, personInitials(a.user.DisplayName)).FontSize(11).Bold().TextColor(t.AccentText)
-			})
-		})
-		if me.Clicked() {
-			a.navigate(PathLainnya)
-		}
-	})
-}
-
 func sidebarRow(c *ui.Context, label string, active bool) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c).Label(label).FillWidth().Row().AlignItems(ui.Center).MinHeight(44).Padding(0, 10).Radius(8).TextColor(t.Text).Transition(motionState)
@@ -203,8 +187,6 @@ func sidebarRow(c *ui.Context, label string, active bool) ui.Element {
 	return b
 }
 
-type mobileTab struct{ key, label, icon string }
-
 func (a *App) mobileActiveTab() string {
 	p := a.router.Path()
 	switch {
@@ -212,7 +194,7 @@ func (a *App) mobileActiveTab() string {
 		return "untukku"
 	case p == PathSpaces || p == PathMedhum:
 		if sp := a.selectedSpace(); sp != nil && sp.Kind == api.SpaceShared {
-			return "medhum"
+			return ""
 		}
 		if a.chrome.tab == "Board tugas" {
 			return "board"
@@ -220,35 +202,13 @@ func (a *App) mobileActiveTab() string {
 		if a.chrome.tab == "Beranda" || a.chrome.tab == "" {
 			return "home"
 		}
+		// Another tab of the Space: its tab row shows where, and no
+		// item of the bar is lit.
+		return ""
+	case p == PathLainnya:
+		return "more"
 	}
-	return "more"
-}
-
-func (a *App) mobileNav(c *ui.Context) {
-	t := c.Theme()
-	active := a.mobileActiveTab()
-	tabs := []mobileTab{{"home", "Beranda", "home"}, {"untukku", "Untukku", "task"}, {"board", "Board", "board"}, {"medhum", "Medhum", "link"}, {"more", "Lainnya", "more"}}
-	nav := ui.Row(c.Key("mobile-nav"))
-	a.tourTarget("mobile-nav", nav)
-	nav.FillWidth().Height(64).Shrink(0).Background(t.Surface).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-		for _, tab := range tabs {
-			on := active == tab.key
-			b := ui.ButtonBase(c.Key(tab.key)).Label(tab.label).Grow(1).MinWidth(0).FillHeight().Column().Center().Gap(3).TextColor(t.TextMuted)
-			if on {
-				b.TextColor(t.Text)
-			}
-			b.FocusRing(b.FocusVisible()).Children(func() {
-				icon := ui.Icon(c, spaceIcon(tab.icon)).Size(20, 20)
-				if on {
-					icon.TextColor(t.Accent)
-				}
-				ui.Text(c, tab.label).FontSize(11)
-			})
-			if b.Clicked() {
-				a.openMobileTab(tab.key)
-			}
-		}
-	})
+	return ""
 }
 
 func (a *App) openMobileTab(key string) {
@@ -323,7 +283,7 @@ func (a *App) lainnyaPage(c *ui.Context) {
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
 		{"Panduan", "Cara pakai Space, per peran", "book", func() { a.guide.open = ""; a.navigate(PathPanduan) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},
-		{"Tampilan", "Tema, aksen, kepadatan", "palette", func() { a.chrome.appearance = true }},
+		{"Tampilan", "Tema, aksen, HP atau desktop", "palette", func() { a.openSettings("Tampilan", "") }},
 	}...)
 	if a.sopMenuVisible() {
 		entries = append(entries, entry{"Evaluasi SOP", "Temuan dan laporan", "shield", func() { a.navigate(PathEvaluasi) }})
@@ -336,7 +296,8 @@ func (a *App) lainnyaPage(c *ui.Context) {
 	}
 	ui.Scroll(c.Key("lainnya")).Fill().Label("Menu lainnya").Children(func() {
 		ui.Column(c).FillWidth().Padding(16, 16, 32, 16).Gap(14).Children(func() {
-			ui.Text(c, "Lainnya").FontSize(22).Bold()
+			a.menuHeader(c)
+			a.installCard(c)
 			ui.Grid(c).FillWidth().Columns(2).Gap(10).Children(func() {
 				for _, e := range entries {
 					b := ui.ButtonBase(c.Key(e.label)).Label(e.label).Column().Gap(10).Padding(14).MinHeight(92).Radius(14).Background(t.Surface).Border(1, t.Border).AlignItems(ui.Start)

@@ -216,13 +216,19 @@ func TestPhoneShellUsesBottomTabsAndFullScreenPanels(t *testing.T) {
 	if h.tt.HasText("Ciutkan") || h.tt.HasText("Cari di Space") {
 		t.Fatal("phone layout still shows the desktop sidebar or header search")
 	}
-	for _, label := range []string{"Beranda", "Untukku", "Board", "Medhum", "Lainnya", "Notifikasi", "Menu profil"} {
+	// Option B (#108): Ace in the middle of the bar holds the
+	// notifications; the phone has no bell, and Medhum is a Space of the
+	// switcher.
+	if _, bell := h.tt.Find("Notifikasi"); bell {
+		t.Fatal("the phone still shows the bell; Ace holds the notifications")
+	}
+	for _, label := range []string{"Beranda", "Untukku", "Board", "Menu", "Ace · notifikasi dan aksi cepat", "Pindah Space", "Menu profil"} {
 		r, ok := h.tt.Find(label)
 		if !ok || r.X < 0 || r.X+r.W > 391 || r.Y+r.H > 845 {
 			t.Fatalf("%s missing or outside the phone: %+v exists=%v", label, r, ok)
 		}
 	}
-	h.click("Lainnya")
+	h.click("Menu")
 	h.tt.Frame()
 	h.want("Pengingat pribadi")
 	h.want("Pengaturan")

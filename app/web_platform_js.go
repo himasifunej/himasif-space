@@ -111,3 +111,69 @@ func (webPlatform) OpenApp(link string, wait time.Duration) <-chan bool {
 func (webPlatform) Go(path string) {
 	js.Global().Get("location").Call("assign", path)
 }
+
+// The page (patch_web_index.py) keeps what a PWA needs in globals:
+// space_safe, the safe-area insets measured from CSS env(), and
+// space_install, the browser's deferred install prompt.
+var _ appui.WebShell = webPlatform{}
+
+// Standalone reports Space opened installed, from the home screen.
+func (webPlatform) Standalone() (yes bool) {
+	defer func() {
+		if recover() != nil {
+			yes = false
+		}
+	}()
+	g := js.Global()
+	if g.Get("navigator").Get("standalone").Truthy() {
+		return true // Safari on iOS
+	}
+	mm := g.Get("matchMedia")
+	if mm.Type() != js.TypeFunction {
+		return false
+	}
+	for _, mode := range []string{"standalone", "fullscreen", "minimal-ui"} {
+		if g.Call("matchMedia", "(display-mode: "+mode+")").Get("matches").Truthy() {
+			return true
+		}
+	}
+	return false
+}
+
+func (webPlatform) SafeArea() (top, right, bottom, left float32) {
+	defer func() {
+		if recover() != nil {
+			top, right, bottom, left = 0, 0, 0, 0
+		}
+	}()
+	s := js.Global().Get("space_safe")
+	if !s.Truthy() {
+		return 0, 0, 0, 0
+	}
+	f := func(k string) float32 {
+		v := s.Get(k)
+		if v.Type() != js.TypeNumber {
+			return 0
+		}
+		return float32(v.Float())
+	}
+	return f("top"), f("right"), f("bottom"), f("left")
+}
+
+func (webPlatform) CanInstall() bool {
+	return js.Global().Get("space_install").Truthy()
+}
+
+func (webPlatform) Install() {
+	p := js.Global().Get("space_install")
+	if !p.Truthy() {
+		return
+	}
+	js.Global().Set("space_install", js.Null())
+	p.Call("prompt")
+}
+
+func (webPlatform) IOS() bool {
+	ua := strings.ToLower(js.Global().Get("navigator").Get("userAgent").String())
+	return strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad")
+}

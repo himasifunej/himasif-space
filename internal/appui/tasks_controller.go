@@ -91,7 +91,9 @@ type tasksUIState struct {
 	// cancelReason is then the optional note.
 	cancelChoice string
 	// Board toolbar and the detail modal's popovers and folded parts.
-	mineOnly, filterOpen                    bool
+	mineOnly, filterOpen bool
+	// lateOnly is the phone board's "Lewat tenggat" chip.
+	lateOnly                                bool
 	statusOpen, moreOpen, labelOpen, pjOpen bool
 	evidenceOpen, helpOpen, reminderOpen    bool
 	detailMoreOpen                          bool
@@ -285,6 +287,9 @@ func (a *App) projectTasks() {
 			continue
 		}
 		if a.tasks.mineOnly && !a.taskIsMine(t) {
+			continue
+		}
+		if a.tasks.lateOnly && !taskLate(t, now) {
 			continue
 		}
 		title := t.Title

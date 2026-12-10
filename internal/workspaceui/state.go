@@ -105,21 +105,37 @@ type State struct {
 	// OnBulkCancel, when set, offers select mode ("Pilih", or Ctrl/Shift+
 	// click on a card) and the selection bar's "Batalkan (N)", which hands
 	// it the picked tasks in board order. The caller confirms.
-	OnBulkCancel    func([]id.ID)
-	selecting       bool
-	picked          map[id.ID]bool
-	tasks           []Task
-	hasSnapshot     bool
-	selected        id.ID
-	menuID          id.ID
-	menuOpen        bool
-	boardScroll     ui.ScrollState
-	boardWidth      float32
-	lanes           [5]ui.ScrollState
+	OnBulkCancel func([]id.ID)
+	selecting    bool
+	picked       map[id.ID]bool
+	tasks        []Task
+	hasSnapshot  bool
+	selected     id.ID
+	menuID       id.ID
+	menuOpen     bool
+	boardScroll  ui.ScrollState
+	boardWidth   float32
+	lanes        [5]ui.ScrollState
+	// phoneLane is the lane a phone shows, picked above its cards.
+	phoneLane       Lane
+	phoneLanePicked bool
 	inspectorScroll ui.ScrollState
 }
 
 func New() *State { return &State{} }
+
+// Viewport tells the board how wide its page is and whether the app lays
+// out for a phone; nil, it is the window's width and a phone below 720.
+// The app sets it once, so the board follows its Tampilan setting.
+var Viewport func(*ui.Context) (width float32, phone bool)
+
+func viewport(c *ui.Context) (float32, bool) {
+	if Viewport != nil {
+		return Viewport(c)
+	}
+	w, _ := c.Size()
+	return w, w < 720
+}
 
 // HasSnapshot reports whether a valid task snapshot was supplied, including
 // an explicitly empty snapshot. A new or nil state has no confirmed task data.

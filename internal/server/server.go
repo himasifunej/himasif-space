@@ -546,6 +546,10 @@ func webApp(dir string) http.Handler {
 		switch {
 		case p == "/" || p == "/index.html":
 			w.Header().Set("Cache-Control", "no-cache")
+		case strings.HasSuffix(p, ".webmanifest"):
+			// The PWA's manifest: revalidated as the page is.
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Content-Type", "application/manifest+json")
 		case strings.HasSuffix(p, ".wasm"):
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			w.Header().Set("Content-Type", "application/wasm")

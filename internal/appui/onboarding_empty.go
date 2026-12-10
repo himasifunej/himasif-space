@@ -126,7 +126,7 @@ func (a *App) guidedEmptyStrip(c *ui.Context, e guidedEmpty) {
 	// Beside the words the picture needs 340 px and the words 360: under
 	// guidedStripRowMin of window (the sidebar, a tablet's rail) the
 	// picture goes above them instead of squeezing.
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	stacked := !phone && w < guidedStripRowMin
 	a.ensureGuides()
 	ui.Column(c.Key("strip-wrap-"+e.key)).FillWidth().Padding(phoneSize(phone, 10, 14), phoneSize(phone, 12, 22), 0, phoneSize(phone, 12, 22)).Children(func() {

@@ -17,7 +17,7 @@ import (
 // preview, an editor beside a list) take 1088 px instead of 820; status
 // draws at the right of the title.
 func settingsPageView(c *ui.Context, title, description string, wide bool, status func(), body func()) {
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	phone := w < 600
 	ui.Scroll(c.Key("settings-page")).Fill().Label("Isi pengaturan").Children(func() {
 		page := ui.Column(c).FillWidth().MinWidth(0).MaxWidth(820).Padding(28, 40, 64, 40).Gap(28)

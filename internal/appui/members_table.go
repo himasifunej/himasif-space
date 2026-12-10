@@ -387,7 +387,7 @@ func (a *App) memberPageWidth(c *ui.Context, el ui.Element) float32 {
 	if w := el.Bounds().W; w > 0 {
 		return w
 	}
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	if isMobile(c) {
 		return float32(w) - 32
 	}

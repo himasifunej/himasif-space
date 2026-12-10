@@ -15,7 +15,7 @@ import (
 // row or status bar.
 func (a *App) header(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	if a.chrome.preferences.SidebarCollapsed || viewportMode(c) == layoutTablet {
 		w -= 60
 	} else {

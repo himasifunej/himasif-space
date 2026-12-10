@@ -495,7 +495,7 @@ func (a *App) notePanel(c *ui.Context, sheet bool) {
 // noteSheet is the panel as a bottom sheet over the phone's document.
 func (a *App) noteSheet(c *ui.Context) {
 	t := c.Theme()
-	w, h := c.Size()
+	w, h := viewSize(c)
 	ui.Overlay(c, func() {
 		scrim := ui.ButtonBase(c.Key("note-sheet-scrim")).Label("Latar lembar catatan").Absolute().Left(0).Top(0).Width(w).Height(h).Background(ui.RGBA(0, 0, 0, .28))
 		if scrim.Clicked() {

@@ -9,14 +9,13 @@ import (
 // participates in layout, leaving the board interactive, so changes show
 // as they are made. Forms open in appui's side sheet instead.
 func Drawer(c *ui.Context, width *float32, body func()) ui.Element {
-	w, _ := c.Size()
+	w, phone := viewport(c)
 	maxWidth := max(float32(280), min(float32(640), w-600))
 	if *width == 0 {
 		*width = 416
 	}
 	shown := min(max(*width, 280), maxWidth)
 	// Phones show the drawer as a full-screen page without the resize edge.
-	phone := w < 720
 	if phone {
 		shown = w
 	}

@@ -5,7 +5,8 @@ MyGo generates index.html without a hook to customize it. The WebAssembly is
 large, so a dropped connection on a phone used to leave "The app did not
 load: TypeError: Failed to fetch". This retries the download a few times,
 shows the opening of the app's splash with the download's progress in
-Indonesian from the first paint, and lets the page fit phones with notches.
+Indonesian from the first paint, lets the page fit phones with notches,
+and makes it installable (a PWA: manifest.webmanifest, written beside it).
 
 Usage: patch_web_index.py app/build/web/index.html
 """
@@ -177,7 +178,49 @@ CELLS = '''      ;(() => {
       })()
 '''
 
-LOADER = TOUCH_PAN + CELLS + '''      const go = new Go()
+# What an installed Space (PWA) needs from the page: the safe-area insets
+# of a phone with a notch, measured from CSS env() (the app draws on a
+# canvas and cannot read them), and the browser's install prompt, kept
+# for "Pasang Space". The app reads both (app/web_platform_js.go).
+PWA = '''      ;(() => {
+        const probe = document.createElement("div")
+        probe.setAttribute("aria-hidden", "true")
+        probe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"
+        document.documentElement.appendChild(probe)
+        const measure = () => {
+          const s = getComputedStyle(probe)
+          window.space_safe = { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 }
+        }
+        measure()
+        addEventListener("resize", measure)
+        window.space_install = null
+        addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.space_install = e })
+        addEventListener("appinstalled", () => { window.space_install = null })
+      })()
+'''
+
+# The web app manifest, written beside index.html: installed, Space opens
+# without the browser's bars, in its dark colors.
+MANIFEST = {
+    "name": "Space — Ruang Kerja HIMASIF",
+    "short_name": "Space",
+    "lang": "id",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#11110f",
+    "theme_color": "#11110f",
+    "icons": [{"src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"}],
+}
+
+HEAD_PWA = ('<link rel="manifest" href="manifest.webmanifest">\n'
+            '    <meta name="mobile-web-app-capable" content="yes">\n'
+            '    <meta name="apple-mobile-web-app-capable" content="yes">\n'
+            '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
+            '    <meta name="apple-mobile-web-app-title" content="Space">\n'
+            '    <link rel="apple-touch-icon" href="icon.png">\n    ')
+
+LOADER = TOUCH_PAN + CELLS + PWA + '''      const go = new Go()
       const space_wasm = @WASM@
       // The WebAssembly's size before compression: the server and
       // Cloudflare send it compressed, and fetch counts what it unpacks.
@@ -306,7 +349,7 @@ def patch(html, wasm_size, exec_version):
     if not spinners:
         raise ValueError("spinner not found; MyGo changed its page")
     html = html.replace('content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"')
-    html = html.replace("<title>", '<meta name="theme-color" content="#11110f">\n    <title>', 1)
+    html = html.replace("<title>", '<meta name="theme-color" content="#11110f">\n    ' + HEAD_PWA + '<title>', 1)
     html = html.replace("  </head>", STYLE + "  </head>", 1)
     # wasm_exec.js must match the Go that built the WebAssembly: naming its
     # version in the URL lets browsers keep it for good and fetch the new
@@ -337,6 +380,9 @@ def main(path):
     if patched != html:
         with open(path, "w", encoding="utf-8") as f:
             f.write(patched)
+    with open(os.path.join(folder, "manifest.webmanifest"), "w", encoding="utf-8") as f:
+        json.dump(MANIFEST, f, ensure_ascii=False, indent=2)
+        f.write("\n")
 
 
 if __name__ == "__main__":

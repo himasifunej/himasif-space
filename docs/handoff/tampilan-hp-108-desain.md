@@ -28,3 +28,23 @@ Sumber pembuat kanvas (di luar repo): `~/design/space-mobile` (`build.py`, `over
 - Manifest web dan meta viewport dibuat oleh build web MyGo dan tidak ada di repo; isinya sekarang belum dicek.
 
 Penjelasan sebab tiap keluhan pemilik dibaca dari kode, belum diuji ulang di jendela nyata.
+
+## Dibangun (feat/108-mobile-view, 10 Des 2026)
+
+Pemilik memilih **B** dan setuju notifikasi pindah ke Ace. Yang dibangun:
+
+- **Satu keputusan tata letak per bingkai** (`internal/appui/responsive.go`): `App.decideLayout` membaca preferensi `Preferences.Layout` (`""` Otomatis, `"phone"`, `"desktop"`) dan lebar jendela dengan jeda 768/800 (`phoneLayout`), lalu `isMobile`, `viewportMode` dan `viewSize` memakainya. `mobileMaxWidth` kini sama dengan `phoneBelow` (768). Board (`workspaceui`) mengikuti lewat `workspaceui.Viewport`. Keputusan hanya berlaku untuk konteks selebar jendela yang diputuskan, jadi bagian yang dibangun sendiri di tes memakai lebarnya sendiri.
+- **Shell HP** (`internal/appui/phone_shell.go`): header (pil Space → lembar Pindah Space, cari, titik sinkron, profil), bilah pulau dengan Ace (`acePill`, `aceSheet` memakai `chrome.notificationsOpen` dan baris lonceng yang sama), pesan memuat di atas pulau, toast bergaya pulau, halaman Menu dengan kepala hitam dan kartu Pasang Space, dan bagian Tata letak di Tampilan. Selalu HP di jendela lebar: kolom `phoneColumn` (480) di tengah.
+- **Board HP** (`workspaceui/view.go` `phoneBoard`): pemilih lajur dengan jumlah; kartu bisa ditarik ke angka lajur; sebelum dipilih, lajur pertama yang berisi. Chip board di `task_detail.go` (`boardChips`, `tasks.lateOnly`).
+- **Konten HP** (`medhum_phone.go`): bilah alur lima tahap, legenda sebagai chip penyaring.
+- **PWA**: `scripts/release/patch_web_index.py` menambah manifest (`manifest.webmanifest` ditulis di samping `index.html`), meta iOS/Android, `apple-touch-icon`, pengukur `env(safe-area-inset-*)` ke `window.space_safe`, dan penyimpan `beforeinstallprompt` ke `window.space_install`. `app/web_platform_js.go` menjawab `appui.WebShell` (Standalone, SafeArea, CanInstall/Install, IOS). Server menyajikan `.webmanifest` sebagai `application/manifest+json`, `no-cache`.
+
+Perbedaan dari desain:
+
+- Kartu radio Tampilan menjadi segmen (seperti baris Tampilan lain) dengan baris status "Sekarang: tampilan HP/desktop".
+- Lembar Ace memuat seluruh daftar kabar (bergulir, Muat lagi), bukan "Lihat semua".
+- Tidak ada lagi tombol Buat tugas mengambang; Buat tugas ada di lembar Ace.
+- Pesan dari pulau memakai toast MyGo yang digayakan sebagai pulau di atas bilah, bukan baris yang memanjang dari bilah itu sendiri; baris memuat tampil di atas bilah.
+- Medhum tidak lagi punya tombol di bilah bawah; dibuka dari Pindah Space.
+- Ikon PWA memakai `icon.png` 1024 px (tanpa versi maskable).
+- Kerangka (skeleton), sub-tab Konten yang bergeser, tab aktif yang selalu terlihat dan perbaikan 700–1100 px datang dari fix/108-smooth-ui (sudah di dev); cabang ini di-rebase di atasnya dan memakai `skeleton.go` untuk bilah alur Konten saat memuat.

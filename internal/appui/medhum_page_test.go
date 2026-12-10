@@ -38,8 +38,17 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.tt.SetSize(size[0], size[1])
 		h.app.medhum.tab = ""
 		h.tt.Frame()
-		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
+		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Poster open recruitment", "Konten baru"} {
 			h.want(label)
+		}
+		// The counters: tiles on a desktop, one bar with the stages as
+		// chips on a phone (#108).
+		if size[0] < mobileMaxWidth {
+			h.want("Alur konten")
+			h.want("Bukti perlu tinjauan · 1") // the chip's label
+			h.want("Tinjauan bukti")
+		} else {
+			h.want("Konsep belum masuk")
 		}
 		// On phones the sub-tabs wrap; open them directly there.
 		open := func(label, tab string) {

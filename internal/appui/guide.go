@@ -371,7 +371,7 @@ func (a *App) guidePanel(c *ui.Context) {
 func (a *App) guideSheet(c *ui.Context) {
 	a.ensureGuides()
 	t := c.Theme()
-	w, h := c.Size()
+	w, h := viewSize(c)
 	ui.DialogBase(c.Key("guide-sheet"), &a.guide.panel, func(backdrop, panel ui.Element) {
 		dialogMotion(backdrop, panel)
 		backdrop.Background(ui.RGBA(0, 0, 0, .45)).Justify(ui.End)

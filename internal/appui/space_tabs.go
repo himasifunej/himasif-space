@@ -339,6 +339,12 @@ func (a *App) spaceTabBar(c *ui.Context, sp *api.Space) {
 		})
 		a.spaceTabScrollbar(c, strip)
 		st := &a.spaceTabs
+		if mobile && st.scroll.MaxX > 0 && st.scroll.X < st.scroll.MaxX-1 {
+			// More tabs to the right: the row fades out at its edge.
+			sb := strip.Bounds()
+			ui.Box(c.Key("space-tabs-fade")).Absolute().Top(0).Left(sb.W-28).Width(28).Height(44).
+				Gradient(ui.RGBA(t.Background.R, t.Background.G, t.Background.B, 0), t.Background, 90).PassThrough()
+		}
 		if !mobile {
 			// Compact while the tabs overflow; back to the label only
 			// when they would fit beside it, so it does not flicker.

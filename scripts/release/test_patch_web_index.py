@@ -47,6 +47,18 @@ MYGO_PAGE = '''<!doctype html>
 
 
 class PatchWebIndex(unittest.TestCase):
+    def test_installable_with_safe_areas(self):
+        page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
+        head = page[:page.index('</head>')]
+        self.assertIn('viewport-fit=cover', head)
+        self.assertIn('<link rel="manifest" href="manifest.webmanifest">', head)
+        self.assertIn('apple-mobile-web-app-capable', head)
+        self.assertIn('<link rel="apple-touch-icon" href="icon.png">', head)
+        self.assertIn('env(safe-area-inset-bottom)', page)
+        self.assertIn('beforeinstallprompt', page)
+        self.assertEqual(web.MANIFEST['display'], 'standalone')
+        self.assertEqual(web.MANIFEST['start_url'], './')
+
     def test_splash_replaces_the_spinner_at_first_paint(self):
         page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
         self.assertNotIn('class="spinner"', page)
