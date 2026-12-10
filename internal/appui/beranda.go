@@ -567,6 +567,11 @@ func firstName(name string) string {
 // anyone else who leads a task here.
 func (a *App) homePeople() []api.PersonRef {
 	people := slices.Clone(a.meetings.members)
+	// The Space's own people when the header has them: BPH's meeting
+	// candidates also hold the other divisions' kadiv.
+	if m := &a.chrome.members; m.loaded && m.space == a.selectedSpaceID() {
+		people = slices.Clone(m.items)
+	}
 	for _, t := range a.tasks.items {
 		if t.Assignee.ID != id.Nil && !slices.ContainsFunc(people, func(p api.PersonRef) bool { return p.ID == t.Assignee.ID }) {
 			people = append(people, t.Assignee)

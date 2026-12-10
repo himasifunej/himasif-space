@@ -261,7 +261,8 @@ func (a *App) profile(c *ui.Context, collapsed bool) {
 	}).AttachTo(b, ui.AnchorBottomRight, ui.AnchorBottomLeft)
 }
 
-// userRoleLine is the user card's second line, as "Kadiv · Mediatek": the
+// userRoleLine is the user card's second line, as "Kadiv · Mediatek" or
+// "Ketua Umum · BPH" (a BPH title names the role): the
 // user's highest role in the selected division Space, or the first one.
 // Without a known role it falls back to the email.
 func (a *App) userRoleLine() string {
@@ -281,6 +282,9 @@ func (a *App) userRoleLine() string {
 		}
 		if best == "" {
 			return ""
+		}
+		if j, ok := spaceJabatan(s); ok {
+			return j.Name + " · " + s.Name
 		}
 		return names[best] + " · " + s.Name
 	}

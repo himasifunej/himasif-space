@@ -54,12 +54,21 @@ var aceWebLines = map[string]aceLine{
 	aceStepDone:  {"Siap! Aku menunjuk langkah berikutnya di Beranda. Bantuan ada di tombol ?.", AceFaceHappy},
 }
 
-// aceLineFor is Ace's line on a step for this device.
+// aceLineFor is Ace's line on a step for this device, naming the BPH
+// title instead of "kadiv" for the Ketua Umum.
 func (a *App) aceLineFor(key string) aceLine {
 	if l, ok := aceWebLines[key]; ok && a.Ace == nil {
 		return l
 	}
-	return aceLines[key]
+	line := aceLines[key]
+	if key == aceStepTeam {
+		if s := a.onboardingSpace(); s != nil {
+			if j, ok := spaceJabatan(*s); ok && j.Role == api.RoleKadiv {
+				line.text = "Kamu " + j.Name + " " + s.Name + "! Aku pandu Siapkan divisi: lima langkah, urutan bebas. Mulai dengan ajak timmu?"
+			}
+		}
+	}
+	return line
 }
 
 // aceUpdateLine is Ace's line in the dialog after an update.
@@ -240,7 +249,7 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 			ui.Text(c, a.onb.profileErr).FontSize(12).TextColor(t.Danger)
 		}
 		ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			onbRoleChip(c, a.onboardRole())
+			onbRoleLabelChip(c, a.onboardRole(), a.onboardRoleLabel())
 			if sp := a.onboardingSpace(); sp != nil {
 				muted(c, sp.Name).FontSize(13)
 			}

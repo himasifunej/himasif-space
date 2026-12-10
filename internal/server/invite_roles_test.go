@@ -421,3 +421,88 @@ func TestDivisionStatus(t *testing.T) {
 		}
 	}
 }
+
+// Hotfix 1.0.6 (demo 1.0.5 #3): a BPH title has one person. A second
+// invitation for it is refused while one waits or someone holds it,
+// resending the waiting one still works, and the caller's own title comes
+// back in the spaces' access so the app names it (#18).
+func TestBPHJabatanOneHolder(t *testing.T) {
+	o := newOrg(t)
+	bph := o.scope(o.period.ID, "bph")
+	invite := func(email, jabatan string) (int, api.Invitation) {
+		var inv api.Invitation
+		c := o.call("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: email, Jabatan: jabatan}, &inv)
+		return c, inv
+	}
+	c, first := invite("sekre1@himasif.test", api.JabatanSekretaris)
+	if c != 201 {
+		t.Fatalf("first Sekretaris = %d", c)
+	}
+	if c, code := o.errCode("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: "sekre2@himasif.test", Jabatan: api.JabatanSekretaris}); c != 409 || code != api.CodeConflict {
+		t.Fatalf("second Sekretaris while one waits = %d %s", c, code)
+	}
+	if c := o.call("POST", bph+"/invitations/"+first.ID.String()+"/resend", o.admin, nil, nil); c != 200 {
+		t.Fatalf("resend the waiting Sekretaris = %d", c)
+	}
+	// Other titles and plain members are unaffected.
+	if c, _ := invite("benda@himasif.test", api.JabatanBendahara); c != 201 {
+		t.Fatalf("Bendahara = %d", c)
+	}
+	if c, _ := invite("anggota@himasif.test", ""); c != 201 {
+		t.Fatalf("Anggota BPH = %d", c)
+	}
+	// Revoked, the title is free again; accepted, it is held.
+	if c := o.call("DELETE", bph+"/invitations/"+first.ID.String(), o.admin, nil, nil); c != 204 && c != 200 {
+		t.Fatalf("revoke = %d", c)
+	}
+	if c, _ := invite("sekre2@himasif.test", api.JabatanSekretaris); c != 201 {
+		t.Fatalf("Sekretaris after revoke = %d", c)
+	}
+	c, sek, _ := o.acceptNew("sekre2@himasif.test", "Sekretaris Dua")
+	if c != 200 || sek.Membership.Jabatan != api.JabatanSekretaris {
+		t.Fatalf("accept = %d %+v", c, sek.Membership)
+	}
+	if c, _ := o.errCode("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: "sekre3@himasif.test", Jabatan: api.JabatanSekretaris}); c != 409 {
+		t.Fatalf("Sekretaris while held = %d", c)
+	}
+	// Ketua Umum: one waiting, then one held (the BPH kadiv).
+	if c, _ := invite("ketum1@himasif.test", api.JabatanKetuaUmum); c != 201 {
+		t.Fatalf("Ketua Umum = %d", c)
+	}
+	if c, _ := o.errCode("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: "ketum2@himasif.test", Jabatan: api.JabatanKetuaUmum}); c != 409 {
+		t.Fatalf("second Ketua Umum while one waits = %d", c)
+	}
+	c, ketum, _ := o.acceptNew("ketum1@himasif.test", "Ketum Satu")
+	if c != 200 || ketum.Membership.Jabatan != api.JabatanKetuaUmum {
+		t.Fatalf("accept Ketua Umum = %d %+v", c, ketum.Membership)
+	}
+	if c, _ := o.errCode("POST", bph+"/invitations", o.admin, api.InviteRequest{Email: "ketum2@himasif.test", Jabatan: api.JabatanKetuaUmum}); c != 409 {
+		t.Fatalf("second Ketua Umum while held = %d", c)
+	}
+
+	// The spaces and the division access carry the caller's title.
+	for _, tc := range []struct {
+		email, want string
+	}{{"ketum1@himasif.test", api.JabatanKetuaUmum}, {"sekre2@himasif.test", api.JabatanSekretaris}} {
+		tok := o.session(tc.email)
+		var spaces api.List[api.Space]
+		if c := o.call("GET", "/api/periods/"+o.period.ID.String()+"/spaces", tok, nil, &spaces); c != 200 {
+			t.Fatalf("spaces = %d", c)
+		}
+		got := ""
+		for _, s := range spaces.Items {
+			for _, r := range s.Roles {
+				if r.DivisionID == o.div["bph"].ID {
+					got = r.Jabatan
+				}
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%s spaces jabatan = %q, want %q", tc.email, got, tc.want)
+		}
+		var ac api.Access
+		if c := o.call("GET", bph+"/access", tok, nil, &ac); c != 200 || ac.Jabatan != tc.want {
+			t.Errorf("%s access = %d %q", tc.email, c, ac.Jabatan)
+		}
+	}
+}

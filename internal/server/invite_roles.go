@@ -225,6 +225,41 @@ func (s *Server) applyJabatan(r *http.Request, q store.Querier, p *principal, ac
 		After: map[string]any{"detail": "Izin pemantauan bersama jabatan " + j.Name, "grant": g.ID, "capability": api.CapOrgMonitor}})
 }
 
+// jabatanTaken refuses a second holder of a BPH title: an invitation (or
+// its resend, except) for key while an active member of BPH holds it, or
+// while another invitation for it waits. "" is never taken. A BPH kadiv
+// without the Ketua Umum title does not hold it: the admin may take the
+// title away and invite the next Ketua Umum, who replaces the kadiv on
+// accepting, as a Kadiv invitation does.
+func (s *Server) jabatanTaken(ctx context.Context, q store.Querier, pid id.ID, bph api.Division, key string, except id.ID, now time.Time) error {
+	j, ok := api.JabatanByKey(key)
+	if !ok {
+		return nil
+	}
+	ms, err := s.store.DivisionMemberships(ctx, q, pid, bph.ID)
+	if err != nil {
+		return err
+	}
+	roles, err := s.store.CustomRoles(ctx, q, pid, bph.ID)
+	if err != nil {
+		return err
+	}
+	byID := rolesByID(roles)
+	for _, m := range ms {
+		if jabatanOf(bph, m, byID) == key {
+			return conflict("BPH sudah punya " + j.Name + " (" + m.DisplayName + "). Satu jabatan untuk satu orang; lepas jabatannya dulu di Anggota › Ubah akses.")
+		}
+	}
+	other, err := s.store.PendingJabatanInvitation(ctx, q, pid, bph.ID, key, now)
+	switch {
+	case err == nil && other.ID != except:
+		return conflict("Sudah ada undangan " + j.Name + " yang menunggu (" + other.Email + "); cabut undangan itu dulu.")
+	case err != nil && !errors.Is(err, store.ErrNotFound):
+		return err
+	}
+	return nil
+}
+
 // jabatanOf returns the BPH title of a membership of division d, or "".
 func jabatanOf(d api.Division, m store.Membership, roles map[id.ID]api.CustomRole) string {
 	if d.Slug != api.DivisionSlugBPH || len(m.CustomRoleIDs) == 0 {

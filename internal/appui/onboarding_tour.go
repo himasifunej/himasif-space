@@ -306,7 +306,7 @@ func (a *App) tourCard(c *ui.Context, steps []tourStep, r ui.Rect, found, phone 
 	}
 	pressing := a.tourPressing(step)
 	card.Children(func() {
-		ui.Text(c, strings.ToUpper("Tur untuk "+guideRoleName(st.role))).FontSize(11).TextColor(faint(t))
+		ui.Text(c, strings.ToUpper("Tur untuk "+a.tourRoleLabel(st.role))).FontSize(11).TextColor(faint(t))
 		ui.Text(c, step.title).FontSize(16).Bold()
 		if pressing {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {

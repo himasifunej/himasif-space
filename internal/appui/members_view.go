@@ -384,7 +384,7 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 			for _, r := range a.access.members.roles {
 				ui.Row(c.Key(r.ID)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
 					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(84).Shrink(0).MaxLines(2)
-					ui.Text(c, memberCapLabels(r.Capabilities)+".").FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
+					ui.Text(c, customRoleSummary(r)).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}
 			if a.memberCan(api.CapRolesManage) {
@@ -404,7 +404,7 @@ func (a *App) memberInviteForm(c *ui.Context) {
 	if d := a.memberDivisionInfo(); d != nil {
 		div = *d
 	}
-	choices := inviteChoices(div.Slug == api.DivisionSlugBPH, a.memberCan(api.CapKadivManage), a.memberCan(api.CapRolesManage))
+	choices := markTakenChoices(inviteChoices(div.Slug == api.DivisionSlugBPH, a.memberCan(api.CapKadivManage), a.memberCan(api.CapRolesManage)), m.members, m.invitations)
 	kadiv := ""
 	for _, member := range m.members {
 		if member.Role == api.RoleKadiv {
@@ -415,7 +415,7 @@ func (a *App) memberInviteForm(c *ui.Context) {
 	a.sideSheet(c, formSheet{
 		key: "invite-sheet", title: "Undang anggota", context: div.Name + " · Anggota",
 		dirty: strings.TrimSpace(m.email) != "", discard: "Buang undangan yang belum dikirim?",
-		busy: m.busy, err: m.err, state: "Dikirim ke email kampus. Berlaku 7 hari.",
+		busy: m.busy, err: m.err, state: inviteFootText(m.email),
 		submit: inviteSubmitLabel(choices, m.inviteChoice), icon: "send", blocked: target.req == nil,
 		onSubmit: func() {
 			target := inviteTarget(m.email)

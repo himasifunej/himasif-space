@@ -93,6 +93,12 @@ type organizationUIState struct {
 	status divisionStatusUIState
 	// inviteInput and inviteChoice are the Kadiv tab's invite form.
 	inviteInput, inviteChoice string
+	// invitations are the selected division's invitations, shown pending
+	// under Kepengurusan with Kirim ulang and Cabut; inviteSent is the
+	// confirmation under the form after a send, resend or revoke.
+	invitations []api.Invitation
+	inviteSent  string
+	revoke      *api.Invitation
 }
 
 func (a *App) organizationService() (OrganizationAPI, bool) {
@@ -210,6 +216,7 @@ func (a *App) selectOrganizationDivision(d id.ID) {
 	a.organization.division, a.organization.kadivUser = d, id.Nil
 	a.organization.members, a.organization.membersLoaded, a.organization.membersLoading = nil, false, false
 	a.organization.membersErr = ""
+	a.organization.invitations, a.organization.inviteSent, a.organization.revoke = nil, "", nil
 	a.organization.confirm = nil
 	a.loadOrganizationMembers(d)
 }
@@ -227,6 +234,10 @@ func (a *App) loadOrganizationMembers(d id.ID) {
 	a.organization.membersLoading, a.organization.membersErr = true, ""
 	a.async(func() func() {
 		members, err := s.Members(context.Background(), p, d)
+		var invites []api.Invitation
+		if err == nil {
+			invites, err = s.Invitations(context.Background(), p, d)
+		}
 		return func() {
 			if gen != a.gen || seq != a.organization.seq || ms != a.organization.memberSeq || p != a.periodID || d != a.organization.division {
 				return
@@ -243,6 +254,7 @@ func (a *App) loadOrganizationMembers(d id.ID) {
 			}
 			a.conn = connOnline
 			a.organization.members, a.organization.membersLoaded = members, true
+			a.organization.invitations = invites
 		}
 	})
 }
@@ -332,9 +344,48 @@ func (a *App) organizationInvite(req api.InviteRequest) {
 				return
 			}
 			a.conn = connOnline
-			o.inviteInput = ""
-			o.notice = "Undangan sebagai " + invitationRoleLabel(inv) + " " + a.organizationDivisionName(d) + " dikirim ke " + email + ". Kirim ulang atau cabut di tab Anggota Space divisinya."
+			// The form starts over at Anggota: a title picked stays picked
+			// no longer, so a second Ketua Umum is not one click away.
+			o.inviteInput, o.inviteChoice = "", inviteChoiceMember
+			o.inviteSent = "Undangan sebagai " + invitationRoleLabel(inv) + " " + a.organizationDivisionName(d) + " dikirim ke " + email + ". Kirim ulang atau cabut di Undangan tertunda di atas."
+			a.toast("Undangan terkirim ke "+email+".", nil)
 			o.status.loaded = false
+			if d == o.division {
+				a.loadOrganizationMembers(d)
+			}
+		}
+	})
+}
+
+// organizationInvitationWrite resends or revokes an invitation of the
+// selected division from Kepengurusan, then reloads it.
+func (a *App) organizationInvitationWrite(done string, work func(WorkspaceAPI, id.ID, id.ID) error) {
+	s, ok := a.workspaceService()
+	o := &a.organization
+	if !ok || a.organizationWriteBlocked() || o.division == id.Nil {
+		return
+	}
+	gen, seq, p, d := a.gen, o.seq, a.periodID, o.division
+	o.busy, o.err, o.notice = true, "", ""
+	a.async(func() func() {
+		err := work(s, p, d)
+		return func() {
+			if gen != a.gen || seq != a.organization.seq || p != a.periodID {
+				return
+			}
+			o := &a.organization
+			o.busy = false
+			if err != nil {
+				a.organizationFailure(err)
+				return
+			}
+			a.conn = connOnline
+			o.inviteSent = done
+			a.toast(done, nil)
+			o.status.loaded = false
+			if d == o.division {
+				a.loadOrganizationMembers(d)
+			}
 		}
 	})
 }

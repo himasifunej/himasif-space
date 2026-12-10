@@ -616,8 +616,11 @@ func (s *Server) meetingCandidates(w http.ResponseWriter, r *http.Request, p *pr
 			return errForbidden
 		}
 		// BPH's space also offers every division's kadiv, for a Rapat
-		// pengurus (MTG-06); other kinds still take members only.
-		bph := sp.Kind == api.SpaceDivision && slices.ContainsFunc(sp.Divisions, func(d api.Division) bool { return d.Slug == "bph" })
+		// pengurus (MTG-06); other kinds still take members only. With
+		// ?scope=space (the header's member chip, Beban kerja) it lists the
+		// space's own members only, so it agrees with the Anggota tab.
+		bph := sp.Kind == api.SpaceDivision && r.URL.Query().Get("scope") != "space" &&
+			slices.ContainsFunc(sp.Divisions, func(d api.Division) bool { return d.Slug == "bph" })
 		rows, err := q.Query(r.Context(), `select u.id,u.display_name from users u where u.disabled_at is null and u.kind='person' and (
 				exists(select 1 from space_divisions sd join memberships m on m.period_id=sd.period_id and m.division_id=sd.division_id where sd.space_id=$1 and m.user_id=u.id and m.removed_at is null)
 				or ($2 and exists(select 1 from memberships m where m.period_id=$3 and m.user_id=u.id and m.role='kadiv' and m.removed_at is null)))
