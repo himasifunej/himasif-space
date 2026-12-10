@@ -22,6 +22,7 @@ import (
 const (
 	aceStepProfile = "profil"
 	aceStepTeam    = "divisi"
+	aceStepIsland  = "ace-aktif"
 	aceStepLook    = "ace-tampilan"
 	aceStepWhen    = "ace-kapan"
 	aceStepReach   = "kabar"
@@ -40,8 +41,9 @@ var aceLines = map[string]aceLine{
 	aceStepTeam:    {"Kamu kadiv! Aku pandu Siapkan divisi: lima langkah, urutan bebas. Mulai dengan ajak timmu?", AceFaceHappy},
 	aceStepWA:      {"Biar pengingatku sampai walau Space tertutup, tautkan WhatsApp-mu. Cuma dua ketukan.", AceFaceWink},
 	aceStepTour:    {"Terakhir: aku ajak keliling sebentar. Satu menit aja!", AceFaceHappy},
+	aceStepIsland:  {"Aku tinggal di pulau kecil di atas layar. Kelihatan? Kalau belum, ketuk Coba lagi.", AceFaceHappy},
 	aceStepLook:    {"Taruh aku di mana? Seret aku ke kiri, tengah, atau kanan. Aku nggak gigit.", AceFaceLook},
-	aceStepWhen:    {"Aku nongol terus, atau pas ada kabar aja? Coba pencet tombol di kabar ini.", ""},
+	aceStepWhen:    {"Aku nongol terus, atau pas ada kabar aja? Pilih yang kamu suka.", ""},
 	aceStepReach:   {"Biar kabarku sampai walau Space ditutup, aku perlu izin Windows.", AceFaceWink},
 	aceStepDone:    {"Ace siap menemani! Aku nunggu di atas ya.", AceFaceHappy},
 }
@@ -93,6 +95,10 @@ type aceWizardState struct {
 	inviteErr               string
 	// update: the dialog after an update has spoken.
 	updateSaid bool
+	// islandTried: the island step's sample notice was asked for;
+	// islandNote what Coba lagi found keeps Ace away, if anything.
+	islandTried bool
+	islandNote  string
 }
 
 // aceSteps are the account's steps. An anggota (and a 45) has the short
@@ -101,16 +107,32 @@ type aceWizardState struct {
 // island, notices, and the end.
 func (a *App) aceSteps() []string {
 	if !a.aceCanInvite() && a.onboardRole() != api.GuideRoleKadiv {
+		if a.aceIsland() != nil {
+			return []string{aceStepProfile, aceStepIsland, aceStepWA, aceStepTour}
+		}
 		return []string{aceStepProfile, aceStepWA, aceStepTour}
 	}
 	steps := []string{aceStepProfile}
 	if a.aceCanInvite() {
 		steps = append(steps, aceStepTeam)
 	}
+	if a.aceIsland() != nil {
+		steps = append(steps, aceStepIsland)
+	}
 	if a.Ace != nil {
 		steps = append(steps, aceStepLook, aceStepWhen)
 	}
 	return append(steps, aceStepReach, aceStepDone)
+}
+
+// aceIsland is the device's island, for "Aktifkan Ace di desktop": nil on
+// the web, which has none.
+func (a *App) aceIsland() AceIsland {
+	if a.Ace == nil {
+		return nil
+	}
+	isl, _ := a.Ace.(AceIsland)
+	return isl
 }
 
 // aceInviteDivision is the division of the onboarding Space where the
@@ -224,7 +246,7 @@ func aceEyes(c *ui.Context, face string, scale float32) {
 }
 
 func aceStepTitle(key string) string {
-	return map[string]string{aceStepProfile: "Profil", aceStepTeam: "Siapkan divisi", aceStepLook: "Kenalan dengan Ace", aceStepWhen: "Kenalan dengan Ace", aceStepReach: "Kabar sampai", aceStepDone: "Selesai", aceStepWA: "WhatsApp", aceStepTour: "Tur"}[key]
+	return map[string]string{aceStepProfile: "Profil", aceStepTeam: "Siapkan divisi", aceStepIsland: "Aktifkan Ace", aceStepLook: "Kenalan dengan Ace", aceStepWhen: "Kenalan dengan Ace", aceStepReach: "Kabar sampai", aceStepDone: "Selesai", aceStepWA: "WhatsApp", aceStepTour: "Tur"}[key]
 }
 
 // aceStepBody is a step's title, note and controls.
@@ -293,16 +315,8 @@ func (a *App) aceStepBody(c *ui.Context, key string) {
 		if aceSwitchRow(c, "ace-quiet", "Jam tenang", fmt.Sprintf("%02d.00–%02d.00 · Ace diam dan bel tidak berbunyi; kabar menunggu sampai jam tenang selesai.", from, to), &quiet) {
 			a.Ace.SetQuietHours(quiet, from, to)
 		}
-		ui.Row(c.Key("ace-try")).FillWidth().Gap(10).AlignItems(ui.Center).Padding(10, 12).Radius(12).Border(1, t.Border).Children(func() {
-			ui.Icon(c, spaceIcon("bell")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, "Kabar percobaan").FontSize(13).FontWeight(600)
-				muted(c, "Muncul di Ace dengan tombol Buka, Tunda, dan Tutup.").FontSize(12)
-			})
-			if onbSecondary(c, "Coba kabar", "Coba kabar", true).Clicked() {
-				a.Ace.Try()
-			}
-		})
+	case aceStepIsland:
+		a.aceIslandStep(c)
 	case aceStepReach:
 		note := "Satu klik meminta izin. Sisanya sudah menyala; matikan bila tidak perlu."
 		if a.Ace == nil {
@@ -788,5 +802,56 @@ func (a *App) aceUpdateDialog(c *ui.Context) {
 				a.SeenWhatsNew(wn.Version)
 			}
 		}
+	}
+}
+
+// aceIslandStep is "Aktifkan Ace di desktop": the island on, a sample
+// notice to see it working, and Coba lagi when nothing came up. The island
+// itself needs no Windows permission; notices while Space is closed do,
+// which the row below asks for.
+func (a *App) aceIslandStep(c *ui.Context) {
+	t := c.Theme()
+	st := &a.onb.ace
+	isl := a.aceIsland()
+	ui.Text(c, "Aktifkan Ace di desktop").FontSize(19).FontWeight(600)
+	muted(c, "Ace muncul sebagai pulau kecil di atas layar, di atas jendela lain. Pulau ini tidak butuh izin Windows.").FontSize(13)
+	on := isl.Enabled()
+	if aceSwitchRow(c, "ace-island-on", "Tampilkan pulau Ace", "Saat mati, kabar muncul sebagai notifikasi Windows biasa.", &on) {
+		isl.SetEnabled(on)
+		st.islandNote = ""
+		if on {
+			st.said = "" // Ace says the step's line again, now it can
+		}
+	}
+	if !on {
+		return
+	}
+	ui.Row(c.Key("ace-try")).FillWidth().Gap(10).AlignItems(ui.Center).Padding(10, 12).Radius(12).Border(1, t.Border).Children(func() {
+		ui.Icon(c, spaceIcon("bell")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, "Kabar percobaan").FontSize(13).FontWeight(600)
+			muted(c, "Muncul di Ace dengan tombol Buka, Tunda, dan Tutup.").FontSize(12)
+		})
+		if onbSecondary(c, "Coba kabar", "Coba kabar", true).Clicked() {
+			a.Ace.Try()
+			st.islandTried = true
+		}
+	})
+	if st.islandTried || st.islandNote != "" {
+		ui.Row(c.Key("ace-retry")).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+			muted(c, "Tidak ada Ace di atas layar?").FontSize(13).Grow(1).MinWidth(0)
+			if onbSecondary(c, "Tidak muncul? Coba lagi", "Coba lagi", true).Clicked() {
+				st.islandNote = isl.Retry(a.aceLineFor(aceStepIsland).text)
+				if st.islandNote == "" {
+					st.islandNote = "Ace dipanggil lagi di atas layar Space."
+				}
+			}
+		})
+	}
+	if st.islandNote != "" {
+		muted(c, st.islandNote).FontSize(12)
+	}
+	if a.noticePermission() != BrowserPermissionGranted {
+		a.aceNotifRow(c)
 	}
 }
