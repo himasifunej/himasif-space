@@ -137,7 +137,7 @@ func (a *App) spacePicker(c *ui.Context) {
 						return
 					}
 				case len(a.access.spaces) == 0:
-					pageEmpty(c, "lock", "Belum ada Space", "Gunakan undangan dari kadiv atau hubungi pengelola untuk mendapatkan akses.")
+					a.noSpaceSarang(c)
 					return
 				}
 				rows := a.spacePickerRows(now, a.access.pickerQuery)

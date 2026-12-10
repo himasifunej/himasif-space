@@ -202,6 +202,11 @@ type App struct {
 	email, password string
 	busy            bool
 	loginErr        string
+	// farewellGen is the session generation a deliberate Keluar ended in:
+	// the login says goodbye until anything else happens.
+	farewellGen int
+	// sarangDoor and sarangPanel keep the honeycomb drawn (sarang.go).
+	sarangDoor, sarangPanel sarangLayer
 	// shownPasswords holds the password fields whose eye button shows
 	// their text, by key (passwordInput).
 	shownPasswords map[string]bool
@@ -531,6 +536,7 @@ func (a *App) logout() {
 		return func() {
 			if gen == a.gen {
 				a.toLogin("")
+				a.farewellGen = a.gen
 			}
 		}
 	})
