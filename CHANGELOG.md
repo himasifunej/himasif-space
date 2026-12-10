@@ -13,6 +13,8 @@ Versi mengikuti aturan sebelum rilis publik:
 - **Lainnya di HP**: kini berisi **Panduan**, **Ulangi tur** dan **Ulangi sambutan Ace** (dan Ubah profil), seperti menu profil di desktop.
 - **Ulangi tur untuk admin dan Ulangi sambutan Ace**: akun admin organisasi kini punya Panduan di sidebar dan Ulangi tur (tur kadiv, atau tur peran yang dipilih di Panduan) untuk meninjau tur. Sambutan Ace bisa diulang dari menu profil, Lainnya dan Panduan.
 - **Tautkan WhatsApp dari kartu Ace**: toast "Kode disalin." dan "WhatsApp tertaut." tidak lagi menutupi kartu Ace; tombol Salin berubah jadi "Disalin" dan kartu maju sendiri ke langkah berikutnya begitu WhatsApp tertaut.
+- **Halaman undangan**: kini menyebut peran atau jabatan BPH yang diberikan ("Sebagai: Ketua Umum"), seperti emailnya; tombol utama (Kirim verifikasi email, Buat akun dan terima undangan, Terima undangan) tampil sebagai tombol utama dan ikon email tidak lagi berupa ikon grid.
+- **Organisasi di HP**: tab Organisasi kini terlipat ke baris berikutnya sehingga Serah terima dan Pemantauan terlihat.
 
 ## 1.0.5 — 2026-12-09 · Batch 2 audit UI/UX: satu pola
 
