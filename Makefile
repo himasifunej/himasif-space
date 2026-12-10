@@ -2,6 +2,9 @@
 # Development configuration lives outside the repository (see .env.example).
 
 ENV_FILE ?= $(HOME)/.config/himasif-space/dev.env
+# Local and test servers run as space-server-test, never as the live
+# space-server, so stopping one can't touch the stable instance on the host.
+SERVER_BIN ?= bin/space-server-test
 GO       ?= go
 # Python 3. Windows installs it as `python` (or the `py` launcher), and its
 # `python3` is often only the Microsoft Store stub; override with
@@ -62,19 +65,19 @@ desktop-windows:
 	$(GO) tool mygo build -platform windows/amd64 ./app
 
 server:
-	$(GO) build -ldflags "$(SERVER_LDFLAGS)" -o bin/space-server ./cmd/space-server
+	$(GO) build -ldflags "$(SERVER_LDFLAGS)" -o $(SERVER_BIN) ./cmd/space-server
 
 serve: server
-	./bin/space-server -env-file $(ENV_FILE) serve
+	./$(SERVER_BIN) -env-file $(ENV_FILE) serve
 
 migrate: server
-	./bin/space-server -env-file $(ENV_FILE) migrate
+	./$(SERVER_BIN) -env-file $(ENV_FILE) migrate
 
 seed: server
-	./bin/space-server -env-file $(ENV_FILE) seed
+	./$(SERVER_BIN) -env-file $(ENV_FILE) seed
 
 mail-test: server
-	./bin/space-server -env-file $(ENV_FILE) mail-test -to $(TO)
+	./$(SERVER_BIN) -env-file $(ENV_FILE) mail-test -to $(TO)
 
 clean:
 	rm -rf bin app/build

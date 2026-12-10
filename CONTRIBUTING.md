@@ -67,6 +67,7 @@ cd bridge && npm test            # bila mengubah bridge WhatsApp
 - CI (GitHub Actions) menjalankan gofmt, vet, `contributors.json`, dan `go test ./...` dengan PostgreSQL 16 untuk setiap PR. PR merah tidak digabung.
 - Perubahan perilaku disertai tes. Tampilan di `internal/appui` bisa dites tanpa jendela; lihat tes yang sudah ada di folder itu.
 - Tes tidak boleh bergantung pada jam atau zona waktu mesin. Pakai waktu tetap dan `Asia/Jakarta`.
+- Server lokal dan tes berjalan sebagai `bin/space-server-test` (`make server`). Hentikan dengan PID-nya sendiri (`kill $PID`) atau port-nya sendiri, **jangan pernah `pkill`/`killall` berdasarkan nama**: di host yang sama ada Space live (`space-server`) yang ikut mati. Jangan pakai port, unit systemd `himasif-space-stable-*`, berkas env, atau database instance stable (port 8790, 8791, 55490).
 - Mengubah halaman Pengaturan? Jalankan `go generate ./internal/appui` agar indeks Ctrl K ikut diperbarui.
 - Mengubah tampilan? Sertakan tangkapan layar desktop (dan HP/web bila terdampak), terang dan gelap, di PR. Tangkapan yang perlu disimpan masuk `docs/screenshots/`.
 
