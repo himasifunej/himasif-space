@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Ping di header muat di layar**: kotak Ping kini memakai popover bersama dan tidak lagi keluar dari tepi kiri layar; header memilih tata letaknya dari lebar sebenarnya (chip anggota dan Ping jadi ikon di 900–1100 px, dialog Ping di bawah 900 px, sheet dari bawah di HP). Sakelar WhatsApp, Pilih banyak dan Kirim tidak lagi bertabrakan, dan kolom cari nama berplaceholder Indonesia (bukan "Search").
+
 ## 1.0.6 — 2026-12-10 · Onboarding lebih jelas, jabatan BPH dan anggota di HP
 
 Perbaikan dari demo onboarding 1.0.5: sambutan Ace selalu muncul, satu checklist kadiv, jabatan BPH tampil di mana-mana dan satu orang per jabatan, anggota di HP. Server, web dan aplikasi desktop berubah; tanpa migrasi, bridge WhatsApp tidak berubah.
