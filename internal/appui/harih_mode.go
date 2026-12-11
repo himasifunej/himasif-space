@@ -26,7 +26,7 @@ type harihModeState struct {
 	on bool
 	// section is the tab: persiapan or pulang.
 	section string
-	// othersFirst turns "Punyamu dulu" off; onlyMine is the "PIC-ku" chip.
+	// othersFirst turns "Punyamu dulu" off; onlyMine is the "PJ-ku" chip.
 	othersFirst, onlyMine bool
 	quick                 string
 }
@@ -266,7 +266,7 @@ func (a *App) harihModeBody(c *ui.Context) {
 	// Chips.
 	ui.Row(c.Key("hh-chips")).FillWidth().Wrap().Gap(8).Children(func() {
 		harihChip(c, "chip-mine-first", "Punyamu dulu", !m.othersFirst, func() { m.othersFirst = !m.othersFirst })
-		harihChip(c, "chip-only-mine", "PIC-ku", m.onlyMine, func() { m.onlyMine = !m.onlyMine })
+		harihChip(c, "chip-only-mine", "PJ-ku", m.onlyMine, func() { m.onlyMine = !m.onlyMine })
 	})
 	// Items.
 	items := harihOrder(l.Items, m.section, a.user.ID, a.user.DisplayName, !m.othersFirst, m.onlyMine)
@@ -274,7 +274,7 @@ func (a *App) harihModeBody(c *ui.Context) {
 		if len(items) == 0 {
 			msg := "Belum ada item di bagian ini."
 			if m.onlyMine {
-				msg = "Tidak ada item dengan PIC kamu di bagian ini."
+				msg = "Tidak ada item dengan PJ kamu di bagian ini."
 			}
 			ui.Text(c.Key("hh-empty"), msg).FontSize(13).TextColor(hhMuted).Padding(18)
 		}
@@ -386,7 +386,7 @@ func (a *App) harihModeItem(c *ui.Context, it api.HariHItem, divider bool) {
 				if harihMine(it, a.user.ID, a.user.DisplayName) {
 					p += " (kamu)"
 				}
-				meta = append(meta, "PIC "+p)
+				meta = append(meta, "PJ "+p)
 			}
 			if st.pending[it.ID] {
 				meta = append(meta, "menunggu sinkron")
