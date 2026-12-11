@@ -46,6 +46,8 @@ type knowledgeUIState struct {
 	needs       api.AINeeds
 	needsDays   int
 	needsLoaded bool
+	// stackIndex is the proposal in front of the phone's stack.
+	stackIndex int
 }
 
 func (a *App) knowledgeService() (KnowledgeAPI, bool) {
@@ -236,100 +238,87 @@ func (a *App) knowledgeSettings(c *ui.Context) {
 		}
 		blocked := st.busy || a.conn != connOnline
 		page := st.page
-		if page.CanEdit && len(st.proposals) > 0 {
-			pageSection(c, fmt.Sprintf("Usulan dari AI (%d)", len(st.proposals)), "Usulan perubahan dari AI pengurus. Belum berlaku sampai kamu menerimanya.", func() {
-				for _, p := range st.proposals {
-					ui.Column(c.Key(p.ID.String())).FillWidth().MinWidth(0).Gap(6).Padding(10, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-						kind := "bagian baru"
-						if p.Replaces {
-							kind = "mengganti bagian"
+		proposals := page.CanEdit && len(st.proposals) > 0
+		if proposals && isMobile(c) {
+			a.knowledgeProposalStack(c, blocked)
+			proposals = false
+		}
+		rest := func() {
+			if st.editing {
+				pageSection(c, "Sunting Pengetahuan", "Markdown: # judul, ## bagian (AI mengusulkan per bagian), - daftar. Tandai yang belum pasti dengan (perlu verifikasi).", func() {
+					ui.TextArea(c.Key("knowledge-draft"), &st.draft).Label("Isi Pengetahuan HIMASIF").FillWidth().Height(460)
+					ui.Field(c, "Ringkasan perubahan", func() {
+						ui.TextInput(c.Key("knowledge-summary"), &st.summary).Placeholder("mis. Pengurus 2026/2027").Disabled(blocked)
+					})
+					ui.Row(c).Wrap().Gap(6).Children(func() {
+						if primarySpaceButton(c.Key("save"), "Simpan versi baru", "check").Disabled(blocked).Clicked() {
+							a.saveKnowledge(st.draft, st.summary)
 						}
-						ui.Text(c, p.Section).Bold().MaxLines(2)
-						muted(c, fmt.Sprintf("%s · dari %s lewat %s · %s", kind, p.ProposedBy, p.Via, timeutil.DateClock(p.CreatedAt, loc))).FontSize(12)
-						if p.Reason != "" {
-							muted(c, "Alasan: "+p.Reason).FontSize(12)
+						if spaceButton(c.Key("cancel"), "Batal", "", false).Disabled(st.busy).Clicked() {
+							st.editing, st.draft, st.summary = false, "", ""
 						}
-						ui.Column(c).FillWidth().MinWidth(0).Padding(10).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
-							knowledgeMarkdown(c, p.Body)
-						})
-						ui.Row(c).Wrap().Gap(6).Children(func() {
-							if primarySpaceButton(c.Key("accept"), "Terima", "check").Disabled(blocked).Clicked() {
-								a.decideKnowledge(p, true)
+					})
+				})
+			} else {
+				ui.Column(c.Key("knowledge-page")).FillWidth().MinWidth(0).Padding(20).Gap(10).Radius(11).Background(t.Surface).Border(1, t.Border).Children(func() {
+					ui.Row(c).FillWidth().MinWidth(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+						by := page.UpdatedBy
+						if by == "" {
+							by = "Space"
+						}
+						muted(c, fmt.Sprintf("Versi %d · %s · %s", page.Version, by, timeutil.DateClock(page.UpdatedAt, loc))).FontSize(12).Grow(1).MinWidth(0)
+						if page.CanEdit && spaceButton(c.Key("edit"), "Sunting", "edit", false).Disabled(blocked).Clicked() {
+							st.editing, st.draft, st.summary = true, page.Body, ""
+						}
+					})
+					knowledgeMarkdown(c, page.Body)
+				})
+			}
+			pageSection(c, "Riwayat versi", "Setiap simpanan dan usulan yang diterima menjadi versi baru. Tidak ada yang dihapus.", func() {
+				for i, v := range st.versions {
+					if i == 20 {
+						muted(c, fmt.Sprintf("%d versi lebih lama tidak ditampilkan.", len(st.versions)-20)).FontSize(12)
+						break
+					}
+					ui.Row(c.Key(fmt.Sprint("v", v.Version))).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(10).Padding(6, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							title := fmt.Sprintf("Versi %d", v.Version)
+							if v.Summary != "" {
+								title += " · " + v.Summary
 							}
-							if spaceButton(c.Key("reject"), "Tolak", "close", false).Disabled(blocked).Clicked() {
-								a.decideKnowledge(p, false)
+							ui.Text(c, title).MaxLines(2)
+							muted(c, knowledgeAuthor(v)+" · "+timeutil.DateClock(v.CreatedAt, loc)).FontSize(12)
+						})
+						if v.Version != page.Version && spaceButton(c.Key("show"), "Lihat", "eye", st.shown != nil && st.shown.Version == v.Version).Clicked() {
+							a.showKnowledgeVersion(v.Version)
+						}
+					})
+				}
+				if sh := st.shown; sh != nil {
+					ui.Column(c.Key("shown")).FillWidth().MinWidth(0).Gap(8).Padding(12).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
+						ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, fmt.Sprintf("Versi %d", sh.Version)).Bold().Grow(1)
+							if page.CanEdit && spaceButton(c.Key("restore"), "Pulihkan versi ini", "refresh", false).Disabled(blocked).Clicked() {
+								a.saveKnowledge(sh.Body, fmt.Sprintf("Memulihkan versi %d", sh.Version))
+							}
+							if spaceButton(c.Key("close"), "Tutup", "close", false).Clicked() {
+								st.shown = nil
 							}
 						})
+						if st.shown != nil {
+							knowledgeMarkdown(c, sh.Body)
+						}
 					})
 				}
 			})
 		}
-		if st.editing {
-			pageSection(c, "Sunting Pengetahuan", "Markdown: # judul, ## bagian (AI mengusulkan per bagian), - daftar. Tandai yang belum pasti dengan (perlu verifikasi).", func() {
-				ui.TextArea(c.Key("knowledge-draft"), &st.draft).Label("Isi Pengetahuan HIMASIF").FillWidth().Height(460)
-				ui.Field(c, "Ringkasan perubahan", func() {
-					ui.TextInput(c.Key("knowledge-summary"), &st.summary).Placeholder("mis. Pengurus 2026/2027").Disabled(blocked)
-				})
-				ui.Row(c).Wrap().Gap(6).Children(func() {
-					if primarySpaceButton(c.Key("save"), "Simpan versi baru", "check").Disabled(blocked).Clicked() {
-						a.saveKnowledge(st.draft, st.summary)
-					}
-					if spaceButton(c.Key("cancel"), "Batal", "", false).Disabled(st.busy).Clicked() {
-						st.editing, st.draft, st.summary = false, "", ""
-					}
-				})
-			})
-		} else {
-			ui.Column(c.Key("knowledge-page")).FillWidth().MinWidth(0).Padding(20).Gap(10).Radius(11).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).FillWidth().MinWidth(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-					by := page.UpdatedBy
-					if by == "" {
-						by = "Space"
-					}
-					muted(c, fmt.Sprintf("Versi %d · %s · %s", page.Version, by, timeutil.DateClock(page.UpdatedAt, loc))).FontSize(12).Grow(1).MinWidth(0)
-					if page.CanEdit && spaceButton(c.Key("edit"), "Sunting", "edit", false).Disabled(blocked).Clicked() {
-						st.editing, st.draft, st.summary = true, page.Body, ""
-					}
-				})
-				knowledgeMarkdown(c, page.Body)
-			})
+		if !proposals {
+			rest()
+			return
 		}
-		pageSection(c, "Riwayat versi", "Setiap simpanan dan usulan yang diterima menjadi versi baru. Tidak ada yang dihapus.", func() {
-			for i, v := range st.versions {
-				if i == 20 {
-					muted(c, fmt.Sprintf("%d versi lebih lama tidak ditampilkan.", len(st.versions)-20)).FontSize(12)
-					break
-				}
-				ui.Row(c.Key(fmt.Sprint("v", v.Version))).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(10).Padding(6, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						title := fmt.Sprintf("Versi %d", v.Version)
-						if v.Summary != "" {
-							title += " · " + v.Summary
-						}
-						ui.Text(c, title).MaxLines(2)
-						muted(c, knowledgeAuthor(v)+" · "+timeutil.DateClock(v.CreatedAt, loc)).FontSize(12)
-					})
-					if v.Version != page.Version && spaceButton(c.Key("show"), "Lihat", "eye", st.shown != nil && st.shown.Version == v.Version).Clicked() {
-						a.showKnowledgeVersion(v.Version)
-					}
-				})
-			}
-			if sh := st.shown; sh != nil {
-				ui.Column(c.Key("shown")).FillWidth().MinWidth(0).Gap(8).Padding(12).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
-					ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, fmt.Sprintf("Versi %d", sh.Version)).Bold().Grow(1)
-						if page.CanEdit && spaceButton(c.Key("restore"), "Pulihkan versi ini", "refresh", false).Disabled(blocked).Clicked() {
-							a.saveKnowledge(sh.Body, fmt.Sprintf("Memulihkan versi %d", sh.Version))
-						}
-						if spaceButton(c.Key("close"), "Tutup", "close", false).Clicked() {
-							st.shown = nil
-						}
-					})
-					if st.shown != nil {
-						knowledgeMarkdown(c, sh.Body)
-					}
-				})
-			}
+		ui.Row(c.Key("knowledge-b")).FillWidth().MinWidth(0).Gap(20).AlignItems(ui.Start).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(20).Children(rest)
+			ui.Column(c).Width(340).Shrink(0).Children(func() { a.knowledgeProposalPanel(c, blocked) })
 		})
 	})
 }
