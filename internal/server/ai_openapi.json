@@ -12,6 +12,9 @@
  ],
  "security": [
   {
+   "oauth": []
+  },
+  {
    "tokenPribadi": []
   },
   {
@@ -1184,7 +1187,7 @@
    },
    "oauth": {
     "type": "oauth2",
-    "description": "Menyusul (belum aktif). Klien publik, PKCE S256, token_endpoint_auth_method none.",
+    "description": "Jalur utama. Klien publik (token_endpoint_auth_method none), PKCE S256 wajib, resource = {{ORIGIN}}/mcp. Pendaftaran: Client ID Metadata Document atau DCR di {{ORIGIN}}/oauth/register. Refresh token dirotasi.",
     "flows": {
      "authorizationCode": {
       "authorizationUrl": "{{ORIGIN}}/oauth/authorize",
@@ -1194,7 +1197,7 @@
        "reminders:read": "Membaca Pengingat pribadi",
        "reminders:write": "Membuat dan mengubah Pengingat pribadi",
        "tasks:read": "Membaca tugas yang dipegang",
-       "tasks:write": "Membuat dan mengubah tugas (kadiv/45, menyusul)"
+       "tasks:write": "Membuat dan mengubah tugas sejauh hak anggota (kadiv/45)"
       }
      }
     }

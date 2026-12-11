@@ -399,8 +399,8 @@ func (a *App) aiConnectionRow(c *ui.Context, conn api.AIConnection, blocked bool
 			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, conn.Name).Bold().MaxLines(1).Shrink(1).MinWidth(0)
-					if conn.TokenHint != "" {
-						ui.Text(c, "…"+conn.TokenHint).Font(FontMono).FontSize(12).TextColor(faint(t)).Shrink(0)
+					if tag := aiConnectionTag(conn); tag != "" {
+						ui.Text(c, tag).Font(FontMono).FontSize(12).TextColor(faint(t)).Shrink(0)
 					}
 				})
 				ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
@@ -827,4 +827,17 @@ func (a *App) aiFlowFoot(c *ui.Context, conn *api.AIConnection) {
 			a.closeAIFlow()
 		}
 	}
+}
+
+// aiConnectionTag tells connections apart next to their name: a personal
+// token by its last characters, an AI allowed with OAuth (Izinkan) by
+// that.
+func aiConnectionTag(conn api.AIConnection) string {
+	if conn.Kind == "oauth" {
+		return "lewat Izinkan (OAuth)"
+	}
+	if conn.TokenHint != "" {
+		return "…" + conn.TokenHint
+	}
+	return ""
 }

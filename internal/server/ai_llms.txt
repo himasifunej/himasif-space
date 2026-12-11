@@ -9,11 +9,19 @@
 
 ## Masuk
 
-Sekarang: token pribadi. Anggota membuatnya di Space → Pengaturan → Integrasi, lalu menempelkannya di halaman sambungan AI-nya (bukan di chat). Kirim di setiap permintaan sebagai `Authorization: Bearer spc_pat_…` (atau `X-API-Key`). Penolakan membawa `error.data.reason` (token_revoked, token_expired, token_unknown, scope_missing, …) dan pesan Indonesia untuk diteruskan ke anggota.
+Jalur utama: OAuth 2.1 (spesifikasi otorisasi MCP 2026-07-28). Anggota cukup menekan Izinkan di Space; tidak ada yang disalin.
+- authorization_endpoint: {{ORIGIN}}/oauth/authorize
+- token_endpoint: {{ORIGIN}}/oauth/token
+- registration_endpoint: {{ORIGIN}}/oauth/register (DCR); Client ID Metadata Document (client_id = URL https) juga diterima
+- token_endpoint_auth_method: none (klien publik), PKCE S256 wajib
+- scopes: reminders:read reminders:write tasks:read tasks:write (lengkapnya: scopes_supported di metadata)
+- resource: {{ORIGIN}}/mcp (RFC 8707)
+- metadata: {{ORIGIN}}/.well-known/oauth-authorization-server dan {{ORIGIN}}/.well-known/oauth-protected-resource/mcp; 401 dari /mcp membawa WWW-Authenticate dengan resource_metadata
+- access token spc_at_… 1 jam; refresh token spc_rt_… 60 hari, dirotasi tiap dipakai (yang lama dipakai lagi = koneksi diputus); cabut: {{ORIGIN}}/oauth/revoke
+
+Cadangan untuk AI yang hanya mendukung API key: token pribadi. Anggota membuatnya di Space → Pengaturan → Integrasi, lalu menempelkannya di halaman sambungan AI-nya (bukan di chat). Kirim di setiap permintaan sebagai `Authorization: Bearer spc_pat_…` (atau `X-API-Key`). Penolakan membawa `error.data.reason` (token_revoked, token_expired, token_unknown, scope_missing, …) dan pesan Indonesia untuk diteruskan ke anggota.
 
 403 berupa HTML atau "error code: 1010" bukan dari Space: Browser Integrity Check Cloudflare menolak User-Agent bawaan pustaka (mis. Python-urllib, python-requests) atau tanpa User-Agent. Tokennya tidak salah; kirim User-Agent yang menyebut nama klienmu, mis. `Muse/1.0`. Jawaban Space sendiri selalu JSON.
-
-OAuth 2.1 (PKCE S256, klien publik, `token_endpoint_auth_method` none) menyusul; sebelum itu `/.well-known/*` dan `/oauth/*` menjawab 404.
 
 ## Alat
 

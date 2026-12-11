@@ -1,0 +1,1 @@
+- Integrasi AI: sambungkan AI (Muse, ChatGPT, Claude) cukup dengan menekan **Izinkan** di Space, tanpa menyalin token (OAuth 2.1 sesuai spesifikasi MCP 2026-07-28: PKCE S256, DCR dan Client ID Metadata Document, refresh token dirotasi). Koneksinya tampil di Pengaturan → Integrasi dengan tombol Putuskan; token pribadi tetap bisa dipakai. (#111)

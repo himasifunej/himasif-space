@@ -33,7 +33,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <p class="tag">Himasif Space · API AI v1</p>
 <h1>Sambungkan AI milikmu ke Space</h1>
 <p class="lead">AI pribadi anggota HIMASIF (Muse di WhatsApp, ChatGPT, Claude, …) boleh mengelola Pengingat pribadi anggota itu dan membaca tugas divisinya, atas namanya dan hanya dengan izin yang ia berikan. Space tidak memakai AI sendiri; bot WhatsApp Space tetap berbasis perintah.</p>
-<nav><a href="#mulai">Mulai</a><a href="#mcp">MCP</a><a href="#alat">Alat</a><a href="#rest">REST</a><a href="#waktu">Format waktu</a><a href="#ulang">Kiriman ulang</a><a href="#batas">Batas</a><a href="#oauth">OAuth (menyusul)</a><a href="#aman">Keamanan</a></nav>
+<nav><a href="#mulai">Mulai</a><a href="#mcp">MCP</a><a href="#alat">Alat</a><a href="#rest">REST</a><a href="#waktu">Format waktu</a><a href="#ulang">Kiriman ulang</a><a href="#batas">Batas</a><a href="#oauth">OAuth</a><a href="#aman">Keamanan</a></nav>
 
 <h2 id="mulai">Mulai dalam 3 langkah</h2>
 <ol>
@@ -151,25 +151,53 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <li>Token yang salah berulang dari satu alamat ditahan sementara. Lewat batas: 429.</li>
 </ul>
 
-<h2 id="oauth">OAuth 2.1 (menyusul)</h2>
-<p>Rilis berikutnya menambah sambungan tanpa salin token: anggota menekan <b>Izinkan</b> di Space. Sampai saat itu alamat di bawah menjawab 404 JSON; pakai token pribadi.</p>
+<h2 id="oauth">OAuth 2.1 (sambung dengan satu tap Izinkan)</h2>
+<p>Jalur utama: anggota tidak menyalin apa pun. AI-mu cukup tahu alamat <code>{{ORIGIN}}/mcp</code>. Panggilan pertama tanpa token dijawab 401 dengan <code>WWW-Authenticate: Bearer resource_metadata="{{ORIGIN}}/.well-known/oauth-protected-resource/mcp"</code>. Dari sana klien MCP menemukan semua alamat di bawah, mendaftar, lalu membuka halaman <b>Izinkan</b> di Space. Anggota masuk dengan akun Space-nya (atau langsung, bila sudah masuk di web), melihat izin dalam bahasa manusia, lalu menekan <b>Izinkan</b>. Sesuai spesifikasi otorisasi MCP 2026-07-28.</p>
 <div class="box">
 <table>
 <tr><th>authorization_endpoint</th><td><code>{{ORIGIN}}/oauth/authorize</code></td></tr>
 <tr><th>token_endpoint</th><td><code>{{ORIGIN}}/oauth/token</code></td></tr>
-<tr><th>registration_endpoint</th><td><code>{{ORIGIN}}/oauth/register</code> (Dynamic Client Registration); klien yang terdaftar lebih dulu juga diterima</td></tr>
-<tr><th>token_endpoint_auth_method</th><td><code>none</code> (klien publik) dengan PKCE <code>S256</code> wajib</td></tr>
-<tr><th>scopes</th><td><code>reminders:read reminders:write tasks:read tasks:write</code></td></tr>
-<tr><th>Metadata</th><td><code>{{ORIGIN}}/.well-known/oauth-authorization-server</code> dan <code>{{ORIGIN}}/.well-known/oauth-protected-resource/mcp</code>; <code>resource</code> = <code>{{ORIGIN}}/mcp</code></td></tr>
+<tr><th>registration_endpoint</th><td><code>{{ORIGIN}}/oauth/register</code> (Dynamic Client Registration, RFC 7591)</td></tr>
+<tr><th>token_endpoint_auth_method</th><td><code>none</code> (klien publik, tanpa client secret) dengan PKCE <code>S256</code> wajib</td></tr>
+<tr><th>scopes</th><td><code>reminders:read reminders:write tasks:read tasks:write</code> (daftar lengkap terbaru: <code>scopes_supported</code> di metadata). Tanpa <code>scope</code>: <code>reminders:read reminders:write tasks:read</code>. Scope yang tidak dikenal (<code>openid</code>, <code>offline_access</code>) diabaikan.</td></tr>
+<tr><th>revocation_endpoint</th><td><code>{{ORIGIN}}/oauth/revoke</code> (RFC 7009; access atau refresh token memutus seluruh koneksi)</td></tr>
+<tr><th>Metadata</th><td><code>{{ORIGIN}}/.well-known/oauth-authorization-server</code> (RFC 8414) dan <code>{{ORIGIN}}/.well-known/oauth-protected-resource/mcp</code> (RFC 9728)</td></tr>
+<tr><th>resource</th><td><code>{{ORIGIN}}/mcp</code> (RFC 8707). Kirim di permintaan otorisasi dan token. Token hanya diterima di <code>/mcp</code> dan REST <code>/api/ai/v1</code>, tidak di tempat lain.</td></tr>
 </table>
 </div>
+<h3>Pendaftaran klien</h3>
+<ul>
+<li><b>Client ID Metadata Document</b> (disarankan): <code>client_id</code> adalah URL <code>https</code> ke dokumen JSON milikmu yang memuat <code>client_id</code> (sama persis dengan URL-nya), <code>client_name</code>, <code>redirect_uris</code>, dan opsional <code>logo_uri</code>. Space mengambilnya (hanya alamat publik, 5 detik, ≤ 64 KB, tanpa redirect) dan menyimpannya 24 jam. Halaman Izinkan menandai redirect di host dokumen itu sebagai terverifikasi.</li>
+<li><b>DCR</b>: <code>POST {{ORIGIN}}/oauth/register</code> dengan <code>{"client_name":"Muse","redirect_uris":["https://…/callback"]}</code> → 201 dengan <code>client_id</code> <code>spc_cl_…</code>. Paling banyak 10 per jam per alamat.</li>
+<li>Redirect URI: <code>https</code>, <code>http</code> di localhost/127.0.0.1 (port bebas), atau skema aplikasi bernama domain (<code>com.contoh.app:/cb</code>). Dicocokkan persis.</li>
+</ul>
+<h3>Alur</h3>
+<pre>GET {{ORIGIN}}/oauth/authorize?response_type=code&amp;client_id=…&amp;redirect_uri=…
+    &amp;code_challenge=…&amp;code_challenge_method=S256&amp;state=…
+    &amp;resource={{ORIGIN}}/mcp&amp;scope=reminders:read%20reminders:write%20tasks:read
+→ anggota menekan Izinkan → 303 ke redirect_uri?code=…&amp;state=…&amp;iss={{ORIGIN}}
+
+POST {{ORIGIN}}/oauth/token   (application/x-www-form-urlencoded)
+  grant_type=authorization_code&amp;code=…&amp;code_verifier=…&amp;client_id=…&amp;redirect_uri=…&amp;resource={{ORIGIN}}/mcp
+→ {"access_token":"spc_at_…","token_type":"Bearer","expires_in":3600,"refresh_token":"spc_rt_…","scope":"…"}
+
+POST {{ORIGIN}}/oauth/token
+  grant_type=refresh_token&amp;refresh_token=spc_rt_…&amp;client_id=…</pre>
+<ul>
+<li>Kode otorisasi sekali pakai, berlaku 5 menit. Dipakai dua kali: koneksi yang dibuatnya diputus.</li>
+<li>Access token berlaku 1 jam. Refresh token berlaku 60 hari dan <b>dirotasi</b> setiap dipakai: simpan yang baru. Refresh token lama yang dipakai lagi memutus koneksi.</li>
+<li>Menyambungkan AI yang sama lagi mengganti koneksi lamanya. Koneksi berhenti saat anggota menekan <b>Putuskan</b> (Pengaturan → Integrasi), mengganti kata sandi, atau akunnya dinonaktifkan.</li>
+<li>Galat token mengikuti RFC 6749 (<code>invalid_grant</code>, <code>invalid_target</code>, …) dengan <code>error_description</code> berbahasa Indonesia. Scope kurang di REST: 403 dengan <code>WWW-Authenticate: Bearer error="insufficient_scope", scope="…"</code>.</li>
+</ul>
+<p>Token pribadi (<code>spc_pat_…</code>, lihat <a href="#mulai">Mulai</a>) tetap berlaku untuk AI yang hanya mendukung API key.</p>
 
 <h2 id="aman">Keamanan dan privasi</h2>
 <ul>
 <li>AI bekerja <b>sebagai anggota</b>, tidak pernah lebih: izin token menyempitkan, hak anggota di Space menyempitkan lagi. Token AI tidak membuka bagian lain API Space.</li>
 <li>Space hanya menyimpan hash token. Token yang bocor: putus di Pengaturan → Integrasi, lalu buat yang baru.</li>
 <li>Setiap perubahan oleh AI tercatat di riwayat pengingat sebagai "lewat &lt;nama AI&gt;".</li>
-<li>Akun admin bersama tidak dapat membuat token.</li>
+<li>Akun admin bersama tidak dapat membuat token atau mengizinkan AI.</li>
+<li>Halaman Izinkan tidak bisa dibingkai situs lain, selalu menampilkan host tujuan kembali, dan dilindungi token CSRF. Kata sandi hanya diketik di domain Space, tidak pernah di AI.</li>
 </ul>
 <p style="color:var(--soft);font-size:14px;margin-top:40px">Himasif Space · <a href="/">Buka Space</a> · <a href="/llms.txt">llms.txt</a></p>
 </main>

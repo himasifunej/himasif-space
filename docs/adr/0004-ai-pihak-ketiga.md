@@ -1,6 +1,6 @@
 # ADR 0004: AI pihak ketiga bekerja atas nama anggota (MCP, REST, token pribadi)
 
-Tanggal: 11 Desember 2026, WIB. Status: **diterima**. PR 1 diterapkan di #110; OAuth menyusul di PR 2. Menerapkan keputusan owner 11 Des 2026 di [Register keputusan](../decision-register.md#keputusan-owner-11-desember-2026--ai-pihak-ketiga-110). Tidak mengubah ADR sebelumnya. Bot WhatsApp Space tetap berbasis aturan, tanpa AI.
+Tanggal: 11 Desember 2026, WIB. Status: **diterima**. PR 1 diterapkan di #110; OAuth (PR 2) di #111. Menerapkan keputusan owner 11 Des 2026 di [Register keputusan](../decision-register.md#keputusan-owner-11-desember-2026--ai-pihak-ketiga-110). Tidak mengubah ADR sebelumnya. Bot WhatsApp Space tetap berbasis aturan, tanpa AI.
 
 ## Konteks
 
@@ -23,7 +23,7 @@ Galen adalah anggota biasa. Membuat dan mengubah tugas tetap hak kadiv dan Wakil
 | Kiriman ulang | `kunci` (atau header `Idempotency-Key`) per koneksi disimpan 7 hari di `ai_requests`. Tanpa kunci, pengingat terbuka dengan judul, waktu dan daftar yang sama dari 24 jam terakhir dijawab sebagai `duplikat` |
 | Batas | Per koneksi: 60 permintaan/menit, 30 perubahan/menit, 300 perubahan/hari. Token salah dibatasi per alamat (30 per 15 menit) |
 | Audit | Perubahan oleh AI dicatat dengan `source = 'ai'`, `request_id = ai:<koneksi>:<permintaan>`, dan `after.via = <nama AI>`. Riwayat pengingat menampilkan "lewat Muse" |
-| OAuth (PR 2) | Authorization server Space sendiri: `/oauth/authorize`, `/oauth/token`, `/oauth/register` (DCR, plus klien terdaftar lebih dulu); `token_endpoint_auth_method` **none** (klien publik) dengan PKCE **S256** wajib; parameter `resource` (RFC 8707) = `<origin>/mcp`; metadata RFC 8414 dan RFC 9728 di `/.well-known/`; refresh token dirotasi. Layar Izinkan mengikuti kanvas A+Ace |
+| OAuth (PR 2, #111) | Authorization server Space sendiri (spesifikasi otorisasi MCP 2026-07-28): `/oauth/authorize` (halaman Izinkan server, gaya A+Ace), `/oauth/token`, `/oauth/register` (DCR) **dan** Client ID Metadata Document (`client_id` = URL https, diambil dengan pagar SSRF); `token_endpoint_auth_method` **none** (klien publik) dengan PKCE **S256** wajib; parameter `resource` (RFC 8707) = `<origin>/mcp`, token ditolak di luar `/mcp` dan `/api/ai/v1`; metadata RFC 8414 dan RFC 9728 di `/.well-known/`, 401 `/mcp` menunjuk ke sana lewat `WWW-Authenticate`; kode 5 menit sekali pakai; access 1 jam; refresh 60 hari **dirotasi**, dipakai ulang = koneksi diputus; `/oauth/revoke` (RFC 7009). Anggota masuk di halaman itu (form, atau sesi aplikasi web yang sudah ada), bisa menghapus centang izin, lalu menekan Izinkan. Menyambungkan AI yang sama lagi mengganti koneksi lamanya. Scope yang ditambah area lain (`api.AIScopesIssued` + `api.AIScopeLabel`) otomatis ikut di metadata dan halaman Izinkan |
 
 ## Alasan
 
@@ -40,6 +40,8 @@ Galen adalah anggota biasa. Membuat dan mengubah tugas tetap hak kadiv dan Wakil
 - Penjadwal notifikasi melewati pengingat tanpa waktu.
 - Pemantauan BPH tidak pernah berlaku lewat AI: principal AI tidak membawa status pemantau, sama seperti bot.
 - Halaman `/developers` dan `/llms.txt` publik dan tidak berisi data anggota.
+- Migrasi `0050_oauth.sql`: `oauth_clients`, `oauth_codes`, `oauth_tokens`, dan kolom `client_id`, `resource` di `ai_connections`. Koneksi OAuth tampil di Pengaturan → Integrasi ("lewat OAuth") dengan Putuskan yang sama.
+- Halaman server (Izinkan, nanti konfirmasi draf AI) memakai cookie halaman 15 menit yang ditandatangani kunci per proses, bukan sesi aplikasi: aplikasi menyimpan sesinya di penyimpanan browser yang tidak dikirim ke server.
 
 ## Lanjutan Space 1.1: draf AI dan paket kadiv (#115)
 

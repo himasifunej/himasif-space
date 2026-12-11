@@ -1,0 +1,315 @@
+package server
+
+import (
+	"bytes"
+	"crypto/rand"
+	_ "embed"
+	"encoding/base64"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/store"
+)
+
+// The Izinkan page of OAuth (/oauth/authorize): a page of the server, no
+// wasm, light on a phone, in the Sarang look of A+Ace: Ace's island says
+// what is happening, the card shows the AI, what it may do in plain
+// words, where the member goes back to, and Izinkan / Tolak.
+
+//go:embed ai_oauth.html
+var oauthPageHTML string
+
+var oauthPage = template.Must(template.New("oauth").Parse(oauthPageHTML))
+
+// aiLogos are the logos of AIs the page knows, by a word of the client's
+// name in lower case (e.g. "muse", "chatgpt", "claude"), as paths served
+// by Space. Empty for now: the page shows the AI's initial instead. The
+// logo assets of the token flow fill this in.
+var aiLogos = map[string]string{}
+
+// oauthParams are the parameters of an authorization request, carried
+// through the login and consent forms unchanged.
+var oauthParams = []string{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method", "resource"}
+
+type oauthScopeView struct{ Name, Label string }
+
+type oauthView struct {
+	View, Island, Title, Message string
+	ClientName, ClientHost       string
+	RedirectHost                 string
+	Verified                     bool
+	LogoURL, Monogram            string
+	UserName, UserEmail, Email   string
+	Scopes                       []oauthScopeView
+	Params                       map[string]string
+	CSRF, Nonce                  string
+}
+
+// oauthRequest is a checked authorization request.
+type oauthRequest struct {
+	client      store.OAuthClient
+	redirectURI string
+	state       string
+	challenge   string
+	resource    string
+	scopes      []string
+	params      map[string]string
+}
+
+func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int, v oauthView, formTarget string) {
+	nb := make([]byte, 16)
+	rand.Read(nb)
+	v.Nonce = base64.RawStdEncoding.EncodeToString(nb)
+	if v.CSRF == "" {
+		v.CSRF = s.pageCSRF(r)
+	}
+	var buf bytes.Buffer
+	if err := oauthPage.Execute(&buf, v); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	formAction := "'self'"
+	if formTarget != "" {
+		formAction += " " + formTarget
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; script-src 'nonce-"+v.Nonce+
+		"'; connect-src 'self'; form-action "+formAction+"; frame-ancestors 'none'; base-uri 'none'")
+	w.WriteHeader(status)
+	w.Write(buf.Bytes())
+}
+
+// oauthErrorPage answers a request that cannot go back to its client (an
+// unknown client, a redirect URI it did not register): on the page, never
+// by redirecting to an address that is not trusted.
+func (s *Server) oauthErrorPage(w http.ResponseWriter, r *http.Request, title, message string) {
+	s.log.Info("oauth.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "reason", title, "client_id", r.Form.Get("client_id"))
+	s.renderOAuth(w, r, http.StatusBadRequest, oauthView{View: "error", Island: "Ace: sambungan ini belum bisa dilanjutkan.", Title: title, Message: message}, "")
+}
+
+// oauthBack sends the member back to the client with params (code or
+// error), the state and the issuer (RFC 9207).
+func (s *Server) oauthBack(w http.ResponseWriter, r *http.Request, redirectURI, state string, params url.Values) {
+	u, _ := url.Parse(redirectURI)
+	q := u.Query()
+	for k, v := range params {
+		q[k] = v
+	}
+	if state != "" {
+		q.Set("state", state)
+	}
+	q.Set("iss", s.origin())
+	u.RawQuery = q.Encode()
+	http.Redirect(w, r, u.String(), http.StatusSeeOther)
+}
+
+func redirectTarget(redirectURI string) string {
+	u, err := url.Parse(redirectURI)
+	if err != nil {
+		return ""
+	}
+	if u.Scheme == "http" || u.Scheme == "https" {
+		return u.Scheme + "://" + u.Host
+	}
+	return u.Scheme + ":"
+}
+
+// checkOAuthRequest checks an authorization request. When the client or
+// its redirect URI is wrong it answers the error page itself (ok false,
+// nothing to redirect to); other errors go back to the client.
+func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oauthRequest, bool) {
+	f := r.Form
+	req := oauthRequest{params: map[string]string{}}
+	for _, k := range oauthParams {
+		if v := f.Get(k); v != "" {
+			req.params[k] = v
+		}
+	}
+	clientID := f.Get("client_id")
+	if clientID == "" {
+		s.oauthErrorPage(w, r, "client_id tidak ada", "Tautan izin ini tidak lengkap: AI-nya tidak menyebut dirinya (client_id).")
+		return req, false
+	}
+	client, err := s.oauthClient(r.Context(), clientID)
+	if err != nil {
+		if errors.Is(err, errClientUnknown) || isCIMD(clientID) {
+			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Space tidak mengenal client_id ini, atau dokumen metadatanya tidak bisa dibaca. AI perlu mendaftar dulu (Dynamic Client Registration) atau memakai Client ID Metadata Document yang benar.")
+			return req, false
+		}
+		s.internal(w, r, err)
+		return req, false
+	}
+	req.client = client
+	ru := f.Get("redirect_uri")
+	if ru == "" && len(client.RedirectURIs) == 1 {
+		ru = client.RedirectURIs[0]
+	}
+	if ru == "" || !slices.ContainsFunc(client.RedirectURIs, func(reg string) bool { return oauthRedirectMatches(reg, ru) }) {
+		s.oauthErrorPage(w, r, "Alamat kembali tidak cocok", "redirect_uri ini tidak terdaftar untuk AI ini, jadi Space tidak mengirimmu ke sana.")
+		return req, false
+	}
+	req.redirectURI = ru
+	req.state = f.Get("state")
+	back := func(code, desc string) (oauthRequest, bool) {
+		s.log.Info("oauth.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "client_id", clientID, "error", code, "description", desc)
+		s.oauthBack(w, r, ru, req.state, url.Values{"error": {code}, "error_description": {desc}})
+		return req, false
+	}
+	if f.Get("response_type") != "code" {
+		return back("unsupported_response_type", "Hanya response_type=code.")
+	}
+	req.challenge = f.Get("code_challenge")
+	if req.challenge == "" || f.Get("code_challenge_method") != "S256" || len(req.challenge) < 43 || len(req.challenge) > 128 {
+		return back("invalid_request", "PKCE wajib: code_challenge dengan code_challenge_method=S256.")
+	}
+	res, ok := s.oauthResource(f.Get("resource"))
+	if !ok {
+		return back("invalid_target", "resource harus "+s.mcpResource()+".")
+	}
+	req.resource = res
+	req.scopes = oauthScopes(f.Get("scope"))
+	return req, true
+}
+
+func monogram(name string) string {
+	for _, c := range name {
+		if unicode.IsLetter(c) || unicode.IsDigit(c) {
+			return strings.ToUpper(string(c))
+		}
+	}
+	return "AI"
+}
+
+func (s *Server) oauthBaseView(req oauthRequest) oauthView {
+	name := oauthClientName(req.client)
+	v := oauthView{ClientName: name, Monogram: monogram(name), Params: req.params}
+	if u, err := url.Parse(req.redirectURI); err == nil {
+		v.RedirectHost = u.Host
+		if v.RedirectHost == "" {
+			v.RedirectHost = u.Scheme + ":"
+		}
+	}
+	if req.client.Kind == "cimd" {
+		if u, err := url.Parse(req.client.ClientID); err == nil {
+			v.ClientHost = u.Hostname()
+			// A redirect on the host of the metadata document is vouched
+			// for by that host.
+			ru, _ := url.Parse(req.redirectURI)
+			v.Verified = ru != nil && strings.EqualFold(ru.Hostname(), v.ClientHost)
+			v.LogoURL = req.client.LogoURI
+		}
+	}
+	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(c rune) bool { return !unicode.IsLetter(c) && !unicode.IsDigit(c) }) {
+		if l := aiLogos[word]; l != "" {
+			v.LogoURL = l
+			break
+		}
+	}
+	for _, sc := range req.scopes {
+		v.Scopes = append(v.Scopes, oauthScopeView{Name: sc, Label: api.AIScopeText(sc)})
+	}
+	return v
+}
+
+// oauthAuthorize answers GET and POST /oauth/authorize.
+func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+	if err := r.ParseForm(); err != nil {
+		s.oauthErrorPage(w, r, "Permintaan tidak bisa dibaca", "Isi permintaan izin ini rusak atau terlalu besar.")
+		return
+	}
+	req, ok := s.checkOAuthRequest(w, r)
+	if !ok {
+		return
+	}
+	v := s.oauthBaseView(req)
+	action := ""
+	if r.Method == http.MethodPost {
+		action = r.PostForm.Get("action")
+		// A login form needs no CSRF token: it proves who is there by
+		// itself. Every other action does.
+		if action != "login" && !s.checkPageCSRF(r) {
+			v.View, v.Island, v.Message = "login", "Ace: halaman ini sudah lama terbuka. Masuk lagi, ya.", "Halaman kedaluwarsa. Masuk lagi untuk melanjutkan."
+			v.CSRF = pageMAC("csrf", "")
+			s.clearPageSession(w)
+			s.renderOAuth(w, r, http.StatusForbidden, v, "")
+			return
+		}
+	}
+	again := func() {
+		q := url.Values{}
+		for k, x := range req.params {
+			q.Set(k, x)
+		}
+		http.Redirect(w, r, "/oauth/authorize?"+q.Encode(), http.StatusSeeOther)
+	}
+	switch action {
+	case "login":
+		u, msg := s.pageLogin(r, r.PostForm.Get("email"), r.PostForm.Get("password"))
+		if msg != "" {
+			v.View, v.Island, v.Message, v.Email = "login", "Ace: masuk dulu, lalu izinkan "+v.ClientName+".", msg, r.PostForm.Get("email")
+			s.renderOAuth(w, r, http.StatusOK, v, "")
+			return
+		}
+		s.setPageSession(w, u)
+		again()
+		return
+	case "logout":
+		s.clearPageSession(w)
+		again()
+		return
+	}
+	u, signed := s.pageUser(r)
+	if !signed {
+		v.View, v.Island = "login", "Ace: masuk dulu, lalu izinkan "+v.ClientName+"."
+		s.renderOAuth(w, r, http.StatusOK, v, "")
+		return
+	}
+	if u.Kind == api.AccountOrganizationAdmin {
+		s.clearPageSession(w)
+		s.oauthErrorPage(w, r, "Akun admin bersama tidak bisa dipakai AI", "Sambungkan AI dari akun pribadimu sendiri. Buka tautan ini lagi, lalu masuk dengan akun pribadi.")
+		return
+	}
+	switch action {
+	case "deny":
+		s.log.Info("oauth.denied", "request_id", requestID(r.Context()), "client_id", req.client.ClientID, "user_id", u.ID)
+		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"error": {"access_denied"}, "error_description": {"Anggota menolak memberi izin."}})
+		return
+	case "allow":
+		granted := []string{}
+		for _, sc := range r.PostForm["grant"] {
+			if slices.Contains(req.scopes, sc) && !slices.Contains(granted, sc) {
+				granted = append(granted, sc)
+			}
+		}
+		if len(granted) == 0 {
+			v.View, v.Island, v.UserName, v.UserEmail = "consent", "Ace: pilih paling tidak satu izin.", u.DisplayName, u.Email
+			v.Message = "Centang paling tidak satu izin, atau tekan Tolak."
+			s.renderOAuth(w, r, http.StatusOK, v, redirectTarget(req.redirectURI))
+			return
+		}
+		slices.Sort(granted)
+		code, hash := newSecret("")
+		now := s.now().UTC()
+		if err := s.store.CreateOAuthCode(r.Context(), hash, store.OAuthCode{ClientID: req.client.ClientID, UserID: u.ID, Scopes: granted,
+			RedirectURI: req.redirectURI, Resource: req.resource, CodeChallenge: req.challenge, CreatedAt: now, ExpiresAt: now.Add(oauthCodeTTL)}); err != nil {
+			s.internal(w, r, err)
+			return
+		}
+		s.log.Info("oauth.allowed", "request_id", requestID(r.Context()), "client_id", req.client.ClientID, "user_id", u.ID, "scopes", strings.Join(granted, " "))
+		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"code": {code}})
+		return
+	}
+	v.View, v.Island, v.UserName, v.UserEmail = "consent", "Ace: "+v.ClientName+" minta izin bekerja untukmu.", u.DisplayName, u.Email
+	s.renderOAuth(w, r, http.StatusOK, v, redirectTarget(req.redirectURI))
+}

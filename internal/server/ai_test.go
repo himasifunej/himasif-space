@@ -424,8 +424,8 @@ func TestAIRESTTasksAndRoutes(t *testing.T) {
 		t.Fatalf("daftar_tugasku %s", b)
 	}
 
-	for _, path := range []string{"/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp",
-		"/.well-known/openid-configuration", "/oauth/authorize", "/oauth/token", "/developers/apa", "/api/ai/v1/tidak-ada", "/mcp/x"} {
+	for _, path := range []string{"/.well-known/openid-configuration", "/.well-known/oauth-protected-resource/lain",
+		"/oauth/tidak-ada", "/oauth/token", "/developers/apa", "/api/ai/v1/tidak-ada", "/mcp/x"} {
 		resp, err := http.Get(e.url + path)
 		if err != nil {
 			t.Fatal(err)
