@@ -8,6 +8,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/client"
 	"github.com/himasifunej/himasif-space/internal/id"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Catatan berjenis (1.1, #113): the note panel's minimum, neutral controls
@@ -181,64 +182,22 @@ func noteBlockSource(c *ui.Context, b api.NoteBlock) {
 	t := c.Theme()
 	ui.Row(c.Key("ai-source")).Gap(4).AlignItems(ui.Center).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(t.Accent)
-		ui.Text(c, "oleh "+firstNonEmpty(b.Source.Name, "AI")).FontSize(11).TextColor(t.TextMuted)
-	})
-}
-
-// noteListFilters is the list's row of kind and proker filters, shown once
-// a note of the list has a kind or a proker.
-func (a *App) noteListFilters(c *ui.Context) {
-	kinds := map[string]bool{}
-	prokers := []api.ProkerRef{}
-	for _, n := range a.notes.items {
-		if n.Kind != "" {
-			kinds[n.Kind] = true
+		label := "oleh " + firstNonEmpty(b.Source.Name, "AI")
+		if !b.Source.At.IsZero() {
+			label += " · " + timeutil.DateClock(b.Source.At, homeLoc()) + " · bisa dibatalkan di Riwayat"
 		}
-		if n.Proker != nil && !containsRef(prokers, n.Proker.ID) {
-			prokers = append(prokers, *n.Proker)
-		}
-	}
-	st := &a.notes.meta
-	if len(kinds) == 0 && len(prokers) == 0 && st.kindFilter == "" && st.prokerFilter == id.Nil {
-		return
-	}
-	t := c.Theme()
-	chip := func(key, text string, on bool) bool {
-		b := ui.ButtonBase(c.Key(key)).Label("Saring: "+text).Height(24).Padding(0, 9).Radius(12).AlignItems(ui.Center).Border(1, t.Border).TextColor(t.TextMuted)
-		if on {
-			b.BorderColor(t.Accent).Background(spaceMix(t.Accent, t.Surface, .9)).TextColor(t.Accent)
-		} else if b.Hovered() {
-			b.Background(t.SurfaceHover)
-		}
-		b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, text).FontSize(11) })
-		return b.Clicked()
-	}
-	ui.Row(c.Key("note-filters")).FillWidth().Wrap().Gap(6).Children(func() {
-		if chip("f-all", "Semua jenis", st.kindFilter == "") {
-			st.kindFilter = ""
-		}
-		for _, k := range api.NoteKinds {
-			if kinds[k] && chip("f-"+k, api.NoteKindLabel(k), st.kindFilter == k) {
-				st.kindFilter = k
-			}
-		}
-		for _, pk := range prokers {
-			on := st.prokerFilter == pk.ID
-			if chip("fp-"+pk.ID.String(), "Proker "+pk.Name, on) {
-				if on {
-					st.prokerFilter = id.Nil
-				} else {
-					st.prokerFilter = pk.ID
-				}
-			}
-		}
+		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted)
 	})
 }
 
 // noteListShown reports whether the list's filters keep a note.
 func (a *App) noteListShown(n api.Note) bool {
 	st := &a.notes.meta
-	if st.kindFilter != "" && n.Kind != st.kindFilter {
+	if st.kindFilter == "none" {
+		if n.Kind != "" {
+			return false
+		}
+	} else if st.kindFilter != "" && n.Kind != st.kindFilter {
 		return false
 	}
 	return st.prokerFilter == id.Nil || n.Proker != nil && n.Proker.ID == st.prokerFilter

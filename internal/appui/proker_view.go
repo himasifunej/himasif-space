@@ -63,7 +63,7 @@ type prokerUIState struct {
 
 func (a *App) prokerService() (ProkerAPI, bool) {
 	if c, ok := a.api.(*client.Client); ok {
-		return c, true
+		return c.AccountSession(), true
 	}
 	s, ok := a.api.(ProkerAPI)
 	return s, ok
