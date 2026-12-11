@@ -31,7 +31,30 @@ type AIConnection struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	// Agent is the AI it is for (AIAgents), or empty for a connection made
+	// before 1.1.0 or by a server before it.
+	Agent string `json:"agent,omitempty"`
+	// LastRefusedAt, LastRefusal and LastRefusalDetail are the last time
+	// Space refused a request of this AI, its reason code (scope_missing,
+	// rate_limited) and a detail (the scope that was needed); absent when
+	// none was, or from a server before 1.1.0.
+	LastRefusedAt     *time.Time `json:"lastRefusedAt,omitempty"`
+	LastRefusal       string     `json:"lastRefusal,omitempty"`
+	LastRefusalDetail string     `json:"lastRefusalDetail,omitempty"`
 }
+
+// The AIs Pengaturan → Integrasi offers, each with its logo and its own
+// connect steps ("other" is any AI that takes an MCP server and a token).
+const (
+	AIAgentMuse    = "muse"
+	AIAgentClaude  = "claude"
+	AIAgentChatGPT = "chatgpt"
+	AIAgentGemini  = "gemini"
+	AIAgentOther   = "other"
+)
+
+// AIAgents are the AIs a token may be made for, in the order shown.
+var AIAgents = []string{AIAgentMuse, AIAgentClaude, AIAgentChatGPT, AIAgentGemini, AIAgentOther}
 
 // AITokenRequest makes a personal token (POST /api/me/ai-connections).
 // Name says where it is used ("Muse"); Days is 30, 90 (the default) or 365.
@@ -39,6 +62,8 @@ type AITokenRequest struct {
 	Name   string   `json:"name"`
 	Scopes []string `json:"scopes"`
 	Days   int      `json:"days,omitempty"`
+	// Agent is the AI it is for (AIAgents); empty is allowed.
+	Agent string `json:"agent,omitempty"`
 }
 
 // AITokenCreated is a new personal token. Token is shown this once: the

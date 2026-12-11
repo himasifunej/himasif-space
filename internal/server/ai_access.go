@@ -209,6 +209,7 @@ func (s *Server) aiHandle(h func(http.ResponseWriter, *http.Request, *principal,
 			conn := ""
 			if c != nil {
 				conn = c.conn.ID.String()
+				s.noteAIRefusal(r.Context(), c, ae)
 			}
 			s.log.Info("ai.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "status", ae.status,
 				"reason", reason, "connection", conn, "user_agent", r.UserAgent(), "origin", r.Header.Get("Origin"),
@@ -246,6 +247,7 @@ func aiConnectionAPI(c store.AIConnection) api.AIConnection {
 	return api.AIConnection{
 		ID: c.ID, Kind: c.Kind, Name: c.Name, Scopes: c.Scopes, TokenHint: c.TokenHint,
 		CreatedAt: c.CreatedAt.UTC(), LastUsedAt: utcPtr(c.LastUsedAt), ExpiresAt: utcPtr(c.ExpiresAt),
+		Agent: c.Agent, LastRefusedAt: utcPtr(c.LastRefusedAt), LastRefusal: c.LastRefusedReason, LastRefusalDetail: c.LastRefusedDetail,
 	}
 }
 
@@ -294,6 +296,9 @@ func (s *Server) createAIToken(w http.ResponseWriter, r *http.Request, p *princi
 		return badRequest("Pilih paling tidak satu izin untuk token.")
 	}
 	slices.Sort(scopes)
+	if req.Agent != "" && !slices.Contains(api.AIAgents, req.Agent) {
+		return badRequest("AI tidak dikenal: " + req.Agent)
+	}
 	days := req.Days
 	if days == 0 {
 		days = 90
@@ -310,7 +315,7 @@ func (s *Server) createAIToken(w http.ResponseWriter, r *http.Request, p *princi
 	expires := now.AddDate(0, 0, days)
 	conn := store.AIConnection{
 		ID: id.New(), UserID: p.User.ID, Kind: "token", Name: name, Scopes: scopes,
-		TokenHint: token[len(token)-4:], CreatedAt: now, ExpiresAt: &expires,
+		TokenHint: token[len(token)-4:], CreatedAt: now, ExpiresAt: &expires, Agent: req.Agent,
 	}
 	err = s.store.Tx(r.Context(), func(q store.Querier) error {
 		if _, err := s.lockedAccount(r, q, p); err != nil {
@@ -327,7 +332,7 @@ func (s *Server) createAIToken(w http.ResponseWriter, r *http.Request, p *princi
 			return err
 		}
 		return s.record(r, q, p, store.AuditEvent{Action: "ai.token_create", TargetType: "ai_connection", TargetID: &conn.ID,
-			After: map[string]any{"name": name, "scopes": scopes, "expiresAt": expires, "tokenHint": conn.TokenHint}})
+			After: map[string]any{"name": name, "scopes": scopes, "expiresAt": expires, "tokenHint": conn.TokenHint, "agent": req.Agent}})
 	})
 	if err != nil {
 		return err
@@ -365,4 +370,27 @@ func (s *Server) revokeAIConnection(w http.ResponseWriter, r *http.Request, p *p
 // aiLimits are the AI's limits, made with the server.
 func aiLimits() (calls, writes, day, auth *limiter) {
 	return newLimiter(60, time.Minute), newLimiter(30, time.Minute), newLimiter(300, 24*time.Hour), newLimiter(30, 15*time.Minute)
+}
+
+// aiRefusalsShown are the refusals of a known token the member's list
+// shows: what the member can fix (a scope) or wait out (the limit).
+var aiRefusalsShown = []string{"scope_missing", "rate_limited"}
+
+// noteAIRefusal records err against c's connection when it is a refusal
+// its member should see in Pengaturan → Integrasi. A failure to record is
+// logged, never answered: the AI gets the refusal either way.
+func (s *Server) noteAIRefusal(ctx context.Context, c *aiCaller, err error) {
+	var ae *apiError
+	if c == nil || !errors.As(err, &ae) {
+		return
+	}
+	d, _ := ae.data.(map[string]any)
+	reason, _ := d["reason"].(string)
+	if !slices.Contains(aiRefusalsShown, reason) {
+		return
+	}
+	detail, _ := d["needed"].(string)
+	if e := s.store.NoteAIRefusal(context.WithoutCancel(ctx), c.conn.ID, reason, detail, s.now()); e != nil {
+		s.log.Error("ai.refusal note", "connection", c.conn.ID.String(), "err", e)
+	}
 }

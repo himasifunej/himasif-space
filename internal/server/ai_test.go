@@ -454,3 +454,51 @@ func TestAIRESTTasksAndRoutes(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// Buat token, alur A: a token remembers which AI it is for, and the list
+// says when Space last refused that AI and why (a missing scope), so the
+// member sees "Ditolak: izin kurang" without asking the AI.
+func TestAIConnectionAgentAndRefusal(t *testing.T) {
+	o := newOrg(t)
+	o.srv.now = func() time.Time { return aiNow }
+	kTok, _ := o.kadiv("mediatek", "ai-ref-kadiv@himasif.test")
+	aTok, _ := o.join(kTok, o.period.ID, "mediatek", "ai-ref@himasif.test", "Galen Uji")
+
+	if c, _ := o.errCode("POST", "/api/me/ai-connections", aTok, api.AITokenRequest{Name: "Muse", Scopes: []string{api.ScopeRemindersRead}, Agent: "copilot"}); c != 400 {
+		t.Fatalf("unknown agent = %d", c)
+	}
+	var made api.AITokenCreated
+	if c := o.call("POST", "/api/me/ai-connections", aTok, api.AITokenRequest{Name: "Muse", Scopes: []string{api.ScopeRemindersRead}, Agent: api.AIAgentMuse}, &made); c != 201 {
+		t.Fatalf("create = %d", c)
+	}
+	if made.Connection.Agent != api.AIAgentMuse || made.Connection.LastRefusedAt != nil {
+		t.Fatalf("made %+v", made.Connection)
+	}
+	// A tool it was not given scope for: refused, and noted.
+	if tr := o.tool(made.Token, "buat_pengingat", map[string]any{"judul": "x"}, nil); !tr.IsError {
+		t.Fatal("write without scope ran")
+	}
+	var list api.List[api.AIConnection]
+	o.call("GET", "/api/me/ai-connections", aTok, nil, &list)
+	if len(list.Items) != 1 {
+		t.Fatalf("list %+v", list)
+	}
+	got := list.Items[0]
+	if got.Agent != api.AIAgentMuse || got.LastRefusedAt == nil || !got.LastRefusedAt.Equal(aiNow) ||
+		got.LastRefusal != "scope_missing" || got.LastRefusalDetail != api.ScopeRemindersWrite || got.LastUsedAt == nil {
+		t.Fatalf("refusal not noted: %+v", got)
+	}
+	// The REST twin notes it too, and a token made without an agent (an
+	// older client) is still listed, with none.
+	plain := o.aiToken(aTok, "Skrip", api.ScopeRemindersRead)
+	var denied api.ErrorResponse
+	if c := o.call("POST", "/api/ai/v1/reminders", plain.Token, map[string]any{"judul": "x"}, &denied); c != 403 {
+		t.Fatalf("rest write = %d", c)
+	}
+	o.call("GET", "/api/me/ai-connections", aTok, nil, &list)
+	for _, c := range list.Items {
+		if c.Name == "Skrip" && (c.Agent != "" || c.LastRefusal != "scope_missing") {
+			t.Fatalf("plain %+v", c)
+		}
+	}
+}

@@ -284,6 +284,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 			return res, true
 		}
 		if need := mcpToolScope(call.Name); !c.has(need) {
+			s.noteAIRefusal(r.Context(), c, c.need(need))
 			res.Result = map[string]any{"isError": true, "content": []map[string]any{{"type": "text",
 				"text": "Token ini tidak diberi izin " + need + " (scope_missing). Minta pemiliknya membuat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang."}}}
 			return res, true
@@ -296,6 +297,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 				res.Error = &mcpError{Code: -32603, Message: "Internal error"}
 				return res, true
 			}
+			s.noteAIRefusal(r.Context(), c, ae)
 			res.Result = map[string]any{"isError": true, "content": []map[string]any{{"type": "text", "text": ae.message}}}
 			return res, true
 		}
