@@ -129,6 +129,11 @@ func TestHariHPage(t *testing.T) {
 	h.want("Hari-H Makrab")
 	h.click("Hari-H Makrab")
 	h.drain()
+	// The list opens in hari-H mode (#116); closing it shows the editor.
+	h.want("Hari-H Makrab · hari ini")
+	h.want("milik Bagas")
+	h.click("Tutup mode hari-H")
+	h.drain()
 	h.want("Persiapan")
 	h.want("Beres-beres pulang")
 	h.want("punya Bagas")

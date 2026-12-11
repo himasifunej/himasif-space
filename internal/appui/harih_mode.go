@@ -176,6 +176,10 @@ func (a *App) harihModeRoot(c *ui.Context) bool {
 		a.harihMode.on = false
 		return false
 	}
+	// The list page that loads the open list is not drawn under the mode.
+	if !st.loaded && !st.loading && !st.busy && st.err == "" {
+		a.runHariH(nil)
+	}
 	ui.Column(c.Key("harih-mode")).Fill().Background(hhBG).Children(func() {
 		ui.Scroll(c.Key("hh-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(720).Padding(16, 16, 32, 16).Gap(14).Children(func() {

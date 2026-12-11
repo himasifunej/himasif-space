@@ -18,7 +18,7 @@ import (
 // refleksiReadersBox says who reads the answers, before anything is typed.
 func refleksiReadersBox(c *ui.Context, closes string) {
 	t := c.Theme()
-	ui.Column(c.Key("readers")).FillWidth().MinWidth(0).Padding(16).Gap(10).Radius(11).Background(accentSoft(t)).Border(1, t.Border).Children(func() {
+	ui.Column(c.Key("readers")).FillWidth().MinWidth(0).MaxWidth(620).Padding(16).Gap(10).Radius(11).Background(accentSoft(t)).Border(1, t.Border).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("eye")).Size(15, 15).TextColor(t.Text)
 			ui.Text(c, "Yang membaca jawabanmu").Bold()
@@ -76,7 +76,7 @@ func (a *App) refleksiStepper(c *ui.Context, rd api.ReflectionRound, mine map[st
 			Padding(12).Radius(10).Border(1, t.Border).Background(t.Surface).Disabled(blocked)
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			if i > 0 {
-				if spaceButton(c.Key("prev"), "Kembali", "arrow-left", false).Clicked() {
+				if spaceButton(c.Key("prev"), "Kembali", "left", false).Clicked() {
 					st.step[rd.ID] = i - 1
 				}
 			}
@@ -85,7 +85,7 @@ func (a *App) refleksiStepper(c *ui.Context, rd api.ReflectionRound, mine map[st
 				muted(c, fmt.Sprintf("%d dari %d terjawab", answered, n)).FontSize(12)
 			}
 			if i < n-1 {
-				if primarySpaceButton(c.Key("next"), "Berikutnya", "arrow-right").Clicked() {
+				if primarySpaceButton(c.Key("next"), "Berikutnya", "right").Clicked() {
 					st.step[rd.ID] = i + 1
 				}
 				return
