@@ -585,6 +585,9 @@ func (a *App) harihListView(c *ui.Context, blocked bool) {
 		if spaceButton(c.Key("back"), "Semua list", "arrow-left", false).Clicked() {
 			st.open = nil
 		}
+		if primarySpaceButton(c.Key("mode"), "Mode hari-H", "check").Clicked() {
+			a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
+		}
 		checked := 0
 		for _, it := range l.Items {
 			if it.CheckedAt != nil {

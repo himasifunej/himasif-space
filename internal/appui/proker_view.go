@@ -619,28 +619,79 @@ func (a *App) prokerMainNoteCard(c *ui.Context, pk api.Proker) {
 	})
 }
 
-// prokerHariHCard lists the proker's hari-H lists (#114 makes them; until
-// then any note of that kind with this proker).
+// prokerHariHCard lists the proker's hari-H lists (114's harih_lists whose
+// proker is this one) for members of the organising division, who open
+// them in hari-H mode. Others see the list notes they may read.
 func (a *App) prokerHariHCard(c *ui.Context, pk api.Proker) {
 	st := &a.proker
 	prokerCard(c, "pk-harih", "task", "List hari-H", "Divisi", func() {
-		lists := []api.Note{}
-		for _, n := range st.notes {
-			if n.Kind == api.NoteKindListHariH {
-				lists = append(lists, n)
-			}
+		member := false
+		for _, d := range a.harihDivisions() {
+			member = member || d.div.ID == pk.OwnerDivisionID
 		}
-		if len(lists) == 0 {
-			muted(c, "Belum ada list untuk "+pk.Name+". List persiapan dan beres-beres pulang hanya dibaca divisi.").FontSize(12)
+		if !member {
+			lists := []api.Note{}
+			for _, n := range st.notes {
+				if n.Kind == api.NoteKindListHariH {
+					lists = append(lists, n)
+				}
+			}
+			if len(lists) == 0 {
+				muted(c, "List persiapan dan beres-beres pulang hanya dibaca divisi "+pk.DivisionName+".").FontSize(12)
+			}
+			for _, n := range lists {
+				n := n
+				if accentLink(c.Key("hh-"+n.ID.String()), n.Title).Clicked() {
+					a.openProkerNote(n)
+				}
+			}
 			return
 		}
-		for _, n := range lists {
-			n := n
-			if accentLink(c.Key("hh-"+n.ID.String()), n.Title).Clicked() {
-				a.openProkerNote(n)
-			}
+		hh := &a.harih
+		if hh.period != a.periodID {
+			*hh = harihUIState{period: a.periodID}
+		}
+		if hh.division != pk.OwnerDivisionID && !hh.loading && !hh.busy {
+			hh.division, hh.lists, hh.open, hh.loaded = pk.OwnerDivisionID, nil, nil, false
+		}
+		if hh.division == pk.OwnerDivisionID && !hh.loaded && !hh.loading && hh.err == "" {
+			a.runHariH(nil)
+		}
+		lists := prokerHariHLists(hh.lists, pk.Name)
+		if !hh.loaded {
+			muted(c, "Memuat…").FontSize(12)
+		} else if len(lists) == 0 {
+			muted(c, "Belum ada list untuk "+pk.Name+". List persiapan dan beres-beres pulang hanya dibaca divisi.").FontSize(12)
+		}
+		for _, l := range lists {
+			l := l
+			ui.Row(c.Key("hh-" + l.ID.String())).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					ui.Text(c, l.Title).FontSize(13).MaxLines(1)
+					muted(c, fmt.Sprintf("%d dari %d dicentang", l.Checked, l.Total)).FontSize(11)
+				})
+				if accentLink(c.Key("mode"), "Mode hari-H").Clicked() {
+					a.openHariHMode(pk.OwnerDivisionID, l)
+				}
+			})
+		}
+		if accentLink(c.Key("hh-new"), "Buat list hari-H").Clicked() {
+			hh.title, hh.proker, hh.open = "Hari-H "+pk.Name, pk.Name, nil
+			a.navigate(PathHariH)
 		}
 	})
+}
+
+// prokerHariHLists are a division's hari-H lists of one proker, by name as
+// 114 links them.
+func prokerHariHLists(lists []api.HariHList, proker string) []api.HariHList {
+	out := []api.HariHList{}
+	for _, l := range lists {
+		if !l.Archived && strings.EqualFold(strings.TrimSpace(l.Proker), strings.TrimSpace(proker)) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func (a *App) prokerTeamCard(c *ui.Context, pk api.Proker) {

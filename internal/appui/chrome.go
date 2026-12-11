@@ -225,6 +225,10 @@ func (a *App) shell(c *ui.Context) {
 	} else {
 		c.After(next.Sub(c.Now()))
 	}
+	if a.harihModeRoot(c) {
+		a.toasts(c)
+		return
+	}
 	if isMobile(c) {
 		a.mobileShell(c)
 		a.meetingSheetRoot(c)
