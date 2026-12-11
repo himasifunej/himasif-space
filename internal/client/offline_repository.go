@@ -93,7 +93,8 @@ func offlineReadable(path string) bool {
 	if strings.Contains(path, "/whatsapp") || strings.Contains(path, "/wa-") || strings.Contains(path, "/sop") || strings.Contains(path, "/connectors") {
 		return false
 	}
-	return path == "/api/me" || path == "/api/deliveries" || path == "/api/periods" || path == "/api/divisions" || strings.HasPrefix(path, "/api/spaces/") || strings.HasPrefix(path, "/api/tasks/") || strings.HasPrefix(path, "/api/meetings/") || strings.Contains(path, "/spaces") || strings.Contains(path, "/tasks") || strings.HasPrefix(path, "/api/notes/") || strings.HasPrefix(path, "/api/reminders")
+	return path == "/api/me" || path == "/api/deliveries" || path == "/api/periods" || path == "/api/divisions" || strings.HasPrefix(path, "/api/spaces/") || strings.HasPrefix(path, "/api/tasks/") || strings.HasPrefix(path, "/api/meetings/") || strings.Contains(path, "/spaces") || strings.Contains(path, "/tasks") || strings.HasPrefix(path, "/api/notes/") || strings.HasPrefix(path, "/api/reminders") ||
+		strings.HasPrefix(path, "/api/harih/") || strings.HasSuffix(path, "/harih")
 }
 func (c *Client) offlineEpoch() uint64 {
 	ns := c.offlineNamespace()

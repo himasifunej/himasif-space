@@ -183,6 +183,13 @@ func (a *App) OpenNotification(d api.Delivery) {
 		d.SourceID = *d.RelatedID
 	}
 	a.chrome.notificationsOpen = false
+	if d.SourceKind == "reflection" {
+		if d.Channel == "device" && d.SeenAt == nil {
+			a.markDeliveriesSeen([]id.ID{d.ID})
+		}
+		a.navigate(PathRefleksi)
+		return
+	}
 	// Opening is reading, from the bell or from Ace's Buka alike.
 	if d.Channel == "device" && d.SeenAt == nil {
 		a.markDeliveriesSeen([]id.ID{d.ID})

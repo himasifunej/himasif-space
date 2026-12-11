@@ -158,7 +158,7 @@ func TestHariHOfflineCheck(t *testing.T) {
 func TestHariHMCPTools(t *testing.T) {
 	o := newReflOrg(t)
 	o.setNow(reflNow.Add(time.Minute))
-	tok := o.aiToken(o.med, "Muse", api.ScopeHariHRead, api.ScopeHariHWrite).Token
+	tok := o.aiToken(o.med, "Muse", api.ScopeNotesRead, api.ScopeNotesWrite).Token
 	var made struct {
 		List map[string]any `json:"list"`
 	}
@@ -185,7 +185,7 @@ func TestHariHMCPTools(t *testing.T) {
 		t.Fatalf("lihat_list %+v %+v", res, seen)
 	}
 	// Another division's AI does not see the list.
-	htok := o.aiToken(o.hum, "Muse", api.ScopeHariHRead, api.ScopeHariHWrite).Token
+	htok := o.aiToken(o.hum, "Muse", api.ScopeNotesRead, api.ScopeNotesWrite).Token
 	if res := o.tool(htok, "lihat_list", map[string]any{"list": "Workshop"}, nil); !res.IsError {
 		t.Fatal("humas AI sees mediatek list")
 	}

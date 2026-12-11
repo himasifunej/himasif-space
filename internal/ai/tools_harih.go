@@ -17,7 +17,7 @@ var itemSchema = map[string]any{"type": "object", "required": []string{"teks"}, 
 }}
 
 var BuatListHariH = Tool{
-	Name: "buat_list_hari_h", Title: "Buat list hari-H", Scope: api.ScopeHariHWrite, Annotations: Write,
+	Name: "buat_list_hari_h", Title: "Buat list hari-H", Scope: api.ScopeNotesWrite, Annotations: Write,
 	Description: Desc(
 		"Membuat list hari-H divisi untuk satu proker atau acara, dengan bagian Persiapan dan Beres-beres pulang. Bisa menyalin item dari list acara sebelumnya. Seluruh anggota divisi melihat dan bisa mencentangnya.",
 		"anggota menyiapkan acara divisi dan ingin daftar barang atau tugas hari-H.",
@@ -34,7 +34,7 @@ var BuatListHariH = Tool{
 }
 
 var TambahItemList = Tool{
-	Name: "tambah_item_list", Title: "Tambah item list hari-H", Scope: api.ScopeHariHWrite, Annotations: Write,
+	Name: "tambah_item_list", Title: "Tambah item list hari-H", Scope: api.ScopeNotesWrite, Annotations: Write,
 	Description: Desc(
 		"Menambah satu atau banyak item ke list hari-H divisi (paling banyak 100 sekaligus), mis. dari foto daftar barang atau catatan rapat.",
 		"anggota memberi daftar barang atau tugas untuk acara divisi.",
@@ -47,7 +47,7 @@ var TambahItemList = Tool{
 }
 
 var CentangItem = Tool{
-	Name: "centang_item", Title: "Centang item list hari-H", Scope: api.ScopeHariHWrite, Annotations: Idempotent,
+	Name: "centang_item", Title: "Centang item list hari-H", Scope: api.ScopeNotesWrite, Annotations: Idempotent,
 	Description: Desc(
 		"Mencentang (atau membatalkan centang) item list hari-H atas nama anggota. Tercatat siapa dan kapan; anggota divisi lain melihatnya langsung.",
 		"anggota bilang barang sudah dibawa, sudah siap, atau sudah dibereskan.",
@@ -62,7 +62,7 @@ var CentangItem = Tool{
 }
 
 var LihatList = Tool{
-	Name: "lihat_list", Title: "Lihat list hari-H", Scope: api.ScopeHariHRead, Annotations: ReadOnly,
+	Name: "lihat_list", Title: "Lihat list hari-H", Scope: api.ScopeNotesRead, Annotations: ReadOnly,
 	Description: Desc(
 		"Tanpa list: mendaftar list hari-H divisi anggota. Dengan list: item yang belum dicentang (semua=true untuk semua item), per bagian, dengan milik siapa dan PIC.",
 		"menjelang atau saat hari-H, untuk mengingatkan apa yang belum siap atau belum dibereskan.",

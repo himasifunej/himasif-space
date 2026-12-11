@@ -82,6 +82,10 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 		a.navigate(PathUntukku)
 	}
 
+	if !a.isAdmin() && navRow(c, "Refleksi", path == PathRefleksi, collapsed, iconLead(c, "note"), "", false, nil).Clicked() {
+		a.navigate(PathRefleksi)
+	}
+
 	if !collapsed {
 		sectionLabel(c, "Space")
 	}
@@ -101,6 +105,10 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 			a.chrome.tab = defaultSpaceTab(s)
 			a.navigate(PathSpaces)
 		}
+	}
+
+	if !a.isAdmin() && navRow(c, "List hari-H", path == PathHariH, collapsed, iconLead(c, "check"), "", false, nil).Clicked() {
+		a.navigate(PathHariH)
 	}
 
 	if !collapsed {
