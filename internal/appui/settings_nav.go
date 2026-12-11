@@ -34,8 +34,13 @@ func (a *App) settingsGroups() []settingsGroup {
 	if a.isMonitor() {
 		account = append(account, settingsEntry{"Ringkasan mingguan", "Ringkasan mingguan BPH", "Senin 07.00, WhatsApp atau email", "eye"})
 	}
+	himasif := []settingsEntry{{"Pengetahuan", "Pengetahuan HIMASIF", "Divisi, aturan, istilah; dibaca AI", "book"}}
+	if a.canReadAINeeds() {
+		himasif = append(himasif, settingsEntry{"Kebutuhan AI", "Kebutuhan AI", "Yang diminta lewat AI tapi belum ada", "spark"})
+	}
 	groups := []settingsGroup{
 		{"Akun", account},
+		{"HIMASIF", himasif},
 		{"Perangkat ini", []settingsEntry{
 			{"Perangkat", "Notifikasi dan pulau Ace", "Pulau Ace, toast, bel, aplikasi desktop", "bell"},
 			{"Tampilan", "Tampilan dan tema", "Tema, palet, aksen, warna board", "palette"},
@@ -112,6 +117,11 @@ func (a *App) settings(c *ui.Context, r *ui.Route) {
 			a.chrome.tab = tab
 		}
 	}
+	// Whether Kebutuhan AI is offered depends on the knowledge page's
+	// canEdit (BPH and kadiv): load it once with the settings.
+	if st := &a.knowledge; !st.loaded && !st.loading && st.err == "" {
+		a.runKnowledge(nil)
+	}
 	groups := a.settingsGroups()
 	content := func() {
 		switch a.chrome.settingsTab {
@@ -135,6 +145,10 @@ func (a *App) settings(c *ui.Context, r *ui.Route) {
 			a.accountPage(c)
 		case "Integrasi":
 			a.integrationsSettings(c)
+		case "Pengetahuan":
+			a.knowledgeSettings(c)
+		case "Kebutuhan AI":
+			a.aiNeedsSettings(c)
 		case "Pengingat":
 			a.notificationSettings(c)
 		case "Command":

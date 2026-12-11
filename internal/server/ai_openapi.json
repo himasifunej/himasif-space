@@ -762,6 +762,416 @@
      }
     }
    }
+  },
+  "/aku": {
+   "get": {
+    "operationId": "tentangAku",
+    "summary": "Siapa pengurus yang dibantu: peran, rapat, tenggat, Pengingat (sejauh izin token)",
+    "responses": {
+     "200": {
+      "description": "Pengurus",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "nama": {
+           "type": "string"
+          },
+          "sekarang": {
+           "type": "string"
+          },
+          "peran": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "rapat": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "rapatBaruSelesai": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "tugas": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "pengingat": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "tidakTerbaca": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/pengetahuan": {
+   "get": {
+    "operationId": "bacaPengetahuan",
+    "summary": "Pengetahuan HIMASIF (izin knowledge:read)",
+    "responses": {
+     "200": {
+      "description": "Halaman pengetahuan",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "versi": {
+           "type": "integer"
+          },
+          "isi": {
+           "type": "string",
+           "description": "Markdown"
+          },
+          "bagian": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "diperbarui": {
+           "type": "string",
+           "format": "date-time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/pengetahuan/usulan": {
+   "post": {
+    "operationId": "usulkanPengetahuan",
+    "summary": "Usulkan isi baru satu bagian; BPH atau kadiv memutuskan (izin knowledge:propose)",
+    "responses": {
+     "201": {
+      "description": "Usulan tercatat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "usulan": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "bagian": {
+             "type": "string"
+            },
+            "menggantiBagian": {
+             "type": "boolean"
+            },
+            "status": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "bagian",
+         "isi",
+         "disetujui"
+        ],
+        "properties": {
+         "bagian": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "isi": {
+          "type": "string",
+          "maxLength": 8000
+         },
+         "alasan": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "disetujui": {
+          "type": "boolean",
+          "description": "true hanya setelah pengurus setuju usulan dikirim atas namanya"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/kebutuhan": {
+   "post": {
+    "operationId": "catatKebutuhan",
+    "summary": "Catat hal yang belum bisa dilakukan Space (ringkasan, bukan isi chat)",
+    "responses": {
+     "201": {
+      "description": "Kebutuhan tercatat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "dicatat": {
+           "type": "boolean"
+          },
+          "pola": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ringkasan",
+         "disetujui"
+        ],
+        "properties": {
+         "ringkasan": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "pola": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "disetujui": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {

@@ -49,20 +49,9 @@ type mcpResponse struct {
 	Error   *mcpError       `json:"error,omitempty"`
 }
 
-const mcpInstructions = `Himasif Space adalah aplikasi kerja HIMASIF. Server ini bekerja atas nama satu anggota, dengan izin yang ia berikan.
-
-Pakai Pengingat pribadi untuk semua yang anggota minta diingat:
-- tugas kuliah atau tugas besar dengan tenggat: buat_pengingat dengan waktu tenggatnya dan daftar "Tugas besar";
-- acara yang punya waktu tetapi bukan tugas (presentasi, ketemuan, UAS): buat_pengingat dengan waktunya, tanpa daftar atau daftar yang ia sebut;
-- hal tanpa jadwal yang tetap ada sampai selesai ("edit video wisuda"): buat_pengingat tanpa waktu.
-Catatan referensi (tautan barang, nomor, ide) bukan pengingat: jangan simpan di Space.
-
-waktu: 2026-12-14 (tanggal saja), 2026-12-14T09:00 (tanggal dan jam; zona bawaan Asia/Jakarta/WIB), atau kosong (tanpa waktu). Tanggal relatif ("besok", "Senin depan") hitung sendiri dari tanggal hari ini di WIB.
-Jadwal dari gambar: baca sendiri, lalu kirim semuanya sekaligus dengan buat_pengingat_banyak (paling banyak 20).
-Selalu isi kunci yang unik per pengingat (mis. hash isi pesan + urutan) supaya kiriman ulang tidak membuat duplikat.
-Untuk ringkasan harian, panggil daftar_pengingat dengan rentang akan_datang (yang belum lewat dan yang tanpa waktu) dan terlambat (tenggat lewat, belum selesai), dan daftar_tugasku untuk tugas divisi.
-Space memberi notifikasi di aplikasi Space pada waktunya (tanggal saja: pukul 06.00), tetapi tidak mengirim pesan WhatsApp pribadi: pesan pengingat H-1 atau hari-H tetap dari kamu.
-Tugas divisi hanya dibaca di sini; tugas selesai setelah hasilnya di-ACC di Space. Tidak ada alat hapus.`
+// mcpInstructions is what initialize and server/discover tell an AI
+// (ai_konteks.go).
+const mcpInstructions = aiInstructions
 
 type mcpTool struct {
 	Name        string         `json:"name"`
@@ -229,6 +218,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, p *principal, c *ai
 	var out []mcpResponse
 	for _, m := range msgs {
 		if res, ok := s.mcpOne(r, p, c, m); ok {
+			s.mcpAfter(r, p, c, m, &res)
 			out = append(out, res)
 		}
 	}
@@ -255,6 +245,10 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 		res.Error = &mcpError{Code: -32600, Message: "Invalid Request"}
 		return res, true
 	}
+	if result, merr, ok := s.mcpKonteks(r, p, c, m); ok {
+		res.Result, res.Error = result, merr
+		return res, true
+	}
 	switch m.Method {
 	case "initialize":
 		var in struct {
@@ -267,7 +261,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 		}
 		res.Result = map[string]any{
 			"protocolVersion": version,
-			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+			"capabilities":    mcpCapabilities(),
 			"serverInfo":      map[string]any{"name": "himasif-space", "title": "Himasif Space", "version": Version},
 			"instructions":    mcpInstructions,
 		}

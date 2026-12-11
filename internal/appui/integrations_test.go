@@ -92,7 +92,7 @@ func TestIntegrationsTokenFlow(t *testing.T) {
 			h.click("Buat token sekarang")
 			h.settle()
 			if len(f.made) != 1 || f.made[0].Agent != api.AIAgentMuse || f.made[0].Name != "Muse" ||
-				strings.Join(f.made[0].Scopes, " ") != "reminders:read reminders:write tasks:read" || f.made[0].Days != 90 {
+				strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose reminders:write tasks:read" || f.made[0].Days != 90 {
 				t.Fatalf("made %+v", f.made)
 			}
 			h.want("Langkah 2 dari 4")

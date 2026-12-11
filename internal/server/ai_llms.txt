@@ -23,6 +23,10 @@ OAuth 2.1 (PKCE S256, klien publik, `token_endpoint_auth_method` none) menyusul;
 - tandai_selesai(id, selesai?=true)
 - ubah_tenggat(id, waktu?, zona?)
 - daftar_tugasku(status?=aktif|perlu_tinjauan|selesai|semua, sebelum?, batas?)
+- siapa_aku() — siapa pengurus yang kamu bantu (sama dengan resource himasif://aku)
+- baca_pengetahuan(bagian?) — Pengetahuan HIMASIF (resource himasif://pengetahuan, izin knowledge:read)
+- usulkan_pengetahuan(bagian, isi, alasan?, disetujui) — usulan; BPH atau kadiv yang memutuskan (knowledge:propose)
+- catat_kebutuhan(ringkasan, pola?, disetujui) — hal yang belum bisa dilakukan Space; ringkasan saja, bukan isi chat
 - daftar_anggota(board?)
 - siapkan_tugas_banyak(board?, baris[≤30]{judul, hasil?, pic, tenggat, board?}) — kadiv/45
 - siapkan_tugas(judul, hasil?, pic, tenggat, board?) — kadiv/45
@@ -36,3 +40,8 @@ OAuth 2.1 (PKCE S256, klien publik, `token_endpoint_auth_method` none) menyusul;
 siapkan_* hanya membuat draf (24 jam) dan mengembalikan tautanKonfirmasi {{ORIGIN}}/k/…; pemilik akun menekan Setuju di Space. Konfirmasi tidak pernah lewat chat.
 
 waktu: `2026-12-14` (tanggal), `2026-12-14T09:00` (WIB bila zona kosong), atau kosong (tanpa waktu). Isi `kunci` unik per pengingat agar kiriman ulang tidak dobel.
+
+
+## Konteks
+
+Baca `instructions` (initialize, atau server/discover di 2026-07-28), lalu resource himasif://aku dan himasif://pengetahuan. Prompts: kenali_aku, ringkasan_harian, setelah_rapat, menjelang_hari_h, refleksi, usul_pengetahuan. Sebelum menyimpan apa pun yang dibaca orang lain, sebutkan ke mana data masuk dan siapa yang membacanya, lalu tunggu persetujuan (disetujui: true). Space tidak bisa mengirim pesan duluan ke AI.

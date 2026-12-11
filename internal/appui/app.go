@@ -171,6 +171,7 @@ type App struct {
 	monitoring                monitoringUIState
 	digest                    monitorDigestUIState
 	integrations              integrationsUIState
+	knowledge                 knowledgeUIState
 	archives                  archiveAdminUIState
 	account                   accountFlowState
 	spaceTabs                 spaceTabsUIState
