@@ -106,6 +106,7 @@ type notesUIState struct {
 	linksErr                                                                             string
 	createOpen                                                                           bool
 	share                                                                                noteSharingState
+	meta                                                                                 noteMetaState
 	newTitle                                                                             string
 	templateID                                                                           id.ID
 	templateKind                                                                         string
@@ -518,7 +519,8 @@ func (a *App) createNote() {
 		a.notes.err = "Isi judul catatan, maksimal 200 karakter."
 		return
 	}
-	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind}
+	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind,
+		Kind: a.notes.meta.newKind, Visibility: a.notes.meta.newVisibility}
 	if meeting != nil {
 		mid := meeting.ID
 		req.MeetingID = &mid

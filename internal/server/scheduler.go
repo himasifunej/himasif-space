@@ -151,7 +151,8 @@ func (s *Server) schedule(ctx context.Context) error {
 				}
 			}
 		}
-		return nil
+		// The notulen chain of meetings whose note is still empty (1.1).
+		return s.scheduleNotulen(ctx, q)
 	})
 }
 

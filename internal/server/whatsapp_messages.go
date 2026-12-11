@@ -42,6 +42,7 @@ var waPhrases = map[string]waPhrase{
 	"truncated":             {"… Daftar dibatasi. Buka Space untuk seluruh detail.", "… List shortened. Open Space for the full details."},
 	"reminder":              {"Pengingat: %s", "Reminder: %s"},
 	"overdue":               {"Tugas melewati tenggat: %s", "Task overdue: %s"},
+	"notulen":               {"Notulen belum diisi: %s\n%s", "Meeting notes still empty: %s\n%s"},
 	"meeting.created":       {"Rapat baru: %s\n%s", "New meeting: %s\n%s"},
 	"meeting.changed":       {"Perubahan rapat: %s\n%s", "Meeting changed: %s\n%s"},
 	"meeting.cancelled":     {"Rapat dibatalkan: %s\n%s", "Meeting cancelled: %s\n%s"},
@@ -143,6 +144,10 @@ func waDeliveryText(language, key, title, body string, args []string) (string, s
 	case strings.HasPrefix(key, "notice."):
 		if len(args) == 1 {
 			return strings.TrimSuffix(waTextLanguage(language, key, ""), ": "), waTextLanguage(language, key, args[0])
+		}
+	case key == "notulen":
+		if len(args) == 2 {
+			return args[0], waTextLanguage(language, key, args[0], args[1])
 		}
 	case strings.HasPrefix(key, "meeting."):
 		if len(args) == 2 {

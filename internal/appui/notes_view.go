@@ -83,9 +83,13 @@ func (a *App) notesList(c *ui.Context) {
 		return
 	}
 	q := strings.ToLower(strings.TrimSpace(a.notes.filter))
+	a.noteListFilters(c)
 	count := 0
 	for _, note := range a.notes.items {
 		if q != "" && !strings.Contains(strings.ToLower(note.Title+" "+note.CreatedBy.DisplayName), q) {
+			continue
+		}
+		if !a.noteListShown(note) {
 			continue
 		}
 		count++
@@ -95,7 +99,17 @@ func (a *App) notesList(c *ui.Context) {
 		}
 		b.FocusRing(b.FocusVisible()).Children(func() {
 			ui.Text(c, note.Title).Bold().FontSize(13).MaxLines(2).FillWidth().MinWidth(0)
-			muted(c, noteTemplateKindLabel(note.TemplateKind)).FontSize(10)
+			kind := noteTemplateKindLabel(note.TemplateKind)
+			if note.Kind != "" {
+				kind = api.NoteKindLabel(note.Kind)
+			}
+			if note.Proker != nil {
+				kind += " · " + note.Proker.Name
+			}
+			if note.Visibility == api.NoteVisibilityPrivate {
+				kind += " · Pribadi"
+			}
+			muted(c, kind).FontSize(10)
 			if note.CreatedBy.DisplayName != "" {
 				muted(c, note.CreatedBy.DisplayName).FontSize(10)
 			}
@@ -175,6 +189,7 @@ func (a *App) noteCreateSheet(c *ui.Context) {
 			})
 			a.noteMeetingChoice(c)
 		})
+		a.noteCreateMeta(c)
 	})
 }
 
