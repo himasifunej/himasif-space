@@ -67,6 +67,7 @@ func (c *aiCaller) need(scope string) error {
 func aiAudit(ctx context.Context, e *store.AuditEvent) {
 	c := aiCallerOf(ctx)
 	if c == nil {
+		aiDraftAudit(ctx, e)
 		return
 	}
 	e.Source = "ai"

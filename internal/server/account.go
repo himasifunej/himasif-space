@@ -200,6 +200,10 @@ func (s *Server) lockedAccount(r *http.Request, q store.Querier, p *principal) (
 	if c := aiCallerOf(r.Context()); c != nil {
 		// An AI acts with its connection, not a session (ADR 0004).
 		active, err = s.store.AIConnectionActive(r.Context(), q, c.conn.ID, u.ID, s.now())
+	} else if d := aiDraftOf(r.Context()); d != nil {
+		// The member confirms their AI draft on a page session, which
+		// checked the account and its password (ai_drafts.go).
+		active = d.userID == u.ID
 	} else {
 		active, err = s.store.SessionActive(r.Context(), q, p.Session.ID, u.ID, s.now())
 	}

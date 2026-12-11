@@ -76,6 +76,10 @@ type integrationsUIState struct {
 
 	confirm     id.ID
 	confirmOpen bool
+	// drafts adds the scopes of AI drafts (Space 1.1): evidence, and for
+	// kadiv, 45 and BPH tasks, Ping, reviews and the monitoring summary,
+	// each confirmed by the member in Space before it runs.
+	drafts bool
 }
 
 func (a *App) integrationsService() (IntegrationsAPI, bool) {
@@ -167,8 +171,11 @@ func (a *App) createAIToken() {
 	if st.write {
 		scopes = append(scopes, api.ScopeRemindersWrite)
 	}
-	if st.tasks {
+	if st.tasks || st.drafts {
 		scopes = append(scopes, api.ScopeTasksRead)
+	}
+	if st.drafts {
+		scopes = append(scopes, api.ScopeTasksEvidence, api.ScopeTasksWrite, api.ScopeTasksReview, api.ScopePingSend, api.ScopeMembersRead, api.ScopeMonitorRead)
 	}
 	req := api.AITokenRequest{Name: name, Scopes: scopes, Days: st.days, Agent: st.agent}
 	a.runIntegrations(func(s IntegrationsAPI) (string, error) {
@@ -221,7 +228,12 @@ var aiScopeLabels = map[string]string{
 	api.ScopeRemindersRead:  "baca Pengingat",
 	api.ScopeRemindersWrite: "ubah Pengingat",
 	api.ScopeTasksRead:      "baca tugasku",
-	api.ScopeTasksWrite:     "ubah tugas",
+	api.ScopeTasksWrite:     "siapkan tugas",
+	api.ScopeTasksEvidence:  "siapkan setoran bukti",
+	api.ScopeTasksReview:    "siapkan tinjauan",
+	api.ScopePingSend:       "siapkan Ping",
+	api.ScopeMembersRead:    "baca nama anggota",
+	api.ScopeMonitorRead:    "ringkasan BPH",
 }
 
 func aiScopeLabel(s string) string {
@@ -642,6 +654,7 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 	scope("scope-read", "Membaca Pengingat-ku", "Selalu, untuk ringkasan harian", &always, true)
 	scope("scope-write", "Membuat dan mengubah Pengingat-ku", "Membuat, menggeser waktu, menandai selesai", &st.write, false)
 	scope("scope-tasks", "Membaca tugas yang kupegang", "Hanya baca; tugas tetap diurus kadiv dan 45", &st.tasks, false)
+	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. Tidak ada yang terjadi sebelum kamu menekan Setuju di Space", &st.drafts, false)
 	ui.Text(c, "Berlaku").Bold()
 	ui.Row(c).Wrap().Gap(6).Children(func() {
 		for _, d := range []struct {

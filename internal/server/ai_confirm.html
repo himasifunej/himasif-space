@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · Space</title>
+<style nonce="{{.Nonce}}">
+:root{--page:#f7f5ef;--card:#fffdf8;--soft:#f4efe5;--line:#e5dccb;--text:#28251f;--muted:#6b6558;--acc:#d7c3a0;--btn:#000;--btnText:#fff;--bad:#a2412f;--badSoft:#f7e4dc;--ok:#3d6b3a}
+@media (prefers-color-scheme:dark){:root{--page:#11110f;--card:#1a1915;--soft:#24221c;--line:#3c382f;--text:#efebe3;--muted:#b7b0a2;--btn:#d7c3a0;--btnText:#1b1a16;--bad:#f0a08c;--badSoft:#3a231c;--ok:#9fd39a}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--page);color:var(--text);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='144' viewBox='0 0 84 144'%3E%3Cpath d='M42 0 84 24v48L42 96 0 72V24zM42 96v48' fill='none' stroke='%23d7c3a0' stroke-opacity='.35' stroke-width='1'/%3E%3C/svg%3E");background-size:84px 144px;background-attachment:fixed}
+.fade{min-height:100vh;background:radial-gradient(ellipse 70% 55% at 50% 22%,transparent 0,var(--page) 75%);padding:96px 20px 48px}
+.island{margin:0 auto 28px;display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;background:#000;border:1px solid #2b2821;color:#efebe3;border-radius:28px;height:52px;padding:0 22px 0 18px;font-weight:500}
+.eyes{display:flex;gap:8px}.eyes i{display:block;width:10px;height:16px;border-radius:5px;background:#fff}
+.card{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+h1{font-size:22px;line-height:1.3;margin:0 0 6px}
+.muted{color:var(--muted)}
+.meta{font-size:13px;color:var(--muted);margin:0 0 20px}
+.warn{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px;margin:0 0 20px}
+ul.lines{list-style:none;margin:0 0 20px;padding:0;border-top:1px solid var(--line)}
+ul.lines li{padding:10px 2px;border-bottom:1px solid var(--line)}
+ul.lines li .d{display:block;font-size:13px;color:var(--muted)}
+ul.lines li.bad{background:var(--badSoft)}
+ul.lines li .why{display:block;font-size:13px;color:var(--bad);font-weight:600}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+button,.btn{font:inherit;font-weight:600;border-radius:24px;padding:12px 26px;cursor:pointer;border:1px solid var(--btn);text-decoration:none;display:inline-block}
+.yes{background:var(--btn);color:var(--btnText)}
+.no{background:transparent;color:var(--text);border-color:var(--line)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input[type=email],input[type=password]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--text)}
+.err{color:var(--bad);font-weight:600;margin:12px 0 0}
+.ok{color:var(--ok);font-weight:600}
+@media (max-width:560px){.fade{padding:16px 12px 32px}.island{height:38px;padding:0 16px 0 12px;font-size:13px;margin-bottom:20px}.eyes{gap:6px}.eyes i{width:8px;height:12px}.card{padding:20px 16px;border-radius:14px}h1{font-size:19px}.row button{flex:1}}
+</style>
+</head>
+<body>
+<div class="fade">
+<div class="island" role="status"><span class="eyes" aria-hidden="true"><i></i><i></i></span><span>{{.Island}}</span></div>
+<main class="card">
+{{if eq .State "signin"}}
+<h1>Masuk untuk melihat draf ini</h1>
+<p class="muted">Draf dari AI hanya bisa disetujui pemilik akunnya, di Space sendiri. Masuk dengan akun Space-mu.</p>
+<p id="auto" class="muted" hidden>Memeriksa sesi Space di tab ini…</p>
+<form method="post" action="">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="action" value="masuk">
+<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required>
+<label for="pw">Kata sandi</label><input id="pw" name="password" type="password" autocomplete="current-password" required>
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+<p class="row"><button class="yes" type="submit">Masuk</button></p>
+</form>
+<script nonce="{{.Nonce}}">
+(function(){var t=null;try{t=sessionStorage.getItem("space.session-token")||localStorage.getItem("space.session-token")}catch(e){}
+if(!t)return;document.getElementById("auto").hidden=false;
+fetch("/oauth/session",{method:"POST",headers:{Authorization:"Bearer "+t},credentials:"same-origin"}).then(function(r){if(r.status===204)location.reload();else document.getElementById("auto").hidden=true}).catch(function(){document.getElementById("auto").hidden=true})})();
+</script>
+{{else if eq .State "preview"}}
+<h1>{{.Draft.Summary}}</h1>
+<p class="meta">Disiapkan {{.Draft.Via}} untuk akun {{.User}} · berlaku sampai {{.Expires}}</p>
+<div class="warn"><b>Periksa dulu.</b> Tidak ada yang terjadi sebelum kamu menekan Setuju. Space tidak pernah meminta persetujuan lewat chat; jangan setujui draf yang tidak kamu minta.</div>
+<ul class="lines">
+{{range .Draft.Lines}}<li{{if .Invalid}} class="bad"{{end}}>{{.Text}}{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}{{if .Invalid}}<span class="why">Dilewati: {{.Invalid}}</span>{{end}}</li>
+{{end}}</ul>
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+<form method="post" action="" class="row">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button class="yes" type="submit" name="action" value="setuju">{{.YesLabel}}</button>
+<button class="no" type="submit" name="action" value="tolak">Tolak</button>
+</form>
+{{else if eq .State "upload"}}
+<h1>Unggah satu foto bukti</h1>
+<p class="muted">Foto masuk ke draf setoran bukti dari AI-mu. Tugas belum disetor sampai kamu menekan Setuju di tautan konfirmasi.</p>
+<form method="post" action="" enctype="multipart/form-data">
+<label for="foto">Foto (JPG, PNG, WebP atau GIF, paling besar 5 MB)</label>
+<input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required>
+<p class="row"><button class="yes" type="submit">Unggah</button></p>
+</form>
+{{else if eq .State "done"}}
+<h1>{{.Heading}}</h1>
+<p class="meta">{{.Draft.Summary}} · disiapkan {{.Draft.Via}}</p>
+{{if .Results}}<ul class="lines">{{range .Results}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<p class="row"><a class="btn no" href="/#/untukku">Buka Space</a></p>
+{{else}}
+<h1>{{.Heading}}</h1>
+<p class="muted">{{.Error}}</p>
+<p class="row"><a class="btn no" href="/#/untukku">Buka Space</a></p>
+{{end}}
+</main>
+</div>
+</body>
+</html>

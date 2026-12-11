@@ -365,6 +365,7 @@ func (s *Server) Handler() http.Handler {
 	// AI agents working for a member (ADR 0004): /mcp, /api/ai/v1, the
 	// member's AI connections and the developer docs.
 	s.aiRoutes(mux)
+	s.aiDraftRoutes(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "Alamat API tidak dikenal.")

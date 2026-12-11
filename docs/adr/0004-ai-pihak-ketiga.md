@@ -40,3 +40,16 @@ Galen adalah anggota biasa. Membuat dan mengubah tugas tetap hak kadiv dan Wakil
 - Penjadwal notifikasi melewati pengingat tanpa waktu.
 - Pemantauan BPH tidak pernah berlaku lewat AI: principal AI tidak membawa status pemantau, sama seperti bot.
 - Halaman `/developers` dan `/llms.txt` publik dan tidak berisi data anggota.
+
+## Lanjutan Space 1.1: draf AI dan paket kadiv (#115)
+
+Tanggal: 11 Desember 2026, WIB. Menerapkan note "Space — integrasi agen AI (MCP)" §12.1–12.4. Keputusan di atas tetap berlaku; bagian ini menambah.
+
+| Area | Keputusan |
+|---|---|
+| Draf | Aksi AI yang **mengenai orang lain** (tugas untuk anggota, Ping, ACC/revisi, setor bukti yang memberi tahu peninjau) tidak dijalankan langsung. Alat `siapkan_*` menyimpan draf di `ai_drafts` (migrasi `0049_ai_drafts.sql`): jenis, payload, pratinjau, `status`, berlaku **24 jam**, paling banyak 20 menunggu per koneksi |
+| Konfirmasi | Tautan `/k/<token>` (token acak; hanya SHA-256 yang disimpan). Halaman server (html/template, gaya Sarang, CSP dengan nonce) memakai sesi halaman (`ai_page_session.go`): token sesi aplikasi di tab yang sama, atau email + kata sandi di halaman. Form Setuju/Tolak dengan CSRF. Hanya pemilik draf yang melihat isinya; akun lain menerima "bukan milik akunmu". Juga `GET /api/me/ai-drafts` dan `POST /api/me/ai-drafts/{id}/decide` dengan sesi aplikasi untuk kartu "Menunggu konfirmasimu" di Untukku. Token AI tidak membuka keduanya. **Tidak ada konfirmasi lewat chat** |
+| Eksekusi | Saat Setuju, server memanggil handler API yang sudah ada (`createTask`, `sendPing`, `reviewTaskEvidence`, `submitTaskEvidence`) sebagai pemilik akun, jadi hak, aturan ACC Medhum dan periode tertutup dicek ulang saat itu. Draf diklaim lebih dulu dalam transaksi sehingga tekan dua kali tidak menjalankan dua kali. Audit aksi akhirnya: aksi pemilik akun dengan `after.via` = nama AI dan `after.confirmedDraft` |
+| Foto bukti | Tautan unggah `/unggah/<token>` sekali pakai, 30 menit, satu gambar ≤ 5 MB (jenis dari isi berkas), lewat `uploadTaskAttachment` yang sudah ada. Foto baru menjadi bukti setelah draf setorannya disetujui |
+| Pemantauan | `ringkasan_divisi` dengan scope `monitor:read` memakai `/monitor` sebagai pemilik akun, hanya bila ia memegang `org.monitor`. Pengecualian sempit dari "principal AI tanpa status pemantau": baca saja, tercatat seperti pembacaan dashboard |
+| Scope | Diterbitkan juga untuk token pribadi: `tasks:write`, `tasks:review`, `tasks:evidence`, `ping:send`, `members:read`, `monitor:read`. Aman karena semua yang menulis untuk orang lain melewati draf dan konfirmasi manusia {{Perlu keputusan owner: note §12.5 butir 5}} |

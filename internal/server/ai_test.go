@@ -92,7 +92,7 @@ func TestAITokenLifecycle(t *testing.T) {
 		t.Fatalf("admin token = %d", c)
 	}
 	for _, bad := range []api.AITokenRequest{{Name: "", Scopes: []string{api.ScopeRemindersRead}}, {Name: "Muse"}, {Name: "Muse", Scopes: []string{"admin"}},
-		{Name: "Muse", Scopes: []string{api.ScopeTasksWrite}}, {Name: "Muse", Scopes: []string{api.ScopeTasksRead}, Days: 7}} {
+		{Name: "Muse", Scopes: []string{"tasks:delete"}}, {Name: "Muse", Scopes: []string{api.ScopeTasksRead}, Days: 7}} {
 		if c, _ := o.errCode("POST", "/api/me/ai-connections", aTok, bad); c != 400 {
 			t.Fatalf("bad token request %+v = %d", bad, c)
 		}
