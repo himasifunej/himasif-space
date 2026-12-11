@@ -77,6 +77,8 @@ type noteDiskOrder struct {
 }
 
 type notesUIState struct {
+	// trash is the period's deleted notes and the AI undo in flight (1.1).
+	trash                                                                                noteTrashState
 	pendingFileErr                                                                       string
 	fileUpload                                                                           *noteFileUpload
 	fileDownload                                                                         *noteFileDownload

@@ -53,6 +53,10 @@ type refleksiUIState struct {
 	read                  map[id.ID][]api.Reflection
 	newKind               string
 	newDays               int
+	// step is the question each open round's form shows (#116).
+	step map[id.ID]int
+	// recapDivision is the division opened in each round's recap.
+	recapDivision map[id.ID]string
 }
 
 type harihUIState struct {
@@ -159,7 +163,15 @@ func (a *App) refleksiView(c *ui.Context) {
 			muted(c, "Memuat…")
 			return
 		}
-		pageNotice(c, "eye", "Siapa yang membaca", st.ov.Notice)
+		closes := ""
+		for _, rd := range st.ov.Rounds {
+			if rd.Open {
+				closes = reflectionWhen(rd.ClosesAt)
+				break
+			}
+		}
+		refleksiReadersBox(c, closes)
+		muted(c.Key("notice"), st.ov.Notice).FontSize(12)
 		blocked := st.busy || a.conn != connOnline
 		if len(st.ov.Rounds) == 0 {
 			pageEmpty(c, "note", "Belum ada putaran refleksi", "Divisi Kaderisasi atau BPH membuka putaran awal (setelah mankep dibagikan) dan akhir periode.")
@@ -182,28 +194,21 @@ func (a *App) refleksiView(c *ui.Context) {
 						mine[an.QuestionID] = an.Text
 					}
 				}
+				if rd.Open {
+					a.refleksiStepper(c, rd, mine, blocked)
+				}
 				for _, q := range rd.Questions {
-					ui.Text(c.Key("q"+q.ID), q.Text).Bold()
 					if rd.Open {
-						v := st.answer(rd.ID, q.ID, mine[q.ID])
-						ui.TextAreaBase(c.Key("a"+q.ID), v).Lines(3, 12).Label(q.Text).Placeholder("Tulis dengan kata-katamu sendiri").FillWidth().MinWidth(0).
-							Padding(8).Radius(8).Border(1, t.Border).Disabled(blocked)
-					} else if s := mine[q.ID]; s != "" {
+						break
+					}
+					ui.Text(c.Key("q"+q.ID), q.Text).Bold()
+					if s := mine[q.ID]; s != "" {
 						ui.Text(c.Key("m"+q.ID), s).Selectable()
 					} else {
 						muted(c, "Tidak dijawab.")
 					}
 				}
 				ui.Row(c).Wrap().Gap(6).Children(func() {
-					if rd.Open {
-						label := "Kirim refleksi"
-						if rd.Mine != nil {
-							label = "Simpan perubahan"
-						}
-						if primarySpaceButton(c.Key("send"), label, "check").Disabled(blocked).Clicked() {
-							a.submitRefleksi(rd)
-						}
-					}
 					if st.ov.CanRead {
 						if spaceButton(c.Key("recap"), "Rekap sudah/belum", "users", st.recap[rd.ID] != nil).Disabled(blocked).Clicked() {
 							a.loadRefleksiRecap(rd.ID)
@@ -229,16 +234,7 @@ func (a *App) refleksiView(c *ui.Context) {
 					}
 				})
 				if rc := st.recap[rd.ID]; rc != nil {
-					ui.Text(c.Key("rc-head"), fmt.Sprintf("Rekap: %d dari %d sudah mengisi", rc.Submitted, rc.Total)).Bold()
-					for _, e := range rc.People {
-						line := e.Person.DisplayName + " · " + strings.Join(e.Divisions, ", ") + " · "
-						if e.SubmittedAt != nil {
-							line += "sudah, " + reflectionWhen(*e.SubmittedAt)
-						} else {
-							line += "belum"
-						}
-						ui.Text(c.Key("rc"+e.Person.ID.String()), line).FontSize(13)
-					}
+					a.refleksiRecapView(c, rd, *rc)
 				}
 				if list, ok := st.read[rd.ID]; ok {
 					if len(list) == 0 {
@@ -584,6 +580,9 @@ func (a *App) harihListView(c *ui.Context, blocked bool) {
 	ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
 		if spaceButton(c.Key("back"), "Semua list", "arrow-left", false).Clicked() {
 			st.open = nil
+		}
+		if primarySpaceButton(c.Key("mode"), "Mode hari-H", "check").Clicked() {
+			a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
 		}
 		checked := 0
 		for _, it := range l.Items {

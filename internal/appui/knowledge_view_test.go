@@ -47,7 +47,11 @@ func TestKnowledgePage(t *testing.T) {
 					t.Errorf("Markdown marks drawn: %q", s)
 				}
 			}
-			for _, want := range []string{"Usulan dari AI (1)", "Terima", "Tolak", "Sunting"} {
+			queue := "Usulan dari AI (1)"
+			if size[0] < 600 {
+				queue = "Usulan dari AI · 1 dari 1"
+			}
+			for _, want := range []string{queue, "Setujui", "Tolak", "Sunting"} {
 				if _, ok := h.tt.Find(want); ok != editor {
 					t.Errorf("%v editor=%v: %q shown=%v", size, editor, want, ok)
 				}
@@ -74,5 +78,24 @@ func TestKnowledgePage(t *testing.T) {
 				t.Errorf("%v: no %q in needs page %q", size, want, h.tt.Texts())
 			}
 		}
+	}
+}
+
+// A proposal shows what it changes against the section on the page now.
+func TestKnowledgeDiff(t *testing.T) {
+	body := "# P\n\n## Cara pinjam ruang\n\n1. Isi form.\n2. Minta tanda tangan.\n\n## Lain\n\nx\n"
+	if got := knowledgeSection(body, "cara pinjam ruang"); got != "1. Isi form.\n2. Minta tanda tangan." {
+		t.Fatalf("section %q", got)
+	}
+	d := knowledgeDiff(knowledgeSection(body, "Cara pinjam ruang"), "1. Isi form.\n2. Bawa KTM ketua acara.\n2. Minta tanda tangan.")
+	ops := ""
+	for _, l := range d {
+		ops += map[int]string{0: "=", 1: "+", -1: "-"}[l.op]
+	}
+	if ops != "=+=" {
+		t.Errorf("diff %q: %+v", ops, d)
+	}
+	if got := knowledgeDiff("a", "b"); len(got) != 2 || got[0].op != -1 || got[1].op != 1 {
+		t.Errorf("replace diff %+v", got)
 	}
 }

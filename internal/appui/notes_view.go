@@ -13,6 +13,7 @@ import (
 
 func (a *App) notesView(c *ui.Context) {
 	a.ensureNotes()
+	a.prokerOpenPending()
 	phone := isMobile(c)
 	if phone && a.notes.selected != id.Nil {
 		// Phone: an open note fills the page; the bar has the way back.
@@ -83,7 +84,7 @@ func (a *App) notesList(c *ui.Context) {
 		return
 	}
 	q := strings.ToLower(strings.TrimSpace(a.notes.filter))
-	a.noteListFilters(c)
+	a.noteListFiltersB(c)
 	count := 0
 	for _, note := range a.notes.items {
 		if q != "" && !strings.Contains(strings.ToLower(note.Title+" "+note.CreatedBy.DisplayName), q) {
@@ -132,6 +133,7 @@ func (a *App) notesList(c *ui.Context) {
 		}
 		pageEmpty(c, "note", title, detail)
 	}
+	a.noteTrashSection(c)
 }
 
 // noteCreateSheet is Catatan baru in the one create/edit sheet (audit
@@ -407,6 +409,9 @@ func noteTemplateKindLabel(kind string) string {
 }
 
 func noteEventLabel(action string) string {
+	if label, ok := noteBLabel(action); ok {
+		return label
+	}
 	labels := map[string]string{"note.create": "Catatan dibuat", "note.update": "Isi resmi diperbarui", "note.lock.takeover": "Editor diambil alih", "note.comment": "Komentar ditambahkan", "note.comment.add": "Komentar ditambahkan", "note.attachment.add": "Lampiran ditambahkan", "note.attachment.upload": "Berkas lampiran diunggah", "note.attachment.remove": "Lampiran dihapus", "note.link.add": "Hubungan pekerjaan dicatat", "note.link.remove": "Hubungan pekerjaan dihapus", "note.wa_summary": "Ringkasan dikirim ke grup WhatsApp"}
 	if label, exists := labels[action]; exists {
 		return label

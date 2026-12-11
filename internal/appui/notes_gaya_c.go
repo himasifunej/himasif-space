@@ -757,6 +757,7 @@ func (a *App) notePanelHistory(c *ui.Context) {
 			if len(a.notes.history) == 0 {
 				muted(c, "Belum ada riwayat yang tersedia.").FontSize(12)
 			}
+			undone := noteUndoneEvents(a.notes.history)
 			for _, ev := range groupNoteHistory(a.notes.history) {
 				label := noteEventLabel(ev.Action)
 				when := noteRelative(ev.CreatedAt, c.Now(), a.noteViewZone())
@@ -770,6 +771,7 @@ func (a *App) notePanelHistory(c *ui.Context) {
 						ui.Text(c, label).FontSize(12).MaxLines(2)
 						ui.Text(c, ev.Actor.DisplayName+" · "+when).FontSize(11).TextColor(faint(t)).MaxLines(1)
 					})
+					a.noteUndoButton(c, ev.NoteEvent, undone)
 				})
 			}
 		})

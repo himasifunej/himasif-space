@@ -19,6 +19,7 @@ type refleksiFake struct {
 	checks   map[id.ID]bool
 	created  []api.HariHListRequest
 	addItems [][]api.HariHItemRequest
+	recap    api.ReflectionRecap
 }
 
 func (f *refleksiFake) Reflections(context.Context, id.ID) (api.ReflectionOverview, error) {
@@ -36,6 +37,9 @@ func (f *refleksiFake) SubmitReflection(_ context.Context, rid id.ID, r api.Refl
 	return *f.ov.Rounds[0].Mine, nil
 }
 func (f *refleksiFake) ReflectionRecap(context.Context, id.ID) (api.ReflectionRecap, error) {
+	if f.recap.Total > 0 {
+		return f.recap, nil
+	}
 	return api.ReflectionRecap{Submitted: 1, Total: 2, People: []api.ReflectionRecapEntry{{Person: api.PersonRef{DisplayName: "Belum Isi"}, Divisions: []string{"Humas"}}}}, nil
 }
 func (f *refleksiFake) RoundReflections(context.Context, id.ID) ([]api.Reflection, error) {
@@ -102,7 +106,7 @@ func TestRefleksiPage(t *testing.T) {
 	h.want("Simpan perubahan")
 	h.click("Rekap sudah/belum")
 	h.drain()
-	h.want("Rekap: 1 dari 2 sudah mengisi")
+	h.want("dari 2 pengurus sudah mengisi")
 	h.click("Baca refleksi")
 	h.drain()
 	h.want("Beban di dokumentasi.")

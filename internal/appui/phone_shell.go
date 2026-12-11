@@ -373,6 +373,7 @@ func (a *App) aceSheet(c *ui.Context, bottom float32) {
 			})
 			quick("Pengingat", "Buka pengingat pribadi", "bell", true, func() { a.navigate(PathReminder) })
 		})
+		a.aceNotulenCards(c, c.Now())
 		ui.Box(c).FillWidth().Height(1).Shrink(0).Background(t.Border)
 		ui.Row(c.Key("ace-news-head")).FillWidth().Shrink(0).Padding(10, 10, 2, 18).Gap(8).AlignItems(ui.Center).Children(func() {
 			head := "Kabar baru"

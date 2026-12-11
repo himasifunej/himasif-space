@@ -210,6 +210,8 @@ func (a *App) spacePage(c *ui.Context, r *ui.Route, shared bool) {
 			a.agendaCalendar(c)
 		case "Catatan":
 			a.notesPage(c)
+		case "Proker":
+			a.prokerPage(c)
 		case "Rapat":
 			a.meetingsView(c)
 		case "Tinjauan":
