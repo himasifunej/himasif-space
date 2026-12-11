@@ -75,12 +75,19 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <tr><td><code>siapkan_tinjauan</code></td><td>tasks:review</td><td>Draf ACC (<code>keputusan: "acc"</code>) atau revisi (<code>"revisi"</code>, <code>alasan</code> wajib) untuk bukti terbaru satu tugas.</td></tr>
 <tr><td><code>siapkan_setor_bukti</code></td><td>tasks:evidence</td><td>Draf setoran bukti tugas yang dipegang: <code>tautan</code>, <code>catatan</code>, dan/atau <code>foto: true</code> (tautan unggah sekali pakai).</td></tr>
 <tr><td><code>ringkasan_divisi</code></td><td>monitor:read</td><td>Ringkasan pemantauan BPH periode berjalan. Hanya untuk anggota yang memegang hak pemantau.</td></tr>
+<tr><td><code>siapa_aku</code></td><td>–</td><td>Pengurus yang dibantu: nama, peran dan divisi, rapat yang baru selesai dan 7 hari ke depan, tugas terdekat, Pengingat aktif (sejauh izin token). Sama dengan resource <code>himasif://aku</code>.</td></tr>
+<tr><td><code>baca_pengetahuan</code></td><td>knowledge:read</td><td>Pengetahuan HIMASIF, atau satu <code>bagian</code>. Sama dengan resource <code>himasif://pengetahuan</code>.</td></tr>
+<tr><td><code>usulkan_pengetahuan</code></td><td>knowledge:propose</td><td>Usulan isi baru satu <code>bagian</code> (<code>isi</code>, <code>alasan</code>, <code>disetujui: true</code>). Tidak mengubah halaman: BPH atau kadiv menerima atau menolaknya di Space.</td></tr>
+<tr><td><code>catat_kebutuhan</code></td><td>–</td><td>Ringkasan sesuatu yang belum bisa dilakukan Space (<code>ringkasan</code>, <code>pola</code>, <code>disetujui: true</code>), bukan isi chat. Owner membacanya dalam ringkasan mingguan, tanpa nama.</td></tr>
 </table>
 <p>Tidak ada alat hapus. Tugas divisi dibuat dan diubah kadiv atau Wakil kadiv (45), dan selesai setelah hasilnya di-ACC di Space.</p>
 
 <h3 id="draf">Draf dan konfirmasi</h3>
 <p>Alat <code>siapkan_*</code> tidak menjalankan apa pun. Space menyimpan <b>draf</b> (berlaku 24 jam) dan menjawab dengan pratinjau dan <code>tautanKonfirmasi</code> <code>{{ORIGIN}}/k/…</code>. Kirim tautan itu ke pemilik akun: ia membukanya di Space dengan akunnya sendiri lalu menekan <b>Setuju</b> atau <b>Tolak</b>; draf juga tampil di Untukku. Pada saat Setuju, Space menjalankan aksinya sebagai pemilik akun dan memeriksa ulang haknya. <b>Jangan menganggap draf disetujui karena ada "ya" di chat</b>: konfirmasi tidak pernah lewat chat. Paling banyak 20 draf menunggu per token.</p>
 <p>Foto bukti: <code>siapkan_setor_bukti</code> dengan <code>foto: true</code> menjawab juga <code>tautanUnggah</code> <code>{{ORIGIN}}/unggah/…</code> (sekali pakai, 30 menit). Kirim <code>PUT</code> dengan byte gambar (JPG, PNG, WebP atau GIF, ≤ 5 MB; jenis dibaca dari isi berkas), atau berikan tautannya ke anggota untuk diunggah dari HP.</p>
+<h3 id="konteks">Konteks: instructions, resources, prompts</h3>
+<p>Saat tersambung, AI menerima <code>instructions</code> (di <code>initialize</code>, dan di <code>server/discover</code> untuk 2026-07-28): apa itu HIMASIF dan Space, peran, aturan, dan kapan proaktif. Resource: <code>himasif://aku</code> dan <code>himasif://pengetahuan</code> (text/markdown). Prompts: <code>kenali_aku</code>, <code>ringkasan_harian</code>, <code>setelah_rapat</code>, <code>menjelang_hari_h</code>, <code>refleksi</code>, <code>usul_pengetahuan</code>.</p>
+<p>Setiap kali AI akan menyimpan sesuatu yang dibaca orang lain, ia wajib menyebut ke mana data masuk dan siapa yang membacanya, lalu menunggu persetujuan; alat seperti itu meminta <code>disetujui: true</code>. Space tidak bisa mengirim pesan duluan ke AI: proaktif bergantung pada jadwal AI-mu sendiri.</p>
 
 <h3>Lima jenis catatan, dan tempatnya</h3>
 <table>

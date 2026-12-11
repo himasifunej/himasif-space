@@ -32,6 +32,10 @@ func (s *Server) RunScheduler(ctx context.Context) {
 		if err := s.runMonitorDigests(c); err != nil && ctx.Err() == nil {
 			s.log.Error("scheduler: monitor digest", "err", err)
 		}
+		// So does the weekly digest of what AIs could not do (#112).
+		if err := s.runAINeedDigests(c); err != nil && ctx.Err() == nil {
+			s.log.Error("scheduler: ai need digest", "err", err)
+		}
 		cancel()
 		s.workerFinish("scheduler")
 		select {
