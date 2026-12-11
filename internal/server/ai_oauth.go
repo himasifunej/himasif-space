@@ -254,7 +254,7 @@ func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	name := clip(strings.TrimSpace(in.ClientName), 200)
+	name := oauthClip(strings.TrimSpace(in.ClientName), 200)
 	b := make([]byte, 18)
 	rand.Read(b)
 	now := s.now().UTC()
@@ -283,7 +283,9 @@ func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
 	oauthJSON(w, http.StatusCreated, out)
 }
 
-func clip(v string, n int) string {
+// oauthClip cuts v to n runes, as is: no ellipsis, since a client name
+// is stored and compared, not only shown.
+func oauthClip(v string, n int) string {
 	r := []rune(v)
 	if len(r) > n {
 		return string(r[:n])
@@ -433,7 +435,7 @@ func (s *Server) fetchClientMetadata(ctx context.Context, clientID string) (stor
 		}
 	}
 	now := s.now().UTC()
-	return store.OAuthClient{ClientID: clientID, Kind: "cimd", Name: clip(strings.TrimSpace(doc.ClientName), 200),
+	return store.OAuthClient{ClientID: clientID, Kind: "cimd", Name: oauthClip(strings.TrimSpace(doc.ClientName), 200),
 		RedirectURIs: doc.RedirectURIs, LogoURI: httpsOnly(doc.LogoURI), ClientURI: httpsOnly(doc.ClientURI),
 		Metadata: body, CreatedAt: now, FetchedAt: now}, nil
 }
@@ -638,7 +640,7 @@ func (s *Server) oauthCodeGrant(w http.ResponseWriter, r *http.Request, f url.Va
 			return s.store.UseOAuthCode(r.Context(), q, hash, nil, now)
 		}
 		cid := client.ClientID
-		conn := store.AIConnection{ID: id.New(), UserID: u.ID, Kind: "oauth", Name: clip(oauthClientName(client), 60),
+		conn := store.AIConnection{ID: id.New(), UserID: u.ID, Kind: "oauth", Name: oauthClip(oauthClientName(client), 60),
 			Scopes: c.Scopes, CreatedAt: now, ClientID: &cid, Resource: c.Resource, Agent: aiAgentOf(oauthClientName(client))}
 		if err := s.store.CreateAIConnection(r.Context(), q, conn, nil); err != nil {
 			return err
