@@ -119,6 +119,7 @@ func (s *Server) record(r *http.Request, q store.Querier, p *principal, e store.
 		e.Source = "wa" // audit_events_source_check accepts 'wa', not 'whatsapp'
 		e.RequestID = "wa:" + inboundID.String()
 	}
+	aiAudit(r.Context(), &e)
 	if e.OccurredAt.IsZero() {
 		e.OccurredAt = s.now()
 	}

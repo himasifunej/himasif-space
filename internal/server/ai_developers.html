@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space untuk AI — Dokumentasi pengembang</title>
+<meta name="description" content="Sambungkan AI milikmu ke Himasif Space lewat MCP atau REST.">
+<style>
+:root{--ink:#1d2430;--soft:#5b6577;--line:#dfe3ea;--bg:#f7f8fa;--card:#fff;--acc:#2456d6;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ebf1;--soft:#a3acbb;--line:#2c3340;--bg:#14181f;--card:#1b2029;--acc:#7da2ff;--code:#232a35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:24px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--soft);font-size:17px;margin:0 0 24px}
+a{color:var(--acc)}
+code,pre{font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code);border-radius:4px}
+code{padding:1px 4px}
+pre{padding:12px 16px;overflow-x:auto;margin:8px 0 16px}
+table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--soft);font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin:16px 0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 8px;border-radius:4px;background:var(--code);color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">Himasif Space · API AI v1</p>
+<h1>Sambungkan AI milikmu ke Space</h1>
+<p class="lead">AI pribadi anggota HIMASIF (Muse di WhatsApp, ChatGPT, Claude, …) boleh mengelola Pengingat pribadi anggota itu dan membaca tugas divisinya, atas namanya dan hanya dengan izin yang ia berikan. Space tidak memakai AI sendiri; bot WhatsApp Space tetap berbasis perintah.</p>
+<nav><a href="#mulai">Mulai</a><a href="#mcp">MCP</a><a href="#alat">Alat</a><a href="#rest">REST</a><a href="#waktu">Format waktu</a><a href="#ulang">Kiriman ulang</a><a href="#batas">Batas</a><a href="#oauth">OAuth (menyusul)</a><a href="#aman">Keamanan</a></nav>
+
+<h2 id="mulai">Mulai dalam 3 langkah</h2>
+<ol>
+<li>Buka Space → <b>Pengaturan → Integrasi</b> → <b>Buat token</b>. Beri nama AI-nya (mis. "Muse"), pilih izin, lalu salin token <code>spc_pat_…</code>. Token hanya tampil sekali.</li>
+<li>Di aplikasi AI-mu, pilih sambungan dengan <b>API key / Bearer token</b>, isi alamat server <code>{{ORIGIN}}/mcp</code>, lalu tempel token di kolom token. <b>Jangan tempel token di chat.</b></li>
+<li>Coba: "ingatkan aku besok jam 9 ketemuan di sekre". Pengingatnya muncul di Space → Untukku.</li>
+</ol>
+<p>Token bisa diputus kapan saja di Pengaturan → Integrasi. Token juga berhenti otomatis saat kata sandi diganti, akun dinonaktifkan, atau masa berlakunya habis (30, 90 atau 365 hari).</p>
+
+<h2 id="mcp">Server MCP</h2>
+<table>
+<tr><th>Alamat</th><td><code>{{ORIGIN}}/mcp</code></td></tr>
+<tr><th>Transport</th><td>Streamable HTTP, hanya <code>POST</code>, jawaban <code>application/json</code> (tanpa SSE, tanpa sesi). <code>GET</code>/<code>DELETE</code> menjawab 405.</td></tr>
+<tr><th>Versi protokol</th><td>2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28. <code>initialize</code> boleh dipakai; header <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> dan <code>Mcp-Name</code> diperiksa bila dikirim.</td></tr>
+<tr><th>Masuk</th><td><code>Authorization: Bearer spc_pat_…</code> di setiap permintaan. Tanpa token yang berlaku: 401 dengan <code>WWW-Authenticate: Bearer</code>.</td></tr>
+</table>
+<pre>curl -s {{ORIGIN}}/mcp \
+  -H "Authorization: Bearer $SPACE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "MCP-Protocol-Version: 2025-06-18" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre>
+
+<h2 id="alat">Alat</h2>
+<table>
+<tr><th>Alat</th><th>Izin</th><th>Gunanya</th></tr>
+<tr><td><code>buat_pengingat</code></td><td>reminders:write</td><td>Satu Pengingat pribadi: <code>judul</code>, <code>waktu</code>, <code>catatan</code>, <code>daftar</code> (mis. "Tugas besar"), <code>zona</code>, <code>kunci</code>.</td></tr>
+<tr><td><code>buat_pengingat_banyak</code></td><td>reminders:write</td><td>Sampai 20 pengingat sekaligus, mis. dari foto jadwal. Hasil per pengingat; yang gagal tidak menghentikan yang lain.</td></tr>
+<tr><td><code>daftar_pengingat</code></td><td>reminders:read</td><td><code>rentang</code>: <code>akan_datang</code> (bawaan; belum selesai dan belum lewat waktunya, plus tanpa waktu), <code>hari_ini</code>, <code>terlambat</code>, <code>tanpa_waktu</code>, <code>selesai</code>, <code>semua</code>. Juga <code>sampai</code>, <code>daftar</code>, <code>batas</code> (≤ 100).</td></tr>
+<tr><td><code>tandai_selesai</code></td><td>reminders:write</td><td>Pengingat <code>P-…</code> selesai, atau dibuka lagi dengan <code>selesai: false</code>.</td></tr>
+<tr><td><code>ubah_tenggat</code></td><td>reminders:write</td><td>Ganti <code>waktu</code> pengingat, atau kosongkan.</td></tr>
+<tr><td><code>daftar_tugasku</code></td><td>tasks:read</td><td>Tugas divisi yang dipegang anggota (PJ utama atau peserta) di periode berjalan, tenggat terdekat dulu. Hanya baca.</td></tr>
+</table>
+<p>Tidak ada alat hapus. Tugas divisi dibuat dan diubah kadiv atau Wakil kadiv (45) di Space, dan selesai setelah hasilnya di-ACC di Space. Izin <code>tasks:write</code> disiapkan untuk rilis berikutnya.</p>
+
+<h3>Lima jenis catatan, dan tempatnya</h3>
+<table>
+<tr><th>Yang diminta</th><th>Di Space</th></tr>
+<tr><td>Tugas besar dengan tenggat</td><td><code>buat_pengingat</code> dengan waktu tenggat dan <code>daftar: "Tugas besar"</code>; selesai lewat <code>tandai_selesai</code>.</td></tr>
+<tr><td>Acara berwaktu yang bukan tugas (presentasi, UAS, ketemuan)</td><td><code>buat_pengingat</code> dengan waktunya. Ringkasan harian membaca <code>daftar_pengingat</code> rentang <code>akan_datang</code>.</td></tr>
+<tr><td>Pesan pengingat H-1 atau hari-H lewat chat</td><td>Tetap dari AI-mu. Space memberi notifikasi di aplikasi Space pada waktunya (tanggal saja: 06.00), tidak lewat WhatsApp pribadi.</td></tr>
+<tr><td>Hal tanpa jadwal yang tetap ada sampai selesai</td><td><code>buat_pengingat</code> tanpa <code>waktu</code>.</td></tr>
+<tr><td>Catatan referensi (tautan barang, ide)</td><td>Bukan pengingat; simpan di tempat lain.</td></tr>
+</table>
+
+<h2 id="rest">REST</h2>
+<p>Hal yang sama sebagai JSON biasa di <code>{{ORIGIN}}/api/ai/v1</code>. Dokumen OpenAPI 3.1: <a href="/developers/openapi.json"><code>{{ORIGIN}}/developers/openapi.json</code></a>.</p>
+<table>
+<tr><th>Permintaan</th><th>Gunanya</th></tr>
+<tr><td><code>GET /me</code></td><td>Anggota, nama koneksi, izin.</td></tr>
+<tr><td><code>GET /reminders?rentang=akan_datang</code></td><td>Daftar pengingat.</td></tr>
+<tr><td><code>POST /reminders</code></td><td>Buat satu (201; 200 dengan <code>duplikat: true</code> bila sudah ada).</td></tr>
+<tr><td><code>POST /reminders/batch</code></td><td>Buat sampai 20.</td></tr>
+<tr><td><code>POST /reminders/{id}/complete</code></td><td>Tandai selesai.</td></tr>
+<tr><td><code>PATCH /reminders/{id}/due</code></td><td>Ganti waktu.</td></tr>
+<tr><td><code>GET /tasks?status=aktif</code></td><td>Tugasku.</td></tr>
+</table>
+<pre>curl -s -X POST {{ORIGIN}}/api/ai/v1/reminders \
+  -H "Authorization: Bearer $SPACE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"judul":"UAS Basis Data","waktu":"2026-12-18T08:00","daftar":"Tugas besar","kunci":"wa-3EB0-1"}'</pre>
+<p>Galat dijawab sebagai <code>{"error":{"code":"…","message":"…"}}</code>; pesannya dalam bahasa Indonesia dan boleh diteruskan ke anggota.</p>
+
+<h2 id="waktu">Format waktu</h2>
+<table>
+<tr><td><code>2026-12-14</code></td><td>Tanggal saja. Notifikasi pukul 06.00 di zona pengingat.</td></tr>
+<tr><td><code>2026-12-14T09:00</code></td><td>Tanggal dan jam di <code>zona</code> (bawaan <code>Asia/Jakarta</code>, WIB).</td></tr>
+<tr><td><code>2026-12-14T09:00:00+07:00</code></td><td>Waktu dengan selisih zona.</td></tr>
+<tr><td>kosong</td><td>Tanpa waktu: tetap ada sampai ditandai selesai, tanpa notifikasi.</td></tr>
+</table>
+<p>Tanggal relatif ("besok", "Senin depan") dihitung oleh AI dari tanggal hari ini di WIB.</p>
+
+<h2 id="ulang">Kiriman ulang dan duplikat</h2>
+<p>Isi <code>kunci</code> (atau header <code>Idempotency-Key</code> di REST) yang unik per pengingat, mis. ID pesan WhatsApp ditambah urutannya. Kunci yang sama dalam 7 hari menjawab pengingat pertama dengan <code>duplikat: true</code>. Kunci yang sama dengan isi berbeda ditolak (409). Tanpa kunci, pengingat yang judul, waktu dan daftarnya sama dengan pengingat terbuka dari 24 jam terakhir juga tidak dibuat dua kali.</p>
+
+<h2 id="batas">Batas</h2>
+<ul>
+<li>60 permintaan per menit per token; 30 perubahan per menit dan 300 per hari.</li>
+<li>20 pengingat per <code>buat_pengingat_banyak</code>; 10 token atau AI terhubung per anggota.</li>
+<li>Token yang salah berulang dari satu alamat ditahan sementara. Lewat batas: 429.</li>
+</ul>
+
+<h2 id="oauth">OAuth 2.1 (menyusul)</h2>
+<p>Rilis berikutnya menambah sambungan tanpa salin token: anggota menekan <b>Izinkan</b> di Space. Sampai saat itu alamat di bawah menjawab 404 JSON; pakai token pribadi.</p>
+<div class="box">
+<table>
+<tr><th>authorization_endpoint</th><td><code>{{ORIGIN}}/oauth/authorize</code></td></tr>
+<tr><th>token_endpoint</th><td><code>{{ORIGIN}}/oauth/token</code></td></tr>
+<tr><th>registration_endpoint</th><td><code>{{ORIGIN}}/oauth/register</code> (Dynamic Client Registration); klien yang terdaftar lebih dulu juga diterima</td></tr>
+<tr><th>token_endpoint_auth_method</th><td><code>none</code> (klien publik) dengan PKCE <code>S256</code> wajib</td></tr>
+<tr><th>scopes</th><td><code>reminders:read reminders:write tasks:read tasks:write</code></td></tr>
+<tr><th>Metadata</th><td><code>{{ORIGIN}}/.well-known/oauth-authorization-server</code> dan <code>{{ORIGIN}}/.well-known/oauth-protected-resource/mcp</code>; <code>resource</code> = <code>{{ORIGIN}}/mcp</code></td></tr>
+</table>
+</div>
+
+<h2 id="aman">Keamanan dan privasi</h2>
+<ul>
+<li>AI bekerja <b>sebagai anggota</b>, tidak pernah lebih: izin token menyempitkan, hak anggota di Space menyempitkan lagi. Token AI tidak membuka bagian lain API Space.</li>
+<li>Space hanya menyimpan hash token. Token yang bocor: putus di Pengaturan → Integrasi, lalu buat yang baru.</li>
+<li>Setiap perubahan oleh AI tercatat di riwayat pengingat sebagai "lewat &lt;nama AI&gt;".</li>
+<li>Akun admin bersama tidak dapat membuat token.</li>
+</ul>
+<p style="color:var(--soft);font-size:14px;margin-top:40px">Himasif Space · <a href="/">Buka Space</a> · <a href="/llms.txt">llms.txt</a></p>
+</main>
+</body>
+</html>

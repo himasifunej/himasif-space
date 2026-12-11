@@ -1,0 +1,932 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Himasif Space — API AI",
+  "version": "1",
+  "description": "API untuk AI milik anggota HIMASIF (Muse, ChatGPT, Claude, …): mengelola Pengingat pribadi anggota dan membaca tugas divisinya, atas nama anggota dan dengan izin yang ia beri. Server MCP yang setara ada di {{ORIGIN}}/mcp. Dokumentasi: {{ORIGIN}}/developers."
+ },
+ "servers": [
+  {
+   "url": "{{ORIGIN}}/api/ai/v1"
+  }
+ ],
+ "security": [
+  {
+   "tokenPribadi": []
+  }
+ ],
+ "paths": {
+  "/me": {
+   "get": {
+    "operationId": "siapaSaya",
+    "summary": "Anggota dan izin token ini",
+    "responses": {
+     "200": {
+      "description": "Anggota",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "nama": {
+           "type": "string"
+          },
+          "koneksi": {
+           "type": "string"
+          },
+          "izin": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "berlakuSampai": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "zona": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reminders": {
+   "get": {
+    "operationId": "daftarPengingat",
+    "summary": "Daftar Pengingat pribadi",
+    "description": "Izin reminders:read. rentang akan_datang (bawaan) cocok untuk ringkasan harian: yang belum selesai dan belum lewat waktunya, plus yang tanpa waktu.",
+    "parameters": [
+     {
+      "name": "rentang",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "akan_datang",
+        "hari_ini",
+        "terlambat",
+        "tanpa_waktu",
+        "selesai",
+        "semua"
+       ]
+      }
+     },
+     {
+      "name": "sampai",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "daftar",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "batas",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Pengingat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "pengingat": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Pengingat"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "buatPengingat",
+    "summary": "Buat satu Pengingat pribadi",
+    "description": "Izin reminders:write. Kiriman ulang dengan kunci (atau header Idempotency-Key) yang sama menjawab pengingat pertama dengan duplikat=true dan status 200.",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PengingatBaru"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Dibuat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "pengingat": {
+           "$ref": "#/components/schemas/Pengingat"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Sudah ada (duplikat)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "pengingat": {
+           "$ref": "#/components/schemas/Pengingat"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reminders/batch": {
+   "post": {
+    "operationId": "buatBanyakPengingat",
+    "summary": "Buat sampai 20 Pengingat sekaligus",
+    "description": "Izin reminders:write. Tiap pengingat diproses sendiri; yang gagal tidak menghentikan yang lain.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "pengingat"
+        ],
+        "properties": {
+         "pengingat": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+           "$ref": "#/components/schemas/PengingatBaru"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Hasil per pengingat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "hasil": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "ok": {
+              "type": "boolean"
+             },
+             "pengingat": {
+              "$ref": "#/components/schemas/Pengingat"
+             },
+             "galat": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reminders/{reminderId}/complete": {
+   "post": {
+    "operationId": "tandaiSelesai",
+    "summary": "Tandai selesai (atau buka lagi)",
+    "parameters": [
+     {
+      "name": "reminderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "ID pengingat, P-…"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "selesai": {
+          "type": "boolean",
+          "default": true
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Pengingat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "pengingat": {
+           "$ref": "#/components/schemas/Pengingat"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reminders/{reminderId}/due": {
+   "patch": {
+    "operationId": "ubahWaktu",
+    "summary": "Ganti waktu pengingat, atau kosongkan",
+    "parameters": [
+     {
+      "name": "reminderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "ID pengingat, P-…"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "waktu": {
+          "$ref": "#/components/schemas/Waktu"
+         },
+         "zona": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Pengingat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "pengingat": {
+           "$ref": "#/components/schemas/Pengingat"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tasks": {
+   "get": {
+    "operationId": "daftarTugasku",
+    "summary": "Tugas divisi yang dipegang anggota (hanya baca)",
+    "description": "Izin tasks:read. Tugas di periode yang berjalan tempat anggota menjadi PJ utama atau peserta, tenggat terdekat dulu.",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "aktif",
+        "perlu_tinjauan",
+        "selesai",
+        "semua"
+       ]
+      }
+     },
+     {
+      "name": "sebelum",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "batas",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Tugas",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "tugas": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Tugas"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Galat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Token tidak ada atau tidak berlaku lagi",
+      "headers": {
+       "WWW-Authenticate": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Token tidak diberi izin (scope) ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Batas permintaan tercapai",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Galat"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "tokenPribadi": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "spc_pat_…",
+    "description": "Token pribadi dari Space → Pengaturan → Integrasi. Tempel di halaman sambungan AI, jangan di chat."
+   },
+   "oauth": {
+    "type": "oauth2",
+    "description": "Menyusul (belum aktif). Klien publik, PKCE S256, token_endpoint_auth_method none.",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "{{ORIGIN}}/oauth/authorize",
+      "tokenUrl": "{{ORIGIN}}/oauth/token",
+      "refreshUrl": "{{ORIGIN}}/oauth/token",
+      "scopes": {
+       "reminders:read": "Membaca Pengingat pribadi",
+       "reminders:write": "Membuat dan mengubah Pengingat pribadi",
+       "tasks:read": "Membaca tugas yang dipegang",
+       "tasks:write": "Membuat dan mengubah tugas (kadiv/45, menyusul)"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Waktu": {
+    "type": "string",
+    "description": "2026-12-14 (tanggal saja; notifikasi 06.00), 2026-12-14T09:00 (tanggal dan jam di zona; bawaan Asia/Jakarta), 2026-12-14T09:00:00+07:00, atau kosong (tanpa waktu).",
+    "examples": [
+     "2026-12-14",
+     "2026-12-14T09:00",
+     ""
+    ]
+   },
+   "PengingatBaru": {
+    "type": "object",
+    "required": [
+     "judul"
+    ],
+    "properties": {
+     "judul": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "waktu": {
+      "$ref": "#/components/schemas/Waktu"
+     },
+     "catatan": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "daftar": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Mis. \"Tugas besar\""
+     },
+     "zona": {
+      "type": "string",
+      "description": "Zona IANA, bawaan Asia/Jakarta"
+     },
+     "kunci": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Kunci idempotensi"
+     }
+    }
+   },
+   "Pengingat": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "P-…"
+     },
+     "judul": {
+      "type": "string"
+     },
+     "jenisWaktu": {
+      "type": "string",
+      "enum": [
+       "tanggal",
+       "jam",
+       "tanpa"
+      ]
+     },
+     "waktu": {
+      "type": "string"
+     },
+     "waktuTeks": {
+      "type": "string"
+     },
+     "zona": {
+      "type": "string"
+     },
+     "catatan": {
+      "type": "string"
+     },
+     "daftar": {
+      "type": "string"
+     },
+     "selesai": {
+      "type": "boolean"
+     },
+     "terlambat": {
+      "type": "boolean"
+     },
+     "duplikat": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Tugas": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "T-…"
+     },
+     "nomor": {
+      "type": "string"
+     },
+     "judul": {
+      "type": "string"
+     },
+     "hasilYangDiharapkan": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "pjUtama": {
+      "type": "string"
+     },
+     "tenggat": {
+      "type": "string"
+     },
+     "tenggatTeks": {
+      "type": "string"
+     },
+     "terlambat": {
+      "type": "boolean"
+     },
+     "tautan": {
+      "type": "string"
+     }
+    }
+   },
+   "Galat": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

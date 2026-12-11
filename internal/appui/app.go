@@ -170,6 +170,7 @@ type App struct {
 	monitorAdmin              monitorAdminUIState
 	monitoring                monitoringUIState
 	digest                    monitorDigestUIState
+	integrations              integrationsUIState
 	archives                  archiveAdminUIState
 	account                   accountFlowState
 	spaceTabs                 spaceTabsUIState

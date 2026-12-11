@@ -1,0 +1,42 @@
+# ADR 0004: AI pihak ketiga bekerja atas nama anggota (MCP, REST, token pribadi)
+
+Tanggal: 11 Desember 2026, WIB. Status: **diterima**. PR 1 diterapkan di #110; OAuth menyusul di PR 2. Menerapkan keputusan owner 11 Des 2026 di [Register keputusan](../decision-register.md#keputusan-owner-11-desember-2026--ai-pihak-ketiga-110). Tidak mengubah ADR sebelumnya. Bot WhatsApp Space tetap berbasis aturan, tanpa AI.
+
+## Konteks
+
+Anggota sudah memakai AI pribadi di luar Space. Galen, misalnya, memakai Muse di WhatsApp untuk tugas kuliah, jadwal dan catatan. Mereka ingin AI itu ikut mengisi dan membaca Space: Pengingat pribadi, dan tugas divisi yang mereka pegang. Sebelum ini API Space hanya menerima sesi aplikasi. Muse yang mencoba alamat metadata OAuth dan `/developers` di spacedev menerima HTML web app ("Memuat Space…"), karena semua alamat yang tidak dikenal jatuh ke web app.
+
+Galen adalah anggota biasa. Membuat dan mengubah tugas tetap hak kadiv dan Wakil kadiv (45) (authz `tasks.manage`), sehingga kebutuhannya dipenuhi lewat Pengingat pribadi.
+
+## Keputusan
+
+| Area | Keputusan |
+|---|---|
+| Izin | AI pihak ketiga **boleh membaca dan menulis data pribadi anggota** (Pengingat pribadi, dan daftar tugas yang ia pegang) **setelah anggota menekan Izinkan**. Di PR 1, langkah itu adalah membuat token di Pengaturan → Integrasi. AI bekerja sebagai anggota, tidak pernah lebih: scope menyempitkan, hak anggota (authz) menyempitkan lagi |
+| Scope | `reminders:read`, `reminders:write`, `tasks:read`, dan `tasks:write` (dicadangkan untuk kadiv/45, belum diterbitkan) |
+| Cabut | Anggota memutus kapan saja (Pengaturan → Integrasi). Semua koneksi AI ikut berhenti saat kata sandi diganti atau dipulihkan dan saat akun dinonaktifkan. Token berlaku 30, 90 (bawaan) atau 365 hari. Paling banyak 10 koneksi per anggota. Akun admin bersama tidak bisa membuat token |
+| Token pribadi | Format `spc_pat_<32 byte acak base64url>`. Hanya SHA-256-nya yang disimpan (`ai_connections`), seperti sesi. Token tampil sekali dan ditempel di halaman sambungan AI, **bukan di chat**. Token AI hanya membuka `/mcp` dan `/api/ai/v1/*`; token sesi tidak membuka keduanya |
+| Antarmuka | MCP di `POST /mcp`: Streamable HTTP tanpa sesi dan tanpa SSE, versi 2025-03-26 sampai 2026-07-28, Origin divalidasi, `Mcp-Method`/`Mcp-Name` dicocokkan. REST di `/api/ai/v1`. Dokumentasi publik di `/developers`, `/developers/openapi.json` (OpenAPI 3.1) dan `/llms.txt` |
+| Tidak jatuh ke web app | `/mcp`, `/api/ai/*`, `/.well-known/*`, `/oauth/*` dan `/developers/*` dijawab server. Yang belum ada mengembalikan 404 JSON |
+| Alat | `buat_pengingat`, `buat_pengingat_banyak` (≤ 20), `daftar_pengingat`, `tandai_selesai`, `ubah_tenggat`, `daftar_tugasku` (baca saja). Tidak ada alat hapus. Tugas selesai lewat ACC di Space, bukan lewat AI |
+| Pengingat | Dua tambahan kecil pada model: **daftar** opsional (`reminders.list`, ≤ 40 karakter, mis. "Tugas besar") dan **tanpa waktu** (`due_kind = 'none'`, tanpa notifikasi). `GET /api/reminders` menyembunyikan pengingat tanpa waktu kecuali dengan `?undated=1`, agar klien lama tidak menerima jenis yang belum dikenalnya |
+| Kiriman ulang | `kunci` (atau header `Idempotency-Key`) per koneksi disimpan 7 hari di `ai_requests`. Tanpa kunci, pengingat terbuka dengan judul, waktu dan daftar yang sama dari 24 jam terakhir dijawab sebagai `duplikat` |
+| Batas | Per koneksi: 60 permintaan/menit, 30 perubahan/menit, 300 perubahan/hari. Token salah dibatasi per alamat (30 per 15 menit) |
+| Audit | Perubahan oleh AI dicatat dengan `source = 'ai'`, `request_id = ai:<koneksi>:<permintaan>`, dan `after.via = <nama AI>`. Riwayat pengingat menampilkan "lewat Muse" |
+| OAuth (PR 2) | Authorization server Space sendiri: `/oauth/authorize`, `/oauth/token`, `/oauth/register` (DCR, plus klien terdaftar lebih dulu); `token_endpoint_auth_method` **none** (klien publik) dengan PKCE **S256** wajib; parameter `resource` (RFC 8707) = `<origin>/mcp`; metadata RFC 8414 dan RFC 9728 di `/.well-known/`; refresh token dirotasi. Layar Izinkan mengikuti kanvas A+Ace |
+
+## Alasan
+
+**Pengingat pribadi, bukan tugas.** Lima jenis catatan Galen (tugas besar, acara berwaktu, pesan pengingat H-1, hal tanpa jadwal, catatan referensi) sebagian besar sudah tertampung Pengingat pribadi. Yang kurang hanya daftar dan "tanpa waktu". Dua kolom kecil itu jauh lebih murah daripada membuka pembuatan tugas bagi anggota, yang bertentangan dengan peran kadiv/45. Pesan H-1 dan hari-H tetap dikirim AI-nya sendiri, karena Space tidak mengirim WhatsApp pribadi untuk Pengingat. Catatan referensi tetap di luar Space.
+
+**Token dulu, OAuth menyusul.** Muse bisa langsung tersambung lewat API key, dan token pribadi memakai pola sesi yang sudah ada (hash, cabut, audit). OAuth butuh layar izin, pendaftaran klien dan rotasi refresh, jadi dipisah agar PR 1 tetap kecil.
+
+**MCP tanpa sesi.** Satu POST, satu jawaban JSON. Tanpa stream dan tanpa status di server, sehingga RAM tidak bertambah per koneksi. Versi lama (initialize) dan baru (header per permintaan) sama-sama dilayani.
+
+## Konsekuensi
+
+- Migrasi `0044_ai_access.sql`: tabel `ai_connections` dan `ai_requests`, kolom `reminders.list`, `due_kind 'none'`, dan sumber audit `'ai'`.
+- Klien desktop lama tidak menerima pengingat tanpa waktu. Klien baru yang ingin menampilkannya meminta `?undated=1`; tampilannya di Untukku menyusul.
+- Penjadwal notifikasi melewati pengingat tanpa waktu.
+- Pemantauan BPH tidak pernah berlaku lewat AI: principal AI tidak membawa status pemantau, sama seperti bot.
+- Halaman `/developers` dan `/llms.txt` publik dan tidak berisi data anggota.

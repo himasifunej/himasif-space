@@ -35,8 +35,11 @@ type org struct {
 	div    map[string]api.Division
 }
 
-func newOrg(t *testing.T) *org {
-	e := newEnv(t, "")
+func newOrg(t *testing.T) *org { return newOrgWeb(t, "") }
+
+// newOrgWeb is newOrg with the web app served from webDir.
+func newOrgWeb(t *testing.T, webDir string) *org {
+	e := newEnv(t, webDir)
 	code, r, bad := e.login(adminEmail, adminPassword)
 	if code != 200 {
 		t.Fatalf("admin login %d %+v", code, bad)

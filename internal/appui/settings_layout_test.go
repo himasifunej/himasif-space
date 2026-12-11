@@ -11,7 +11,7 @@ import (
 // scale choices. No text on any settings page is drawn that narrow, at 100,
 // 150 and 200 % and from a phone to a wide screen.
 func TestSettingsTextsKeepTheirWidth(t *testing.T) {
-	tabs := []string{"Akun", "Perangkat", "Tampilan", "Sinkronisasi", "Space", "WhatsApp", "Pengingat", "Command", "Aktivitas", "Status layanan", "Darurat", "Tentang"}
+	tabs := []string{"Akun", "Integrasi", "Perangkat", "Tampilan", "Sinkronisasi", "Space", "WhatsApp", "Pengingat", "Command", "Aktivitas", "Status layanan", "Darurat", "Tentang"}
 	type view struct {
 		size  [2]int
 		scale float32
