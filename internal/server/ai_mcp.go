@@ -285,7 +285,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 		if need := mcpToolScope(call.Name); !c.has(need) {
 			s.noteAIRefusal(r.Context(), c, c.need(need))
 			res.Result = map[string]any{"isError": true, "content": []map[string]any{{"type": "text",
-				"text": "Token ini tidak diberi izin " + need + " (scope_missing). Minta pemiliknya membuat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang."}}}
+				"text": "Koneksi ini tidak diberi izin " + need + " (scope_missing). Minta izin lagi lewat OAuth dengan scope itu, atau minta pemiliknya membuat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang."}}}
 			return res, true
 		}
 		result, err := s.mcpCall(r, p, c, call.Name, call.Arguments)

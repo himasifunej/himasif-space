@@ -36,13 +36,17 @@ type AIConnection struct {
 	LastRefusedAt     *time.Time
 	LastRefusedReason string
 	LastRefusedDetail string
+	// ClientID is the OAuth client of an OAuth connection, and Resource
+	// the URI its tokens are for (the canonical URI of /mcp).
+	ClientID *string
+	Resource string
 }
 
-const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason, c.agent, c.last_refused_at, c.last_refused_reason, c.last_refused_detail`
+const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason, c.agent, c.last_refused_at, c.last_refused_reason, c.last_refused_detail, c.client_id, c.resource`
 
 func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 	var c AIConnection
-	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason, &c.Agent, &c.LastRefusedAt, &c.LastRefusedReason, &c.LastRefusedDetail}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason, &c.Agent, &c.LastRefusedAt, &c.LastRefusedReason, &c.LastRefusedDetail, &c.ClientID, &c.Resource}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIConnection{}, ErrNotFound
 	}
@@ -51,9 +55,9 @@ func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 
 // CreateAIConnection records a connection whose token hashes to tokenHash.
 func (s *Store) CreateAIConnection(ctx context.Context, q Querier, c AIConnection, tokenHash []byte) error {
-	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at, agent)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt, c.Agent)
+	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at, agent, client_id, resource)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt, c.Agent, c.ClientID, c.Resource)
 	return err
 }
 

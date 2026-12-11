@@ -57,7 +57,7 @@ func (c *aiCaller) need(scope string) error {
 		return nil
 	}
 	return &apiError{status: http.StatusForbidden, code: api.CodeForbidden,
-		message: "Token ini tidak diberi izin " + scope + ". Buat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang.",
+		message: "Koneksi ini tidak diberi izin " + scope + ". Minta izin lagi lewat OAuth dengan scope itu, atau buat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang.",
 		data:    map[string]any{"reason": "scope_missing", "needed": scope, "granted": c.conn.Scopes}}
 }
 
@@ -133,15 +133,45 @@ func (s *Server) aiPrincipal(r *http.Request) (*principal, *aiCaller, error) {
 		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_missing",
 			"Permintaan ini tidak membawa token. Kirim header Authorization: Bearer spc_pat_…."+aiMakeToken, nil)
 	}
-	if !strings.HasPrefix(token, aiTokenPrefix) || len(token) > 128 {
+	if strings.HasPrefix(token, oauthRefreshPrefix) {
 		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_format",
-			"Ini bukan token AI Space: token AI berawalan spc_pat_ dan dibuat di Pengaturan → Integrasi.", nil)
+			"Ini refresh token. Tukar dulu di "+s.origin()+"/oauth/token (grant_type=refresh_token), lalu kirim access token spc_at_….", nil)
+	}
+	oauth := strings.HasPrefix(token, oauthAccessPrefix)
+	if (!oauth && !strings.HasPrefix(token, aiTokenPrefix)) || len(token) > 128 {
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_format",
+			"Ini bukan token AI Space: sambungkan lewat OAuth (access token spc_at_…), atau pakai token pribadi spc_pat_… dari Pengaturan → Integrasi.", nil)
 	}
 	now := s.now()
 	if !s.aiAuthLimit.allow("ip:"+clientIP(r), now) {
 		return nil, nil, s.aiReject(http.StatusTooManyRequests, "rate_limited", "Terlalu banyak token yang salah dari alamat ini. Coba lagi 15 menit lagi.", nil)
 	}
-	conn, u, err := s.store.AIConnectionByToken(r.Context(), auth.HashToken(token), now)
+	var conn store.AIConnection
+	var u store.User
+	var err error
+	if oauth {
+		var scopes []string
+		conn, scopes, u, err = s.store.AIConnectionByAccessToken(r.Context(), auth.HashToken(token), now)
+		// An OAuth connection acts with the scopes of its token, which a
+		// refresh may have narrowed.
+		conn.Scopes = scopes
+		if errors.Is(err, store.ErrAIExpired) {
+			s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
+			return nil, nil, s.aiReject(http.StatusUnauthorized, "token_expired",
+				"Access token ini sudah lewat satu jam. Minta yang baru dengan refresh token di "+s.origin()+"/oauth/token.", map[string]any{"connection": conn.Name})
+		}
+		if errors.Is(err, store.ErrAIRevoked) {
+			s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
+			return nil, nil, s.aiReject(http.StatusUnauthorized, "token_revoked",
+				"Koneksi ini sudah diputus ("+oauthRevokedWhy(conn.RevokedReason)+"). Minta izin lagi lewat OAuth.", map[string]any{"connection": conn.Name})
+		}
+		if err == nil && !s.aiAudienceOK(r, conn.Resource) {
+			return nil, nil, s.aiReject(http.StatusUnauthorized, "wrong_audience",
+				"Token ini dibuat untuk "+conn.Resource+", bukan untuk alamat ini. Minta izin dengan resource yang benar.", nil)
+		}
+	} else {
+		conn, u, err = s.store.AIConnectionByToken(r.Context(), auth.HashToken(token), now)
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_unknown",
@@ -195,6 +225,10 @@ func (s *Server) aiLimit(c *aiCaller, writes int) error {
 // debugged from (the token never is).
 func (s *Server) aiHandle(h func(http.ResponseWriter, *http.Request, *principal, *aiCaller) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Bearer only, never cookies: any origin may read the answers, so
+		// a web-based MCP client (an inspector) can connect.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Expose-Headers", "WWW-Authenticate, Retry-After")
 		p, c, err := s.aiPrincipal(r)
 		if err == nil {
 			r = r.WithContext(context.WithValue(r.Context(), aiCallerKey{}, c))
@@ -219,8 +253,8 @@ func (s *Server) aiHandle(h func(http.ResponseWriter, *http.Request, *principal,
 			s.log.Info("ai.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "status", ae.status,
 				"reason", reason, "connection", conn, "user_agent", r.UserAgent(), "origin", r.Header.Get("Origin"),
 				"auth_header", aiAuthShape(r))
-			if ae.status == http.StatusUnauthorized {
-				w.Header().Set("WWW-Authenticate", `Bearer realm="Space", error="invalid_token", error_description="`+reason+`"`)
+			if ch := s.aiChallenge(r, ae.status, reason, ae.data); ch != "" {
+				w.Header().Set("WWW-Authenticate", ch)
 			}
 		}
 		s.answerError(w, r, p, err)
@@ -398,4 +432,58 @@ func (s *Server) noteAIRefusal(ctx context.Context, c *aiCaller, err error) {
 	if e := s.store.NoteAIRefusal(context.WithoutCancel(ctx), c.conn.ID, reason, detail, s.now()); e != nil {
 		s.log.Error("ai.refusal note", "connection", c.conn.ID.String(), "err", e)
 	}
+}
+
+// aiAudienceOK reports whether an OAuth token's resource is the one asked
+// for: a token for /mcp serves /mcp and the equivalent REST API, a token
+// for the REST API only the REST API. A token is never good for another
+// server (RFC 8707; the MCP authorization spec forbids passing one on).
+func (s *Server) aiAudienceOK(r *http.Request, resource string) bool {
+	if strings.HasPrefix(r.URL.Path, "/api/ai/") {
+		return resource == s.restResource() || resource == s.mcpResource()
+	}
+	return resource == s.mcpResource()
+}
+
+// aiChallenge is the WWW-Authenticate header of a refused AI request
+// (RFC 6750, RFC 9728): it points at the protected resource metadata, so
+// an MCP client finds the authorization server and asks the member, and
+// names the scope a step-up needs.
+func (s *Server) aiChallenge(r *http.Request, status int, reason string, data any) string {
+	meta := s.origin() + "/.well-known/oauth-protected-resource/mcp"
+	if strings.HasPrefix(r.URL.Path, "/api/ai/") {
+		meta = s.origin() + "/.well-known/oauth-protected-resource/api/ai/v1"
+	}
+	switch {
+	case status == http.StatusUnauthorized:
+		ch := `Bearer realm="Space", resource_metadata="` + meta + `", scope="` + strings.Join(oauthDefaultScopes, " ") + `"`
+		if reason != "token_missing" {
+			ch += `, error="invalid_token", error_description="` + reason + `"`
+		}
+		return ch
+	case status == http.StatusForbidden && reason == "scope_missing":
+		needed := ""
+		if d, ok := data.(map[string]any); ok {
+			needed, _ = d["needed"].(string)
+		}
+		return `Bearer realm="Space", error="insufficient_scope", scope="` + needed + `", resource_metadata="` + meta + `"`
+	}
+	return ""
+}
+
+// oauthRevokedWhy says in a few words why a connection ended.
+func oauthRevokedWhy(reason string) string {
+	switch reason {
+	case "member":
+		return "pemiliknya menekan Putuskan di Space"
+	case "credentials":
+		return "kata sandi akun diganti atau akun dipulihkan"
+	case "replaced":
+		return "AI yang sama diizinkan lagi; pakai token yang baru"
+	case "refresh_reuse", "code_reuse":
+		return "token yang sama dipakai dua kali"
+	case "client":
+		return "AI-nya sendiri mencabut token"
+	}
+	return "dicabut"
 }

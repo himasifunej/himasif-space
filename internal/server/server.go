@@ -81,6 +81,9 @@ type Server struct {
 	// The limits of AI connections (ai_access.go): calls and writes a
 	// minute, writes a day, and failed tokens of one address.
 	aiCallLimit, aiWriteLimit, aiDayLimit, aiAuthLimit *limiter
+	// OAuth (ai_oauth.go): client registrations and token requests of
+	// one address.
+	oauthRegLimit, oauthTokenLimit *limiter
 }
 
 // New returns a server.
@@ -105,6 +108,7 @@ func New(cfg config.Config, st *store.Store, mailer mail.Mailer, log *slog.Logge
 		waTestLimit:   newLimiter(3, 10*time.Minute),
 	}
 	result.aiCallLimit, result.aiWriteLimit, result.aiDayLimit, result.aiAuthLimit = aiLimits()
+	result.oauthRegLimit, result.oauthTokenLimit = newLimiter(10, time.Hour), newLimiter(60, time.Minute)
 	result.initWorkers()
 	result.configureRuntime()
 	return result

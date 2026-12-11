@@ -158,9 +158,23 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /developers/openapi.json", s.openAPI)
 	mux.HandleFunc("GET /llms.txt", s.llmsTxt)
 	mux.HandleFunc("/developers/", s.aiNotFound)
-	// OAuth (authorization server and protected resource metadata, the
-	// authorize, token and register endpoints) comes in a later release;
-	// until then these answer 404 JSON, never the web app.
+	// OAuth (ai_oauth.go): metadata, authorize (the Izinkan page), token,
+	// register and revoke. Anything else under these answers 404 JSON,
+	// never the web app.
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.protectedResourceMetadata("mcp"))
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata("mcp"))
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/api/ai/v1", s.protectedResourceMetadata("rest"))
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.authorizationServerMetadata)
+	mux.HandleFunc("GET /oauth/authorize", s.oauthAuthorize)
+	mux.HandleFunc("POST /oauth/authorize", s.oauthAuthorize)
+	mux.HandleFunc("POST /oauth/token", s.oauthToken)
+	mux.HandleFunc("POST /oauth/register", s.oauthRegister)
+	mux.HandleFunc("POST /oauth/revoke", s.oauthRevoke)
+	mux.HandleFunc("GET /oauth/logo/{file}", oauthLogo)
+	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
+		"/.well-known/oauth-authorization-server", "/oauth/token", "/oauth/register", "/oauth/revoke", "/mcp"} {
+		mux.HandleFunc("OPTIONS "+p, oauthPreflight)
+	}
 	mux.HandleFunc("/.well-known/", s.aiNotFound)
 	mux.HandleFunc("/oauth/", s.aiNotFound)
 	// Server pages (Izinkan, AI drafts) sign in with the app's session.

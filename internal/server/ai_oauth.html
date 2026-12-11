@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>{{if eq .View "consent"}}Izinkan {{.ClientName}}? · Space{{else if eq .View "login"}}Masuk untuk mengizinkan {{.ClientName}} · Space{{else}}Tidak bisa melanjutkan · Space{{end}}</title>
+<style>
+:root{--bg:#f4efe5;--card:#fffdf8;--ink:#24221c;--soft:#6b665b;--line:#e3dccd;--acc:#1a1915;--accInk:#fffdf8;--gold:#d7c3a0;--warn:#9a3b1f;--chip:#efebe3}
+@media (prefers-color-scheme:dark){:root{--bg:#11110f;--card:#1b1a16;--ink:#efebe3;--soft:#b7b0a2;--line:#3c382f;--acc:#d7c3a0;--accInk:#1a1915;--chip:#24221c;--warn:#f0a487}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.band{height:96px;background:#151411 url(/mail/band-sarang-gelap.png) center/cover no-repeat}
+.wrap{max-width:520px;margin:-56px auto 0;padding:0 16px 40px}
+.island{display:inline-flex;align-items:center;gap:10px;background:#1a1915;color:#fff;border-radius:999px;padding:8px 16px 8px 12px;font-size:14px;line-height:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:100%}
+.island img{width:27px;height:16px;flex:none}
+.card{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.pair{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.logo{width:48px;height:48px;border-radius:12px;flex:none;display:grid;place-items:center;font-weight:700;font-size:20px;overflow:hidden;background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+.logo img{width:100%;height:100%;object-fit:contain}
+.logo.mark{background:#fff;padding:9px}
+.dots{color:var(--soft);letter-spacing:3px}
+h1{font-size:22px;line-height:28px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--soft);margin:0 0 18px;font-size:15px}
+h2{font-size:13px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 8px}
+ul.perm{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px}
+ul.perm li{border-top:1px solid var(--line)}
+ul.perm li:first-child{border-top:0}
+ul.perm label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer}
+ul.perm input{margin-top:3px;width:18px;height:18px;accent-color:var(--acc);flex:none}
+ul.perm code{font-size:12px;color:var(--soft)}
+ul.no{margin:0;padding-left:20px;color:var(--soft);font-size:15px}
+.dest{margin:18px 0 0;padding:10px 14px;background:var(--chip);border-radius:10px;font-size:14px;color:var(--soft);word-break:break-word}
+.dest b{color:var(--ink)}
+.actions{display:flex;gap:10px;margin-top:22px}
+button{font:inherit;font-weight:600;border-radius:10px;padding:12px 18px;cursor:pointer;border:1px solid var(--line);min-height:48px}
+.primary{background:var(--acc);color:var(--accInk);border-color:var(--acc);flex:1}
+.secondary{background:transparent;color:var(--ink)}
+.link{background:none;border:0;padding:0;min-height:0;color:var(--soft);text-decoration:underline;font-weight:400;font-size:14px}
+label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input.t{width:100%;font:inherit;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.err{background:rgba(154,59,31,.1);color:var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.foot{margin-top:18px;font-size:13px;color:var(--soft)}
+.who{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:14px;color:var(--soft);margin-top:14px}
+@media (max-width:420px){.card{padding:18px}h1{font-size:20px}.actions{flex-direction:column-reverse}.primary{flex:none}}
+</style>
+</head>
+<body>
+<div class="band" aria-hidden="true"></div>
+<main class="wrap">
+<div class="island" role="status"><img src="/mail/ace-eyes.png" alt="">{{.Island}}</div>
+<div class="card">
+{{if eq .View "error"}}
+<h1>{{.Title}}</h1>
+<p class="sub">{{.Message}}</p>
+<p class="foot">Kembali ke AI-mu dan coba sambungkan lagi. Kalau terus gagal, kirim pesan ini ke pengurus Space. Dokumentasi: <a href="/developers#oauth">/developers</a>.</p>
+{{else}}
+<div class="pair" aria-hidden="true">
+<div class="logo{{if .LogoURL}} mark{{end}}">{{if .LogoURL}}<img src="{{.LogoURL}}" alt="">{{else}}{{.Monogram}}{{end}}</div>
+<span class="dots">•••</span>
+<div class="logo mark"><img src="/mail/himasif-mark.png" alt=""></div>
+</div>
+{{if eq .View "login"}}
+<h1>Masuk ke Space dulu</h1>
+<p class="sub"><b>{{.ClientName}}</b> minta izin bekerja di Space atas namamu. Masuk dengan akun Space-mu di sini. Kata sandimu tidak pernah dikirim ke {{.ClientName}}.</p>
+{{if .Message}}<p class="err" role="alert">{{.Message}}</p>{{end}}
+<form method="post" action="/oauth/authorize" id="login">
+{{template "hidden" .}}
+<input type="hidden" name="action" value="login">
+<label class="f" for="email">Email</label>
+<input class="t" id="email" name="email" type="email" autocomplete="username" required value="{{.Email}}">
+<label class="f" for="password">Kata sandi</label>
+<input class="t" id="password" name="password" type="password" autocomplete="current-password" required>
+<div class="actions"><button class="primary" type="submit">Masuk</button></div>
+</form>
+{{else}}
+<h1>Izinkan {{.ClientName}} mengakses Space-mu?</h1>
+<p class="sub">{{.ClientName}} akan bekerja atas nama <b>{{.UserName}}</b>, hanya dengan izin di bawah ini dan tidak pernah lebih dari hakmu di Space.</p>
+{{if .Message}}<p class="err" role="alert">{{.Message}}</p>{{end}}
+<form method="post" action="/oauth/authorize">
+{{template "hidden" .}}
+<h2>Yang boleh dilakukan</h2>
+<ul class="perm">
+{{range .Scopes}}<li><label><input type="checkbox" name="grant" value="{{.Name}}" checked><span>{{.Label}}<br><code>{{.Name}}</code></span></label></li>
+{{end}}</ul>
+<h2>Yang tidak bisa</h2>
+<ul class="no"><li>Menghapus apa pun</li><li>Melihat Pengingat atau data pribadi anggota lain</li><li>Membuka bagian Space lain di luar izin ini</li></ul>
+<p class="dest">Setelah ini kamu kembali ke <b>{{.RedirectHost}}</b>{{if .Verified}} (alamat terverifikasi milik {{.ClientHost}}){{end}}. Pastikan itu memang AI-mu.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="deny">Tolak</button>
+<button class="primary" type="submit" name="action" value="allow">Izinkan</button>
+</div>
+</form>
+<p class="foot">Kamu bisa memutus {{.ClientName}} kapan saja di Space: Pengaturan → Integrasi. Setiap perubahan yang dibuatnya tercatat "lewat {{.ClientName}}".</p>
+<form method="post" action="/oauth/authorize" class="who">
+{{template "hidden" .}}
+<span>Masuk sebagai {{.UserEmail}}</span>
+<button class="link" type="submit" name="action" value="logout">Bukan kamu?</button>
+</form>
+{{end}}
+{{end}}
+</div>
+</main>
+{{if eq .View "login"}}<script nonce="{{.Nonce}}">
+(function(){
+  var t = null;
+  try { t = sessionStorage.getItem("space.session-token") || localStorage.getItem("space.session-token"); } catch (e) {}
+  if (!t || sessionStorage.getItem("space.oauth-tried")) return;
+  try { sessionStorage.setItem("space.oauth-tried", "1"); } catch (e) {}
+  fetch("/oauth/session", {method: "POST", headers: {"Authorization": "Bearer " + t}, credentials: "same-origin"})
+    .then(function (r) { if (r.status === 204) location.reload(); });
+})();
+</script>{{end}}
+</body>
+</html>
+{{define "hidden"}}<input type="hidden" name="csrf" value="{{.CSRF}}">
+{{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{$v}}">
+{{end}}{{end}}
