@@ -43,3 +43,17 @@ func TestKeepBlockMeta(t *testing.T) {
 		t.Fatalf("edited block kept AI mark %+v", got[1])
 	}
 }
+
+// buat_proker's reply names who reads the main note as it was made.
+func TestProkerNoteReaders(t *testing.T) {
+	for v, want := range map[string]string{
+		"":                         "terbaca semua pengurus",
+		api.NoteVisibilityPengurus: "terbaca semua pengurus",
+		api.NoteVisibilityDivision: "Hanya divisi ini",
+		api.NoteVisibilityPrivate:  "Pribadi: hanya terbaca olehmu",
+	} {
+		if got := prokerNoteReaders(v); got != want {
+			t.Errorf("%q: %q, want %q", v, got, want)
+		}
+	}
+}
