@@ -530,6 +530,9 @@ func (a *App) harihView(c *ui.Context) {
 				if b.Clicked() {
 					st.open = &l
 					st.loaded = false
+					// #116: a list opens in hari-H mode; closing it shows
+					// this page's editor.
+					a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
 				}
 			}
 		})
