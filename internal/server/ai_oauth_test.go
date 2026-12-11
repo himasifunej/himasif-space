@@ -10,7 +10,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -56,16 +55,7 @@ func (b *browser) do(method, path string, form url.Values, headers map[string]st
 	return resp.StatusCode, string(data), resp.Header
 }
 
-var csrfRe = regexp.MustCompile(`name="csrf" value="([^"]+)"`)
-
-func csrfOf(t *testing.T, page string) string {
-	t.Helper()
-	m := csrfRe.FindStringSubmatch(page)
-	if m == nil {
-		t.Fatalf("no csrf in page:\n%s", page)
-	}
-	return html.UnescapeString(m[1])
-}
+// csrfOf (ai_kadiv_test.go) reads the CSRF token of a server page.
 
 func pkcePair(seed string) (verifier, challenge string) {
 	verifier = strings.Repeat(seed, 50)[:64]
