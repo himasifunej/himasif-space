@@ -174,6 +174,7 @@ type App struct {
 	digest                    monitorDigestUIState
 	integrations              integrationsUIState
 	knowledge                 knowledgeUIState
+	proker                    prokerUIState
 	archives                  archiveAdminUIState
 	account                   accountFlowState
 	spaceTabs                 spaceTabsUIState

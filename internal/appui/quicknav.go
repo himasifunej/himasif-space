@@ -123,6 +123,21 @@ func (a *App) navIndex() []navItem {
 			}})
 		}
 	}
+	// Prokers of the period (1.1), opened on their page in the Proker tab
+	// of the organising division's Space.
+	for _, pk := range a.proker.items {
+		sp := a.prokerSpace(pk)
+		if sp == nil {
+			continue
+		}
+		sid, kid := sp.ID, pk.ID
+		out = append(out, navItem{key: "proker" + pk.ID.String(), title: pk.Name, trail: "Proker · " + pk.DivisionName, icon: "folder", group: "Proker", words: "proker program kerja", rank: rankNote, open: func(*ui.Context) {
+			a.selectSpace(sid)
+			a.navigate(PathSpaces)
+			a.chrome.tab = "Proker"
+			a.proker.selected, a.proker.chain = kid, id.Nil
+		}})
+	}
 	if admin {
 		for _, tab := range organizationTabs {
 			name := tab.name

@@ -147,3 +147,15 @@ type ProkerRequest struct {
 type NoteUndoResult struct {
 	Note Note `json:"note"`
 }
+
+// TrashedNote is a deleted note as GET /api/periods/{p}/notes/trash lists
+// it (the same fields the server writes).
+type TrashedNote struct {
+	ID         id.ID     `json:"id"`
+	SpaceID    id.ID     `json:"spaceId"`
+	Title      string    `json:"title"`
+	Kind       string    `json:"kind,omitempty"`
+	Visibility string    `json:"visibility"`
+	DeletedAt  time.Time `json:"deletedAt"`
+	CanRestore bool      `json:"canRestore"`
+}

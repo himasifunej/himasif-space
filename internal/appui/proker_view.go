@@ -1,0 +1,732 @@
+package appui
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/client"
+	"github.com/himasifunej/himasif-space/internal/id"
+)
+
+// The Proker tab (1.1, canvas a1b40b292462 option B, "Proker sebagai
+// pusat"): the prokers of the period, the Space's own first; a proker's
+// page with its main note, its meetings and evals in order with their
+// notulen status and reminder chain, its hari-H lists and its team; and
+// "+ Buat proker" for the kadiv of the Space's division. The server
+// decides who may do what (113); this hides what the account cannot do.
+
+// ProkerAPI is what the tab asks the server.
+type ProkerAPI interface {
+	ListProkers(context.Context, id.ID) ([]api.Proker, error)
+	CreateProker(context.Context, id.ID, api.ProkerRequest) (api.Proker, error)
+	UpdateProker(context.Context, id.ID, api.ProkerRequest) (api.Proker, error)
+	PeriodNotes(context.Context, id.ID, string, *id.ID, string) ([]api.Note, error)
+	SpaceMeetings(context.Context, id.ID) ([]api.Meeting, error)
+	MeetingCandidates(context.Context, id.ID) ([]api.PersonRef, error)
+}
+
+var _ ProkerAPI = (*client.Client)(nil)
+
+type prokerUIState struct {
+	period                id.ID
+	loaded, loading, busy bool
+	err, notice           string
+	items                 []api.Proker
+	// selected is the proker whose page is open; its meetings (from the
+	// organising division's Space) and notes (any kind, of the period).
+	selected     id.ID
+	detailFor    id.ID
+	detailBusy   bool
+	meetings     []api.Meeting
+	notes        []api.Note
+	meetingsNote string
+	// chain is the meeting whose reminder chain is open (Urus notulen).
+	chain id.ID
+	// The create form: open, name, chair and whether the main note is
+	// read by every board member (default) or the division only.
+	creating     bool
+	name         string
+	chair        id.ID
+	divisionOnly bool
+	people       []api.PersonRef
+	peopleFor    id.ID
+	// openNote is a note to open once the Catatan tab of its Space has
+	// loaded its list.
+	openNote id.ID
+}
+
+func (a *App) prokerService() (ProkerAPI, bool) {
+	if c, ok := a.api.(*client.Client); ok {
+		return c, true
+	}
+	s, ok := a.api.(ProkerAPI)
+	return s, ok
+}
+
+// loadProkers reads the period's prokers.
+func (a *App) loadProkers() {
+	svc, ok := a.prokerService()
+	st := &a.proker
+	if !ok || st.loading || a.periodID == id.Nil {
+		return
+	}
+	gen, pid := a.gen, a.periodID
+	st.loading, st.err, st.period = true, "", pid
+	a.async(func() func() {
+		list, err := svc.ListProkers(context.Background(), pid)
+		return func() {
+			if gen != a.gen || pid != a.periodID {
+				return
+			}
+			st.loading = false
+			if err != nil {
+				st.err = a.failed(err)
+				return
+			}
+			st.items, st.loaded = list, true
+			if st.selected != id.Nil && !slices.ContainsFunc(list, func(p api.Proker) bool { return p.ID == st.selected }) {
+				st.selected = id.Nil
+			}
+		}
+	})
+}
+
+// prokerSpace is the organising division's Space of pk among the
+// account's, nil when it has none.
+func (a *App) prokerSpace(pk api.Proker) *api.Space {
+	for i := range a.access.spaces {
+		sp := &a.access.spaces[i]
+		if sp.Kind == api.SpaceDivision && sp.PeriodID == pk.PeriodID && spaceHasDivision(sp, pk.OwnerDivisionID) {
+			return sp
+		}
+	}
+	return nil
+}
+
+// loadProkerDetail reads the notes of pk and the meetings of its Space.
+func (a *App) loadProkerDetail(pk api.Proker) {
+	svc, ok := a.prokerService()
+	st := &a.proker
+	if !ok || st.detailBusy {
+		return
+	}
+	gen, kid := a.gen, pk.ID
+	sp := a.prokerSpace(pk)
+	st.detailBusy, st.detailFor = true, kid
+	a.async(func() func() {
+		ctx := context.Background()
+		notes, err := svc.PeriodNotes(ctx, pk.PeriodID, "", &kid, "")
+		var meetings []api.Meeting
+		meetNote := ""
+		if err == nil {
+			if sp != nil {
+				all, merr := svc.SpaceMeetings(ctx, sp.ID)
+				if merr == nil {
+					meetings = prokerMeetings(all, kid)
+				} else {
+					meetNote = "Rapat proker ini belum bisa dibaca: " + merr.Error()
+				}
+			} else {
+				meetNote = "Rapat proker ini ada di Space " + pk.DivisionName + ", yang tidak kamu buka. Catatannya tetap tampil di bawah."
+			}
+		}
+		return func() {
+			if gen != a.gen || st.detailFor != kid {
+				return
+			}
+			st.detailBusy = false
+			if err != nil {
+				st.err = a.failed(err)
+				return
+			}
+			st.notes, st.meetings, st.meetingsNote = notes, meetings, meetNote
+		}
+	})
+}
+
+func (a *App) createProker() {
+	svc, ok := a.prokerService()
+	st := &a.proker
+	sp := a.selectedSpace()
+	div := spaceKadivDivision(sp)
+	if !ok || st.busy || div == id.Nil {
+		return
+	}
+	name := strings.TrimSpace(st.name)
+	if name == "" {
+		st.err = "Isi nama proker."
+		return
+	}
+	req := api.ProkerRequest{Name: name, DivisionID: div, Visibility: api.NoteVisibilityPengurus}
+	if st.divisionOnly {
+		req.Visibility = api.NoteVisibilityDivision
+	}
+	if st.chair != id.Nil {
+		chair := st.chair
+		req.ChairID = &chair
+	}
+	gen, pid := a.gen, a.periodID
+	st.busy, st.err = true, ""
+	a.async(func() func() {
+		pk, err := svc.CreateProker(context.Background(), pid, req)
+		return func() {
+			if gen != a.gen {
+				return
+			}
+			st.busy = false
+			if err != nil {
+				st.err = a.failed(err)
+				return
+			}
+			st.creating, st.name, st.chair, st.divisionOnly = false, "", id.Nil, false
+			st.items = append(st.items, pk)
+			st.selected, st.detailFor = pk.ID, id.Nil
+			st.notice = "Proker " + pk.Name + " dibuat, dengan catatan utamanya."
+			// The Catatan tab shows the new main note on its next load.
+			if a.notes.space == a.selectedSpaceID() {
+				a.notes.loaded = false
+			}
+		}
+	})
+}
+
+// loadProkerPeople reads who may chair a proker: the period's people the
+// Space invites to meetings.
+func (a *App) loadProkerPeople() {
+	svc, ok := a.prokerService()
+	st := &a.proker
+	sid := a.selectedSpaceID()
+	if !ok || sid == id.Nil || st.peopleFor == sid {
+		return
+	}
+	st.peopleFor = sid
+	gen := a.gen
+	a.async(func() func() {
+		people, err := svc.MeetingCandidates(context.Background(), sid)
+		return func() {
+			if gen == a.gen && err == nil {
+				st.people = people
+			}
+		}
+	})
+}
+
+// openProkerNote opens a note of a proker in the Catatan tab of its Space,
+// switching Space when it is another the account opens.
+func (a *App) openProkerNote(n api.Note) {
+	if n.SpaceID != a.selectedSpaceID() {
+		if !slices.ContainsFunc(a.access.spaces, func(s api.Space) bool { return s.ID == n.SpaceID }) {
+			a.proker.notice = "Catatan \"" + n.Title + "\" ada di Space yang tidak kamu buka."
+			return
+		}
+		a.selectSpace(n.SpaceID)
+	}
+	a.chrome.tab = "Catatan"
+	a.ensureNotes()
+	if slices.ContainsFunc(a.notes.items, func(x api.Note) bool { return x.ID == n.ID }) {
+		a.openNote(n.ID)
+		return
+	}
+	a.proker.openNote = n.ID
+	a.notes.loaded = false
+	a.ensureNotes()
+}
+
+// prokerOpenPending opens the note a proker page asked for once the
+// Catatan list has it (called from the notes page).
+func (a *App) prokerOpenPending() {
+	nid := a.proker.openNote
+	if nid == id.Nil || !a.notes.loaded || a.notes.busy {
+		return
+	}
+	a.proker.openNote = id.Nil
+	a.openNote(nid)
+}
+
+// prokerNewMeeting opens the meeting form in the Rapat tab with the
+// proker chosen.
+func (a *App) prokerNewMeeting(pk api.Proker) {
+	if sp := a.prokerSpace(pk); sp != nil && sp.ID != a.selectedSpaceID() {
+		a.selectSpace(sp.ID)
+	}
+	a.chrome.tab = "Rapat"
+	a.ensureMeetings()
+	a.beginMeeting(nil)
+	if d := a.meetings.draft; d != nil {
+		d.proker, d.prokerSet = pk.ID, true
+		a.meetings.draftStart = *d
+	}
+}
+
+func (a *App) prokerByID(pid id.ID) *api.Proker {
+	for i := range a.proker.items {
+		if a.proker.items[i].ID == pid {
+			return &a.proker.items[i]
+		}
+	}
+	return nil
+}
+
+// prokerPage is the Proker tab.
+func (a *App) prokerPage(c *ui.Context) {
+	st := &a.proker
+	if st.period != a.periodID {
+		*st = prokerUIState{}
+	}
+	if !st.loaded && !st.loading && st.err == "" {
+		a.loadProkers()
+	}
+	if st.notice != "" {
+		a.toast(st.notice, nil)
+		st.notice = ""
+	}
+	sp := a.selectedSpace()
+	var divisions []api.Division
+	if sp != nil {
+		divisions = sp.Divisions
+	}
+	own, others := prokerSplit(st.items, divisions)
+	if st.selected == id.Nil && len(own) > 0 {
+		st.selected = own[0].ID
+	}
+	pk := a.prokerByID(st.selected)
+	if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
+		a.loadProkerDetail(*pk)
+	}
+	phone := isMobile(c)
+	ui.Scroll(c.Key("proker-scroll")).Fill().Children(func() {
+		body := ui.Column(c).FillWidth().MinWidth(0).MaxWidth(pageMaxWidth).Padding(24).Gap(16)
+		if phone {
+			body.Padding(16).Gap(12)
+		}
+		body.Children(func() {
+			if st.err != "" {
+				pageNotice(c, "alert", "Belum berhasil", st.err)
+			}
+			a.prokerPicker(c, own, others)
+			if st.creating {
+				a.prokerCreateForm(c)
+			}
+			if !st.loaded {
+				prokerSkeleton(c)
+				return
+			}
+			if pk == nil {
+				body := "Proker divisi ini dibuat kadiv. Setiap proker langsung punya catatan utama, dan setiap rapat atau evalnya punya catatan sendiri."
+				if len(others) > 0 {
+					body += " Proker divisi lain bisa dibuka dari daftar di atas."
+				}
+				pageEmpty(c, "folder", "Belum ada proker", body)
+				return
+			}
+			if m := a.prokerChainMeeting(); m != nil {
+				a.prokerChainView(c, *pk, *m)
+				return
+			}
+			a.prokerDetail(c, *pk, phone)
+		})
+	})
+}
+
+func prokerSkeleton(c *ui.Context) {
+	t := c.Theme()
+	for i := range 3 {
+		ui.Box(c.Key(i)).FillWidth().Height(64).Radius(10).Background(t.SurfaceHover)
+	}
+}
+
+// prokerChip is a pill of the proker row.
+func prokerChip(c *ui.Context, key, text string, on bool) bool {
+	t := c.Theme()
+	b := ui.ButtonBase(c.Key(key)).Label(text).Height(32).Padding(0, 14).Radius(16).AlignItems(ui.Center).Border(1, t.Border).Background(t.Surface)
+	if on {
+		b.BorderColor(t.Accent).Background(spaceMix(t.Accent, t.Surface, .88)).TextColor(t.Accent)
+	} else if b.Hovered() {
+		b.Background(t.SurfaceHover)
+	}
+	b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, text).FontSize(13).MaxLines(1) })
+	return b.Clicked() && !on
+}
+
+// prokerPicker is the row of the Space's prokers, the other divisions'
+// behind "Proker divisi lain", and "+ Buat proker" for the kadiv.
+func (a *App) prokerPicker(c *ui.Context, own, others []api.Proker) {
+	st := &a.proker
+	canCreate := spaceKadivDivision(a.selectedSpace()) != id.Nil && !a.isAdmin()
+	ui.Row(c.Key("proker-row")).FillWidth().MinWidth(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+		for _, pk := range own {
+			if prokerChip(c, "pk-"+pk.ID.String(), pk.Name, pk.ID == st.selected) {
+				st.selected, st.chain = pk.ID, id.Nil
+			}
+		}
+		if len(others) > 0 {
+			label := fmt.Sprintf("Proker divisi lain (%d)", len(others))
+			if p := a.prokerByID(st.selected); p != nil && slices.ContainsFunc(others, func(o api.Proker) bool { return o.ID == p.ID }) {
+				label = p.Name + " · " + p.DivisionName
+			}
+			ui.MenuButton(c.Key("pk-others"), label, func(m *ui.Menu) {
+				for _, pk := range others {
+					if m.Item(pk.Name + " · " + pk.DivisionName).Checked(pk.ID == st.selected).Chosen() {
+						st.selected, st.chain = pk.ID, id.Nil
+					}
+				}
+			})
+		}
+		ui.Box(c).Grow(1)
+		if canCreate && spaceButton(c.Key("pk-new"), "Buat proker", "plus", st.creating).Clicked() {
+			st.creating, st.err = !st.creating, ""
+			a.loadProkerPeople()
+		}
+	})
+}
+
+// prokerCreateForm is "+ Buat proker": name, chair and who reads the main
+// note. The organising division is the Space's, where the account is
+// kadiv.
+func (a *App) prokerCreateForm(c *ui.Context) {
+	st := &a.proker
+	t := c.Theme()
+	ui.Column(c.Key("pk-create")).FillWidth().MinWidth(0).Padding(18).Gap(12).Radius(11).Background(t.Surface).Border(1, t.Accent).Children(func() {
+		ui.Text(c, "Proker baru").FontSize(15).Bold()
+		muted(c, "Catatan utama dibuat bersamaan, berisi Ringkasan, Rapat inti, Rapat divisi, Evaluasi, Keputusan penting, dan Tindak lanjut.").FontSize(12)
+		ui.Field(c, "Nama proker", func() {
+			ui.TextInput(c.Key("pk-name"), &st.name).Placeholder("mis. ITC 2027").Disabled(st.busy)
+		})
+		ui.Field(c, "Ketua proker", func() {
+			label := "Belum ditentukan"
+			for _, p := range st.people {
+				if p.ID == st.chair {
+					label = p.DisplayName
+				}
+			}
+			ui.MenuButton(c.Key("pk-chair"), label, func(m *ui.Menu) {
+				if m.Item("Belum ditentukan").Checked(st.chair == id.Nil).Chosen() {
+					st.chair = id.Nil
+				}
+				for _, p := range st.people {
+					if m.Item(p.DisplayName).Checked(p.ID == st.chair).Chosen() {
+						st.chair = p.ID
+					}
+				}
+			}).Disabled(st.busy)
+		})
+		muted(c, "Catatan utama dibaca oleh").FontSize(12)
+		ui.Row(c).Wrap().Gap(6).Children(func() {
+			if spaceButton(c.Key("pk-vis-all"), "Semua pengurus", "users", !st.divisionOnly).Clicked() {
+				st.divisionOnly = false
+			}
+			if spaceButton(c.Key("pk-vis-div"), "Hanya divisi ini", "lock", st.divisionOnly).Clicked() {
+				st.divisionOnly = true
+			}
+		})
+		ui.Row(c).Wrap().Gap(8).Children(func() {
+			if primarySpaceButton(c.Key("pk-save"), "Buat proker", "check").Disabled(st.busy || a.conn != connOnline).Clicked() {
+				a.createProker()
+			}
+			if spaceButton(c.Key("pk-cancel"), "Batal", "", false).Disabled(st.busy).Clicked() {
+				st.creating = false
+			}
+		})
+	})
+}
+
+// prokerPill is a small outlined label of the header.
+func prokerPill(c *ui.Context, key, icon, text string, color ui.Color) {
+	t := c.Theme()
+	ui.Row(c.Key(key)).Shrink(0).Height(24).Padding(0, 8).Gap(5).Radius(6).Border(1, t.Border).Background(t.Surface).AlignItems(ui.Center).Children(func() {
+		if icon != "" {
+			ui.Icon(c, spaceIcon(icon)).Size(12, 12).TextColor(color)
+		}
+		ui.Text(c, text).FontSize(12).TextColor(color).MaxLines(1)
+	})
+}
+
+// prokerDetail is a proker's page: header, then the meetings and evals
+// beside the main note, hari-H lists and team (one column on a phone).
+func (a *App) prokerDetail(c *ui.Context, pk api.Proker, phone bool) {
+	st := &a.proker
+	t := c.Theme()
+	now := time.Now()
+	ui.Row(c.Key("pk-head")).FillWidth().MinWidth(0).Wrap().Gap(12).AlignItems(ui.End).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			muted(c, "Proker · "+pk.DivisionName).FontSize(12)
+			ui.Text(c, pk.Name).FontSize(24).Bold().MaxLines(2)
+			ui.Row(c).Wrap().Gap(6).Children(func() {
+				if w := prokerWaiting(st.meetings, st.notes, now); w > 0 {
+					prokerPill(c, "pill-wait", "alert", fmt.Sprintf("%d belum dinotulen", w), t.Warning)
+				} else {
+					prokerPill(c, "pill-ok", "check", "Berjalan", t.Success)
+				}
+				chair := "Ketua belum ditentukan"
+				if pk.Chair != nil {
+					chair = "Ketua: " + pk.Chair.DisplayName
+				}
+				prokerPill(c, "pill-chair", "user", chair, t.TextMuted)
+				if main := noteByID(st.notes, pk.NoteID); main != nil {
+					prokerPill(c, "pill-vis", "globe", "Catatan: "+api.NoteVisibilityLabel(main.Visibility), t.TextMuted)
+				}
+			})
+		})
+		if sp := a.prokerSpace(pk); sp != nil && !sp.ReadOnly {
+			if primarySpaceButton(c.Key("pk-meet"), "Rapat atau eval", "plus").Disabled(a.conn != connOnline).Clicked() {
+				a.prokerNewMeeting(pk)
+			}
+		}
+	})
+	main := func() {
+		ui.Text(c, "RAPAT DAN EVAL · CATATAN MASING-MASING").FontSize(11).Bold().TextColor(t.TextMuted)
+		if st.detailBusy && st.detailFor == pk.ID && len(st.meetings) == 0 {
+			prokerSkeleton(c)
+		}
+		if st.meetingsNote != "" {
+			muted(c, st.meetingsNote).FontSize(12)
+		}
+		if !st.detailBusy && len(st.meetings) == 0 && st.meetingsNote == "" {
+			pageEmpty(c, "calendar", "Belum ada rapat", "Rapat atau eval yang dibuat dengan proker ini muncul di sini berurutan, masing-masing dengan catatannya sendiri.")
+		}
+		for _, m := range st.meetings {
+			a.prokerMeetingRow(c, pk, m, now)
+		}
+	}
+	side := func() {
+		a.prokerMainNoteCard(c, pk)
+		a.prokerHariHCard(c, pk)
+		a.prokerTeamCard(c, pk)
+	}
+	if phone {
+		ui.Column(c.Key("pk-body")).FillWidth().MinWidth(0).Gap(12).Children(func() {
+			a.prokerMainNoteCard(c, pk)
+			main()
+			a.prokerHariHCard(c, pk)
+			a.prokerTeamCard(c, pk)
+		})
+		return
+	}
+	ui.Row(c.Key("pk-body")).FillWidth().MinWidth(0).Gap(20).AlignItems(ui.Start).Children(func() {
+		ui.Column(c.Key("pk-main")).Grow(1).MinWidth(0).Gap(12).Children(main)
+		ui.Column(c.Key("pk-side")).Width(340).Shrink(0).Gap(12).Children(side)
+	})
+}
+
+// prokerMeetingRow is one meeting or eval: day, title, status badge,
+// chain dots while it waits, and Buka catatan / Urus notulen.
+func (a *App) prokerMeetingRow(c *ui.Context, pk api.Proker, m api.Meeting, now time.Time) {
+	st := &a.proker
+	t := c.Theme()
+	note := noteByID(st.notes, m.NoteID)
+	state, step := prokerMeetingStatus(m, note, now)
+	loc := meetingLoc(m)
+	card := ui.Column(c.Key("m-"+m.ID.String())).FillWidth().MinWidth(0).Padding(14, 16).Gap(8).Radius(10).Background(t.Surface).Border(1, t.Border)
+	if state == prokerMeetingWaiting {
+		card.BorderColor(spaceMix(t.Warning, t.Border, .5))
+	}
+	card.Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, meetingDay(m.StartsAt.In(loc))).FontSize(12).TextColor(t.TextMuted).Width(84).Shrink(0)
+			ui.Text(c, m.Title).Bold().Grow(1).MinWidth(0).MaxLines(2)
+			color := t.TextMuted
+			switch state {
+			case prokerMeetingFilled:
+				color = t.Success
+			case prokerMeetingWaiting:
+				color = t.Warning
+			case prokerMeetingCancelled:
+				color = t.Danger
+			}
+			statusPill(c, prokerStatusLabel(state, step), color)
+		})
+		ui.Row(c).FillWidth().MinWidth(0).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
+			info := prokerMeetingKind(m)
+			switch {
+			case state == prokerMeetingPlanned:
+				info += " · Terjadwal " + meetingClock(m.StartsAt.In(loc))
+			case m.Notetaker != nil:
+				info += " · Notulen " + m.Notetaker.DisplayName
+			}
+			muted(c, info).FontSize(12).Grow(1).MinWidth(0)
+			if state == prokerMeetingWaiting {
+				prokerChainDots(c, step)
+			}
+			if state == prokerMeetingWaiting {
+				if accentLink(c.Key("chain"), "Urus notulen").Clicked() {
+					st.chain = m.ID
+				}
+			} else if note != nil {
+				if accentLink(c.Key("open"), "Buka catatan").Clicked() {
+					a.openProkerNote(*note)
+				}
+			}
+		})
+	})
+}
+
+// prokerChainDots is H+1 ▬ H+2 ▬ H+3, filled up to the step reached.
+func prokerChainDots(c *ui.Context, step int) {
+	t := c.Theme()
+	ui.Row(c.Key("dots")).Gap(5).AlignItems(ui.Center).Children(func() {
+		for i := 1; i <= 3; i++ {
+			ui.Text(c.Key(i), fmt.Sprintf("H+%d", i)).FontSize(10).TextColor(t.TextMuted)
+			color := t.Border
+			if i <= step {
+				color = t.Success
+				if i == min(step, 3) {
+					color = t.Warning
+				}
+			}
+			ui.Box(c.Key(fmt.Sprint("b", i))).Size(18, 5).Radius(3).Background(color)
+		}
+	})
+}
+
+func prokerCard(c *ui.Context, key, icon, title, aside string, fn func()) {
+	t := c.Theme()
+	ui.Column(c.Key(key)).FillWidth().MinWidth(0).Padding(16).Gap(10).Radius(11).Background(t.Surface).Border(1, t.Border).Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, spaceIcon(icon)).Size(16, 16).TextColor(t.Text)
+			ui.Text(c, title).Bold().Grow(1).MinWidth(0)
+			if aside != "" {
+				muted(c, aside).FontSize(12)
+			}
+		})
+		fn()
+	})
+}
+
+func (a *App) prokerMainNoteCard(c *ui.Context, pk api.Proker) {
+	st := &a.proker
+	prokerCard(c, "pk-note", "note", "Catatan utama", "otomatis", func() {
+		main := noteByID(st.notes, pk.NoteID)
+		if main == nil {
+			muted(c, "Catatan utama belum terbaca. Mungkin hanya untuk divisi penyelenggara.").FontSize(12)
+			return
+		}
+		meetings := 0
+		for _, n := range st.notes {
+			if n.Kind == api.NoteKindRapat {
+				meetings++
+			}
+		}
+		muted(c, fmt.Sprintf("Ringkasan, rapat inti, rapat divisi, evaluasi, keputusan, dan tindak lanjut. %d catatan rapat terhubung.", meetings)).FontSize(12)
+		if accentLink(c.Key("open-main"), "Buka catatan utama").Clicked() {
+			a.openProkerNote(*main)
+		}
+	})
+}
+
+// prokerHariHCard lists the proker's hari-H lists (#114 makes them; until
+// then any note of that kind with this proker).
+func (a *App) prokerHariHCard(c *ui.Context, pk api.Proker) {
+	st := &a.proker
+	prokerCard(c, "pk-harih", "task", "List hari-H", "Divisi", func() {
+		lists := []api.Note{}
+		for _, n := range st.notes {
+			if n.Kind == api.NoteKindListHariH {
+				lists = append(lists, n)
+			}
+		}
+		if len(lists) == 0 {
+			muted(c, "Belum ada list untuk "+pk.Name+". List persiapan dan beres-beres pulang hanya dibaca divisi.").FontSize(12)
+			return
+		}
+		for _, n := range lists {
+			n := n
+			if accentLink(c.Key("hh-"+n.ID.String()), n.Title).Clicked() {
+				a.openProkerNote(n)
+			}
+		}
+	})
+}
+
+func (a *App) prokerTeamCard(c *ui.Context, pk api.Proker) {
+	prokerCard(c, "pk-team", "users", "Tim", "", func() {
+		person := func(key, name, role string) {
+			ui.Row(c.Key(key)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
+				avatar(c, name, 28)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					ui.Text(c, name).FontSize(13).MaxLines(1)
+					muted(c, role).FontSize(11)
+				})
+			})
+		}
+		if pk.Chair != nil {
+			person("chair", pk.Chair.DisplayName, "Ketua proker · pengingat H+2")
+		} else {
+			person("chair", "Ketua belum ditentukan", "Kadiv bisa menunjuknya")
+		}
+		person("kadiv", "Kadiv "+pk.DivisionName, "Penyelenggara · pengingat H+3")
+		person("notulen", "Notulen", "Ditunjuk per rapat · pengingat H+1")
+	})
+}
+
+func (a *App) prokerChainMeeting() *api.Meeting {
+	st := &a.proker
+	if st.chain == id.Nil {
+		return nil
+	}
+	for i := range st.meetings {
+		if st.meetings[i].ID == st.chain {
+			return &st.meetings[i]
+		}
+	}
+	return nil
+}
+
+// prokerChainView is "Urus notulen": the reminder chain of a meeting whose
+// note is still its template, and who writes it now.
+func (a *App) prokerChainView(c *ui.Context, pk api.Proker, m api.Meeting) {
+	st := &a.proker
+	t := c.Theme()
+	now := time.Now()
+	loc := meetingLoc(m)
+	if backLink(c, "Proker "+pk.Name).Clicked() {
+		st.chain = id.Nil
+		return
+	}
+	muted(c, "Pengingat notulen · Proker "+pk.Name).FontSize(12)
+	ui.Text(c, m.Title+" belum dinotulen").FontSize(22).Bold().MaxLines(3)
+	muted(c, meetingWhen(m)+" · catatannya sudah dibuat otomatis, isinya masih template.").FontSize(13)
+	ui.Column(c.Key("chain")).FillWidth().MaxWidth(640).MinWidth(0).Padding(18).Gap(0).Radius(11).Background(t.Surface).Border(1, t.Border).Children(func() {
+		ui.Text(c, "RANTAI PENGINGAT").FontSize(11).Bold().TextColor(t.TextMuted).Padding(0, 0, 10, 0)
+		kadiv := ""
+		steps := prokerChain(m, &pk, kadiv, now)
+		for i, s := range steps {
+			ui.Row(c.Key(i)).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Start).Padding(6, 0).Children(func() {
+				dot := ui.Box(c).Size(26, 26).Radius(13).Border(2, t.Border).Shrink(0).Center()
+				switch {
+				case s.now:
+					dot.Background(t.Accent).BorderColor(t.Accent).Children(func() {
+						ui.Icon(c, spaceIcon("bell")).Size(13, 13).TextColor(t.AccentText)
+					})
+				case s.done:
+					dot.BorderColor(t.Success).Children(func() {
+						ui.Icon(c, spaceIcon("check")).Size(13, 13).TextColor(t.Success)
+					})
+				}
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, s.title).Bold().FontSize(13)
+					when := meetingDay(s.at.In(loc)) + " · " + meetingClock(s.at.In(loc))
+					muted(c, when+" · "+s.who).FontSize(12)
+				})
+			})
+		}
+		muted(c, "Rantai berhenti sendiri begitu catatan terisi. Notulen boleh siapa saja yang ditunjuk; pengingat dikirim ke perangkat dan WhatsApp.").FontSize(12).Padding(10, 0, 0, 0)
+	})
+	ui.Row(c).Wrap().Gap(8).Children(func() {
+		if note := noteByID(st.notes, m.NoteID); note != nil {
+			if primarySpaceButton(c.Key("write"), "Saya tulis sekarang", "edit").Clicked() {
+				st.chain = id.Nil
+				a.openProkerNote(*note)
+			}
+		}
+		if spaceButton(c.Key("back2"), "Kembali ke proker", "left", false).Clicked() {
+			st.chain = id.Nil
+		}
+	})
+	muted(c, "Atau teruskan pesan notulen ke AI-mu: \"masukkan ke catatan proker "+pk.Name+", bagian "+m.Title+"\".").FontSize(12)
+}

@@ -33,6 +33,7 @@ var spaceTabCatalog = []spaceTabDef{
 	{"board", "Board tugas", "board"},
 	{"agenda", "Agenda", "agenda"},
 	{"catatan", "Catatan", "catatan"},
+	{"proker", "Proker", "proker"},
 	{"rapat", "Rapat", "rapat"},
 	{"tinjauan", "Tinjauan", "tinjauan"},
 	{"ping", "Ping", "ping"},
@@ -58,6 +59,7 @@ var spaceTabIcons = func() map[string]*ui.SVG {
 		"tinjauan": `<path d="M9 11l3 3 8-8"/><circle cx="10" cy="12" r="8"/>`,
 		"anggota":  `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.3-4-5"/>`,
 		"ping":     `<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>`,
+		"proker":   `<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>`,
 		"konten":   `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>`,
 		"grip":     `<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>`,
 		"atur":     `<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/>`,
@@ -110,6 +112,9 @@ func spaceTabAllowed(sp *api.Space, key string) bool {
 	switch key {
 	case "konten":
 		return sp.Code == "medhum"
+	case "proker":
+		// Prokers are organised by a division (1.1): its Space has the tab.
+		return sp.Kind == api.SpaceDivision
 	case "tinjauan":
 		return !sp.ReadOnly && slices.Contains(sp.Capabilities, api.CapResultsReview)
 	case "ping":

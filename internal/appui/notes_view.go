@@ -13,6 +13,7 @@ import (
 
 func (a *App) notesView(c *ui.Context) {
 	a.ensureNotes()
+	a.prokerOpenPending()
 	phone := isMobile(c)
 	if phone && a.notes.selected != id.Nil {
 		// Phone: an open note fills the page; the bar has the way back.

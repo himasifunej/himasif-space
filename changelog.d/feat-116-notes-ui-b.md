@@ -1,0 +1,1 @@
+- Tab **Proker** di Space divisi: daftar proker periode, halaman proker (catatan utama, rapat/eval berurutan dengan status notulen, list hari-H, tim), "Buat proker" untuk kadiv, dan "Urus notulen" yang menampilkan rantai pengingat H+1/H+2/H+3. Form rapat bisa memilih proker dan notulen. Proker juga bisa dicari lewat Ctrl K.

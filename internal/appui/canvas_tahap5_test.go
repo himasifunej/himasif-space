@@ -232,7 +232,9 @@ func TestSpaceTabsComeFromTheAccount(t *testing.T) {
 	order := []string{"board", "beranda", "agenda", "catatan", "rapat", "tinjauan", "ping", "anggota", "bot"}
 	f := &uiPrefsTestAPI{fakeAPI: h.api, stored: api.UIPreferences{SpaceTabs: map[string]api.SpaceTabPreference{sp.ID.String(): {Order: order, Hidden: []string{"rapat"}}}}}
 	useUIPrefs(h, f)
-	want := []string{"Board tugas", "Beranda", "Agenda", "Catatan", "Tinjauan", "Ping", "Anggota", "Bot WhatsApp"}
+	// Proker (1.1) is newer than the saved order: it takes its catalog
+	// place after Catatan.
+	want := []string{"Board tugas", "Beranda", "Agenda", "Catatan", "Proker", "Tinjauan", "Ping", "Anggota", "Bot WhatsApp"}
 	if got := spaceTabTitles(h.app.spaceTabsVisible(&sp)); !slices.Equal(got, want) {
 		t.Fatalf("tabs %q, want the account's %q", got, want)
 	}
