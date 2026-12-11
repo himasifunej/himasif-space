@@ -615,7 +615,7 @@ func (a *App) reminderHistory(c *ui.Context, r api.Reminder) {
 		for i, h := range st.history {
 			ui.Row(c.Key(i)).Gap(6).Children(func() {
 				ui.Text(c, timeutil.DateClock(h.OccurredAt, wib())).FontSize(12).TextColor(c.Theme().TextMuted)
-				muted(c, "· "+reminderAuditLabel(h.Action)).FontSize(12)
+				muted(c, "· "+reminderAuditText(h)).FontSize(12)
 			})
 		}
 	})
@@ -958,6 +958,15 @@ func (a *App) reminderRecipientsView(c *ui.Context, blocked bool) {
 			}
 		})
 	})
+}
+
+// reminderAuditText is one line of a reminder's history; a change an AI
+// made names it ("Pengingat dibuat lewat Muse", ADR 0004).
+func reminderAuditText(h api.ReminderAuditEntry) string {
+	if h.Via != "" {
+		return reminderAuditLabel(h.Action) + " lewat " + h.Via
+	}
+	return reminderAuditLabel(h.Action)
 }
 
 func reminderAuditLabel(action string) string {
