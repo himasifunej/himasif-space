@@ -48,7 +48,8 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <tr><th>Alamat</th><td><code>{{ORIGIN}}/mcp</code></td></tr>
 <tr><th>Transport</th><td>Streamable HTTP, hanya <code>POST</code>, jawaban <code>application/json</code> (tanpa SSE, tanpa sesi). <code>GET</code>/<code>DELETE</code> menjawab 405.</td></tr>
 <tr><th>Versi protokol</th><td>2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28. <code>initialize</code> boleh dipakai; header <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> dan <code>Mcp-Name</code> diperiksa bila dikirim.</td></tr>
-<tr><th>Masuk</th><td><code>Authorization: Bearer spc_pat_…</code> di setiap permintaan. Tanpa token yang berlaku: 401 dengan <code>WWW-Authenticate: Bearer</code>.</td></tr>
+<tr><th>Masuk</th><td><code>Authorization: Bearer spc_pat_…</code> di setiap permintaan (<code>X-API-Key: spc_pat_…</code> juga diterima). Tanpa token yang berlaku: 401 dengan <code>WWW-Authenticate: Bearer</code> dan alasan di body.</td></tr>
+<tr><th>Origin</th><td>Server AI tidak perlu mengirimnya. Klien web boleh mengirim origin <code>https</code>; <code>null</code> dan <code>http</code> selain localhost ditolak (403).</td></tr>
 </table>
 <pre>curl -s {{ORIGIN}}/mcp \
   -H "Authorization: Bearer $SPACE_TOKEN" \
@@ -93,7 +94,23 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <pre>curl -s -X POST {{ORIGIN}}/api/ai/v1/reminders \
   -H "Authorization: Bearer $SPACE_TOKEN" -H "Content-Type: application/json" \
   -d '{"judul":"UAS Basis Data","waktu":"2026-12-18T08:00","daftar":"Tugas besar","kunci":"wa-3EB0-1"}'</pre>
-<p>Galat dijawab sebagai <code>{"error":{"code":"…","message":"…"}}</code>; pesannya dalam bahasa Indonesia dan boleh diteruskan ke anggota.</p>
+<p>Galat dijawab sebagai <code>{"error":{"code":"…","message":"…","data":{"reason":"…"}}}</code>. Pesannya dalam bahasa Indonesia dan boleh diteruskan apa adanya ke anggota.</p>
+<h3 id="galat">Alasan penolakan</h3>
+<table>
+<tr><th>Status</th><th><code>reason</code></th><th>Artinya, dan yang dilakukan anggota</th></tr>
+<tr><td>401</td><td><code>token_missing</code></td><td>Permintaan tidak membawa token. Isi token di halaman sambungan AI.</td></tr>
+<tr><td>401</td><td><code>token_format</code></td><td>Yang dikirim bukan token AI Space (harus berawalan <code>spc_pat_</code>).</td></tr>
+<tr><td>401</td><td><code>token_unknown</code></td><td>Token tidak dikenal: salah salin, atau dari instans Space lain. Buat token baru.</td></tr>
+<tr><td>401</td><td><code>token_revoked</code></td><td>Diputus di Pengaturan → Integrasi, atau kata sandi diganti. Buat token baru.</td></tr>
+<tr><td>401</td><td><code>token_expired</code></td><td>Masa berlaku habis. Buat token baru.</td></tr>
+<tr><td>403</td><td><code>scope_missing</code></td><td>Token tidak diberi izin itu (<code>needed</code>). Buat token dengan izin itu. Di MCP berupa hasil alat <code>isError</code>.</td></tr>
+<tr><td>403</td><td><code>account_disabled</code>, <code>admin_account</code></td><td>Akun nonaktif, atau akun admin bersama.</td></tr>
+<tr><td>403</td><td><code>origin_not_allowed</code></td><td>Origin <code>null</code> atau <code>http</code> bukan localhost.</td></tr>
+<tr><td>429</td><td><code>rate_limited</code></td><td>Batas tercapai; coba lagi nanti.</td></tr>
+</table>
+<h3 id="cloudflare">403 dari Cloudflare (error 1010)</h3>
+<p>Space berada di belakang Cloudflare. Bila jawabannya 403 berupa halaman HTML atau teks dengan <b>error code: 1010</b> ("The owner of this website has banned your access based on your browser's signature"), permintaan ditolak <b>Browser Integrity Check</b> sebelum sampai ke Space, biasanya karena User-Agent bawaan pustaka HTTP (mis. <code>Python-urllib/3.x</code>, <code>python-requests</code>) atau tanpa User-Agent. Token tidak salah, jadi tidak perlu dibuat ulang.</p>
+<p>Perbaikan di sisi AI: kirim <code>User-Agent</code> yang menyebut nama klienmu, mis. <code>User-Agent: Muse/1.0 (+https://contoh.ai)</code>. Jawaban dari Space sendiri selalu JSON dengan <code>error.code</code>, jadi 403 tanpa JSON itu tanda penolakan Cloudflare.</p>
 
 <h2 id="waktu">Format waktu</h2>
 <table>

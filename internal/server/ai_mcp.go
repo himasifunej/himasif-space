@@ -121,33 +121,51 @@ func mcpTools(c *aiCaller) []mcpTool {
 	}
 	out := []mcpTool{}
 	for _, t := range all {
-		need := api.ScopeRemindersWrite
-		switch t.Name {
-		case "daftar_pengingat":
-			need = api.ScopeRemindersRead
-		case "daftar_tugasku":
-			need = api.ScopeTasksRead
-		}
-		if c.has(need) {
+		if c == nil || c.has(mcpToolScope(t.Name)) {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-// mcpOriginOK refuses a browser page of another site calling /mcp with the
-// member's token (DNS rebinding): requests from AI servers carry no Origin.
+// mcpToolScope is the scope a tool needs.
+func mcpToolScope(name string) string {
+	switch name {
+	case "daftar_pengingat":
+		return api.ScopeRemindersRead
+	case "daftar_tugasku":
+		return api.ScopeTasksRead
+	}
+	return api.ScopeRemindersWrite
+}
+
+// mcpOriginOK validates the Origin of a request to /mcp. AI servers send
+// none; a web-based client (an inspector, an AI's own web app) sends its
+// https origin. Every request needs the member's Bearer token, which a
+// browser never adds by itself, so a page of another site cannot act for
+// the member and a foreign https origin is accepted (and logged). Refused:
+// "null" (sandboxed pages, files) and plain http other than localhost,
+// what DNS rebinding comes from.
 func (s *Server) mcpOriginOK(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
-	if origin == "" || origin == "null" {
-		return origin == ""
+	if origin == "" {
+		return true
 	}
 	u, err := url.Parse(origin)
-	if err != nil {
+	if err != nil || u.Host == "" {
 		return false
 	}
-	pub, err := url.Parse(s.cfg.PublicURL)
-	return err == nil && strings.EqualFold(u.Scheme, pub.Scheme) && strings.EqualFold(u.Host, pub.Host)
+	if pub, err := url.Parse(s.cfg.PublicURL); err == nil && strings.EqualFold(u.Scheme, pub.Scheme) && strings.EqualFold(u.Host, pub.Host) {
+		return true
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return true
+	case "http":
+		h := strings.ToLower(u.Hostname())
+		return h == "localhost" || h == "127.0.0.1" || h == "::1"
+	}
+	return false
 }
 
 func (s *Server) mcpNotAllowed(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +180,7 @@ func mcpFail(w http.ResponseWriter, status, code int, message string, data any) 
 // mcp answers POST /mcp.
 func (s *Server) mcp(w http.ResponseWriter, r *http.Request, p *principal, c *aiCaller) error {
 	if !s.mcpOriginOK(r) {
-		return fail(http.StatusForbidden, api.CodeForbidden, "Origin tidak diizinkan.")
+		return s.aiReject(http.StatusForbidden, "origin_not_allowed", "Origin permintaan ini tidak diterima (hanya https). Panggil /mcp dari server AI-mu, bukan dari halaman file atau http.", map[string]any{"origin": r.Header.Get("Origin")})
 	}
 	if v := r.Header.Get("MCP-Protocol-Version"); v != "" && !slices.Contains(mcpVersions, v) {
 		mcpFail(w, http.StatusBadRequest, -32602, "Unsupported protocol version", map[string]any{"supported": mcpVersions, "requested": v})
@@ -261,8 +279,13 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 			res.Error = &mcpError{Code: -32602, Message: "Invalid params: name"}
 			return res, true
 		}
-		if !slices.ContainsFunc(mcpTools(c), func(t mcpTool) bool { return t.Name == call.Name }) {
+		if !slices.ContainsFunc(mcpTools(nil), func(t mcpTool) bool { return t.Name == call.Name }) {
 			res.Error = &mcpError{Code: -32602, Message: "Unknown tool: " + call.Name}
+			return res, true
+		}
+		if need := mcpToolScope(call.Name); !c.has(need) {
+			res.Result = map[string]any{"isError": true, "content": []map[string]any{{"type": "text",
+				"text": "Token ini tidak diberi izin " + need + " (scope_missing). Minta pemiliknya membuat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang."}}}
 			return res, true
 		}
 		result, err := s.mcpCall(r, p, c, call.Name, call.Arguments)

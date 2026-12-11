@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,7 +52,9 @@ func (c *aiCaller) need(scope string) error {
 	if c.has(scope) {
 		return nil
 	}
-	return fail(http.StatusForbidden, api.CodeForbidden, "Token ini tidak diberi izin "+scope+". Buat token baru di Space: Pengaturan → Integrasi.")
+	return &apiError{status: http.StatusForbidden, code: api.CodeForbidden,
+		message: "Token ini tidak diberi izin " + scope + ". Buat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang.",
+		data:    map[string]any{"reason": "scope_missing", "needed": scope, "granted": c.conn.Scopes}}
 }
 
 // aiAudit marks an audit event as made by the AI of ctx, if any: source
@@ -73,31 +77,90 @@ func aiAudit(ctx context.Context, e *store.AuditEvent) {
 	e.After = after
 }
 
-var errAIUnauthenticated = fail(http.StatusUnauthorized, api.CodeUnauthenticated,
-	"Token AI tidak ada atau tidak berlaku lagi. Buat token di Space: Pengaturan → Integrasi.")
+// aiReject is a refused AI request: the status, a reason code an AI can
+// act on, and a sentence it can pass on to its member, in Indonesian.
+// Reasons: token_missing, token_format, token_unknown, token_revoked,
+// token_expired, account_disabled, admin_account, scope_missing,
+// origin_not_allowed, rate_limited.
+func (s *Server) aiReject(status int, reason, message string, extra map[string]any) *apiError {
+	code := api.CodeForbidden
+	switch status {
+	case http.StatusUnauthorized:
+		code = api.CodeUnauthenticated
+	case http.StatusTooManyRequests:
+		code = api.CodeRateLimited
+	}
+	data := map[string]any{"reason": reason, "help": s.origin() + "/developers#mulai"}
+	for k, v := range extra {
+		data[k] = v
+	}
+	return &apiError{status: status, code: code, message: message, data: data}
+}
+
+const aiMakeToken = " Buat token baru di Space: Pengaturan → Integrasi, lalu tempel di halaman sambungan AI (bukan di chat)."
+
+// aiToken reads the token an AI sends. Agents and their connect pages
+// vary: besides "Authorization: Bearer <token>", it takes the token without
+// a scheme, a doubled "Bearer", surrounding quotes or spaces, and the
+// X-API-Key header.
+func aiToken(r *http.Request) (token string, sent bool) {
+	h := strings.TrimSpace(r.Header.Get("Authorization"))
+	if h == "" {
+		h = strings.TrimSpace(r.Header.Get("X-API-Key"))
+	}
+	if h == "" {
+		return "", false
+	}
+	for {
+		scheme, rest, ok := strings.Cut(h, " ")
+		if !ok || !strings.EqualFold(scheme, "Bearer") {
+			break
+		}
+		h = strings.TrimSpace(rest)
+	}
+	return strings.Trim(h, "\"' \t<>"), true
+}
 
 // aiPrincipal returns who an AI request acts for, from its token.
 func (s *Server) aiPrincipal(r *http.Request) (*principal, *aiCaller, error) {
-	token, ok := bearer(r)
-	if !ok || !strings.HasPrefix(token, aiTokenPrefix) {
-		return nil, nil, errAIUnauthenticated
+	token, sent := aiToken(r)
+	if !sent || token == "" {
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_missing",
+			"Permintaan ini tidak membawa token. Kirim header Authorization: Bearer spc_pat_…."+aiMakeToken, nil)
+	}
+	if !strings.HasPrefix(token, aiTokenPrefix) || len(token) > 128 {
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_format",
+			"Ini bukan token AI Space: token AI berawalan spc_pat_ dan dibuat di Pengaturan → Integrasi.", nil)
 	}
 	now := s.now()
 	if !s.aiAuthLimit.allow("ip:"+clientIP(r), now) {
-		return nil, nil, errRateLimited
+		return nil, nil, s.aiReject(http.StatusTooManyRequests, "rate_limited", "Terlalu banyak token yang salah dari alamat ini. Coba lagi 15 menit lagi.", nil)
 	}
 	conn, u, err := s.store.AIConnectionByToken(r.Context(), auth.HashToken(token), now)
-	if err != nil {
-		if err == store.ErrNotFound {
-			return nil, nil, errAIUnauthenticated
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_unknown",
+			"Token ini tidak dikenal Space (mungkin salah salin, atau dari server Space lain)."+aiMakeToken, nil)
+	case errors.Is(err, store.ErrAIRevoked):
+		s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
+		why := "Token ini sudah diputus pemiliknya di Space."
+		if conn.RevokedReason == "credentials" {
+			why = "Token ini berhenti karena kata sandi akun diganti atau akun dipulihkan."
 		}
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_revoked", why+aiMakeToken, map[string]any{"connection": conn.Name})
+	case errors.Is(err, store.ErrAIExpired):
+		s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
+		return nil, nil, s.aiReject(http.StatusUnauthorized, "token_expired", "Masa berlaku token ini sudah habis."+aiMakeToken, map[string]any{"connection": conn.Name})
+	case errors.Is(err, store.ErrAIAccountDisabled):
+		return nil, nil, s.aiReject(http.StatusForbidden, "account_disabled", "Akun Space pemilik token ini sedang dinonaktifkan.", nil)
+	case err != nil:
 		return nil, nil, err
 	}
 	// A token that works is not a guess: it does not count against the
 	// address.
 	s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
 	if u.Kind == api.AccountOrganizationAdmin {
-		return nil, nil, errForbidden
+		return nil, nil, s.aiReject(http.StatusForbidden, "admin_account", "Akun admin bersama tidak dapat dipakai AI. Buat token dari akun pribadimu.", nil)
 	}
 	// No monitor state: an AI never acts as a BPH monitor, as the bot does
 	// not (monitor.go).
@@ -110,11 +173,11 @@ func (s *Server) aiPrincipal(r *http.Request) (*principal, *aiCaller, error) {
 func (s *Server) aiLimit(c *aiCaller, writes int) error {
 	now, key := s.now(), c.conn.ID.String()
 	if writes == 0 && !s.aiCallLimit.allow(key, now) {
-		return errRateLimited
+		return s.aiReject(http.StatusTooManyRequests, "rate_limited", "Batas 60 permintaan per menit untuk token ini tercapai. Coba lagi sebentar lagi.", nil)
 	}
 	for range writes {
 		if !s.aiWriteLimit.allow(key, now) || !s.aiDayLimit.allow(key, now) {
-			return fail(http.StatusTooManyRequests, api.CodeRateLimited, "Batas perubahan lewat AI tercapai. Coba lagi nanti.")
+			return s.aiReject(http.StatusTooManyRequests, "rate_limited", "Batas perubahan lewat AI tercapai (30 per menit, 300 per hari). Coba lagi nanti.", nil)
 		}
 	}
 	return nil
@@ -122,7 +185,9 @@ func (s *Server) aiLimit(c *aiCaller, writes int) error {
 
 // aiHandle wraps a handler of an AI request: it finds the connection,
 // puts it in the context for the audit, and answers failures as JSON with
-// a Bearer challenge on 401.
+// a reason code (and a Bearer challenge on 401). Every refusal is logged
+// with its reason and the client, which is what a failed connection is
+// debugged from (the token never is).
 func (s *Server) aiHandle(h func(http.ResponseWriter, *http.Request, *principal, *aiCaller) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, c, err := s.aiPrincipal(r)
@@ -132,13 +197,49 @@ func (s *Server) aiHandle(h func(http.ResponseWriter, *http.Request, *principal,
 				err = h(w, r, p, c)
 			}
 		}
-		if err != nil {
-			if ae, ok := err.(*apiError); ok && ae.status == http.StatusUnauthorized {
-				w.Header().Set("WWW-Authenticate", `Bearer realm="Space", error="invalid_token"`)
-			}
-			s.answerError(w, r, p, err)
+		if err == nil {
+			return
 		}
+		var ae *apiError
+		if errors.As(err, &ae) {
+			reason := ""
+			if d, ok := ae.data.(map[string]any); ok {
+				reason, _ = d["reason"].(string)
+			}
+			conn := ""
+			if c != nil {
+				conn = c.conn.ID.String()
+			}
+			s.log.Info("ai.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "status", ae.status,
+				"reason", reason, "connection", conn, "user_agent", r.UserAgent(), "origin", r.Header.Get("Origin"),
+				"auth_header", aiAuthShape(r))
+			if ae.status == http.StatusUnauthorized {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="Space", error="invalid_token", error_description="`+reason+`"`)
+			}
+		}
+		s.answerError(w, r, p, err)
 	})
+}
+
+// aiAuthShape describes how a request sent its token without the token:
+// "bearer spc_pat_(51)", "x-api-key other(40)", "none".
+func aiAuthShape(r *http.Request) string {
+	h, name := r.Header.Get("Authorization"), "authorization"
+	if h == "" {
+		h, name = r.Header.Get("X-API-Key"), "x-api-key"
+	}
+	if h == "" {
+		return "none"
+	}
+	scheme, rest, ok := strings.Cut(strings.TrimSpace(h), " ")
+	if !ok {
+		scheme, rest = "", scheme
+	}
+	kind := "other"
+	if strings.HasPrefix(strings.TrimSpace(rest), aiTokenPrefix) {
+		kind = aiTokenPrefix
+	}
+	return name + " " + strings.ToLower(scheme) + " " + kind + "(" + strconv.Itoa(len(strings.TrimSpace(rest))) + ")"
 }
 
 func aiConnectionAPI(c store.AIConnection) api.AIConnection {

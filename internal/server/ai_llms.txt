@@ -9,7 +9,9 @@
 
 ## Masuk
 
-Sekarang: token pribadi. Anggota membuatnya di Space → Pengaturan → Integrasi, lalu menempelkannya di halaman sambungan AI-nya (bukan di chat). Kirim di setiap permintaan sebagai `Authorization: Bearer spc_pat_…`.
+Sekarang: token pribadi. Anggota membuatnya di Space → Pengaturan → Integrasi, lalu menempelkannya di halaman sambungan AI-nya (bukan di chat). Kirim di setiap permintaan sebagai `Authorization: Bearer spc_pat_…` (atau `X-API-Key`). Penolakan membawa `error.data.reason` (token_revoked, token_expired, token_unknown, scope_missing, …) dan pesan Indonesia untuk diteruskan ke anggota.
+
+403 berupa HTML atau "error code: 1010" bukan dari Space: Browser Integrity Check Cloudflare menolak User-Agent bawaan pustaka (mis. Python-urllib, python-requests) atau tanpa User-Agent. Tokennya tidak salah; kirim User-Agent yang menyebut nama klienmu, mis. `Muse/1.0`. Jawaban Space sendiri selalu JSON.
 
 OAuth 2.1 (PKCE S256, klien publik, `token_endpoint_auth_method` none) menyusul; sebelum itu `/.well-known/*` dan `/oauth/*` menjawab 404.
 
