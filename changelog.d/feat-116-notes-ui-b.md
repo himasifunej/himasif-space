@@ -2,3 +2,5 @@
 - Catatan: chip jenis dengan jumlah (Semua, Pribadi, Proker, Rapat/Notulensi, List hari-H, Refleksi, Tanpa jenis) dan pilihan proker; **Sampah** di bawah daftar dengan Pulihkan; perubahan AI di Riwayat bisa dibatalkan dengan **Batalkan**, dan blok "oleh <AI>" menampilkan jamnya.
 - Pengetahuan HIMASIF: usulan AI tampil di panel samping (desktop) atau sebagai tumpukan kartu satu per satu (HP), dengan beda baris yang ditambah/dihapus terhadap bagian yang ada sekarang, lalu Setujui atau Tolak.
 - HP: lembar Ace menampilkan kabar "Notulen … belum diisi" dari rantai pengingat, dengan tombol Isi notulen yang membuka rapatnya.
+- **Mode hari-H**: list hari-H tampil layar penuh dan gelap untuk hari acara, dengan tab Persiapan/Beres-beres pulang, centang bersama (siapa dan jam), urutan "Punyamu dulu", saringan PIC-ku, antrean saat Luring, tambah item cepat, dan "Salin list dari acara sebelumnya". Halaman proker menautkan list hari-H proker itu.
+- Refleksi: satu pertanyaan per langkah di bawah kotak "Yang membaca jawabanmu" (Divisi Kaderisasi, kadiv divisimu, BPH); rekap menampilkan jumlah yang sudah mengisi dan kartu per divisi, dengan daftar sudah/belum.
