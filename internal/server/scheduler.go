@@ -156,7 +156,11 @@ func (s *Server) schedule(ctx context.Context) error {
 			}
 		}
 		// The notulen chain of meetings whose note is still empty (1.1).
-		return s.scheduleNotulen(ctx, q)
+		if err := s.scheduleNotulen(ctx, q); err != nil {
+			return err
+		}
+		// Refleksi rounds (#114): opening and the day before the deadline.
+		return s.scheduleReflections(ctx, q, now)
 	})
 }
 

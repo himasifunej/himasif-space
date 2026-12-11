@@ -39,6 +39,8 @@ func (s *Server) deliveryVisible(ctx context.Context, q store.Querier, p *princi
 		var participant bool
 		err = q.QueryRow(ctx, `select exists(select 1 from meeting_participants where meeting_id=$1 and user_id=$2)`, m.ID, p.User.ID).Scan(&participant)
 		return err == nil && participant
+	case "reflection":
+		return reflectionDeliveryVisible(ctx, q, s.now(), p.User.ID, d.SourceID)
 	case "ping":
 		if d.RelatedKind == "task" && d.RelatedID != nil {
 			t, err := s.store.Task(ctx, q, *d.RelatedID, store.LockNone)

@@ -56,6 +56,8 @@ func (s *Server) syncOffline(w http.ResponseWriter, r *http.Request, p *principa
 	out := api.OfflineResult{MutationID: req.ID}
 	var err error
 	switch req.Kind {
+	case "harih.check":
+		err = s.syncOfflineHariH(r, p, req, &out)
 	case "delivery.response":
 		err = s.syncOfflineDelivery(r, p, req, &out)
 	case "task.progress":
