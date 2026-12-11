@@ -171,7 +171,7 @@ func (a *App) refleksiView(c *ui.Context) {
 			}
 		}
 		refleksiReadersBox(c, closes)
-		muted(c.Key("notice"), st.ov.Notice).FontSize(12)
+		muted(c.Key("notice"), st.ov.Notice).FontSize(12).MaxWidth(620)
 		blocked := st.busy || a.conn != connOnline
 		if len(st.ov.Rounds) == 0 {
 			pageEmpty(c, "note", "Belum ada putaran refleksi", "Divisi Kaderisasi atau BPH membuka putaran awal (setelah mankep dibagikan) dan akhir periode.")
@@ -581,7 +581,7 @@ func (a *App) harihListView(c *ui.Context, blocked bool) {
 	l := st.open
 	t := c.Theme()
 	ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-		if spaceButton(c.Key("back"), "Semua list", "arrow-left", false).Clicked() {
+		if spaceButton(c.Key("back"), "Semua list", "left", false).Clicked() {
 			st.open = nil
 		}
 		if primarySpaceButton(c.Key("mode"), "Mode hari-H", "check").Clicked() {
