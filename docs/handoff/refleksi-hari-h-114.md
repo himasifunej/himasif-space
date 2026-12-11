@@ -36,3 +36,7 @@ Kalimat pemberitahuan (`api.ReflectionNotice`) tampil di form dan di setiap jawa
 ## Menunggu canvas UX Notes
 
 UI saat ini minimum: halaman **Refleksi** (sidebar Pribadi, menu Lainnya di HP) dan **List hari-H** (sidebar Space, menu Lainnya). Yang menunggu canvas: tempat refleksi di Untukku/kartu Ace, editor pertanyaan untuk Kaderisasi, rekap per divisi yang lebih rapi, list hari-H di tab Space/proker, mengubah/menghapus item, memilih anggota sebagai milik/PIC.
+
+## Uji e2e (Playwright, Chromium bawaan, 11 Des 2026)
+
+Server uji `bin/space-server-test` di port 8794 dengan DB sekali pakai dan akun `[DUMMY]`: anggota Mediatek mengisi refleksi dari HP (390) dan jawabannya tersimpan; kadiv Kaderisasi (1440) melihat rekap 1 dari 4; anggota lain mencentang item list hari-H dari HP dan centangnya (siapa, kapan) terlihat di sesi anggota lain. Catatan berjenis `refleksi` (private) dan `list_hari_h` (division) terbentuk. Tangkapan layar: `docs/screenshots/114-refleksi-hari-h/`.
