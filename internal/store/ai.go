@@ -24,13 +24,16 @@ type AIConnection struct {
 	LastUsedAt *time.Time
 	ExpiresAt  *time.Time
 	RevokedAt  *time.Time
+	// RevokedReason says who ended it: "member", "credentials" (a new
+	// password, a recovery or a disabled account) or "maintainer".
+	RevokedReason string
 }
 
-const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at`
+const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason`
 
 func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 	var c AIConnection
-	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIConnection{}, ErrNotFound
 	}
@@ -45,19 +48,33 @@ func (s *Store) CreateAIConnection(ctx context.Context, q Querier, c AIConnectio
 	return err
 }
 
+// Why a known token is refused, so an AI can tell its member what to do.
+var (
+	ErrAIRevoked         = errors.New("ai connection revoked")
+	ErrAIExpired         = errors.New("ai connection expired")
+	ErrAIAccountDisabled = errors.New("ai connection's account disabled")
+)
+
 // AIConnectionByToken returns the connection of a token hash and its
-// account, when the connection is neither expired nor revoked and the
-// account is not disabled. It notes the connection as used, at most once a
-// minute.
+// account. A connection revoked or expired, or of a disabled account, is
+// returned with ErrAIRevoked, ErrAIExpired or ErrAIAccountDisabled; an
+// unknown hash is ErrNotFound. It notes a connection in force as used, at
+// most once a minute.
 func (s *Store) AIConnectionByToken(ctx context.Context, tokenHash []byte, now time.Time) (AIConnection, User, error) {
 	var u User
 	c, err := scanAIConnection(s.pool.QueryRow(ctx, `select `+aiConnectionColumns+`, `+userColumnsU+`
-		from ai_connections c join users u on u.id = c.user_id
-		where c.token_hash = $1 and c.revoked_at is null and (c.expires_at is null or c.expires_at > $2) and u.disabled_at is null`,
-		tokenHash, now),
+		from ai_connections c join users u on u.id = c.user_id where c.token_hash = $1`, tokenHash),
 		&u.ID, &u.Kind, &u.Email, &u.DisplayName, &u.PasswordHash, &u.EmailVerifiedAt, &u.DisabledAt, &u.CreatedAt, &u.UpdatedAt, &u.NIM)
 	if err != nil {
 		return AIConnection{}, User{}, err
+	}
+	switch {
+	case c.RevokedAt != nil:
+		return c, u, ErrAIRevoked
+	case c.ExpiresAt != nil && !c.ExpiresAt.After(now):
+		return c, u, ErrAIExpired
+	case u.DisabledAt != nil:
+		return c, u, ErrAIAccountDisabled
 	}
 	_, err = s.pool.Exec(ctx, `update ai_connections set last_used_at = $2 where id = $1
 		and (last_used_at is null or last_used_at < $2::timestamptz - interval '1 minute')`, c.ID, now)

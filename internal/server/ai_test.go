@@ -135,20 +135,36 @@ func TestAITokenLifecycle(t *testing.T) {
 		t.Fatalf("revoke = %d", c)
 	}
 	c, _, h := o.mcpCall(made.Token, nil, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"})
-	if c != 401 || !strings.HasPrefix(h.Get("WWW-Authenticate"), "Bearer") {
+	if c != 401 || !strings.Contains(h.Get("WWW-Authenticate"), `error_description="token_revoked"`) {
 		t.Fatalf("revoked token on /mcp = %d %q", c, h.Get("WWW-Authenticate"))
+	}
+	// Each refusal says why, for the AI to tell its member.
+	for _, x := range []struct{ token, reason string }{
+		{made.Token, "token_revoked"}, {"", "token_missing"}, {aTok, "token_format"}, {aiTokenPrefix + "salah-salin", "token_unknown"},
+	} {
+		var er api.ErrorResponse
+		if c := o.call("GET", "/api/ai/v1/me", x.token, nil, &er); c != 401 || aiReason(er) != x.reason || !strings.Contains(er.Error.Message, "Integrasi") && x.reason != "token_format" {
+			t.Fatalf("%s = %d %+v", x.reason, c, er)
+		}
 	}
 	// A new password ends every AI connection.
 	again := o.aiToken(aTok, "Muse", api.ScopeRemindersRead)
 	if c := o.call("POST", "/api/auth/password", aTok, api.PasswordChangeRequest{CurrentPassword: "kata-sandi-anggota", Password: "kata-sandi-baru-uji-1"}, nil); c != 204 {
 		t.Fatalf("change password = %d", c)
 	}
-	if c := o.call("GET", "/api/ai/v1/me", again.Token, nil, nil); c != 401 {
-		t.Fatalf("token after password change = %d", c)
+	var er api.ErrorResponse
+	if c := o.call("GET", "/api/ai/v1/me", again.Token, nil, &er); c != 401 || aiReason(er) != "token_revoked" || !strings.Contains(er.Error.Message, "kata sandi") {
+		t.Fatalf("token after password change = %d %+v", c, er)
 	}
 	if o.audits("ai.token_create") != 2 || o.audits("ai.revoke") != 1 {
 		t.Fatalf("audits create=%d revoke=%d", o.audits("ai.token_create"), o.audits("ai.revoke"))
 	}
+}
+
+func aiReason(er api.ErrorResponse) string {
+	d, _ := er.Error.Data.(map[string]any)
+	r, _ := d["reason"].(string)
+	return r
 }
 
 type aiRem struct {
@@ -170,8 +186,11 @@ func TestAIMCPReminders(t *testing.T) {
 	if c := o.call("GET", "/mcp", tok, nil, nil); c != 405 {
 		t.Fatalf("GET /mcp = %d", c)
 	}
-	if c, _, _ := o.mcpCall(tok, map[string]string{"Origin": "https://jahat.example"}, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}); c != 403 {
-		t.Fatalf("foreign origin = %d", c)
+	if c, _, _ := o.mcpCall(tok, map[string]string{"Origin": "http://jahat.example"}, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}); c != 403 {
+		t.Fatalf("plain http origin = %d", c)
+	}
+	if c, _, _ := o.mcpCall(tok, map[string]string{"Origin": "https://muse.example"}, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}); c != 200 {
+		t.Fatalf("https origin of a web client = %d", c)
 	}
 	if c, res, _ := o.mcpCall(tok, map[string]string{"Mcp-Method": "tools/list"}, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}); c != 400 || res.Error == nil || res.Error.Code != -32020 {
 		t.Fatalf("Mcp-Method mismatch = %d %+v", c, res.Error)
@@ -345,12 +364,17 @@ func TestAIMCPReminders(t *testing.T) {
 
 	// A read-only token cannot write.
 	ro := o.aiToken(aTok, "Pembaca", api.ScopeRemindersRead).Token
-	_, res, _ = o.mcpCall(ro, nil, map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": map[string]any{"name": "buat_pengingat", "arguments": map[string]any{"judul": "x"}}})
-	if res.Error == nil || res.Error.Code != -32602 {
-		t.Fatalf("write tool with read-only token %+v", res)
+	// The tool exists, the scope is missing: a result the AI can relay.
+	if tr := o.tool(ro, "buat_pengingat", map[string]any{"judul": "x"}, nil); !tr.IsError || !strings.Contains(tr.Content[0].Text, "scope_missing") {
+		t.Fatalf("write tool with read-only token %+v", tr)
 	}
-	if c, _ := o.errCode("POST", "/api/ai/v1/reminders", ro, map[string]any{"judul": "x"}); c != 403 {
-		t.Fatalf("REST write with read-only token = %d", c)
+	_, res, _ = o.mcpCall(ro, nil, map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": map[string]any{"name": "hapus_semua", "arguments": map[string]any{}}})
+	if res.Error == nil || res.Error.Code != -32602 {
+		t.Fatalf("unknown tool %+v", res)
+	}
+	var denied api.ErrorResponse
+	if c := o.call("POST", "/api/ai/v1/reminders", ro, map[string]any{"judul": "x"}, &denied); c != 403 || aiReason(denied) != "scope_missing" {
+		t.Fatalf("REST write with read-only token = %d %+v", c, denied)
 	}
 }
 

@@ -25,6 +25,15 @@ where user_id = '<id akun>' and revoked_at is null;
 
 Token yang berlaku tidak bisa dibaca dari DB karena hanya hash-nya yang disimpan.
 
+## Koneksi AI gagal
+
+1. Cari baris `msg=ai.refused` di log API. Isinya `reason` (token_revoked, token_unknown, scope_missing, …), `user_agent`, `origin` dan bentuk header token (`auth_header`, tanpa tokennya). Baris `msg=request path=/mcp` memberi statusnya.
+2. Kasus 11 Des 2026: Muse menerima 403 **Cloudflare error 1010** (Browser Integrity Check menolak User-Agent bawaan Python); log Space tidak punya baris `/mcp` di menit itu. Muse lolos setelah memakai User-Agent lain, dengan token yang sama.
+   Bila AI melaporkan 403 tetapi log **tidak** punya baris `/mcp` di menit itu, penolakan terjadi di Cloudflare, sebelum Space. Space dan spacedev memakai custom hostname di zona `tiyoouw.my.id`, yang memakai Browser Integrity Check dan Security Level medium. Cek di dasbor zona itu: Security → Events, filter host. Token `cloudflare-tiyo` di vault tidak punya izin analytics, jadi ini dibaca owner di dasbor.
+3. Usulan aturan (butuh izin owner, belum dipasang): WAF custom rule di zona `tiyoouw.my.id` (bukan `himasif.id`: DNS itu di IDCloudHost, custom hostname Space ada di zona `tiyoouw.my.id`), aksi **Skip** hanya untuk *Browser Integrity Check*, ekspresi
+   `(http.host in {"spacedev.himasif.id" "space.himasif.id"} and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/api/ai/v1/")))`.
+   Security Level, DDoS dan managed rules tetap berlaku; kedua path itu selalu meminta Bearer. Untuk sementara cukup `"spacedev.himasif.id"`; `space.himasif.id` ditambah saat fitur ini rilis.
+
 ## Memantau
 
 - Perubahan oleh AI: `select occurred_at, action, after->>'via' from audit_events where source = 'ai' order by occurred_at desc limit 50;`

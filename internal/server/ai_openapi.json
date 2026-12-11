@@ -13,6 +13,9 @@
  "security": [
   {
    "tokenPribadi": []
+  },
+  {
+   "kunciAPI": []
   }
  ],
  "paths": {
@@ -785,6 +788,12 @@
       }
      }
     }
+   },
+   "kunciAPI": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-API-Key",
+    "description": "Alternatif Bearer: token pribadi yang sama."
    }
   },
   "schemas": {
@@ -921,7 +930,34 @@
         "type": "string"
        },
        "message": {
-        "type": "string"
+        "type": "string",
+        "description": "Kalimat Indonesia yang boleh diteruskan ke anggota"
+       },
+       "data": {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string",
+          "enum": [
+           "token_missing",
+           "token_format",
+           "token_unknown",
+           "token_revoked",
+           "token_expired",
+           "account_disabled",
+           "admin_account",
+           "scope_missing",
+           "origin_not_allowed",
+           "rate_limited"
+          ]
+         },
+         "needed": {
+          "type": "string"
+         },
+         "help": {
+          "type": "string"
+         }
+        }
        }
       }
      }
