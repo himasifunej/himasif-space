@@ -130,6 +130,18 @@ func (s *Server) aiActivePeriod(ctx context.Context, p *principal) (api.Period, 
 }
 
 // aiSpaces are the Spaces of the running period the member p can read.
+// aiManagesTasks tells whether the member may make tasks in some Space of
+// the active period (kadiv or Wakil kadiv (45)), to word a refusal.
+func (s *Server) aiManagesTasks(ctx context.Context, p *principal) bool {
+	_, views, _, err := s.aiSpaces(ctx, p)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(views, func(v api.Space) bool {
+		return !v.ReadOnly && slices.Contains(v.Capabilities, api.CapTasksManage)
+	})
+}
+
 func (s *Server) aiSpaces(ctx context.Context, p *principal) (api.Period, []api.Space, []store.Space, error) {
 	period, err := s.aiActivePeriod(ctx, p)
 	if err != nil {
@@ -414,6 +426,9 @@ func (s *Server) aiPrepareTasks(r *http.Request, p *principal, c *aiCaller, boar
 		div    id.ID
 		people []aiPerson
 		err    string
+		// denied is whether err says the member may not make tasks
+		// there, rather than that the board could not be found.
+		denied bool
 	}
 	targets := map[string]*target{}
 	resolve := func(name string) *target {
@@ -438,6 +453,7 @@ func (s *Server) aiPrepareTasks(r *http.Request, p *principal, c *aiCaller, boar
 		t.view, t.sp = v, sp
 		if !slices.Contains(v.Capabilities, api.CapTasksManage) || v.ReadOnly {
 			t.err = "kamu tidak berhak membuat tugas di Space " + v.Name + " (hanya kadiv atau Wakil kadiv (45))"
+			t.denied = true
 			return t
 		}
 		// The owner division: the Space's own, or the member's division in
@@ -500,7 +516,7 @@ func (s *Server) aiPrepareTasks(r *http.Request, p *principal, c *aiCaller, boar
 			why = append(why, "tenggat "+d.String()+" terlalu jauh")
 		}
 		if t.err != "" {
-			why = append(why, t.err)
+			why = append(why, strings.TrimSuffix(t.err, "."))
 		} else {
 			var msg string
 			if person, msg = matchPerson(t.people, row.PIC); msg != "" {
@@ -531,10 +547,19 @@ func (s *Server) aiPrepareTasks(r *http.Request, p *principal, c *aiCaller, boar
 	if !allowedAnywhere {
 		// Nothing is kept for someone who may not make tasks at all.
 		for _, t := range targets {
-			if t.err != "" {
-				return nil, &apiError{status: http.StatusForbidden, code: api.CodeForbidden, message: "Tidak bisa menyiapkan tugas: " + t.err + ". Anggota tidak membuat tugas; pakai buat_pengingat untuk diri sendiri.",
-					data: map[string]any{"reason": "not_allowed"}}
+			if t.err == "" {
+				continue
 			}
+			msg := "Tidak bisa menyiapkan tugas: " + strings.TrimSuffix(t.err, ".") + "."
+			if !t.denied {
+				// The board is unclear or Space failed: nothing about rights.
+				return nil, badRequest(msg)
+			}
+			if !s.aiManagesTasks(ctx, h) {
+				msg += " Anggota tidak membuat tugas; pakai buat_pengingat untuk diri sendiri."
+			}
+			return nil, &apiError{status: http.StatusForbidden, code: api.CodeForbidden, message: msg,
+				data: map[string]any{"reason": "not_allowed"}}
 		}
 	}
 	if len(good) == 0 {

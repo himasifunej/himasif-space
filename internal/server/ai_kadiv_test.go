@@ -160,6 +160,16 @@ func TestAIKadivImportDraftConfirm(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("member import kept %d drafts", n)
 	}
+	// A board the kadiv does not have is named once, without a double full
+	// stop and without the member's line about not making tasks.
+	tr = o.tool(kAI, "siapkan_tugas_banyak", map[string]any{"baris": []map[string]any{{"judul": "X", "pic": "Galen", "tenggat": "2026-11-10", "board": "Tidak Ada"}}}, nil)
+	if msg := tr.Content[0].Text; !tr.IsError || strings.Contains(msg, "..") || strings.Contains(msg, "Anggota tidak membuat tugas") || !strings.Contains(msg, "tidak ditemukan") {
+		t.Fatalf("unknown board = %+v", tr)
+	}
+	// The member is told that members do not make tasks.
+	if tr := o.tool(gAI, "siapkan_tugas_banyak", map[string]any{"baris": rows}, nil); !strings.Contains(tr.Content[0].Text, "Anggota tidak membuat tugas") || strings.Contains(tr.Content[0].Text, "..") {
+		t.Fatalf("member refusal = %+v", tr)
+	}
 	// More than 30 rows are refused.
 	many := []map[string]any{}
 	for range 31 {
