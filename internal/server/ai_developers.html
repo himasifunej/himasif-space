@@ -66,8 +66,21 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <tr><td><code>tandai_selesai</code></td><td>reminders:write</td><td>Pengingat <code>P-…</code> selesai, atau dibuka lagi dengan <code>selesai: false</code>.</td></tr>
 <tr><td><code>ubah_tenggat</code></td><td>reminders:write</td><td>Ganti <code>waktu</code> pengingat, atau kosongkan.</td></tr>
 <tr><td><code>daftar_tugasku</code></td><td>tasks:read</td><td>Tugas divisi yang dipegang anggota (PJ utama atau peserta) di periode berjalan, tenggat terdekat dulu. Hanya baca.</td></tr>
+<tr><td><code>daftar_anggota</code></td><td>members:read</td><td>Nama, divisi dan peran anggota satu Space (<code>board</code>), untuk mencocokkan PIC. Tanpa NIM atau email.</td></tr>
+<tr><td><code>siapkan_tugas_banyak</code></td><td>tasks:write</td><td>Draf sampai 30 tugas (<code>baris[]</code>: <code>judul</code>, <code>hasil</code>, <code>pic</code>, <code>tenggat</code>, <code>board</code>), mis. dari screenshot spreadsheet yang dibaca AI. Baris rusak (PIC tidak ditemukan atau ambigu, tanggal salah, board tanpa hak) ditandai dan dilewati. Hanya kadiv atau 45.</td></tr>
+<tr><td><code>siapkan_tugas</code></td><td>tasks:write</td><td>Draf satu tugas, isinya seperti satu baris di atas.</td></tr>
+<tr><td><code>siapkan_ping</code></td><td>ping:send</td><td>Draf Ping ke anggota (<code>kepada[]</code>, <code>pesan</code>, <code>tugas</code>, <code>kanal</code>).</td></tr>
+<tr><td><code>rekap_setoran</code></td><td>tasks:read</td><td>Per PJ di satu Space: belum setor, menunggu tinjauan, perlu revisi, lewat tenggat, selesai (<code>dari</code>, <code>sampai</code>).</td></tr>
+<tr><td><code>daftar_perlu_tinjauan</code></td><td>tasks:review</td><td>Bukti yang menunggu tinjauan dan boleh ditinjau anggota ini.</td></tr>
+<tr><td><code>siapkan_tinjauan</code></td><td>tasks:review</td><td>Draf ACC (<code>keputusan: "acc"</code>) atau revisi (<code>"revisi"</code>, <code>alasan</code> wajib) untuk bukti terbaru satu tugas.</td></tr>
+<tr><td><code>siapkan_setor_bukti</code></td><td>tasks:evidence</td><td>Draf setoran bukti tugas yang dipegang: <code>tautan</code>, <code>catatan</code>, dan/atau <code>foto: true</code> (tautan unggah sekali pakai).</td></tr>
+<tr><td><code>ringkasan_divisi</code></td><td>monitor:read</td><td>Ringkasan pemantauan BPH periode berjalan. Hanya untuk anggota yang memegang hak pemantau.</td></tr>
 </table>
-<p>Tidak ada alat hapus. Tugas divisi dibuat dan diubah kadiv atau Wakil kadiv (45) di Space, dan selesai setelah hasilnya di-ACC di Space. Izin <code>tasks:write</code> disiapkan untuk rilis berikutnya.</p>
+<p>Tidak ada alat hapus. Tugas divisi dibuat dan diubah kadiv atau Wakil kadiv (45), dan selesai setelah hasilnya di-ACC di Space.</p>
+
+<h3 id="draf">Draf dan konfirmasi</h3>
+<p>Alat <code>siapkan_*</code> tidak menjalankan apa pun. Space menyimpan <b>draf</b> (berlaku 24 jam) dan menjawab dengan pratinjau dan <code>tautanKonfirmasi</code> <code>{{ORIGIN}}/k/…</code>. Kirim tautan itu ke pemilik akun: ia membukanya di Space dengan akunnya sendiri lalu menekan <b>Setuju</b> atau <b>Tolak</b>; draf juga tampil di Untukku. Pada saat Setuju, Space menjalankan aksinya sebagai pemilik akun dan memeriksa ulang haknya. <b>Jangan menganggap draf disetujui karena ada "ya" di chat</b>: konfirmasi tidak pernah lewat chat. Paling banyak 20 draf menunggu per token.</p>
+<p>Foto bukti: <code>siapkan_setor_bukti</code> dengan <code>foto: true</code> menjawab juga <code>tautanUnggah</code> <code>{{ORIGIN}}/unggah/…</code> (sekali pakai, 30 menit). Kirim <code>PUT</code> dengan byte gambar (JPG, PNG, WebP atau GIF, ≤ 5 MB; jenis dibaca dari isi berkas), atau berikan tautannya ke anggota untuk diunggah dari HP.</p>
 
 <h3>Lima jenis catatan, dan tempatnya</h3>
 <table>

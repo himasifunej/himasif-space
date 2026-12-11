@@ -67,6 +67,8 @@ type untukState struct {
 	from          string
 	mention       mentionState
 	rsvp          rsvpState
+	// drafts are the AI drafts waiting for the account (untukku_drafts.go).
+	drafts aiDraftsState
 }
 
 // ensureMyMeetings reads the period's meetings, again now and then.
@@ -343,6 +345,7 @@ func (a *App) untukkuView(c *ui.Context) {
 		ui.Column(c).FillWidth().MaxWidth(1080).Padding(phoneSize(phone, 16, 26), phoneSize(phone, 16, 32), 40, phoneSize(phone, 16, 32)).Gap(16).Children(func() {
 			a.untukHead(c, all, now, loc, waiting)
 			a.setupChecklist(c, phone)
+			a.untukDrafts(c, now, loc, phone)
 			if next, ok := untukNext(all, now); ok {
 				a.untukNextStrip(c, next, now, loc)
 			}

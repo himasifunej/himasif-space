@@ -163,6 +163,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	// until then these answer 404 JSON, never the web app.
 	mux.HandleFunc("/.well-known/", s.aiNotFound)
 	mux.HandleFunc("/oauth/", s.aiNotFound)
+	// Server pages (Izinkan, AI drafts) sign in with the app's session.
+	mux.HandleFunc("POST /oauth/session", s.pageSessionFromApp)
 }
 
 func (s *Server) aiNotFound(w http.ResponseWriter, r *http.Request) {

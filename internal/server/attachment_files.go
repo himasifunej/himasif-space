@@ -17,6 +17,11 @@ import (
 )
 
 func attachmentUploadPath(r *http.Request) bool {
+	// A photo of evidence at an AI's one-time upload link (ai_upload.go),
+	// sent raw (PUT) or from its page's form (POST).
+	if (r.Method == http.MethodPut || r.Method == http.MethodPost) && strings.HasPrefix(r.URL.Path, "/unggah/") {
+		return true
+	}
 	if r.Method != http.MethodPut {
 		return false
 	}

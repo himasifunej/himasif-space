@@ -12,4 +12,6 @@ const (
 
 func init() {
 	AIScopesIssued = append(AIScopesIssued, ScopeNotesRead, ScopeNotesWrite)
+	AIScopeLabel[ScopeNotesRead] = "Membaca dan mencari Catatan yang boleh kamu baca"
+	AIScopeLabel[ScopeNotesWrite] = "Menulis Catatan: blok baru bertanda \"oleh <AI>\", tanpa menimpa tulisan orang"
 }
