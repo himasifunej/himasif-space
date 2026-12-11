@@ -76,3 +76,29 @@ fetched on 8 November 2026 from <https://github.com/IBM/plex>
 
 The desktop app embeds only the TTFs and the web app only the WOFF2s
 (`../fonts_desktop.go`, `../fonts_web.go`), about 300 KB in the WebAssembly.
+
+## AI marks (`ai/`, Integrasi › Buat token)
+
+Used only to name which AI a token is for; no endorsement by these companies
+is implied. Files are kept exactly as downloaded on 11 December 2026.
+
+- `claude.svg`: Claude mark from [Simple Icons](https://simpleicons.org/?q=claude)
+  16.40.0 (slug `claude`, brand hex `#D97757`, source claude.ai). Simple Icons
+  publishes its SVGs under CC0 1.0; the mark remains Anthropic's trademark.
+  Drawn as an icon tinted with the brand hex.
+- `gemini.svg`: Google Gemini mark from Simple Icons 16.40.0 (slug
+  `googlegemini`, brand hex `#8E75B2`, source gemini.google.com). CC0 1.0 for
+  the file; the mark remains Google's trademark. Drawn tinted with the brand hex.
+- `openai-blossom-black.svg`, `openai-blossom-white.svg`: the OpenAI Blossom
+  from OpenAI's official logo pack, <https://cdn.openai.com/brand/openai-logos.zip>,
+  linked from <https://openai.com/brand> (files `OAI_OpenAI-Blossom_Black.svg`
+  and `OAI_OpenAI-Blossom_White.svg`, unchanged). OpenAI's brand guidelines
+  apply: the logo is used exactly as provided, black or white only, never
+  recolored. Simple Icons no longer carries OpenAI marks, so the official pack
+  is used. Shown for ChatGPT, white on dark themes and black on light ones.
+- Muse: no official logo could be found clearly (Unverified), so Muse is shown
+  as the monogram "MU" in a neutral tile. No logo is redrawn or invented.
+- Lainnya (any other MCP client): Space's own spark icon.
+
+sha256 (first 16 hex): claude `2d6fda79eb18ddcc`, gemini `a6228d8846040401`,
+blossom black `75c1e9fffa5e8c43`, blossom white `01d158767c4eec0e`.

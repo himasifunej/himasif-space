@@ -27,13 +27,22 @@ type AIConnection struct {
 	// RevokedReason says who ended it: "member", "credentials" (a new
 	// password, a recovery or a disabled account) or "maintainer".
 	RevokedReason string
+	// Agent is the AI it is for ("muse", "claude", "chatgpt", "gemini",
+	// "other"), or "" for one made before 1.1.0.
+	Agent string
+	// The last refusal of a request that carried this token (a missing
+	// scope, the rate limit): when, its reason code, and a detail such as
+	// the scope that was needed.
+	LastRefusedAt     *time.Time
+	LastRefusedReason string
+	LastRefusedDetail string
 }
 
-const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason`
+const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason, c.agent, c.last_refused_at, c.last_refused_reason, c.last_refused_detail`
 
 func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 	var c AIConnection
-	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason, &c.Agent, &c.LastRefusedAt, &c.LastRefusedReason, &c.LastRefusedDetail}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIConnection{}, ErrNotFound
 	}
@@ -42,9 +51,26 @@ func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 
 // CreateAIConnection records a connection whose token hashes to tokenHash.
 func (s *Store) CreateAIConnection(ctx context.Context, q Querier, c AIConnection, tokenHash []byte) error {
-	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt)
+	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at, agent)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt, c.Agent)
+	return err
+}
+
+// NoteAIRefusal records that a request of a connection was refused, for
+// its member's list, at most once a minute for the same reason (an AI
+// hammering the rate limit does not write each time). Reason and detail
+// are cut to their columns.
+func (s *Store) NoteAIRefusal(ctx context.Context, cid id.ID, reason, detail string, now time.Time) error {
+	if len(reason) > 40 {
+		reason = reason[:40]
+	}
+	if len(detail) > 80 {
+		detail = detail[:80]
+	}
+	_, err := s.pool.Exec(ctx, `update ai_connections set last_refused_at = $2, last_refused_reason = $3, last_refused_detail = $4
+		where id = $1 and revoked_at is null and (last_refused_at is null or last_refused_reason <> $3
+			or last_refused_detail <> $4 or last_refused_at < $2::timestamptz - interval '1 minute')`, cid, now, reason, detail)
 	return err
 }
 

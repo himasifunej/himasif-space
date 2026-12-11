@@ -1,0 +1,131 @@
+package appui
+
+import (
+	"embed"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/himasifunej/himasif-space/internal/api"
+)
+
+// The AIs Pengaturan → Integrasi offers, with their marks. The logos are
+// the brands' own files (assets/SOURCES.md), drawn unchanged: Claude and
+// Gemini from Simple Icons in their brand colors, the OpenAI Blossom from
+// OpenAI's logo pack in black or white as provided. Muse has no logo we
+// could verify, so it gets a monogram, as "Lainnya" gets a plain icon.
+
+//go:embed assets/ai/*.svg
+var aiLogoFiles embed.FS
+
+func aiLogo(name string) *ui.SVG {
+	b, err := aiLogoFiles.ReadFile("assets/ai/" + name)
+	if err != nil {
+		panic(err)
+	}
+	return ui.MustParseSVG(b)
+}
+
+var (
+	aiLogoClaude       = aiLogo("claude.svg")
+	aiLogoGemini       = aiLogo("gemini.svg")
+	aiLogoOpenAIBlack  = aiLogo("openai-blossom-black.svg")
+	aiLogoOpenAIWhite  = aiLogo("openai-blossom-white.svg")
+	aiBrandClaude      = ui.Hex("#D97757") // Simple Icons "claude"
+	aiBrandGemini      = ui.Hex("#8E75B2") // Simple Icons "googlegemini"
+	aiAgentChoiceOrder = api.AIAgents
+)
+
+// aiAgent is how the page speaks of one AI: its name, the monogram drawn
+// when it has no logo, where its token goes, and how its member connects
+// it (the steps under the token).
+type aiAgent struct {
+	key, label, mono string
+	// where says where the token is pasted, after "tempel di".
+	where string
+	// steps are the connector's steps under the token, for AIs that add
+	// a server themselves; Muse is told in its prompt instead.
+	steps []string
+	// bearerHint says the token goes in as an API key or Bearer token.
+	bearerHint bool
+}
+
+var aiAgentInfo = map[string]aiAgent{
+	api.AIAgentMuse: {key: api.AIAgentMuse, label: "Muse", mono: "MU", where: "halaman connect Muse (jalur API key / Bearer)"},
+	api.AIAgentClaude: {key: api.AIAgentClaude, label: "Claude", where: "connector Claude", steps: []string{
+		"Di Claude: Pengaturan → Connectors → Tambah connector khusus. Isi nama Space dan alamat server di atas.",
+		"Pilih masuk dengan API key atau header Authorization: Bearer, lalu tempel token di bawah. Bila Claude hanya menawarkan OAuth, pakai Claude Desktop atau Claude Code sampai Izinkan lewat OAuth tersedia.",
+	}},
+	api.AIAgentChatGPT: {key: api.AIAgentChatGPT, label: "ChatGPT", where: "connector ChatGPT", steps: []string{
+		"Di ChatGPT: Pengaturan → Apps & Connectors → Advanced → Developer mode, lalu Buat connector. Isi alamat server di atas.",
+		"Pilih masuk dengan API key atau Bearer token, lalu tempel token di bawah. Bila hanya ada OAuth, tunggu Izinkan lewat OAuth (segera hadir).",
+	}},
+	api.AIAgentGemini: {key: api.AIAgentGemini, label: "Gemini", where: "pengaturan server MCP Gemini", bearerHint: true},
+	api.AIAgentOther:  {key: api.AIAgentOther, label: "Lainnya", mono: "AI", where: "pengaturan server MCP AI-mu", bearerHint: true},
+}
+
+// listName is the name a new token of this AI gets in the list: its
+// label, but "AI lain" for Lainnya, which names no AI.
+func (g aiAgent) listName() string {
+	if g.key == api.AIAgentOther {
+		return "AI lain"
+	}
+	return g.label
+}
+
+// aiAgentOf is the AI a key names; an unknown or empty key (a connection
+// made before 1.1.0) is "Lainnya" under the connection's own name.
+func aiAgentOf(key string) aiAgent {
+	if a, ok := aiAgentInfo[key]; ok {
+		return a
+	}
+	return aiAgentInfo[api.AIAgentOther]
+}
+
+// aiAgentMark draws an AI's mark in a rounded tile of size: its logo, or
+// its monogram (the first letters of name for an unknown one).
+func aiAgentMark(c *ui.Context, key, name string, size float32) {
+	t := c.Theme()
+	dark := spaceLuminance(t.Surface) < .35
+	tile := ui.Row(c).Size(size, size).Shrink(0).Radius(size/4).Center().Background(t.SurfaceHover).Border(1, t.Border)
+	if key == api.AIAgentClaude || key == api.AIAgentGemini || key == api.AIAgentChatGPT {
+		// The light tile under a colored logo on a dark theme would read as
+		// a sticker; the logos keep their own color on the theme's surface.
+		tile.Background(t.Surface)
+	}
+	logo := size * .58
+	// OpenAI's file keeps the Blossom's clear space inside it (the mark is
+	// about half its box), so the file is drawn larger for the same mark.
+	blossom := size * .92
+	// Decorative: the chip or row around it names the AI.
+	tile.Children(func() {
+		switch key {
+		case api.AIAgentClaude:
+			ui.Icon(c, aiLogoClaude).Size(logo, logo).TextColor(aiBrandClaude)
+		case api.AIAgentGemini:
+			ui.Icon(c, aiLogoGemini).Size(logo, logo).TextColor(aiBrandGemini)
+		case api.AIAgentChatGPT:
+			if dark {
+				ui.Image(c, aiLogoOpenAIWhite).Size(blossom, blossom).Fit(ui.Contain)
+			} else {
+				ui.Image(c, aiLogoOpenAIBlack).Size(blossom, blossom).Fit(ui.Contain)
+			}
+		case api.AIAgentOther:
+			ui.Icon(c, spaceIcon("spark")).Size(logo*.85, logo*.85).TextColor(t.TextMuted)
+		default:
+			mono := aiAgentOf(key).mono
+			if key == "" {
+				mono = aiMonogram(name)
+			}
+			ui.Text(c, mono).FontSize(size * .32).Bold().TextColor(t.Text)
+		}
+	})
+}
+
+// aiMonogram is the first two letters of a name, in capitals: "Mus" → "MU".
+func aiMonogram(name string) string {
+	r := []rune(strings.ToUpper(strings.TrimSpace(name)))
+	if len(r) == 0 {
+		return "AI"
+	}
+	return string(r[:min(2, len(r))])
+}
