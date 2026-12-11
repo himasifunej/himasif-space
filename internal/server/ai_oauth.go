@@ -639,7 +639,7 @@ func (s *Server) oauthCodeGrant(w http.ResponseWriter, r *http.Request, f url.Va
 		}
 		cid := client.ClientID
 		conn := store.AIConnection{ID: id.New(), UserID: u.ID, Kind: "oauth", Name: clip(oauthClientName(client), 60),
-			Scopes: c.Scopes, CreatedAt: now, ClientID: &cid, Resource: c.Resource}
+			Scopes: c.Scopes, CreatedAt: now, ClientID: &cid, Resource: c.Resource, Agent: aiAgentOf(oauthClientName(client))}
 		if err := s.store.CreateAIConnection(r.Context(), q, conn, nil); err != nil {
 			return err
 		}

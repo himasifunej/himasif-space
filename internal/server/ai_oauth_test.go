@@ -314,7 +314,7 @@ func TestOAuthFullFlow(t *testing.T) {
 	access, refresh = tok["access_token"].(string), tok["refresh_token"].(string)
 	var list api.List[api.AIConnection]
 	o.call("GET", "/api/me/ai-connections", member, nil, &list)
-	if len(list.Items) != 1 || list.Items[0].Kind != "oauth" || list.Items[0].Name != "Muse" || list.Items[0].ExpiresAt != nil ||
+	if len(list.Items) != 1 || list.Items[0].Kind != "oauth" || list.Items[0].Name != "Muse" || list.Items[0].Agent != api.AIAgentMuse || list.Items[0].ExpiresAt != nil ||
 		strings.Join(list.Items[0].Scopes, " ") != "reminders:read tasks:read" {
 		t.Fatalf("connections %+v", list.Items)
 	}
@@ -467,7 +467,7 @@ func TestOAuthClientMetadataDocument(t *testing.T) {
 	}
 	q := authorizeQuery(clientID, ts.URL+"/cb", ch, "", "s")
 	_, page, _ := b.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil)
-	if !strings.Contains(page, "Izinkan Muse AI") || !strings.Contains(page, "alamat terverifikasi") {
+	if !strings.Contains(page, "Izinkan Muse AI") || !strings.Contains(page, "alamat terverifikasi") || !strings.Contains(page, ">MU<") {
 		t.Fatalf("cimd consent\n%s", page)
 	}
 	code := b.allow(q, api.ScopeRemindersRead).Get("code")

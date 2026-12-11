@@ -170,6 +170,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /oauth/token", s.oauthToken)
 	mux.HandleFunc("POST /oauth/register", s.oauthRegister)
 	mux.HandleFunc("POST /oauth/revoke", s.oauthRevoke)
+	mux.HandleFunc("GET /oauth/logo/{file}", oauthLogo)
 	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
 		"/.well-known/oauth-authorization-server", "/oauth/token", "/oauth/register", "/oauth/revoke", "/mcp"} {
 		mux.HandleFunc("OPTIONS "+p, oauthPreflight)

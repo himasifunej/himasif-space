@@ -84,3 +84,20 @@ func TestPKCEAndScopes(t *testing.T) {
 		t.Fatal("foreign resource accepted")
 	}
 }
+
+func TestOAuthClientMarks(t *testing.T) {
+	for name, want := range map[string]string{"Muse": api.AIAgentMuse, "Claude Desktop": api.AIAgentClaude, "ChatGPT": api.AIAgentChatGPT,
+		"OpenAI Connector": api.AIAgentChatGPT, "Gemini": api.AIAgentGemini, "MCP Inspector": api.AIAgentOther} {
+		if got := aiAgentOf(name); got != want {
+			t.Errorf("aiAgentOf(%q) = %q", name, got)
+		}
+	}
+	if monogram("Muse AI") != "MU" || monogram("—") != "AI" {
+		t.Fatal("monogram")
+	}
+	for _, l := range aiLogos {
+		if _, err := aiLogoFiles.ReadFile("ai_logos/" + strings.TrimPrefix(l, "/oauth/logo/")); err != nil {
+			t.Fatalf("logo %s: %v", l, err)
+		}
+	}
+}

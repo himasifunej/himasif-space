@@ -3,12 +3,13 @@ package server
 import (
 	"bytes"
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"encoding/base64"
 	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"unicode"
@@ -28,10 +29,47 @@ var oauthPageHTML string
 var oauthPage = template.Must(template.New("oauth").Parse(oauthPageHTML))
 
 // aiLogos are the logos of AIs the page knows, by a word of the client's
-// name in lower case (e.g. "muse", "chatgpt", "claude"), as paths served
-// by Space. Empty for now: the page shows the AI's initial instead. The
-// logo assets of the token flow fill this in.
-var aiLogos = map[string]string{}
+// name in lower case, as paths served by Space (ai_logos/, the marks of
+// Pengaturan → Integrasi). An AI without one (Muse) gets its initials.
+var aiLogos = map[string]string{
+	"claude":  "/oauth/logo/claude.svg",
+	"gemini":  "/oauth/logo/gemini.svg",
+	"chatgpt": "/oauth/logo/openai-blossom-black.svg",
+	"openai":  "/oauth/logo/openai-blossom-black.svg",
+}
+
+//go:embed ai_logos/*.svg
+var aiLogoFiles embed.FS
+
+// oauthLogo serves the AI marks of the Izinkan page.
+func oauthLogo(w http.ResponseWriter, r *http.Request) {
+	b, err := aiLogoFiles.ReadFile("ai_logos/" + path.Base(r.PathValue("file")))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.Write(b)
+}
+
+// aiAgentOf is the AI of Pengaturan → Integrasi (api.AIAgents) a client's
+// name says it is, so its connection shows that AI's mark.
+func aiAgentOf(name string) string {
+	n := strings.ToLower(name)
+	switch {
+	case strings.Contains(n, "muse"):
+		return api.AIAgentMuse
+	case strings.Contains(n, "claude"):
+		return api.AIAgentClaude
+	case strings.Contains(n, "chatgpt"), strings.Contains(n, "openai"):
+		return api.AIAgentChatGPT
+	case strings.Contains(n, "gemini"):
+		return api.AIAgentGemini
+	}
+	return api.AIAgentOther
+}
 
 // oauthParams are the parameters of an authorization request, carried
 // through the login and consent forms unchanged.
@@ -181,13 +219,21 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	return req, true
 }
 
+// monogram is the initials an AI without a mark gets: "MU" for Muse.
 func monogram(name string) string {
+	out := []rune{}
 	for _, c := range name {
 		if unicode.IsLetter(c) || unicode.IsDigit(c) {
-			return strings.ToUpper(string(c))
+			out = append(out, unicode.ToUpper(c))
+			if len(out) == 2 {
+				break
+			}
 		}
 	}
-	return "AI"
+	if len(out) == 0 {
+		return "AI"
+	}
+	return string(out)
 }
 
 func (s *Server) oauthBaseView(req oauthRequest) oauthView {
