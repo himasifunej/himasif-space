@@ -196,7 +196,13 @@ func (s *Server) lockedAccount(r *http.Request, q store.Querier, p *principal) (
 	if errors.Is(err, store.ErrNotFound) || u.DisabledAt != nil || u.Kind != p.User.Kind {
 		return store.User{}, denied
 	}
-	active, err := s.store.SessionActive(r.Context(), q, p.Session.ID, u.ID, s.now())
+	var active bool
+	if c := aiCallerOf(r.Context()); c != nil {
+		// An AI acts with its connection, not a session (ADR 0004).
+		active, err = s.store.AIConnectionActive(r.Context(), q, c.conn.ID, u.ID, s.now())
+	} else {
+		active, err = s.store.SessionActive(r.Context(), q, p.Session.ID, u.ID, s.now())
+	}
 	if err != nil {
 		return store.User{}, err
 	}

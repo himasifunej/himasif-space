@@ -78,6 +78,9 @@ type Server struct {
 	// waTestLimit bounds the test messages a division's bot sends to its
 	// group (Siapkan divisi).
 	waTestLimit *limiter
+	// The limits of AI connections (ai_access.go): calls and writes a
+	// minute, writes a day, and failed tokens of one address.
+	aiCallLimit, aiWriteLimit, aiDayLimit, aiAuthLimit *limiter
 }
 
 // New returns a server.
@@ -101,6 +104,7 @@ func New(cfg config.Config, st *store.Store, mailer mail.Mailer, log *slog.Logge
 		waDMLimit:     newLimiter(5, 15*time.Minute),
 		waTestLimit:   newLimiter(3, 10*time.Minute),
 	}
+	result.aiCallLimit, result.aiWriteLimit, result.aiDayLimit, result.aiAuthLimit = aiLimits()
 	result.initWorkers()
 	result.configureRuntime()
 	return result
@@ -357,6 +361,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+mail.AssetPath, mailAssets())
 	mux.Handle("POST /api/notes/{noteId}/links", s.handle(s.addNoteLink))
 	mux.Handle("DELETE /api/notes/{noteId}/links/{linkId}", s.handle(s.deleteNoteLink))
+
+	// AI agents working for a member (ADR 0004): /mcp, /api/ai/v1, the
+	// member's AI connections and the developer docs.
+	s.aiRoutes(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "Alamat API tidak dikenal.")

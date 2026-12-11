@@ -227,7 +227,7 @@ func (s *Server) scheduleSources(ctx context.Context, q store.Querier) ([]schedu
 	if err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `select r.id,r.title,r.time_zone,r.created_at,r.updated_at,coalesce(r.due_at,r.due_on::timestamp at time zone r.time_zone),r.due_kind='date',r.owner_id,r.notification_revision from reminders r where completed_at is null`)
+	rows, err = q.Query(ctx, `select r.id,r.title,r.time_zone,r.created_at,r.updated_at,coalesce(r.due_at,r.due_on::timestamp at time zone r.time_zone),r.due_kind='date',r.owner_id,r.notification_revision from reminders r where completed_at is null and due_kind<>'none'`)
 	if err != nil {
 		return nil, err
 	}

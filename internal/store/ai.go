@@ -1,0 +1,143 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/himasifunej/himasif-space/internal/id"
+)
+
+// AIConnection is one allowance a member gave an AI to work for them
+// (ADR 0004): today a personal token, later an OAuth connection.
+type AIConnection struct {
+	ID         id.ID
+	UserID     id.ID
+	Kind       string
+	Name       string
+	Scopes     []string
+	TokenHint  string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
+	RevokedAt  *time.Time
+}
+
+const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at`
+
+func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
+	var c AIConnection
+	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt}, extra...)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AIConnection{}, ErrNotFound
+	}
+	return c, err
+}
+
+// CreateAIConnection records a connection whose token hashes to tokenHash.
+func (s *Store) CreateAIConnection(ctx context.Context, q Querier, c AIConnection, tokenHash []byte) error {
+	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt)
+	return err
+}
+
+// AIConnectionByToken returns the connection of a token hash and its
+// account, when the connection is neither expired nor revoked and the
+// account is not disabled. It notes the connection as used, at most once a
+// minute.
+func (s *Store) AIConnectionByToken(ctx context.Context, tokenHash []byte, now time.Time) (AIConnection, User, error) {
+	var u User
+	c, err := scanAIConnection(s.pool.QueryRow(ctx, `select `+aiConnectionColumns+`, `+userColumnsU+`
+		from ai_connections c join users u on u.id = c.user_id
+		where c.token_hash = $1 and c.revoked_at is null and (c.expires_at is null or c.expires_at > $2) and u.disabled_at is null`,
+		tokenHash, now),
+		&u.ID, &u.Kind, &u.Email, &u.DisplayName, &u.PasswordHash, &u.EmailVerifiedAt, &u.DisabledAt, &u.CreatedAt, &u.UpdatedAt, &u.NIM)
+	if err != nil {
+		return AIConnection{}, User{}, err
+	}
+	_, err = s.pool.Exec(ctx, `update ai_connections set last_used_at = $2 where id = $1
+		and (last_used_at is null or last_used_at < $2::timestamptz - interval '1 minute')`, c.ID, now)
+	return c, u, err
+}
+
+// AIConnectionActive revalidates a connection within an account
+// transaction, as SessionActive does a session.
+func (s *Store) AIConnectionActive(ctx context.Context, q Querier, cid, uid id.ID, now time.Time) (bool, error) {
+	var ok bool
+	err := q.QueryRow(ctx, `select exists (select 1 from ai_connections where id = $1 and user_id = $2
+		and revoked_at is null and (expires_at is null or expires_at > $3))`, cid, uid, now).Scan(&ok)
+	return ok, err
+}
+
+// AIConnections lists a member's connections that are still in force, the
+// newest first.
+func (s *Store) AIConnections(ctx context.Context, q Querier, uid id.ID, now time.Time) ([]AIConnection, error) {
+	rows, err := q.Query(ctx, `select `+aiConnectionColumns+` from ai_connections c
+		where c.user_id = $1 and c.revoked_at is null and (c.expires_at is null or c.expires_at > $2)
+		order by c.created_at desc, c.id`, uid, now)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AIConnection, error) { return scanAIConnection(r) })
+}
+
+// CountAIConnections counts a member's connections in force.
+func (s *Store) CountAIConnections(ctx context.Context, q Querier, uid id.ID, now time.Time) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `select count(*) from ai_connections where user_id = $1 and revoked_at is null
+		and (expires_at is null or expires_at > $2)`, uid, now).Scan(&n)
+	return n, err
+}
+
+// RevokeAIConnection ends one of a member's connections, reporting whether
+// one was in force.
+func (s *Store) RevokeAIConnection(ctx context.Context, q Querier, cid, uid id.ID, reason string, now time.Time) (AIConnection, error) {
+	return scanAIConnection(q.QueryRow(ctx, `update ai_connections c set revoked_at = $3, revoked_reason = $4
+		where c.id = $1 and c.user_id = $2 and c.revoked_at is null returning `+aiConnectionColumns, cid, uid, now, reason))
+}
+
+// RevokeUserAIConnections ends every connection of an account.
+func (s *Store) RevokeUserAIConnections(ctx context.Context, q Querier, uid id.ID, reason string, now time.Time) (int64, error) {
+	tag, err := q.Exec(ctx, `update ai_connections set revoked_at = $2, revoked_reason = $3
+		where user_id = $1 and revoked_at is null`, uid, now, reason)
+	return tag.RowsAffected(), err
+}
+
+// AIRequest returns the answer kept for an idempotency key of a connection.
+func (s *Store) AIRequest(ctx context.Context, q Querier, cid id.ID, key string) (hash string, response json.RawMessage, err error) {
+	err = q.QueryRow(ctx, `select request_hash, response from ai_requests where connection_id = $1 and key = $2`, cid, key).Scan(&hash, &response)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, ErrNotFound
+	}
+	return hash, response, err
+}
+
+// SaveAIRequest keeps the answer to an idempotency key for a week, and
+// forgets the answers older than that.
+func (s *Store) SaveAIRequest(ctx context.Context, q Querier, cid id.ID, key, hash string, response any, now time.Time) error {
+	b, err := json.Marshal(response)
+	if err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `delete from ai_requests where created_at < $1`, now.Add(-7*24*time.Hour)); err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `insert into ai_requests (connection_id, key, request_hash, response, created_at) values ($1, $2, $3, $4, $5)
+		on conflict (connection_id, key) do nothing`, cid, key, hash, b, now)
+	return err
+}
+
+// RecentTwinReminder returns an open reminder of owner made since since
+// with the same title (ignoring case and outer spaces), time and list: what
+// an AI that sends the same request again would make twice.
+func (s *Store) RecentTwinReminder(ctx context.Context, q Querier, owner id.ID, r Reminder, since time.Time) (Reminder, error) {
+	return scanReminder(q.QueryRow(ctx, `select `+columnsPrefixed("r")+` from reminders r
+		where r.owner_id = $1 and r.completed_at is null and r.created_at >= $2
+		and lower(btrim(r.title)) = lower(btrim($3)) and r.due_kind = $4
+		and r.due_on is not distinct from $5 and r.due_at is not distinct from $6 and r.list = $7
+		order by r.created_at desc limit 1`, owner, since, r.Title, r.DueKind, r.DueOn, r.DueAt, r.List))
+}

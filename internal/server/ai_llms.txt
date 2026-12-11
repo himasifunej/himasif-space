@@ -1,0 +1,25 @@
+# Himasif Space
+
+> Space adalah aplikasi kerja HIMASIF (Universitas Jember). Anggota boleh menyambungkan AI miliknya (Muse, ChatGPT, Claude, …) supaya AI itu mengelola Pengingat pribadinya dan membaca tugas divisinya, atas namanya dan dengan izin yang ia beri.
+
+- Server MCP: {{ORIGIN}}/mcp (Streamable HTTP, POST, JSON-RPC tanpa sesi; versi 2025-03-26 sampai 2026-07-28)
+- REST: {{ORIGIN}}/api/ai/v1
+- OpenAPI: {{ORIGIN}}/developers/openapi.json
+- Dokumentasi: {{ORIGIN}}/developers
+
+## Masuk
+
+Sekarang: token pribadi. Anggota membuatnya di Space → Pengaturan → Integrasi, lalu menempelkannya di halaman sambungan AI-nya (bukan di chat). Kirim di setiap permintaan sebagai `Authorization: Bearer spc_pat_…`.
+
+OAuth 2.1 (PKCE S256, klien publik, `token_endpoint_auth_method` none) menyusul; sebelum itu `/.well-known/*` dan `/oauth/*` menjawab 404.
+
+## Alat
+
+- buat_pengingat(judul, waktu?, catatan?, daftar?, zona?, kunci?)
+- buat_pengingat_banyak(pengingat[≤20])
+- daftar_pengingat(rentang?=akan_datang|hari_ini|terlambat|tanpa_waktu|selesai|semua, sampai?, daftar?, batas?)
+- tandai_selesai(id, selesai?=true)
+- ubah_tenggat(id, waktu?, zona?)
+- daftar_tugasku(status?=aktif|perlu_tinjauan|selesai|semua, sebelum?, batas?)
+
+waktu: `2026-12-14` (tanggal), `2026-12-14T09:00` (WIB bila zona kosong), atau kosong (tanpa waktu). Isi `kunci` unik per pengingat agar kiriman ulang tidak dobel.

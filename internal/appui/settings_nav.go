@@ -30,6 +30,7 @@ func (a *App) settingsGroups() []settingsGroup {
 		}
 	}
 	account := []settingsEntry{{"Akun", "Akun dan aplikasi", "Nama, email, kata sandi, keluar", "user"}}
+	account = append(account, settingsEntry{"Integrasi", "Sambungkan ke AI", "Muse, ChatGPT, Claude: token dan izin", "spark"})
 	if a.isMonitor() {
 		account = append(account, settingsEntry{"Ringkasan mingguan", "Ringkasan mingguan BPH", "Senin 07.00, WhatsApp atau email", "eye"})
 	}
@@ -132,6 +133,8 @@ func (a *App) settings(c *ui.Context, r *ui.Route) {
 			}
 		case "Akun":
 			a.accountPage(c)
+		case "Integrasi":
+			a.integrationsSettings(c)
 		case "Pengingat":
 			a.notificationSettings(c)
 		case "Command":

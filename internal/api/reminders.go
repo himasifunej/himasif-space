@@ -10,9 +10,15 @@ import (
 // How a reminder is due. A DueDate reminder is a calendar date with no time
 // of day; a DueInstant reminder is a precise moment. The two are never
 // mixed, and a date is never given a made-up hour (PRD MED-04, MED-05).
+//
+// DueNone is a reminder with no time at all ("edit video wisuda"): it stays
+// until it is done and is never notified. Servers before 1.1 do not know
+// it, and GET /api/reminders lists such reminders only when asked with
+// ?undated=1, so clients that cannot show them never receive one.
 const (
 	DueDate    = "date"
 	DueInstant = "instant"
+	DueNone    = "none"
 )
 
 // The caller's relation to a reminder: its owner, who may do anything, or a
@@ -33,14 +39,17 @@ const (
 // recipient. Shared and Recipients are filled only for the owner; a
 // recipient never sees who else a reminder is shared with.
 type Reminder struct {
-	ID          id.ID           `json:"id"`
-	OwnerID     id.ID           `json:"ownerId"`
-	Title       string          `json:"title"`
-	Notes       string          `json:"notes"`
-	DueKind     string          `json:"dueKind"`
-	DueOn       *timeutil.Date  `json:"dueOn,omitempty"`
-	DueAt       *time.Time      `json:"dueAt,omitempty"`
-	TimeZone    string          `json:"timeZone"`
+	ID       id.ID          `json:"id"`
+	OwnerID  id.ID          `json:"ownerId"`
+	Title    string         `json:"title"`
+	Notes    string         `json:"notes"`
+	DueKind  string         `json:"dueKind"`
+	DueOn    *timeutil.Date `json:"dueOn,omitempty"`
+	DueAt    *time.Time     `json:"dueAt,omitempty"`
+	TimeZone string         `json:"timeZone"`
+	// List is the list the owner keeps it in ("Tugas besar"), or empty.
+	// Absent from servers before 1.1.
+	List        string          `json:"list,omitempty"`
 	Completed   bool            `json:"completed"`
 	CompletedAt *time.Time      `json:"completedAt,omitempty"`
 	Shared      bool            `json:"shared"`
@@ -63,6 +72,10 @@ type ReminderShare struct {
 // read: "date" reads DueOn, "instant" reads DueAt. TimeZone defaults to
 // Asia/Jakarta. On create, Shared defaults to the owner's preference and is
 // ignored here; sharing is toggled with the share endpoints.
+//
+// List, when given, sets the reminder's list ("" takes it out of one); when
+// absent, a create starts outside any list and a replace keeps the list, so
+// a client that does not know lists never empties one.
 type ReminderRequest struct {
 	Title    string         `json:"title"`
 	Notes    string         `json:"notes"`
@@ -70,6 +83,7 @@ type ReminderRequest struct {
 	DueOn    *timeutil.Date `json:"dueOn,omitempty"`
 	DueAt    *time.Time     `json:"dueAt,omitempty"`
 	TimeZone string         `json:"timeZone"`
+	List     *string        `json:"list,omitempty"`
 }
 
 // ReminderCompleteRequest marks a reminder done or not done. Only the owner
@@ -105,5 +119,8 @@ type ReminderAuditEntry struct {
 	ActorUserID *id.ID    `json:"actorUserId,omitempty"`
 	OccurredAt  time.Time `json:"occurredAt"`
 	Before      any       `json:"before,omitempty"`
-	After       any       `json:"after,omitempty"`
+	// Via names the AI the owner allowed that made the change ("Muse"),
+	// empty for a change made in Space. Absent from servers before 1.1.
+	Via   string `json:"via,omitempty"`
+	After any    `json:"after,omitempty"`
 }

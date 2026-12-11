@@ -324,3 +324,27 @@ Bila cPanel menolak CNAME karena sudah ada record `space` lain, hapus record `sp
 - **`tiyoouw.my.id`:** bertambah satu record DNS dan pengaturan custom hostname. Hermes dan record lain tidak berubah. Pengaturan tingkat zona (mode SSL, WAF, cache) ikut berlaku untuk `space.himasif.id`, jadi cek dampaknya ke Space sebelum mengubah zona itu kelak. Masa aktif domain `tiyoouw.my.id` menjadi ketergantungan Space stabil (belum dicek).
 - **`himasif.id`:** hanya tiga record baru untuk nama `space`. Email, SES/DKIM, `preview.himasif.id` dan wildcard tetap.
 - **R-04:** tetap berlaku, karena DNS tetap di IDCloudHost dengan tiga record manual. Hanya target CNAME-nya yang berubah dari usulan awal di note rencana.
+
+## Keputusan owner 11 Desember 2026 — AI pihak ketiga (#110)
+
+Teknis: [ADR 0004](adr/0004-ai-pihak-ketiga.md). Rancangan layar: kanvas "Space — Sambungkan ke AI" (`5bfe8399a67b`), desain 7 dan 8 (**A+Ace**).
+
+| No | Keputusan |
+|---|---|
+| AI-01 | Tampilan sambungan: opsi **A** (kartu di Pengaturan → Integrasi) dengan **Ace seperti opsi B** yang menuntun langkahnya, di desktop dan HP |
+| AI-02 | AI pihak ketiga **boleh membaca dan menulis data pribadi anggota** setelah anggota menekan **Izinkan**, dengan scope dan pencabutan seperti di ADR 0004 |
+| AI-03 | Galen anggota biasa. Kebutuhannya dipenuhi lewat **Pengingat pribadi**. Membuat dan mengubah tugas tetap hanya kadiv dan 45 |
+| AI-04 | PR 1 memakai **token pribadi** (Bearer) yang ditempel di halaman sambungan AI, tidak pernah di chat. **OAuth** (`token_endpoint_auth_method` none + PKCE S256, scope `reminders:read reminders:write tasks:read tasks:write`) menyusul di PR 2 |
+| AI-05 | `/mcp`, `/api/ai/v1/*`, `/.well-known/*` dan `/developers/openapi.json` tidak pernah dijawab web app. Yang belum ada mengembalikan 404 JSON |
+
+### Lima jenis catatan Muse dan tempatnya
+
+| Jenis (istilah Galen) | Tempat | Alat |
+|---|---|---|
+| 1. Catatan besar / "taks besar": ada tenggat, masuk ringkasan 07.00/12.00/23.00, selesai bila ditandai | Pengingat pribadi dengan waktu, daftar **"Tugas besar"** | `buat_pengingat`, `tandai_selesai` |
+| 2. Catatan pengingat: ada waktu, bukan tugas (presentasi Senin) | Pengingat pribadi dengan waktu. Ringkasan harian membaca rentang `akan_datang`, sehingga yang sudah lewat tidak ikut | `buat_pengingat`, `daftar_pengingat` |
+| 3. Pesan kecil: chat sekali pada waktu tertentu (H-1, hari-H) | **Tetap di Muse.** Space hanya memberi notifikasi perangkat pada waktunya. Beberapa waktu notifikasi per pengingat hanya usulan, belum dibuat | — |
+| 4. Pengingat kecil: tanpa jadwal, ada sampai dinyatakan selesai | Pengingat pribadi **tanpa waktu** | `buat_pengingat` tanpa `waktu` |
+| 5. Catatan kecil: referensi (tautan produk) | **Tetap di Muse/Google.** Bukan pengingat | — |
+
+Dari foto jadwal, Muse membaca gambarnya sendiri lalu mengirim semuanya lewat `buat_pengingat_banyak` (paling banyak 20). Kiriman ulang tidak membuat duplikat (`kunci`).

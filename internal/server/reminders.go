@@ -27,7 +27,7 @@ import (
 func reminderAPI(r store.Reminder, caller id.ID, recipients []api.ReminderShare) api.Reminder {
 	out := api.Reminder{
 		ID: r.ID, OwnerID: r.OwnerID, Title: r.Title, Notes: r.Notes, DueKind: r.DueKind,
-		DueOn: r.DueOn, DueAt: utcPtr(r.DueAt), TimeZone: r.TimeZone,
+		DueOn: r.DueOn, DueAt: utcPtr(r.DueAt), TimeZone: r.TimeZone, List: r.List,
 		Completed: r.CompletedAt != nil, CompletedAt: utcPtr(r.CompletedAt),
 		CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC(),
 	}
@@ -87,8 +87,19 @@ func reminderContent(req api.ReminderRequest) (store.Reminder, error) {
 		}
 		at := req.DueAt.UTC()
 		r.DueAt = &at
+	case api.DueNone:
+		if req.DueOn != nil || req.DueAt != nil {
+			return r, badRequest("Pengingat tanpa waktu tidak memakai dueOn atau dueAt.")
+		}
 	default:
-		return r, badRequest("dueKind harus \"date\" atau \"instant\".")
+		return r, badRequest("dueKind harus \"date\", \"instant\" atau \"none\".")
+	}
+	if req.List != nil {
+		list, err := text(*req.List, "daftar pengingat", 0, 40)
+		if err != nil {
+			return r, err
+		}
+		r.List = list
 	}
 	r.Title, r.Notes, r.DueKind, r.TimeZone = title, notes, req.DueKind, zone
 	return r, nil
@@ -115,6 +126,9 @@ func reminderState(r store.Reminder) map[string]any {
 		"title": r.Title, "notes": r.Notes, "dueKind": r.DueKind, "timeZone": r.TimeZone,
 		"shared": r.Shared, "completed": r.CompletedAt != nil,
 	}
+	if r.List != "" {
+		m["list"] = r.List
+	}
 	if r.DueOn != nil {
 		m["dueOn"] = r.DueOn.String()
 	}
@@ -131,7 +145,7 @@ func (s *Server) listReminders(w http.ResponseWriter, r *http.Request, p *princi
 		return err
 	}
 	ctx, q := r.Context(), s.store.DB()
-	visible, err := s.store.VisibleReminders(ctx, q, p.User.ID)
+	visible, err := s.store.VisibleReminders(ctx, q, p.User.ID, r.URL.Query().Get("undated") == "1")
 	if err != nil {
 		return err
 	}
@@ -247,6 +261,9 @@ func (s *Server) updateReminder(w http.ResponseWriter, r *http.Request, p *princ
 		before := reminderState(rm)
 		rm.Title, rm.Notes, rm.DueKind = content.Title, content.Notes, content.DueKind
 		rm.DueOn, rm.DueAt, rm.TimeZone = content.DueOn, content.DueAt, content.TimeZone
+		if req.List != nil {
+			rm.List = content.List
+		}
 		if err := s.store.UpdateReminderContent(ctx, q, rm, now); err != nil {
 			return err
 		}
