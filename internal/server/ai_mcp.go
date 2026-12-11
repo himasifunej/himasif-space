@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/himasifunej/himasif-space/internal/ai"
 	"github.com/himasifunej/himasif-space/internal/api"
 )
 
@@ -119,6 +120,7 @@ func mcpTools(c *aiCaller) []mcpTool {
 				"sebelum": mcpString("Hanya tugas bertenggat sebelum tanggal ini, 2026-12-21."),
 				"batas":   map[string]any{"type": "integer", "minimum": 1, "maximum": 100}}}},
 	}
+	all = append(all, mcpRegistered()...)
 	out := []mcpTool{}
 	for _, t := range all {
 		if c == nil || c.has(mcpToolScope(t.Name)) {
@@ -130,6 +132,9 @@ func mcpTools(c *aiCaller) []mcpTool {
 
 // mcpToolScope is the scope a tool needs.
 func mcpToolScope(name string) string {
+	if t, ok := ai.Lookup(name); ok {
+		return t.Scope
+	}
 	switch name {
 	case "daftar_pengingat":
 		return api.ScopeRemindersRead
@@ -453,6 +458,9 @@ func (s *Server) mcpCall(r *http.Request, p *principal, c *aiCaller, name string
 			msg += "\n" + strings.Join(lines, "\n")
 		}
 		return mcpResult(msg, map[string]any{"tugas": list}), nil
+	}
+	if h, ok := mcpHandlers[name]; ok {
+		return h(s, r, p, c, raw)
 	}
 	return nil, badRequest("Alat tidak dikenal.")
 }
