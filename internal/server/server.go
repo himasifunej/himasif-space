@@ -349,6 +349,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/notes/{noteId}/public-link", s.handle(s.createNotePublicLink))
 	mux.Handle("DELETE /api/notes/{noteId}/public-link", s.handle(s.revokeNotePublicLink))
 	mux.Handle("PUT /api/notes/{noteId}/tags", s.handle(s.setNoteTags))
+	// Catatan berjenis, proker, sampah and undo of AI changes (1.1, #113).
+	mux.Handle("PUT /api/notes/{noteId}/meta", s.handle(s.setNoteMeta))
+	mux.Handle("POST /api/notes/{noteId}/restore", s.handle(s.restoreNote))
+	mux.Handle("POST /api/notes/{noteId}/events/{eventId}/undo", s.handle(s.undoNoteEvent))
+	mux.Handle("GET /api/periods/{periodId}/notes", s.handle(s.listPeriodNotes))
+	mux.Handle("GET /api/periods/{periodId}/notes/trash", s.handle(s.listNoteTrash))
+	mux.Handle("GET /api/periods/{periodId}/prokers", s.handle(s.listProkers))
+	mux.Handle("POST /api/periods/{periodId}/prokers", s.handle(s.createProker))
+	mux.Handle("GET /api/prokers/{prokerId}", s.handle(s.getProker))
+	mux.Handle("PATCH /api/prokers/{prokerId}", s.handle(s.updateProker))
 	// Public links (C6): no sign-in, read-only, never indexed.
 	mux.HandleFunc("GET /api/public/notes/{token}", s.getPublicNoteJSON)
 	mux.HandleFunc("GET /n/{token}", s.getPublicNotePage)

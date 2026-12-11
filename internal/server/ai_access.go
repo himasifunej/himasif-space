@@ -45,7 +45,11 @@ func aiCallerOf(ctx context.Context) *aiCaller {
 	return c
 }
 
-func (c *aiCaller) has(scope string) bool { return slices.Contains(c.conn.Scopes, scope) }
+// has reports whether the connection was given scope; the empty scope (a
+// tool every connection may call) always is.
+func (c *aiCaller) has(scope string) bool {
+	return scope == "" || slices.Contains(c.conn.Scopes, scope)
+}
 
 // need refuses a call the connection was not given scope for.
 func (c *aiCaller) need(scope string) error {

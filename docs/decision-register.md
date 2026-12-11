@@ -348,3 +348,15 @@ Teknis: [ADR 0004](adr/0004-ai-pihak-ketiga.md). Rancangan layar: kanvas "Space 
 | 5. Catatan kecil: referensi (tautan produk) | **Tetap di Muse/Google.** Bukan pengingat | — |
 
 Dari foto jadwal, Muse membaca gambarnya sendiri lalu mengirim semuanya lewat `buat_pengingat_banyak` (paling banyak 20). Kiriman ulang tidak membuat duplikat (`kunci`).
+
+## Keputusan owner 11 Desember 2026 — Catatan berjenis dan proker (#113)
+
+Rencana: note "Space — Catatan proker & Refleksi periode" (`de930f6dd163`); keputusan di bawah menggantikan usulan "Space bersama Proker" di sana. Rincian teknis: [handoff catatan-proker-113](handoff/catatan-proker-113.md).
+
+| No | Keputusan |
+|---|---|
+| NTP-01 | **Tidak ada Space baru.** Catatan yang ada diberi **jenis**: Pribadi, Proker, Rapat/Notulensi, List hari-H, Refleksi (bisa ditambah nanti), **label proker**, dan **visibilitas** Pribadi / Hanya divisi ini / Semua pengurus. "Publik lewat tautan" tetap. Saringan per jenis dan per proker |
+| NTP-02 | **Proker dibuat kadiv** divisi penyelenggara: nama, divisi, ketua (opsional), periode. Catatan utamanya dibuat otomatis. Setiap rapat atau eval proker punya catatan sendiri (`meetings.proker_id`). **Notulen boleh siapa saja** dari pengurus periode itu, ditunjuk per rapat |
+| NTP-03 | **Rantai pengingat** bila catatan rapat/eval belum diisi: H+1 ke notulen, H+2 ke ketua proker, H+3 ke kadiv, lewat pengiriman yang sudah ada |
+| NTP-04 | **AI boleh CRUD catatan**: isinya masuk sebagai **blok baru** bertanda "oleh <AI>", tidak menimpa tulisan orang; perubahan dan hapus punya riwayat dan undo; yang dihapus masuk **sampah** dan bisa dipulihkan; izin Space orang itu tetap berlaku. Scope `notes:read`, `notes:write` |
+| NTP-05 | **Sie tidak dimodelkan**: cukup judul bagian di catatan |

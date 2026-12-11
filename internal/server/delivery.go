@@ -48,6 +48,15 @@ func (s *Server) deliveryVisible(ctx context.Context, q store.Querier, p *princi
 			period, err := s.store.Period(ctx, q, t.PeriodID, store.LockNone)
 			return err == nil && s.taskAccess(ctx, q, p, period, &t) == nil
 		}
+		if d.RelatedKind == "meeting" && d.RelatedID != nil {
+			// The notulen chain (1.1) reaches the notulen and the ketua
+			// proker, who may be of another division than the meeting's.
+			var writer bool
+			err := q.QueryRow(ctx, `select exists(select 1 from meetings m left join prokers pk on pk.id=m.proker_id where m.id=$1 and (m.notetaker_id=$2 or pk.chair_id=$2))`, *d.RelatedID, p.User.ID).Scan(&writer)
+			if err == nil && writer {
+				return true
+			}
+		}
 		if d.SpaceID == nil {
 			return false
 		}

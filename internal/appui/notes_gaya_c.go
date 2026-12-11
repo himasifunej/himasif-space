@@ -534,6 +534,7 @@ func (a *App) notePanelMeeting(c *ui.Context) {
 	n := a.notes.note
 	m, loading := a.noteMeeting()
 	a.noteTagsSection(c)
+	a.noteMetaSection(c)
 	notePanelSection(c, "sec-rapat", "Rapat", func() {
 		switch {
 		case m != nil:

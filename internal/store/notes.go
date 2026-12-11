@@ -45,13 +45,19 @@ func (s *Store) NotePeriod(ctx context.Context, q Querier, nid id.ID) (id.ID, er
 	return pid, err
 }
 
-const noteColumns = `n.id, n.space_id, n.period_id, n.owner_division_id, n.title, n.content, n.template_kind, n.meeting_id, n.version, n.created_by, u.display_name, n.created_at, n.updated_at, n.tags`
+const noteColumns = `n.id, n.space_id, n.period_id, n.owner_division_id, n.title, n.content, n.template_kind, n.meeting_id, n.version, n.created_by, u.display_name, n.created_at, n.updated_at, n.tags, n.kind, n.visibility, n.proker_id, (select pk.name from prokers pk where pk.id = n.proker_id)`
 
 func scanNote(row pgx.Row) (NoteRow, error) {
 	var n NoteRow
 	var content []byte
+	var prokerID *id.ID
+	var prokerName *string
 	err := row.Scan(&n.ID, &n.SpaceID, &n.PeriodID, &n.OwnerDivisionID, &n.Title, &content, &n.TemplateKind,
-		&n.MeetingID, &n.Version, &n.CreatedBy.ID, &n.CreatedBy.DisplayName, &n.CreatedAt, &n.UpdatedAt, &n.Tags)
+		&n.MeetingID, &n.Version, &n.CreatedBy.ID, &n.CreatedBy.DisplayName, &n.CreatedAt, &n.UpdatedAt, &n.Tags,
+		&n.Kind, &n.Visibility, &prokerID, &prokerName)
+	if prokerID != nil && prokerName != nil {
+		n.Proker = &api.ProkerRef{ID: *prokerID, Name: *prokerName}
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, ErrNotFound
 	}
@@ -94,9 +100,10 @@ func (s *Store) InsertNote(ctx context.Context, q Querier, n NoteRow) error {
 		return err
 	}
 	_, err = q.Exec(ctx, `insert into notes
-		(id, space_id, period_id, owner_division_id, title, content, template_kind, meeting_id, version, created_by, created_at, updated_at, tags)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-		n.ID, n.SpaceID, n.PeriodID, n.OwnerDivisionID, n.Title, content, n.TemplateKind, n.MeetingID, n.Version, n.CreatedBy.ID, n.CreatedAt, n.UpdatedAt, nonNilTags(n.Tags))
+		(id, space_id, period_id, owner_division_id, title, content, template_kind, meeting_id, version, created_by, created_at, updated_at, tags, kind, visibility, proker_id)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		n.ID, n.SpaceID, n.PeriodID, n.OwnerDivisionID, n.Title, content, n.TemplateKind, n.MeetingID, n.Version, n.CreatedBy.ID, n.CreatedAt, n.UpdatedAt, nonNilTags(n.Tags),
+		n.Kind, noteVisibility(n.Visibility), n.ProkerIDPtr())
 	return err
 }
 
@@ -114,8 +121,13 @@ func (s *Store) SaveNote(ctx context.Context, q Querier, n NoteRow) error {
 
 // DeleteNote hides a note while retaining its append-only events and recovery
 // data. All public lookups filter tombstones, including child endpoints.
-func (s *Store) DeleteNote(ctx context.Context, q Querier, nid id.ID, now time.Time) error {
-	_, err := q.Exec(ctx, `update notes set deleted_at = $2 where id = $1 and deleted_at is null`, nid, now)
+// The note stays in the trash (1.1) and RestoreNote brings it back.
+func (s *Store) DeleteNote(ctx context.Context, q Querier, nid id.ID, now time.Time, by ...id.ID) error {
+	var who *id.ID
+	if len(by) > 0 {
+		who = &by[0]
+	}
+	_, err := q.Exec(ctx, `update notes set deleted_at = $2, deleted_by = $3 where id = $1 and deleted_at is null`, nid, now, who)
 	return err
 }
 
