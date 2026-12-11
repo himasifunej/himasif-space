@@ -121,6 +121,7 @@ func (a *App) tickRealtime(c *ui.Context) {
 			a.loadTaskNotifications()
 		}
 		a.PollDeliveries()
+		a.harihRealtime()
 		// "WhatsApp tertaut" appears once the bot got the member's code.
 		if a.whatsapp.linkStatus != nil && !a.whatsapp.linkStatusLoading {
 			a.loadWALinkStatus()

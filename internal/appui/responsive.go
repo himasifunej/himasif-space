@@ -280,6 +280,8 @@ func (a *App) lainnyaPage(c *ui.Context) {
 		{"Catatan", "Catatan dan template", "note", space("Catatan")},
 		{"Anggota", members, "users", space("Anggota")},
 		{"Bot WhatsApp", bot, "whatsapp", space("Bot WhatsApp")},
+		{"Refleksi", "Refleksi periode untuk Kaderisasi", "note", func() { a.navigate(PathRefleksi) }},
+		{"List hari-H", "Checklist acara divisi", "check", func() { a.navigate(PathHariH) }},
 		{"Arsip periode", "Periode lama", "archive", func() { a.navigate(PathArsip) }},
 		{"Panduan", "Cara pakai Space, per peran", "book", func() { a.guide.open = ""; a.navigate(PathPanduan) }},
 		{"Pengaturan", "Perangkat, akun, sinkronisasi", "settings", func() { a.chrome.settingsDetail = false; a.navigate(PathPengaturan) }},

@@ -25,4 +25,6 @@ type OfflineResult struct {
 	MutationID id.ID `json:"mutationId"`
 	Task       *Task `json:"task,omitempty"`
 	Note       *Note `json:"note,omitempty"`
+	// HariH: the list after a "harih.check" (#114).
+	HariH *HariHList `json:"harih,omitempty"`
 }

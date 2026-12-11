@@ -79,6 +79,13 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <tr><td><code>baca_pengetahuan</code></td><td>knowledge:read</td><td>Pengetahuan HIMASIF, atau satu <code>bagian</code>. Sama dengan resource <code>himasif://pengetahuan</code>.</td></tr>
 <tr><td><code>usulkan_pengetahuan</code></td><td>knowledge:propose</td><td>Usulan isi baru satu <code>bagian</code> (<code>isi</code>, <code>alasan</code>, <code>disetujui: true</code>). Tidak mengubah halaman: BPH atau kadiv menerima atau menolaknya di Space.</td></tr>
 <tr><td><code>catat_kebutuhan</code></td><td>–</td><td>Ringkasan sesuatu yang belum bisa dilakukan Space (<code>ringkasan</code>, <code>pola</code>, <code>disetujui: true</code>), bukan isi chat. Owner membacanya dalam ringkasan mingguan, tanpa nama.</td></tr>
+<tr><td><code>putaran_refleksi_aktif</code></td><td>reflections:write</td><td>Putaran refleksi periode yang sedang terbuka: pertanyaan, tenggat, sudah diisi atau belum.</td></tr>
+<tr><td><code>isi_refleksi</code></td><td>reflections:write</td><td>Menyimpan jawaban refleksi anggota (<code>putaran</code>, <code>jawaban</code>). Tidak anonim: dibaca Divisi Kaderisasi, kadiv divisinya, dan BPH; jawaban alat selalu menyebutkannya.</td></tr>
+<tr><td><code>baca_refleksi</code></td><td>reflections:read</td><td>Refleksi yang boleh dibaca anggota (Kaderisasi dan BPH: semua; kadiv: divisinya), untuk merangkum tema.</td></tr>
+<tr><td><code>buat_list_hari_h</code></td><td>notes:write</td><td>List hari-H divisi (Persiapan, Beres-beres pulang), bisa menyalin dari acara sebelumnya.</td></tr>
+<tr><td><code>tambah_item_list</code></td><td>notes:write</td><td>Sampai 100 item sekaligus: <code>teks</code>, <code>jumlah</code>, <code>milik</code>, <code>pic</code>, <code>bagian</code>.</td></tr>
+<tr><td><code>centang_item</code></td><td>notes:write</td><td>Centang atau batalkan centang item; tercatat siapa dan kapan.</td></tr>
+<tr><td><code>lihat_list</code></td><td>notes:read</td><td>List divisi, atau item yang belum dicentang dari satu list.</td></tr>
 </table>
 <p>Tidak ada alat hapus. Tugas divisi dibuat dan diubah kadiv atau Wakil kadiv (45), dan selesai setelah hasilnya di-ACC di Space.</p>
 

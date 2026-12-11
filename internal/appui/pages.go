@@ -38,6 +38,12 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 	case r.Match(PathPanduan):
 		r.Title("Panduan")
 		a.guideView(c)
+	case r.Match(PathRefleksi):
+		r.Title("Refleksi periode")
+		a.refleksiView(c)
+	case r.Match(PathHariH):
+		r.Title("List hari-H")
+		a.harihView(c)
 	case r.Match(PathReminder):
 		r.Title("Pengingat pribadi")
 		a.remindersView(c)

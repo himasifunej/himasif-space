@@ -80,6 +80,9 @@ type integrationsUIState struct {
 	// kadiv, 45 and BPH tasks, Ping, reviews and the monitoring summary,
 	// each confirmed by the member in Space before it runs.
 	drafts bool
+	// #114: refleksi (fill own; read for Kaderisasi, kadiv, BPH) and the
+	// division's list hari-H (notes:read and notes:write).
+	reflWrite, reflRead, harih bool
 }
 
 func (a *App) integrationsService() (IntegrationsAPI, bool) {
@@ -177,6 +180,15 @@ func (a *App) createAIToken() {
 	if st.drafts {
 		scopes = append(scopes, api.ScopeTasksEvidence, api.ScopeTasksWrite, api.ScopeTasksReview, api.ScopePingSend, api.ScopeMembersRead, api.ScopeMonitorRead)
 	}
+	if st.reflWrite {
+		scopes = append(scopes, api.ScopeReflectionsWrite)
+	}
+	if st.reflRead {
+		scopes = append(scopes, api.ScopeReflectionsRead)
+	}
+	if st.harih {
+		scopes = append(scopes, api.ScopeNotesRead, api.ScopeNotesWrite)
+	}
 	req := api.AITokenRequest{Name: name, Scopes: scopes, Days: st.days, Agent: st.agent}
 	a.runIntegrations(func(s IntegrationsAPI) (string, error) {
 		made, err := s.CreateAIToken(context.Background(), req)
@@ -239,6 +251,8 @@ var aiScopeLabels = map[string]string{
 	// #112: the knowledge page, and proposing changes BPH or kadiv decide.
 	api.ScopeKnowledgeRead:    "baca Pengetahuan HIMASIF",
 	api.ScopeKnowledgePropose: "usulkan perbaikan Pengetahuan",
+	api.ScopeReflectionsWrite: "isi refleksiku",
+	api.ScopeReflectionsRead:  "baca refleksi (Kaderisasi, kadiv, BPH)",
 }
 
 func aiScopeLabel(s string) string {
@@ -661,6 +675,9 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 	scope("scope-write", "Membuat dan mengubah Pengingat-ku", "Membuat, menggeser waktu, menandai selesai", &st.write, false)
 	scope("scope-tasks", "Membaca tugas yang kupegang", "Hanya baca; tugas tetap diurus kadiv dan 45", &st.tasks, false)
 	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. Tidak ada yang terjadi sebelum kamu menekan Setuju di Space", &st.drafts, false)
+	scope("scope-refl-write", "Mengisi refleksiku", "Tidak anonim: dibaca Divisi Kaderisasi, kadiv divisimu, dan BPH", &st.reflWrite, false)
+	scope("scope-refl-read", "Membaca refleksi", "Hanya bila kamu Kaderisasi, BPH, atau kadiv (divisimu)", &st.reflRead, false)
+	scope("scope-harih", "List hari-H divisiku", "Membaca, menambah, dan mencentang item; ikut membaca dan menulis Catatan", &st.harih, false)
 	ui.Text(c, "Berlaku").Bold()
 	ui.Row(c).Wrap().Gap(6).Children(func() {
 		for _, d := range []struct {

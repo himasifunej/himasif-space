@@ -43,6 +43,8 @@ var appPages = []appPage{
 	{PathOrganisasi, "Organisasi", "shield", "admin periode kadiv serah terima", true},
 	{PathPemantauan, "Pemantauan organisasi", "eye", "bph pemantauan monitor semua divisi", true},
 	{PathPanduan, "Panduan", "book", "bantuan tutorial", true},
+	{PathRefleksi, "Refleksi periode", "note", "refleksi kaderisasi mankep awal akhir periode", true},
+	{PathHariH, "List hari-H", "check", "checklist acara proker persiapan beres-beres", true},
 	{PathPengaturan, "Pengaturan", "settings", "setelan", true},
 	{PathLainnya, "Lainnya", "more", "menu", false},
 	// A card's page, from a link: not one to open from the palette.

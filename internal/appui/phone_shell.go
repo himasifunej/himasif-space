@@ -121,7 +121,7 @@ func phoneColumnSurround(t *ui.Theme) ui.Color {
 }
 
 // phoneTitles names the pages that are not a Space in the header.
-var phoneTitles = map[string]string{PathUntukku: "Untukku", PathUntukTask: "Detail tugas", PathUntukRapat: "Rapat", PathJobdesk: "Jobdesk saya", PathReminder: "Pengingat pribadi", PathArsip: "Arsip periode", PathPengaturan: "Pengaturan", PathOrganisasi: "Organisasi", PathEvaluasi: "Evaluasi SOP", PathLainnya: "Menu", PathPanduan: "Panduan", PathPemantauan: "Pemantauan"}
+var phoneTitles = map[string]string{PathUntukku: "Untukku", PathUntukTask: "Detail tugas", PathUntukRapat: "Rapat", PathJobdesk: "Jobdesk saya", PathReminder: "Pengingat pribadi", PathArsip: "Arsip periode", PathPengaturan: "Pengaturan", PathOrganisasi: "Organisasi", PathEvaluasi: "Evaluasi SOP", PathLainnya: "Menu", PathPanduan: "Panduan", PathPemantauan: "Pemantauan", PathRefleksi: "Refleksi", PathHariH: "List hari-H"}
 
 // phoneHeader is the top of the phone layout: the Space as a pill that
 // opens the switcher, then search, the sync dot and the profile.

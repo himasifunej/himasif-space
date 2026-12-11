@@ -137,6 +137,8 @@ type App struct {
 	chrome            chromeState
 	undo              undoState
 	realtime          realtimeUIState
+	refleksi          refleksiUIState
+	harih             harihUIState
 	workspace         *workspaceui.State
 	access            workspaceAccessState
 	tasks             tasksUIState

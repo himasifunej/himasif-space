@@ -44,6 +44,13 @@ Cadangan untuk AI yang hanya mendukung API key: token pribadi. Anggota membuatny
 - siapkan_tinjauan(tugas, keputusan=acc|revisi, alasan?)
 - siapkan_setor_bukti(tugas, tautan?, catatan?, foto?)
 - ringkasan_divisi(board?) — BPH pemantau
+- putaran_refleksi_aktif() [reflections:write]
+- isi_refleksi(putaran?, jawaban[{pertanyaan, teks}]) [reflections:write]; tidak anonim: dibaca Divisi Kaderisasi, kadiv divisinya, dan BPH. Sampaikan itu dan minta persetujuan sebelum menyimpan.
+- baca_refleksi(putaran?, batas?) [reflections:read]; hanya Kaderisasi, BPH, dan kadiv (divisinya)
+- buat_list_hari_h(judul, proker?, tanggal?, divisi?, salin_dari?, item[]?) [notes:write]
+- tambah_item_list(list, item[≤100]{bagian?=persiapan|pulang, teks, jumlah?, milik?, pic?}) [notes:write]
+- centang_item(item | list+teks, centang?=true) [notes:write]
+- lihat_list(list?, semua?=false) [notes:read]
 
 siapkan_* hanya membuat draf (24 jam) dan mengembalikan tautanKonfirmasi {{ORIGIN}}/k/…; pemilik akun menekan Setuju di Space. Konfirmasi tidak pernah lewat chat.
 

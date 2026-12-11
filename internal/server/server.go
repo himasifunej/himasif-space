@@ -382,6 +382,9 @@ func (s *Server) Handler() http.Handler {
 	s.aiDraftRoutes(mux)
 	// Pengetahuan HIMASIF and the needs AIs record (#112).
 	s.knowledgeRoutes(mux)
+	// Refleksi periode and list hari-H (#114).
+	s.reflectionRoutes(mux)
+	s.harihRoutes(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "Alamat API tidak dikenal.")
