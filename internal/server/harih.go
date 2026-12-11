@@ -341,6 +341,10 @@ func (s *Server) createHariHList(ctx context.Context, r *http.Request, q store.Q
 	if _, err := s.insertHariHItems(ctx, q, p, l, append(copied, req.Items...)); err != nil {
 		return out, err
 	}
+	// Its note of kind list_hari_h among the division's notes (#113).
+	if err := s.harihNote(r, q, p, l, periodID, divisionID); err != nil {
+		return out, err
+	}
 	if out, err = s.readHariH(ctx, q, p, lid, false); err != nil {
 		return out, err
 	}

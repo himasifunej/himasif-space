@@ -40,6 +40,14 @@ func TestHariHAccess(t *testing.T) {
 		t.Fatalf("list %+v", l)
 	}
 	path := "/api/harih/" + l.ID.String()
+	// The list is also a division note of kind list_hari_h (#113).
+	var kind, vis string
+	if err := o.st.DB().QueryRow(context.Background(), `select n.kind, n.visibility from harih_lists h join notes n on n.id=h.note_id where h.id=$1`, l.ID).Scan(&kind, &vis); err != nil {
+		t.Fatal(err)
+	}
+	if kind != api.NoteKindListHariH || vis != api.NoteVisibilityDivision {
+		t.Fatalf("list note %q %q", kind, vis)
+	}
 	for _, tok := range []string{o.hum, o.bph, o.admin, o.kader} {
 		if c, _ := o.errCode("GET", path, tok, nil); c != 404 {
 			t.Fatalf("outsider reads = %d", c)

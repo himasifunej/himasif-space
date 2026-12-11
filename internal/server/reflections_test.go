@@ -109,6 +109,17 @@ func TestReflectionReaders(t *testing.T) {
 	if c := o.call("PUT", mine, o.hum, answer("Semangat."), nil); c != 201 {
 		t.Fatalf("humas submit = %d", c)
 	}
+	// Each reflection is also its writer's private note of kind refleksi
+	// (#113), rewritten on change, one per round.
+	var kind, vis, owner string
+	var notes int
+	if err := o.st.DB().QueryRow(context.Background(), `select count(*), min(n.kind), min(n.visibility), min(n.created_by::text)
+		from reflections f join notes n on n.id=f.note_id where f.user_id=$1`, o.medID).Scan(&notes, &kind, &vis, &owner); err != nil {
+		t.Fatal(err)
+	}
+	if notes != 1 || kind != api.NoteKindRefleksi || vis != api.NoteVisibilityPrivate || owner != o.medID.String() {
+		t.Fatalf("reflection note: %d %q %q %q", notes, kind, vis, owner)
+	}
 	if c, _ := o.errCode("PUT", mine, o.med, api.ReflectionSubmit{Answers: []api.ReflectionAnswer{{QuestionID: "q9", Text: "x"}}}); c != 400 {
 		t.Fatalf("unknown question = %d", c)
 	}

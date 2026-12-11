@@ -533,6 +533,10 @@ func (s *Server) submitReflection(r *http.Request, p *principal, rid id.ID, answ
 		if err != nil {
 			return err
 		}
+		// Its private note of kind refleksi (#113): the writer's own copy.
+		if err := s.reflectionNote(r, q, p, rd, rd.PeriodID, fid, clean); err != nil {
+			return err
+		}
 		mine, err := s.myReflection(ctx, q, rd, p.User.ID)
 		if err != nil || mine == nil {
 			return errors.Join(err, errNotFound)
