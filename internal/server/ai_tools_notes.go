@@ -800,5 +800,16 @@ func (s *Server) mcpBuatProker(r *http.Request, p *principal, c *aiCaller, raw j
 		return nil, err
 	}
 	o := aiProker(out)
-	return mcpResult("Proker "+o.Nama+" dibuat, dengan catatan utama "+o.CatatanUtama+" (terbaca semua pengurus kecuali diatur lain).", map[string]any{"proker": o}), nil
+	return mcpResult("Proker "+o.Nama+" dibuat, dengan catatan utama "+o.CatatanUtama+" ("+prokerNoteReaders(req.Visibility)+").", map[string]any{"proker": o}), nil
+}
+
+// prokerNoteReaders says, in buat_proker's reply, who reads the main note.
+func prokerNoteReaders(v string) string {
+	switch prokerNoteVisibility(v) {
+	case api.NoteVisibilityPrivate:
+		return "Pribadi: hanya terbaca olehmu"
+	case api.NoteVisibilityDivision:
+		return "Hanya divisi ini"
+	}
+	return "terbaca semua pengurus"
 }

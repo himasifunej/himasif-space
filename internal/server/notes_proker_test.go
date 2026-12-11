@@ -487,7 +487,11 @@ func TestAINotesTools(t *testing.T) {
 	var lp struct {
 		Proker []aiProkerOut `json:"proker"`
 	}
-	po.tool(kAI, "buat_proker", map[string]any{"nama": "ITC Expo"}, nil)
+	// The reply names who reads the main note, as chosen (spacedev E2E).
+	if tr := po.tool(kAI, "buat_proker", map[string]any{"nama": "ITC Expo", "visibilitas": "divisi"}, nil); tr.IsError ||
+		!strings.Contains(tr.Content[0].Text, "Hanya divisi ini") || strings.Contains(tr.Content[0].Text, "semua pengurus") {
+		t.Fatalf("buat_proker divisi reply %+v", tr)
+	}
 	po.tool(readOnly, "daftar_proker", nil, &lp)
 	if len(lp.Proker) != 3 {
 		t.Fatalf("daftar_proker %+v", lp)

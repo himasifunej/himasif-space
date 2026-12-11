@@ -756,10 +756,7 @@ func (s *Server) createProkerTx(r *http.Request, q store.Querier, p *principal, 
 	if sid == id.Nil {
 		return api.Proker{}, badRequest("Divisi penyelenggara belum punya Space di periode ini.")
 	}
-	vis := req.Visibility
-	if vis == "" {
-		vis = api.NoteVisibilityPengurus
-	}
+	vis := prokerNoteVisibility(req.Visibility)
 	n := store.NoteRow{Note: api.Note{ID: id.New(), SpaceID: sid, PeriodID: period.ID, OwnerDivisionID: req.DivisionID,
 		Title: "Catatan proker — " + name, Content: prokerNoteContent(), TemplateKind: api.TemplateFree, Version: 1,
 		CreatedBy: taskPerson(p), CreatedAt: now, UpdatedAt: now,
@@ -1078,4 +1075,13 @@ func keepBlockMeta(old, next []api.NoteBlock) []api.NoteBlock {
 func cloneBlock(b api.NoteBlock) api.NoteBlock {
 	b.Children = slices.Clone(b.Children)
 	return b
+}
+
+// prokerNoteVisibility is who reads a new proker's main note: the one asked
+// for, else every pengurus of the period.
+func prokerNoteVisibility(v string) string {
+	if v == "" {
+		return api.NoteVisibilityPengurus
+	}
+	return v
 }
