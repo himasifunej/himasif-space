@@ -8,7 +8,6 @@ import (
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
-	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // Proker as the centre (1.1, canvas a1b40b292462 option B): the logic of
@@ -45,8 +44,18 @@ func prokerMeetingStatus(m api.Meeting, note *api.Note, now time.Time) (prokerMe
 	if note != nil && note.Version > 1 {
 		return prokerMeetingFilled, 0
 	}
+	// Step n is reached at 09.00 of day n after the end, in the meeting's
+	// zone, when the server sends it.
 	loc := meetingLoc(m)
-	return prokerMeetingWaiting, max(dateDiff(timeutil.DateOf(end.In(loc)), timeutil.DateOf(now.In(loc))), 0)
+	day := end.In(loc)
+	step := 0
+	for n := 1; n <= 31; n++ {
+		if now.Before(time.Date(day.Year(), day.Month(), day.Day()+n, 9, 0, 0, 0, loc)) {
+			break
+		}
+		step = n
+	}
+	return prokerMeetingWaiting, step
 }
 
 // prokerChainStep is one step of the notulen reminder chain.
@@ -186,13 +195,6 @@ func prokerWaiting(meetings []api.Meeting, notes []api.Note, now time.Time) int 
 		}
 	}
 	return n
-}
-
-// dateDiff is how many days lie from a to b.
-func dateDiff(a, b timeutil.Date) int {
-	ta := time.Date(a.Year, a.Month, a.Day, 0, 0, 0, 0, time.UTC)
-	tb := time.Date(b.Year, b.Month, b.Day, 0, 0, 0, 0, time.UTC)
-	return int(tb.Sub(ta).Hours() / 24)
 }
 
 func spaceHasDivision(sp *api.Space, d id.ID) bool {

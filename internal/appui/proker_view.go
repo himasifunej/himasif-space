@@ -659,7 +659,7 @@ func (a *App) prokerTeamCard(c *ui.Context, pk api.Proker) {
 		} else {
 			person("chair", "Ketua belum ditentukan", "Kadiv bisa menunjuknya")
 		}
-		person("kadiv", "Kadiv "+pk.DivisionName, "Penyelenggara · pengingat H+3")
+		person("kadiv", firstNonEmpty(pk.CreatedBy.DisplayName, "Kadiv "+pk.DivisionName), "Kadiv "+pk.DivisionName+" · pengingat H+3")
 		person("notulen", "Notulen", "Ditunjuk per rapat · pengingat H+1")
 	})
 }
@@ -693,8 +693,8 @@ func (a *App) prokerChainView(c *ui.Context, pk api.Proker, m api.Meeting) {
 	muted(c, meetingWhen(m)+" · catatannya sudah dibuat otomatis, isinya masih template.").FontSize(13)
 	ui.Column(c.Key("chain")).FillWidth().MaxWidth(640).MinWidth(0).Padding(18).Gap(0).Radius(11).Background(t.Surface).Border(1, t.Border).Children(func() {
 		ui.Text(c, "RANTAI PENGINGAT").FontSize(11).Bold().TextColor(t.TextMuted).Padding(0, 0, 10, 0)
-		kadiv := ""
-		steps := prokerChain(m, &pk, kadiv, now)
+		// The kadiv who made the proker (only the kadiv may).
+		steps := prokerChain(m, &pk, pk.CreatedBy.DisplayName, now)
 		for i, s := range steps {
 			ui.Row(c.Key(i)).FillWidth().MinWidth(0).Gap(12).AlignItems(ui.Start).Padding(6, 0).Children(func() {
 				dot := ui.Box(c).Size(26, 26).Radius(13).Border(2, t.Border).Shrink(0).Center()

@@ -108,7 +108,7 @@ func prokerFixture(t *testing.T, w, h int, kadiv bool) *harness {
 		Chair: &api.PersonRef{ID: id.New(), DisplayName: "Raka Pratama (contoh)"}, NoteID: &mainID, Meetings: 3}
 	other := api.Proker{ID: id.New(), PeriodID: hs.app.periodID, OwnerDivisionID: id.New(), DivisionName: "Humas", Name: "Sosmed (contoh)"}
 	now := time.Now()
-	past := now.Add(-72 * time.Hour)
+	past := now.Add(-5 * 24 * time.Hour) // H+3 has passed whatever the hour
 	ref := &api.ProkerRef{ID: pk.ID, Name: pk.Name}
 	m1 := prokerMeetingAt("Rapat perdana ITC (contoh)", past.Add(-96*time.Hour), &intiID)
 	m2 := prokerMeetingAt("Eval TM 1 (contoh)", past, &evalID)
