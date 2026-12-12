@@ -143,7 +143,7 @@ func TestMCPContext(t *testing.T) {
 		t.Errorf("thin aku:\n%s", thinMe)
 	}
 	know := read(full, resKnowledge)
-	if !strings.Contains(know, "Medhum bukan divisi") || !strings.Contains(know, "Versi 1") || !strings.Contains(know, "(perlu verifikasi)") {
+	if !strings.Contains(know, "Medhum bukan divisi") || !strings.Contains(know, "Versi 1") || !strings.Contains(know, "Fakultas Ilmu Komputer") {
 		t.Errorf("knowledge:\n%.400s", know)
 	}
 

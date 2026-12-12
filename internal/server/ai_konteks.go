@@ -203,7 +203,11 @@ func (s *Server) aiKnowledge(r *http.Request) (api.Knowledge, error) {
 // knowledgeForAI is the page with the version it is, so an AI that
 // proposes a change can say what it read.
 func knowledgeForAI(k api.Knowledge) string {
-	return strings.TrimSpace(k.Body) + fmt.Sprintf("\n\n---\nVersi %d, diperbarui %s.", k.Version, timeutil.DateClock(k.UpdatedAt, timeutil.Zone(timeutil.DefaultZoneName)))
+	out := strings.TrimSpace(k.Body) + fmt.Sprintf("\n\n---\nVersi %d, diperbarui %s.", k.Version, timeutil.DateClock(k.UpdatedAt, timeutil.Zone(timeutil.DefaultZoneName)))
+	if k.Board != "" {
+		out += "\nKepengurusan yang berjalan: " + k.Board + " (nama jargon diisi BPH di Space)."
+	}
+	return out
 }
 
 // aiMe is what himasif://aku and siapa_aku say of the member.

@@ -51,6 +51,13 @@ func (s *Server) markOnboarding(w http.ResponseWriter, r *http.Request, p *princ
 			return err
 		}
 		ctx := r.Context()
+		// "Nanti saja" counts from its latest press, so the mark is set
+		// anew rather than kept at its first time.
+		if req.Key == api.OnboardJargonLater && !req.Clear {
+			if err := s.store.SetOnboardingMark(ctx, q, p.User.ID, req.Key, true, s.now()); err != nil {
+				return err
+			}
+		}
 		if err := s.store.SetOnboardingMark(ctx, q, p.User.ID, req.Key, req.Clear, s.now()); err != nil {
 			return err
 		}

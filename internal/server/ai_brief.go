@@ -40,7 +40,10 @@ type aiProfile struct {
 	Reviews bool // may review results
 	Pings   bool // may Ping
 	ReflAll bool // reads reflections (Kaderisasi, BPH, kadiv)
-	fit     map[string]bool
+	// Board is "HIMASIF <jargon> <period>" once BPH filled the active
+	// period's nama jargon (#132), else "".
+	Board string
+	fit   map[string]bool
 }
 
 // label is the brief's one-word view of the member.
@@ -61,6 +64,10 @@ func (s *Server) aiProfileOf(ctx context.Context, p *principal) (aiProfile, erro
 	err := s.store.Tx(ctx, func(q store.Querier) error {
 		roles, _, err := s.aiMemberRoles(ctx, q, p)
 		pr.Roles = roles
+		if err != nil {
+			return err
+		}
+		pr.Board, err = runningBoard(ctx, q)
 		return err
 	})
 	if err != nil {
@@ -174,6 +181,10 @@ func buildAIBrief(name string, pr aiProfile, c *aiCaller) aiBrief {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Brief untuk AI · HIMASIF Space\n\nUntuk %s, lewat %s. Dibuat Space dari peran dan hak pengurus ini serta alat yang bisa dipanggil koneksi ini; ikut berubah sendiri saat fitur Space berubah.\n", name, c.conn.Name)
+
+	if pr.Board != "" {
+		fmt.Fprintf(&b, "\nKepengurusan yang berjalan: %s.\n", pr.Board)
+	}
 
 	b.WriteString("\n## Peranmu\n\n")
 	if len(pr.Roles) == 0 {

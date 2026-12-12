@@ -35,7 +35,20 @@ Semua hasil MCP kini membawa `resultType: "complete"`; daftar dan resource memba
 
 - **Space tidak bisa mengirim pesan duluan ke AI.** MCP di Space tanpa sesi dan tanpa stream. Proaktif hanya terjadi saat pengurus sedang mengobrol dengan AI-nya, atau bila AI-nya punya jadwal sendiri (misalnya ringkasan pagi Muse). Ini tertulis di instructions dan di Pengetahuan.
 - Klien yang tidak membaca `instructions`, resources atau prompts tetap bisa memakai `siapa_aku` dan `baca_pengetahuan`.
-- Isi awal Pengetahuan hanya dari repo (PRD, AGENTS, seed, jabatan) dan himasif.id (beranda, `/app/profil`, `/app/program`, dibaca 11 Des 2026). Bagian "Perlu diverifikasi owner" mendaftar yang belum pasti.
+- Isi awal Pengetahuan diperbarui di #132 dari catatan owner "Pengetahuan HIMASIF — draf update (12 Des)": himasif.id, dokumen Fasilkom (sejarah fakultas, SK ormawa 2024), dan jawaban owner. Fakta yang belum dipastikan owner dibuang, bukan ditandai.
+
+## Isi awal dan pembaruannya (#132)
+
+- `ensureKnowledge` menulis `knowledge_seed.md` sebagai versi 1 bila tabel masih kosong (instans baru, atau live saat migrasi `0046` pertama kali jalan).
+- Bila versi **terbaru** masih berasal dari Space (`source = 'seed'`) dan isinya berbeda dari `knowledge_seed.md` yang tertanam, Space menulis isi baru sebagai versi berikutnya ("Isi awal diperbarui Space"), sekali: setelah itu versi terbaru sama dengan seed. Terjadi saat halaman pertama kali dibaca setelah deploy.
+- Bila BPH, kadiv, pendamping, atau usulan AI yang diterima sudah menyimpan versi (`source` `app` atau `proposal`), halaman **tidak pernah** ditimpa. Teks seed baru bisa dilihat di repo dan ditempel manual bila mau.
+- Versi lama tetap di riwayat, jadi pembaruan otomatis bisa dibatalkan dengan memulihkan versi sebelumnya.
+
+## Nama jargon periode (#132)
+
+- HIMASIF tidak memakai "kabinet": tiap periode punya **nama jargon** hasil voting rapat besar pertama, jadi kepengurusannya "HIMASIF <jargon> <periode>". Kolom `periods.jargon` (migrasi `0052`, kosong = belum diisi), `PUT /api/periods/{id}/jargon`, hanya anggota BPH periode itu yang belum ditutup (admin tidak).
+- Selama kosong, Untukku menampilkan kartu "Nama jargon kepengurusan" untuk anggota BPH. "Nanti saja" menyimpan tanda onboarding `jargonLater` dengan waktu tekan terakhir; kartu muncul lagi setelah 5 hari. BPH juga bisa mengubahnya kapan saja di Pengaturan › Pengetahuan HIMASIF.
+- Setelah diisi, `GET /api/knowledge` membawa `board` ("HIMASIF <jargon> <periode>" periode aktif), halaman Pengetahuan menampilkannya di atas isi, dan `himasif://pengetahuan` serta brief untuk AI menyebut "Kepengurusan yang berjalan".
 
 ## Untuk sesi lain
 

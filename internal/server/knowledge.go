@@ -30,10 +30,22 @@ var knowledgeSeed string
 const knowledgeMax = 60000
 
 // ensureKnowledge writes the starting text as version 1 when the page has
-// none yet. Concurrent callers write it once.
+// none yet. When the newest version is still a starting text Space wrote
+// and the starting text has changed since (a new knowledge_seed.md), it
+// writes the new one as the next version, once: nobody edited the page,
+// so nothing is overwritten. A page BPH, a kadiv or an accepted proposal
+// saved (source app or proposal) is never touched. Concurrent callers
+// write each once.
 func (s *Server) ensureKnowledge(ctx context.Context, q store.Querier) error {
+	if _, err := q.Exec(ctx, `insert into knowledge_versions (version, body, summary, source, created_at)
+		values (1, $1, 'Isi awal dari Space', 'seed', $2) on conflict do nothing`, knowledgeSeed, s.now()); err != nil {
+		return err
+	}
 	_, err := q.Exec(ctx, `insert into knowledge_versions (version, body, summary, source, created_at)
-		values (1, $1, 'Isi awal dari Space', 'seed', $2) on conflict do nothing`, knowledgeSeed, s.now())
+		select v.version + 1, $1, 'Isi awal diperbarui Space', 'seed', $2
+		from (select version, body, source from knowledge_versions order by version desc limit 1) v
+		where v.source = 'seed' and v.body <> $1
+		on conflict do nothing`, knowledgeSeed, s.now())
 	return err
 }
 
@@ -48,10 +60,14 @@ func (s *Server) currentKnowledge(ctx context.Context, q store.Querier) (api.Kno
 		(select count(*) from knowledge_proposals where status = 'pending')
 		from knowledge_versions v left join users u on u.id = v.created_by order by v.version desc limit 1`).
 		Scan(&k.Version, &k.Body, &k.Summary, &k.UpdatedAt, &by, &k.Pending)
+	if err != nil {
+		return k, err
+	}
 	if by != nil {
 		k.UpdatedBy = *by
 	}
 	k.UpdatedAt = k.UpdatedAt.UTC()
+	k.Board, err = runningBoard(ctx, q)
 	return k, err
 }
 

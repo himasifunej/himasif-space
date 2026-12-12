@@ -271,7 +271,15 @@ func (a *App) knowledgeSettings(c *ui.Context) {
 							st.editing, st.draft, st.summary = true, page.Body, ""
 						}
 					})
+					if page.Board != "" {
+						ui.Text(c, "Kepengurusan yang berjalan: "+page.Board).FontSize(13).FontWeight(600)
+					}
 					knowledgeMarkdown(c, page.Body)
+				})
+			}
+			if a.jargonEditable() {
+				pageSection(c, "Nama jargon kepengurusan", "HIMASIF menamai kepengurusan dengan jargon yang dipilih lewat voting di rapat besar pertama. BPH mengisi atau mengubahnya kapan saja.", func() {
+					a.jargonEditor(c, isMobile(c), false)
 				})
 			}
 			pageSection(c, "Riwayat versi", "Setiap simpanan dan usulan yang diterima menjadi versi baru. Tidak ada yang dihapus.", func() {

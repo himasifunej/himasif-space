@@ -72,6 +72,8 @@ type untukState struct {
 	// actions are what the account's AIs did in the last 6 hours
 	// (ai_history.go, #125).
 	actions aiActionsState
+	// jargon is the nama jargon prompt and editor (untukku_jargon.go).
+	jargon jargonState
 }
 
 // ensureMyMeetings reads the period's meetings, again now and then.
@@ -348,6 +350,7 @@ func (a *App) untukkuView(c *ui.Context) {
 		ui.Column(c).FillWidth().MaxWidth(1080).Padding(phoneSize(phone, 16, 26), phoneSize(phone, 16, 32), 40, phoneSize(phone, 16, 32)).Gap(16).Children(func() {
 			a.untukHead(c, all, now, loc, waiting)
 			a.setupChecklist(c, phone)
+			a.untukJargon(c, now, phone)
 			a.untukDrafts(c, now, loc, phone)
 			a.untukAIActions(c, now, loc, phone)
 			if next, ok := untukNext(all, now); ok {

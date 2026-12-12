@@ -110,6 +110,25 @@ type Period struct {
 	// Monitor says the caller holds org.monitor in this period (OPEN-15).
 	// Absent from older servers.
 	Monitor bool `json:"monitor,omitempty"`
+	// Jargon is the period's nama jargon, chosen by vote at HIMASIF's first
+	// big meeting (e.g. "Astra Viva Viva Fortis"); BPH fills it whenever
+	// it is decided (#132). Empty until then, and from older servers.
+	Jargon string `json:"jargon,omitempty"`
+}
+
+// PeriodJargonUpdate is PUT /api/periods/{periodId}/jargon: the nama
+// jargon of a period, "" to clear it. BPH only.
+type PeriodJargonUpdate struct {
+	Jargon string `json:"jargon"`
+}
+
+// PeriodName is how HIMASIF names a board: "HIMASIF <jargon> <label>",
+// or "HIMASIF <label>" while the jargon is not filled.
+func PeriodName(p Period) string {
+	if p.Jargon == "" {
+		return "HIMASIF " + p.Label
+	}
+	return "HIMASIF " + p.Jargon + " " + p.Label
 }
 
 // Division is a division whose identity lasts across periods.

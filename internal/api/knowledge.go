@@ -20,6 +20,10 @@ type Knowledge struct {
 	CanEdit bool `json:"canEdit"`
 	// Pending is the number of AI proposals waiting for a decision.
 	Pending int `json:"pending"`
+	// Board names the running board, "HIMASIF <jargon> <period>", when
+	// BPH filled the nama jargon of the active period (#132); empty
+	// otherwise and from older servers.
+	Board string `json:"board,omitempty"`
 }
 
 // KnowledgeVersion is one saved version in the history.

@@ -15,6 +15,8 @@ func shot(t *testing.T, h *harness, name string) {
 	if dir == "" {
 		return
 	}
+	// Text is drawn only with the app's fonts registered.
+	_ = RegisterFonts()
 	h.tt.Frame()
 	f, err := os.Create(filepath.Join(dir, name+".png"))
 	if err != nil {
