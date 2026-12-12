@@ -96,9 +96,16 @@ is implied. Files are kept exactly as downloaded on 11 December 2026.
   apply: the logo is used exactly as provided, black or white only, never
   recolored. Simple Icons no longer carries OpenAI marks, so the official pack
   is used. Shown for ChatGPT, white on dark themes and black on light ones.
-- Muse: no official logo could be found clearly (Unverified), so Muse is shown
-  as the monogram "MU" in a neutral tile. No logo is redrawn or invented.
+- `muse.svg`: Muse (Meta AI) mark, traced on 12 December 2026 from
+  `muse-source.png`, the 148 × 148 PNG the owner provided (kept unchanged as
+  the source; not embedded). One stroke with round caps, its centreline fitted
+  to the PNG (overlap 93 %, differences only on the 1 px edge), with the PNG's
+  blue gradient `#004BD6` → `#0086F8` from top left to bottom right. The mark
+  remains Meta's trademark. Drawn in its own colors on light themes and as an
+  icon tinted `#4C94FF` on dark ones, where the gradient's dark end is too
+  faint (2.5:1).
 - Lainnya (any other MCP client): Space's own spark icon.
 
 sha256 (first 16 hex): claude `2d6fda79eb18ddcc`, gemini `a6228d8846040401`,
-blossom black `75c1e9fffa5e8c43`, blossom white `01d158767c4eec0e`.
+blossom black `75c1e9fffa5e8c43`, blossom white `01d158767c4eec0e`, muse
+`9ac4075cdd4c51b0`, muse-source.png `519718c1e8dd00e5`.

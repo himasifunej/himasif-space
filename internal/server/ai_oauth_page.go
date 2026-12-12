@@ -30,8 +30,9 @@ var oauthPage = template.Must(template.New("oauth").Parse(oauthPageHTML))
 
 // aiLogos are the logos of AIs the page knows, by a word of the client's
 // name in lower case, as paths served by Space (ai_logos/, the marks of
-// Pengaturan → Integrasi). An AI without one (Muse) gets its initials.
+// Pengaturan → Integrasi). An AI without one gets its initials.
 var aiLogos = map[string]string{
+	"muse":    "/oauth/logo/muse.svg",
 	"claude":  "/oauth/logo/claude.svg",
 	"gemini":  "/oauth/logo/gemini.svg",
 	"chatgpt": "/oauth/logo/openai-blossom-black.svg",
@@ -230,7 +231,7 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	return req, true
 }
 
-// monogram is the initials an AI without a mark gets: "MU" for Muse.
+// monogram is the initials an AI without a mark gets: "MC" for "MCP Inspector".
 func monogram(name string) string {
 	out := []rune{}
 	for _, c := range name {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/config"
+	"github.com/himasifunej/himasif-space/internal/store"
 )
 
 func TestOAuthRedirectRules(t *testing.T) {
@@ -101,6 +102,11 @@ func TestOAuthClientMarks(t *testing.T) {
 		if _, err := aiLogoFiles.ReadFile("ai_logos/" + strings.TrimPrefix(l, "/oauth/logo/")); err != nil {
 			t.Fatalf("logo %s: %v", l, err)
 		}
+	}
+	// Muse has its mark since #120, not the "MU" initials.
+	v := (&Server{}).oauthBaseView(oauthRequest{client: store.OAuthClient{Name: "Muse"}, redirectURI: "https://muse.example/cb"})
+	if v.LogoURL != "/oauth/logo/muse.svg" {
+		t.Fatalf("Muse logo = %q", v.LogoURL)
 	}
 }
 

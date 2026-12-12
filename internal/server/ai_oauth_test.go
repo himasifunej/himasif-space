@@ -475,7 +475,7 @@ func TestOAuthClientMetadataDocument(t *testing.T) {
 	}
 	q := authorizeQuery(clientID, ts.URL+"/cb", ch, "", "s")
 	_, page, _ := b.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil)
-	if !strings.Contains(page, "Izinkan Muse AI") || !strings.Contains(page, "alamat terverifikasi") || !strings.Contains(page, ">MU<") {
+	if !strings.Contains(page, "Izinkan Muse AI") || !strings.Contains(page, "alamat terverifikasi") || !strings.Contains(page, `<img src="/oauth/logo/muse.svg"`) || strings.Contains(page, ">MU<") {
 		t.Fatalf("cimd consent\n%s", page)
 	}
 	code := b.allow(q, api.ScopeRemindersRead).Get("code")
