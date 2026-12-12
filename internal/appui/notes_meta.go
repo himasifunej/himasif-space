@@ -244,6 +244,9 @@ func (a *App) noteCreateMeta(c *ui.Context) {
 				}
 			}
 		})
+		if st.newKind == api.NoteKindListHariH {
+			return
+		}
 		ui.Row(c.Key("new-vis")).FillWidth().Wrap().Gap(6).Children(func() {
 			for _, v := range api.NoteVisibilities {
 				if chip("new-vis-"+v, api.NoteVisibilityLabel(v), vis == v) {

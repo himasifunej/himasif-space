@@ -38,12 +38,15 @@ type HariHList struct {
 	EventOn    *timeutil.Date `json:"eventOn,omitempty"`
 	MeetingID  *id.ID         `json:"meetingId,omitempty"`
 	CopiedFrom *id.ID         `json:"copiedFrom,omitempty"`
-	CreatedBy  PersonRef      `json:"createdBy"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	UpdatedAt  time.Time      `json:"updatedAt"`
-	Archived   bool           `json:"archived,omitempty"`
-	Total      int            `json:"total"`
-	Checked    int            `json:"checked"`
+	// NoteID is the list's note of kind list_hari_h (#121): the list is
+	// shown and checked inside it. Empty when the division has no Space.
+	NoteID    *id.ID    `json:"noteId,omitempty"`
+	CreatedBy PersonRef `json:"createdBy"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Archived  bool      `json:"archived,omitempty"`
+	Total     int       `json:"total"`
+	Checked   int       `json:"checked"`
 	// Items: only when one list is read.
 	Items []HariHItem `json:"items,omitempty"`
 }

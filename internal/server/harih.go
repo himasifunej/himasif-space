@@ -67,13 +67,13 @@ func (s *Server) harihScope(ctx context.Context, q store.Querier, p *principal, 
 }
 
 const harihListCols = `l.id,l.period_id,l.division_id,l.title,l.proker,l.event_on,l.meeting_id,l.copied_from,u.id,u.display_name,l.created_at,l.updated_at,l.archived_at is not null,
-	(select count(*) from harih_items i where i.list_id=l.id),(select count(*) from harih_items i where i.list_id=l.id and i.checked_at is not null)`
+	(select count(*) from harih_items i where i.list_id=l.id),(select count(*) from harih_items i where i.list_id=l.id and i.checked_at is not null),l.note_id`
 
 func scanHariHList(row pgx.Row) (api.HariHList, error) {
 	var l api.HariHList
 	var ev *timeutil.Date
 	err := row.Scan(&l.ID, &l.PeriodID, &l.DivisionID, &l.Title, &l.Proker, &ev, &l.MeetingID, &l.CopiedFrom, &l.CreatedBy.ID, &l.CreatedBy.DisplayName,
-		&l.CreatedAt, &l.UpdatedAt, &l.Archived, &l.Total, &l.Checked)
+		&l.CreatedAt, &l.UpdatedAt, &l.Archived, &l.Total, &l.Checked, &l.NoteID)
 	l.EventOn = ev
 	l.CreatedAt, l.UpdatedAt = l.CreatedAt.UTC(), l.UpdatedAt.UTC()
 	return l, err

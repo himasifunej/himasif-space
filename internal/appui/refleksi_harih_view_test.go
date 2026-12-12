@@ -111,36 +111,3 @@ func TestRefleksiPage(t *testing.T) {
 	h.drain()
 	h.want("Beban di dokumentasi.")
 }
-
-func TestHariHPage(t *testing.T) {
-	h := newChromeHarness(t, nil)
-	div := h.api.divisions[0]
-	sp := testAuthorizedSpace(h.app, div)
-	h.app.access.spaces[0].Access = api.AccessMember
-	_ = sp
-	item := api.HariHItem{ID: id.New(), Section: api.HariHPersiapan, Text: "Kabel roll", Quantity: 2, OwnerName: "Bagas"}
-	list := api.HariHList{ID: id.New(), Title: "Hari-H Makrab", Proker: "Makrab", Total: 1}
-	detail := list
-	detail.Items = []api.HariHItem{item, {ID: id.New(), Section: api.HariHPulang, Text: "Sapu ruangan"}}
-	f := &refleksiFake{fakeAPI: h.api, checks: map[id.ID]bool{}, lists: []api.HariHList{list}, detail: detail}
-	h.app.api = f
-	h.click("List hari-H")
-	h.drain()
-	h.want("Hari-H Makrab")
-	h.click("Hari-H Makrab")
-	h.drain()
-	// The list opens in hari-H mode (#116); closing it shows the editor.
-	h.want("Hari-H Makrab · hari ini")
-	h.want("milik Bagas")
-	h.click("Tutup mode hari-H")
-	h.drain()
-	h.want("Persiapan")
-	h.want("Beres-beres pulang")
-	h.want("punya Bagas")
-	h.click("Kabel roll ×2")
-	h.drain()
-	if !f.checks[item.ID] {
-		t.Fatalf("check not sent: %+v", f.checks)
-	}
-	h.want("✓ Ani Wulandari")
-}

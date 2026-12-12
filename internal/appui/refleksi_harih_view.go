@@ -3,7 +3,6 @@ package appui
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,11 +13,12 @@ import (
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
-// Refleksi periode and List hari-H (#114): minimal, working pages so the
-// features can be tried on spacedev before the UX Notes canvas is chosen.
-// Refleksi: the form of open rounds, opening a round and the recap for
-// Kaderisasi/BPH, reading for those who may. Hari-H: a division's lists,
-// checked together from a phone; a check without connection is queued.
+// Refleksi periode (#114, form and recap redrawn in #116) and the data
+// side of List hari-H. Refleksi: the form of open rounds, opening a round
+// and the recap for Kaderisasi/BPH, reading for those who may. Hari-H: a
+// division's lists, checked together from a phone, a check without
+// connection queued; they show inside their notes and in hari-H mode
+// (harih_note.go, harih_mode.go), no longer on a page of their own (#121).
 
 const (
 	PathRefleksi = "/refleksi"
@@ -65,11 +65,6 @@ type harihUIState struct {
 	period, division      id.ID
 	lists                 []api.HariHList
 	open                  *api.HariHList
-	// New list form.
-	title, proker string
-	copyFrom      id.ID
-	// New item form.
-	itemText, itemQty, itemOwner, itemPIC, itemSection string
 	// pending are checks queued offline, by item.
 	pending map[id.ID]bool
 }
@@ -418,9 +413,11 @@ func (a *App) runHariH(op func(RefleksiHariHAPI) (string, error)) {
 }
 
 // harihRealtime reloads the open list when the period changed elsewhere:
-// another phone checked an item.
+// another phone checked an item. The list shows in hari-H mode or in its
+// note (#121).
 func (a *App) harihRealtime() {
-	if a.router.Path() == PathHariH && a.harih.loaded && !a.harih.busy && !a.harih.loading {
+	shown := a.harihMode.on || a.notes.note != nil && a.notes.note.Kind == api.NoteKindListHariH && a.chrome.tab == "Catatan"
+	if shown && a.harih.open != nil && a.harih.loaded && !a.harih.busy && !a.harih.loading {
 		a.runHariH(nil)
 	}
 }
@@ -463,206 +460,6 @@ func (a *App) toggleHariHItem(it api.HariHItem, checked bool) {
 	a.runHariH(func(s RefleksiHariHAPI) (string, error) {
 		_, err := s.CheckHariHItem(context.Background(), it.ID, checked)
 		return "", err
-	})
-}
-
-func (a *App) harihView(c *ui.Context) {
-	st := &a.harih
-	divs := a.harihDivisions()
-	if st.period != a.periodID {
-		*st = harihUIState{period: a.periodID}
-	}
-	if st.division == id.Nil && len(divs) > 0 {
-		st.division = divs[0].div.ID
-	}
-	if st.division != id.Nil && !st.loaded && !st.loading && st.err == "" {
-		a.runHariH(nil)
-	}
-	t := c.Theme()
-	pageBody(c, "List hari-H", func() {
-		if len(divs) == 0 {
-			pageEmpty(c, "check", "Belum ada divisi", "List hari-H dibuat dan dicentang oleh anggota divisi. Akunmu belum menjadi anggota divisi di periode ini.")
-			return
-		}
-		if st.err != "" {
-			pageNotice(c, "alert", "Belum berhasil", st.err)
-		}
-		if st.notice != "" {
-			pageNotice(c, "check", "Catatan", st.notice)
-		}
-		online := a.conn == connOnline
-		blocked := st.busy || !online
-		if len(divs) > 1 {
-			ui.Row(c).Wrap().Gap(6).Children(func() {
-				for _, d := range divs {
-					if spaceButton(c.Key("div"+d.div.ID.String()), d.div.Name, "grid", st.division == d.div.ID).Clicked() && st.division != d.div.ID {
-						st.division, st.loaded, st.open, st.lists = d.div.ID, false, nil, nil
-					}
-				}
-			})
-		}
-		if st.open != nil {
-			a.harihListView(c, blocked)
-			return
-		}
-		pageSection(c, "List divisi", "Hanya anggota divisi ini yang melihat dan mencentang.", func() {
-			if !st.loaded {
-				muted(c, "Memuat…")
-				return
-			}
-			if len(st.lists) == 0 {
-				muted(c, "Belum ada list hari-H.")
-			}
-			for _, l := range st.lists {
-				l := l
-				detail := fmt.Sprintf("%d dari %d dicentang", l.Checked, l.Total)
-				if l.Proker != "" {
-					detail = l.Proker + " · " + detail
-				}
-				if l.EventOn != nil {
-					detail += " · " + l.EventOn.String()
-				}
-				b := ui.ButtonBase(c.Key(l.ID.String())).Label(l.Title).FillWidth().Column().Gap(2).Padding(10).Radius(8).Border(1, t.Border).AlignItems(ui.Start)
-				b.Children(func() {
-					ui.Text(c, l.Title).Bold()
-					muted(c, detail).FontSize(12)
-				})
-				if b.Clicked() {
-					st.open = &l
-					st.loaded = false
-					// #116: a list opens in hari-H mode; closing it shows
-					// this page's editor.
-					a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
-				}
-			}
-		})
-		pageSection(c, "Buat list", "Bagian Persiapan dan Beres-beres pulang. Bisa menyalin item dari acara sebelumnya.", func() {
-			ui.Field(c, "Judul", func() {
-				ui.TextInput(c.Key("h-title"), &st.title).Placeholder("Hari-H Makrab").Disabled(blocked)
-			})
-			ui.Field(c, "Proker atau acara", func() {
-				ui.TextInput(c.Key("h-proker"), &st.proker).Placeholder("Makrab").Disabled(blocked)
-			})
-			if len(st.lists) > 0 {
-				muted(c, "Salin dari list sebelumnya (opsional):")
-				ui.Row(c).Wrap().Gap(6).Children(func() {
-					for _, l := range st.lists {
-						if spaceButton(c.Key("copy"+l.ID.String()), l.Title, "note", st.copyFrom == l.ID).Disabled(blocked).Clicked() {
-							if st.copyFrom == l.ID {
-								st.copyFrom = id.Nil
-							} else {
-								st.copyFrom = l.ID
-							}
-						}
-					}
-				})
-			}
-			if primarySpaceButton(c.Key("h-create"), "Buat list", "check").Disabled(blocked).Clicked() {
-				req := api.HariHListRequest{Title: st.title, Proker: st.proker}
-				if st.copyFrom != id.Nil {
-					cp := st.copyFrom
-					req.CopyFrom = &cp
-				}
-				period, div := st.period, st.division
-				a.runHariH(func(s RefleksiHariHAPI) (string, error) {
-					l, err := s.CreateHariH(context.Background(), period, div, req)
-					if err == nil {
-						a.update(func() { st.open, st.title, st.proker, st.copyFrom = &l, "", "", id.Nil })
-					}
-					return "List dibuat.", err
-				})
-			}
-		})
-	})
-}
-
-func (a *App) harihListView(c *ui.Context, blocked bool) {
-	st := &a.harih
-	l := st.open
-	t := c.Theme()
-	ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-		if spaceButton(c.Key("back"), "Semua list", "left", false).Clicked() {
-			st.open = nil
-		}
-		if primarySpaceButton(c.Key("mode"), "Mode hari-H", "check").Clicked() {
-			a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
-		}
-		checked := 0
-		for _, it := range l.Items {
-			if it.CheckedAt != nil {
-				checked++
-			}
-		}
-		ui.Text(c, fmt.Sprintf("%s · %d dari %d dicentang", l.Title, checked, len(l.Items))).Bold()
-	})
-	for _, sec := range []struct{ key, name string }{{api.HariHPersiapan, "Persiapan"}, {api.HariHPulang, "Beres-beres pulang"}} {
-		pageSection(c.Key(sec.key), sec.name, "", func() {
-			n := 0
-			for _, it := range l.Items {
-				if it.Section != sec.key {
-					continue
-				}
-				n++
-				it := it
-				ui.Row(c.Key(it.ID.String())).FillWidth().AlignItems(ui.Center).Gap(8).Padding(6, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-					on := it.CheckedAt != nil
-					label := it.Text
-					if it.Quantity > 0 {
-						label += " ×" + strconv.Itoa(it.Quantity)
-					}
-					if ui.Checkbox(c, &on, label).Disabled(st.busy).Changed() {
-						a.toggleHariHItem(it, on)
-					}
-					parts := []string{}
-					if o := harihOwner(it); o != "" {
-						parts = append(parts, "punya "+o)
-					}
-					if p := harihPIC(it); p != "" {
-						parts = append(parts, "dibawa "+p)
-					}
-					if it.CheckedBy != nil && it.CheckedAt != nil {
-						parts = append(parts, "✓ "+it.CheckedBy.DisplayName+" "+timeutil.DateClock(*it.CheckedAt, homeLoc()))
-					}
-					if st.pending[it.ID] {
-						parts = append(parts, "menunggu sinkron")
-					}
-					if len(parts) > 0 {
-						muted(c, strings.Join(parts, " · ")).FontSize(12).Grow(1).MinWidth(0)
-					}
-				})
-			}
-			if n == 0 {
-				muted(c, "Belum ada item.")
-			}
-		})
-	}
-	pageSection(c, "Tambah item", "", func() {
-		if st.itemSection == "" {
-			st.itemSection = api.HariHPersiapan
-		}
-		ui.Row(c).Wrap().Gap(6).Children(func() {
-			for _, s := range []struct{ key, name string }{{api.HariHPersiapan, "Persiapan"}, {api.HariHPulang, "Pulang"}} {
-				if spaceButton(c.Key("sec"+s.key), s.name, "check", st.itemSection == s.key).Clicked() {
-					st.itemSection = s.key
-				}
-			}
-		})
-		ui.Field(c, "Barang atau tugas", func() { ui.TextInput(c.Key("i-text"), &st.itemText).Placeholder("Kabel roll").Disabled(blocked) })
-		ui.Field(c, "Jumlah", func() { ui.TextInput(c.Key("i-qty"), &st.itemQty).Placeholder("1").Disabled(blocked) })
-		ui.Field(c, "Milik siapa", func() { ui.TextInput(c.Key("i-owner"), &st.itemOwner).Placeholder("Bagas").Disabled(blocked) })
-		ui.Field(c, "PJ atau pembawa", func() { ui.TextInput(c.Key("i-pic"), &st.itemPIC).Placeholder("Mira").Disabled(blocked) })
-		if primarySpaceButton(c.Key("i-add"), "Tambah", "check").Disabled(blocked).Clicked() {
-			qty, _ := strconv.Atoi(strings.TrimSpace(st.itemQty))
-			item := api.HariHItemRequest{Section: st.itemSection, Text: st.itemText, Quantity: qty, OwnerName: st.itemOwner, PICName: st.itemPIC}
-			lid := l.ID
-			a.runHariH(func(s RefleksiHariHAPI) (string, error) {
-				_, err := s.AddHariHItems(context.Background(), lid, []api.HariHItemRequest{item})
-				if err == nil {
-					a.update(func() { st.itemText, st.itemQty, st.itemOwner, st.itemPIC = "", "", "", "" })
-				}
-				return "", err
-			})
-		}
 	})
 }
 

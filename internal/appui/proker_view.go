@@ -620,8 +620,10 @@ func (a *App) prokerMainNoteCard(c *ui.Context, pk api.Proker) {
 }
 
 // prokerHariHCard lists the proker's hari-H lists (114's harih_lists whose
-// proker is this one) for members of the organising division, who open
-// them in hari-H mode. Others see the list notes they may read.
+// proker is this one) for members of the organising division: the title
+// opens the list's note, "Mode hari-H" the mode, "+ List hari-H" the
+// Catatan baru sheet with the kind and the proker (#121). Others see the
+// list notes they may read.
 func (a *App) prokerHariHCard(c *ui.Context, pk api.Proker) {
 	st := &a.proker
 	prokerCard(c, "pk-harih", "task", "List hari-H", "Divisi", func() {
@@ -667,7 +669,13 @@ func (a *App) prokerHariHCard(c *ui.Context, pk api.Proker) {
 			l := l
 			ui.Row(c.Key("hh-" + l.ID.String())).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, l.Title).FontSize(13).MaxLines(1)
+					if note := noteByID(st.notes, l.NoteID); note != nil {
+						if accentLink(c.Key("open"), l.Title).Clicked() {
+							a.openProkerNote(*note)
+						}
+					} else {
+						ui.Text(c, l.Title).FontSize(13).MaxLines(1)
+					}
 					muted(c, fmt.Sprintf("%d dari %d dicentang", l.Checked, l.Total)).FontSize(11)
 				})
 				if accentLink(c.Key("mode"), "Mode hari-H").Clicked() {
@@ -675,9 +683,10 @@ func (a *App) prokerHariHCard(c *ui.Context, pk api.Proker) {
 				}
 			})
 		}
-		if accentLink(c.Key("hh-new"), "Buat list hari-H").Clicked() {
-			hh.title, hh.proker, hh.open = "Hari-H "+pk.Name, pk.Name, nil
-			a.navigate(PathHariH)
+		if accentLink(c.Key("hh-new"), "+ List hari-H").Clicked() {
+			if !a.beginHariHNote(pk.OwnerDivisionID, pk.Name) {
+				a.proker.notice = "List hari-H dibuat di Space " + pk.DivisionName + ", yang tidak kamu buka."
+			}
 		}
 	})
 }

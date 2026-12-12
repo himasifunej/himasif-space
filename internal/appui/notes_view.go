@@ -14,6 +14,7 @@ import (
 func (a *App) notesView(c *ui.Context) {
 	a.ensureNotes()
 	a.prokerOpenPending()
+	a.harihBeginPending()
 	phone := isMobile(c)
 	if phone && a.notes.selected != id.Nil {
 		// Phone: an open note fills the page; the bar has the way back.
@@ -33,6 +34,11 @@ func (a *App) notesView(c *ui.Context) {
 			b := spaceButton(c, "Buat catatan", "plus", true).Disabled(!a.notesCanCreate() || a.notesWriteBlocked())
 			if b.Clicked() {
 				a.beginNote()
+				// From the List hari-H filter, the new note is one (#121).
+				if a.notes.meta.kindFilter == api.NoteKindListHariH {
+					a.notes.meta.newKind, a.notes.meta.newVisibility = api.NoteKindListHariH, ""
+					a.harihNote.newProker, a.harihNote.copyFrom = "", id.Nil
+				}
 			}
 		})
 		a.notesFeedback(c)
@@ -122,6 +128,17 @@ func (a *App) notesList(c *ui.Context) {
 			a.openNote(note.ID)
 		}
 	}
+	if count == 0 && q == "" && a.notes.meta.kindFilter == api.NoteKindListHariH {
+		// The old List hari-H page's place (#121): how to make one here.
+		pageEmpty(c, "check", "Belum ada list hari-H", "Checklist Persiapan dan Beres-beres pulang untuk satu acara, hanya untuk divisi ini.")
+		if a.notesCanCreate() && spaceButton(c.Key("harih-new"), "Buat list hari-H", "plus", true).FillWidth().Clicked() {
+			a.beginNote()
+			a.notes.meta.newKind, a.notes.meta.newVisibility = api.NoteKindListHariH, ""
+			a.harihNote.newProker, a.harihNote.copyFrom = "", id.Nil
+		}
+		a.noteTrashSection(c)
+		return
+	}
 	if count == 0 {
 		title, detail := "Belum ada catatan", "Mulai dari template rapat, jadwal, atau catatan bebas."
 		if q != "" {
@@ -171,6 +188,11 @@ func (a *App) noteCreateSheet(c *ui.Context) {
 				formHint(c, "Judul boleh kosong: diisi \"Notulen "+meeting.Title+"\" dan tanggalnya. Agenda diambil dari deskripsi rapat.")
 			}
 		})
+		if a.notes.meta.newKind == api.NoteKindListHariH {
+			a.noteCreateMeta(c)
+			a.harihCreateMeta(c)
+			return
+		}
 		formSection(c, "Template awal", "Isi template disalin saat dibuat. Perubahan template berikutnya tidak mengubah catatan ini.", func() {
 			ui.Column(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
 				for _, template := range a.notes.templates {

@@ -29,6 +29,8 @@ type harihModeState struct {
 	// othersFirst turns "Punyamu dulu" off; onlyMine is the "PJ-ku" chip.
 	othersFirst, onlyMine bool
 	quick                 string
+	// path is the page under the mode: leaving it closes the mode.
+	path string
 }
 
 // The mode is dark whatever the theme: it is read outdoors and at night.
@@ -149,10 +151,7 @@ func (a *App) openHariHMode(div id.ID, l api.HariHList) {
 	}
 	cp := l
 	st.open, st.loaded = &cp, false
-	a.harihMode = harihModeState{on: true, section: api.HariHPersiapan}
-	if a.router.Path() != PathHariH {
-		a.navigate(PathHariH)
-	}
+	a.harihMode = harihModeState{on: true, section: api.HariHPersiapan, path: a.router.Path()}
 	a.runHariH(nil)
 }
 
@@ -168,7 +167,7 @@ func (a *App) harihDivisionName(div id.ID) string {
 // harihModeRoot draws the mode over the whole window; false when it is off.
 func (a *App) harihModeRoot(c *ui.Context) bool {
 	st := &a.harih
-	if !a.harihMode.on || st.open == nil || a.router.Path() != PathHariH {
+	if !a.harihMode.on || st.open == nil || a.router.Path() != a.harihMode.path {
 		a.harihMode.on = false
 		return false
 	}
@@ -176,7 +175,7 @@ func (a *App) harihModeRoot(c *ui.Context) bool {
 		a.harihMode.on = false
 		return false
 	}
-	// The list page that loads the open list is not drawn under the mode.
+	// The note that loads the open list is not drawn under the mode.
 	if !st.loaded && !st.loading && !st.busy && st.err == "" {
 		a.runHariH(nil)
 	}
