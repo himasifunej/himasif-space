@@ -3,6 +3,7 @@ package appui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +30,15 @@ type IntegrationsAPI interface {
 }
 
 var _ IntegrationsAPI = (*client.Client)(nil)
+
+// AIScopeFitAPI says which scopes fit the member's roles (Space 1.1). It
+// is separate from IntegrationsAPI so an older server or a test double
+// without it still works: then every scope is offered.
+type AIScopeFitAPI interface {
+	AIScopeFit(context.Context) ([]api.AIScopeFit, error)
+}
+
+var _ AIScopeFitAPI = (*client.Client)(nil)
 
 // The steps of Buat token.
 const (
@@ -83,6 +93,11 @@ type integrationsUIState struct {
 	// #114: refleksi (fill own; read for Kaderisasi, kadiv, BPH) and the
 	// division's list hari-H (notes:read and notes:write).
 	reflWrite, reflRead, harih bool
+	// fit is which scopes fit the member's roles (#119), from the server;
+	// nil until it answers, and then every scope is offered. touched is
+	// whether the member changed a choice, which a late answer keeps.
+	fit     []api.AIScopeFit
+	touched bool
 }
 
 func (a *App) integrationsService() (IntegrationsAPI, bool) {
@@ -144,9 +159,64 @@ func (a *App) startAIFlow() {
 	st := &a.integrations
 	st.open, st.step, st.agent = true, aiStepAllow, api.AIAgentMuse
 	st.name, st.named = aiAgentOf(st.agent).listName(), false
-	st.write, st.tasks, st.days = true, true, 90
+	// Everything that fits the member's roles starts ticked (#119);
+	// reading refleksi waits for the server to say it fits.
+	st.write, st.tasks, st.drafts, st.reflWrite, st.harih, st.days = true, true, true, true, true, 90
+	st.reflRead, st.touched = st.fit != nil && aiFits(st.fit, api.ScopeReflectionsRead), false
 	st.token, st.made, st.pasted, st.copied = "", id.Nil, false, map[string]bool{}
 	st.err, st.notice, st.said = "", "", ""
+	a.loadAIScopeFit()
+}
+
+// loadAIScopeFit asks which scopes fit the member's roles, then ticks
+// reading refleksi when it fits and the member has not chosen yet.
+func (a *App) loadAIScopeFit() {
+	s, ok := a.integrationsService()
+	if !ok {
+		return
+	}
+	f, ok := s.(AIScopeFitAPI)
+	if !ok {
+		return
+	}
+	gen := a.gen
+	a.async(func() func() {
+		fit, err := f.AIScopeFit(context.Background())
+		return func() {
+			if gen != a.gen || err != nil {
+				return
+			}
+			st := &a.integrations
+			st.fit = fit
+			if !st.touched {
+				st.reflRead = aiFits(fit, api.ScopeReflectionsRead)
+			}
+		}
+	})
+}
+
+// aiFits reports whether scope fits the member. With no answer from the
+// server, every scope does.
+func aiFits(fit []api.AIScopeFit, scope string) bool {
+	if fit == nil {
+		return true
+	}
+	for _, f := range fit {
+		if f.Scope == scope {
+			return f.Applies
+		}
+	}
+	return false
+}
+
+// aiFitReason is why scope does not fit the member, or "".
+func aiFitReason(fit []api.AIScopeFit, scope string) string {
+	for _, f := range fit {
+		if f.Scope == scope && !f.Applies {
+			return f.Reason
+		}
+	}
+	return ""
 }
 
 // closeAIFlow closes Buat token. A token already made stays connected,
@@ -189,6 +259,9 @@ func (a *App) createAIToken() {
 	if st.harih {
 		scopes = append(scopes, api.ScopeNotesRead, api.ScopeNotesWrite)
 	}
+	// A scope that does not fit the member's roles is left out: the AI
+	// could never use it.
+	scopes = slices.DeleteFunc(scopes, func(sc string) bool { return !aiFits(st.fit, sc) })
 	req := api.AITokenRequest{Name: name, Scopes: scopes, Days: st.days, Agent: st.agent}
 	a.runIntegrations(func(s IntegrationsAPI) (string, error) {
 		made, err := s.CreateAIToken(context.Background(), req)
@@ -643,7 +716,25 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 			st.named = true
 		}
 	})
-	ui.Text(c, "Boleh apa saja").Bold()
+	// The rows the member may change, for Pilih semua and Kosongkan.
+	choices := []*bool{&st.write, &st.tasks, &st.drafts, &st.reflWrite, &st.harih}
+	if aiFits(st.fit, api.ScopeReflectionsRead) {
+		choices = append(choices, &st.reflRead)
+	}
+	all := !slices.ContainsFunc(choices, func(on *bool) bool { return !*on })
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+		ui.Text(c, "Boleh apa saja").Bold()
+		label, icon := "Pilih semua", "check"
+		if all {
+			label, icon = "Kosongkan", "close"
+		}
+		if spaceButton(c.Key("scope-all"), label, icon, false).Disabled(st.busy).Clicked() {
+			for _, on := range choices {
+				*on = !all
+			}
+			st.touched = true
+		}
+	})
 	scope := func(key, title, note string, on *bool, fixed bool) {
 		b := ui.ButtonBase(c.Key(key)).Label(title).Row().FillWidth().AlignItems(ui.Center).Gap(12).Padding(10, 12).Radius(10).Border(1, t.Border)
 		if !fixed && b.Hovered() {
@@ -667,6 +758,7 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 		})
 		if !fixed && b.Clicked() {
 			*on = !*on
+			st.touched = true
 		}
 	}
 	always := true
@@ -676,7 +768,12 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 	scope("scope-tasks", "Membaca tugas yang kupegang", "Hanya baca; tugas tetap diurus kadiv dan 45", &st.tasks, false)
 	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. Tidak ada yang terjadi sebelum kamu menekan Setuju di Space", &st.drafts, false)
 	scope("scope-refl-write", "Mengisi refleksiku", "Tidak anonim: dibaca Divisi Kaderisasi, kadiv divisimu, dan BPH", &st.reflWrite, false)
-	scope("scope-refl-read", "Membaca refleksi", "Hanya bila kamu Kaderisasi, BPH, atau kadiv (divisimu)", &st.reflRead, false)
+	if why := aiFitReason(st.fit, api.ScopeReflectionsRead); why != "" {
+		off := false
+		scope("scope-refl-read", "Membaca refleksi", why, &off, true)
+	} else {
+		scope("scope-refl-read", "Membaca refleksi", "Hanya bila kamu Kaderisasi, BPH, atau kadiv (divisimu)", &st.reflRead, false)
+	}
 	scope("scope-harih", "List hari-H divisiku", "Membaca, menambah, dan mencentang item; ikut membaca dan menulis Catatan", &st.harih, false)
 	ui.Text(c, "Berlaku").Bold()
 	ui.Row(c).Wrap().Gap(6).Children(func() {

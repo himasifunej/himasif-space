@@ -75,7 +75,13 @@ func aiAgentOf(name string) string {
 // through the login and consent forms unchanged.
 var oauthParams = []string{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method", "resource"}
 
-type oauthScopeView struct{ Name, Label string }
+// oauthScopeView is one row of the Izinkan list: ticked when it fits the
+// member and the AI asked for it (or asked for nothing Space knows), and
+// shown disabled with its reason when it does not fit their roles.
+type oauthScopeView struct {
+	Name, Label, Reason string
+	Checked, Disabled   bool
+}
 
 type oauthView struct {
 	View, Island, Title, Message string
@@ -85,6 +91,7 @@ type oauthView struct {
 	LogoURL, Monogram            string
 	UserName, UserEmail, Email   string
 	Scopes                       []oauthScopeView
+	Asked                        int
 	Params                       map[string]string
 	CSRF, Nonce                  string
 }
@@ -97,7 +104,10 @@ type oauthRequest struct {
 	challenge   string
 	resource    string
 	scopes      []string
-	params      map[string]string
+	// asked is whether the AI named scopes Space knows; when it did not,
+	// every scope that fits the member is ticked.
+	asked  bool
+	params map[string]string
 }
 
 func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int, v oauthView, formTarget string) {
@@ -216,6 +226,7 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	}
 	req.resource = res
 	req.scopes = oauthScopes(f.Get("scope"))
+	req.asked = oauthAsked(f.Get("scope"))
 	return req, true
 }
 
@@ -261,10 +272,22 @@ func (s *Server) oauthBaseView(req oauthRequest) oauthView {
 			break
 		}
 	}
-	for _, sc := range req.scopes {
-		v.Scopes = append(v.Scopes, oauthScopeView{Name: sc, Label: api.AIScopeText(sc)})
-	}
 	return v
+}
+
+// oauthScopeViews is the Izinkan list for u: every scope an AI may get,
+// ticked by default when it fits u's roles and the AI asked for it.
+func oauthScopeViews(fit []api.AIScopeFit, req oauthRequest) ([]oauthScopeView, int) {
+	out := []oauthScopeView{}
+	for _, f := range fit {
+		on := f.Applies && (!req.asked || slices.Contains(req.scopes, f.Scope))
+		out = append(out, oauthScopeView{Name: f.Scope, Label: f.Label, Reason: f.Reason, Checked: on, Disabled: !f.Applies})
+	}
+	asked := 0
+	if req.asked {
+		asked = len(req.scopes)
+	}
+	return out, asked
 }
 
 // oauthAuthorize answers GET and POST /oauth/authorize.
@@ -331,10 +354,17 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("oauth.denied", "request_id", requestID(r.Context()), "client_id", req.client.ClientID, "user_id", u.ID)
 		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"error": {"access_denied"}, "error_description": {"Anggota menolak memberi izin."}})
 		return
+	}
+	fit := s.aiScopeFit(r.Context(), u)
+	v.Scopes, v.Asked = oauthScopeViews(fit, req)
+	switch action {
 	case "allow":
+		// The member may add scopes the AI did not ask for, but never one
+		// that does not fit their roles.
+		fits := aiScopesFitting(fit)
 		granted := []string{}
 		for _, sc := range r.PostForm["grant"] {
-			if slices.Contains(req.scopes, sc) && !slices.Contains(granted, sc) {
+			if slices.Contains(fits, sc) && !slices.Contains(granted, sc) {
 				granted = append(granted, sc)
 			}
 		}
