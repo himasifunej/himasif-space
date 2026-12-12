@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 	"github.com/himasifunej/himasif-space/internal/timeutil"
@@ -58,10 +59,11 @@ func (s *Server) taskAccess(ctx context.Context, q store.Querier, p *principal, 
 	open := period.Status != api.PeriodClosed && t.ForwardedTo == nil
 	manage := open && slices.Contains(sc.caps, api.CapTasksManage)
 	review := open && slices.Contains(sc.caps, api.CapResultsReview)
-	// A kadiv, or an admin, answers for the division and may approve what
-	// they submitted themselves (owner's decision, 11 Nov 2026); the audit
-	// trail records it as self-approved.
-	self := review && (p.admin() || sc.member != nil && sc.member.Role == api.RoleKadiv)
+	// A kadiv or a pendamping (authz.LeadRoles, 12 Dec 2026), or an
+	// admin, answers for the division and may approve what they submitted
+	// themselves (owner's decision, 11 Nov 2026); the audit trail records
+	// it as self-approved.
+	self := review && (p.admin() || sc.member != nil && authz.Leads(sc.member.Role))
 	side := ""
 	// Medhum design tasks are approved jointly (PRD MED-10–15): the
 	// content's PJ Humas, a Humas manager or a Mediatek manager, never

@@ -12,6 +12,7 @@ import (
 
 	"github.com/himasifunej/himasif-space/internal/ai"
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 )
@@ -743,7 +744,7 @@ func (s *Server) mcpBuatProker(r *http.Request, p *principal, c *aiCaller, raw j
 	var out api.Proker
 	err = s.store.Tx(ctx, func(q store.Querier) error {
 		if in.Divisi != "" {
-			rows, err := q.Query(ctx, `select d.id, d.name from memberships m join divisions d on d.id=m.division_id where m.period_id=$1 and m.user_id=$2 and m.role='kadiv' and m.removed_at is null`, period.ID, p.User.ID)
+			rows, err := q.Query(ctx, `select d.id, d.name from memberships m join divisions d on d.id=m.division_id where m.period_id=$1 and m.user_id=$2 and m.role=any($3) and m.removed_at is null`, period.ID, p.User.ID, authz.LeadRoles)
 			if err != nil {
 				return err
 			}

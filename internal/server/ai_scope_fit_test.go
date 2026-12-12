@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/himasifunej/himasif-space/internal/id"
 	"net/http"
 	"net/url"
 	"slices"
@@ -120,5 +121,63 @@ func TestAIScopeFitByRole(t *testing.T) {
 	}
 	if !slices.Contains(api.AIScopesOAuth(), api.ScopeNotesRead) {
 		t.Fatal("notes:read is not an OAuth scope")
+	}
+}
+
+// #120: the scopes follow the capabilities the app checks, not a list of
+// roles: a pendamping (delegation, deadlines, Ping, review) and a custom
+// role such as Bendahara (Kelola tugas, Tinjau hasil, no Ping) get what
+// their capabilities give. Reading refleksi stays Kaderisasi, BPH and
+// kadiv: a pendamping outside them does not get it.
+func TestAIScopeFitFollowsCapabilities(t *testing.T) {
+	o := newOrg(t)
+	now := aiNow
+	o.srv.now = func() time.Time { return now }
+	kTok, _ := o.kadiv("mediatek", "cap-kadiv@himasif.test")
+	pTok, pAcc := o.join(kTok, o.period.ID, "mediatek", "cap-pendamping@himasif.test", "Pendamping Uji")
+	role := api.RoleCompanion
+	if c := o.call("PATCH", o.scope(o.period.ID, "mediatek")+"/members/"+pAcc.User.ID.String(), kTok,
+		api.UpdateMemberRequest{Role: &role, Groups: []string{}, CustomRoleIDs: []id.ID{}}, nil); c != 200 {
+		t.Fatalf("make pendamping = %d", c)
+	}
+	bph := o.scope(o.period.ID, "bph")
+	var bendahara api.CustomRole
+	if c := o.call("POST", bph+"/roles", o.admin, api.RoleRequest{Name: "Bendahara", Capabilities: []string{api.CapTasksManage, api.CapResultsReview}}, &bendahara); c != 201 {
+		t.Fatalf("Bendahara role = %d", c)
+	}
+	bTok, bAcc := o.join(o.admin, o.period.ID, "bph", "cap-bendahara@himasif.test", "Bendahara Uji")
+	member := api.RoleMember
+	if c := o.call("PATCH", bph+"/members/"+bAcc.User.ID.String(), o.admin,
+		api.UpdateMemberRequest{Role: &member, Groups: []string{}, CustomRoleIDs: []id.ID{bendahara.ID}}, nil); c != 200 {
+		t.Fatalf("give Bendahara = %d", c)
+	}
+
+	fit := func(tok string) map[string]api.AIScopeFit {
+		t.Helper()
+		var out api.List[api.AIScopeFit]
+		if c := o.call("GET", "/api/me/ai-scopes", tok, nil, &out); c != 200 {
+			t.Fatalf("ai-scopes = %d", c)
+		}
+		m := map[string]api.AIScopeFit{}
+		for _, f := range out.Items {
+			m[f.Scope] = f
+		}
+		return m
+	}
+	want := func(who string, m map[string]api.AIScopeFit, applies map[string]bool) {
+		t.Helper()
+		for sc, on := range applies {
+			if m[sc].Applies != on || (!on && m[sc].Reason == "") {
+				t.Errorf("%s %s = %+v, want applies %v", who, sc, m[sc], on)
+			}
+		}
+	}
+	want("pendamping", fit(pTok), map[string]bool{
+		api.ScopeTasksWrite: true, api.ScopePingSend: true, api.ScopeTasksReview: true, api.ScopeReflectionsRead: false, api.ScopeMonitorRead: false})
+	b := fit(bTok)
+	want("Bendahara", b, map[string]bool{
+		api.ScopeTasksWrite: true, api.ScopeTasksReview: true, api.ScopePingSend: false, api.ScopeReflectionsRead: true})
+	if b[api.ScopePingSend].Reason != fitNoPing {
+		t.Errorf("Bendahara ping reason %q", b[api.ScopePingSend].Reason)
 	}
 }

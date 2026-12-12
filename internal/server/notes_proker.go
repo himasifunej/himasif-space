@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 )
@@ -578,9 +579,11 @@ func (s *Server) undoNoteEvent(w http.ResponseWriter, r *http.Request, p *princi
 
 // --- prokers ---
 
-// isKadiv reports whether uid is the kadiv of a division in a period.
-func (s *Server) isKadiv(ctx context.Context, q store.Querier, period, division, uid id.ID) (bool, error) {
-	ks, err := s.store.DivisionKadivs(ctx, q, period, division)
+// isLead reports whether uid leads a division's operations in a period:
+// its kadiv or a pendamping (authz.LeadRoles), who make and manage its
+// proker.
+func (s *Server) isLead(ctx context.Context, q store.Querier, period, division, uid id.ID) (bool, error) {
+	ks, err := s.store.DivisionLeads(ctx, q, period, division)
 	return slices.Contains(ks, uid), err
 }
 
@@ -588,7 +591,7 @@ func (s *Server) prokerView(ctx context.Context, q store.Querier, p *principal, 
 	if p.admin() {
 		return nil
 	}
-	ok, err := s.isKadiv(ctx, q, pk.PeriodID, pk.OwnerDivisionID, p.User.ID)
+	ok, err := s.isLead(ctx, q, pk.PeriodID, pk.OwnerDivisionID, p.User.ID)
 	pk.CanManage = ok
 	return err
 }
@@ -696,8 +699,9 @@ func (s *Server) createProkerTx(r *http.Request, q store.Querier, p *principal, 
 		return api.Proker{}, err
 	}
 	if req.DivisionID == id.Nil {
-		// The caller's own division where they are kadiv, when only one.
-		rows, err := q.Query(ctx, `select division_id from memberships where period_id=$1 and user_id=$2 and role='kadiv' and removed_at is null`, period.ID, p.User.ID)
+		// The caller's own division they lead (kadiv or pendamping), when
+		// only one.
+		rows, err := q.Query(ctx, `select division_id from memberships where period_id=$1 and user_id=$2 and role=any($3) and removed_at is null`, period.ID, p.User.ID, authz.LeadRoles)
 		if err != nil {
 			return api.Proker{}, err
 		}
@@ -715,12 +719,12 @@ func (s *Server) createProkerTx(r *http.Request, q store.Querier, p *principal, 
 			req.DivisionID = divs[0]
 		}
 	}
-	kadiv, err := s.isKadiv(ctx, q, period.ID, req.DivisionID, p.User.ID)
+	kadiv, err := s.isLead(ctx, q, period.ID, req.DivisionID, p.User.ID)
 	if err != nil {
 		return api.Proker{}, err
 	}
 	if !kadiv {
-		return api.Proker{}, fail(http.StatusForbidden, api.CodeForbidden, "Proker dibuat oleh kadiv divisi penyelenggara.")
+		return api.Proker{}, fail(http.StatusForbidden, api.CodeForbidden, "Proker dibuat oleh kadiv atau pendamping divisi penyelenggara.")
 	}
 	now := s.now().UTC().Truncate(time.Microsecond)
 	pk := api.Proker{ID: id.New(), PeriodID: period.ID, OwnerDivisionID: req.DivisionID, Name: name,
@@ -831,7 +835,7 @@ func (s *Server) updateProker(w http.ResponseWriter, r *http.Request, p *princip
 		if p.admin() {
 			return errForbidden
 		}
-		if ok, err := s.isKadiv(ctx, q, pk.PeriodID, pk.OwnerDivisionID, p.User.ID); err != nil {
+		if ok, err := s.isLead(ctx, q, pk.PeriodID, pk.OwnerDivisionID, p.User.ID); err != nil {
 			return err
 		} else if !ok {
 			return fail(http.StatusForbidden, api.CodeForbidden, "Proker diubah oleh kadiv divisi penyelenggara.")
@@ -1026,7 +1030,7 @@ func (s *Server) notulenRecipients(ctx context.Context, q store.Querier, m store
 		}
 		return []id.ID{m.OrganizerID}, nil
 	}
-	return s.store.DivisionKadivs(ctx, q, m.PeriodID, m.OwnerDivisionID)
+	return s.store.DivisionLeads(ctx, q, m.PeriodID, m.OwnerDivisionID)
 }
 
 // keepBlockMeta gives back the ID and AI source of blocks a client wrote
