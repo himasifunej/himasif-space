@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
@@ -144,8 +145,9 @@ func prokerSplit(list []api.Proker, divisions []api.Division) (own, others []api
 	return own, others
 }
 
-// spaceKadivDivision is the division of sp the account is kadiv of, the
-// one a new proker is organised by; Nil when none.
+// spaceKadivDivision is the division of sp the account leads (kadiv or
+// pendamping, authz.LeadRoles), the one a new proker is organised by;
+// Nil when none.
 func spaceKadivDivision(sp *api.Space) id.ID {
 	if sp == nil || sp.ReadOnly || sp.Kind != api.SpaceDivision {
 		return id.Nil
@@ -154,7 +156,7 @@ func spaceKadivDivision(sp *api.Space) id.ID {
 		if r.ReadOnly || r.PeriodStatus == api.PeriodClosed {
 			continue
 		}
-		if slices.Contains(r.Roles, api.RoleKadiv) && spaceHasDivision(sp, r.DivisionID) {
+		if authz.LeadsAny(r.Roles) && spaceHasDivision(sp, r.DivisionID) {
 			return r.DivisionID
 		}
 	}

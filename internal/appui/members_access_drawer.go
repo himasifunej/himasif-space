@@ -26,7 +26,7 @@ import (
 // memberBaseRoles are the base roles a kadiv gives, with what they mean.
 var memberBaseRoles = []struct{ code, label, desc string }{
 	{api.RoleMember, "Anggota", "Mengerjakan tugas sendiri, berkomentar, mengajukan bantuan."},
-	{api.RoleCompanion, "Pendamping kadiv", "Ditambah: mendelegasikan tugas, mengubah tenggat, ping, tinjauan."},
+	{api.RoleCompanion, "Pendamping kadiv", "Setara kadiv untuk operasional: tugas, tenggat, ping, tinjauan, proker. Tanpa role, akses, dan bot."},
 }
 
 // memberSummaryCaps are the capabilities the summary lists, in order.

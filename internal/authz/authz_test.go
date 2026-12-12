@@ -109,3 +109,22 @@ func TestMonitorCaps(t *testing.T) {
 		}
 	}
 }
+
+// The kadiv and pendamping lead a division's operations; 45 and plain
+// members do not, and only the kadiv manages roles (12 Dec 2026).
+func TestLeadsAndKadivOnlyCaps(t *testing.T) {
+	if !Leads(api.RoleKadiv) || !Leads(api.RoleCompanion) || Leads(api.RoleMember) || Leads(api.Role45) {
+		t.Fatal("LeadRoles")
+	}
+	companion := RoleCaps(api.RoleCompanion)
+	for _, c := range []string{api.CapTasksManage, api.CapResultsReview, api.CapPingSend} {
+		if !slices.Contains(companion, c) {
+			t.Errorf("pendamping lacks %s", c)
+		}
+	}
+	for _, c := range []string{api.CapRolesManage, api.CapMembersManage, api.CapInvitationsManage, api.Cap45Manage, api.CapWhatsAppManage} {
+		if slices.Contains(companion, c) {
+			t.Errorf("pendamping has kadiv-only %s", c)
+		}
+	}
+}

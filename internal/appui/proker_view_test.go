@@ -86,9 +86,28 @@ func TestProkerSplitAndKadiv(t *testing.T) {
 	if spaceKadivDivision(sp) != med.ID {
 		t.Error("kadiv not found")
 	}
-	sp.Roles[0].Roles = []string{api.RoleMember}
+	// A pendamping leads like the kadiv (owner's decision, 12 Dec 2026).
+	sp.Roles[0].Roles = []string{api.RoleCompanion}
+	if spaceKadivDivision(sp) != med.ID {
+		t.Error("pendamping may not create a proker")
+	}
+	sp.Roles[0].Roles = []string{api.RoleMember, api.Role45}
 	if spaceKadivDivision(sp) != id.Nil {
-		t.Error("member may create a proker")
+		t.Error("member or 45 may create a proker")
+	}
+}
+
+// The Pendamping texts of Ubah akses and the Kewenangan role card say it
+// is the kadiv's equal for operations (owner's decision, 12 Dec 2026).
+func TestPendampingRoleTexts(t *testing.T) {
+	want := "Setara kadiv untuk operasional: tugas, tenggat, ping, tinjauan, proker. Tanpa role, akses, dan bot."
+	if memberBaseRoles[1].code != api.RoleCompanion || memberBaseRoles[1].desc != want {
+		t.Errorf("Ubah akses: %+v", memberBaseRoles[1])
+	}
+	for _, r := range memberRoleSummary {
+		if r.role == "Pendamping" && r.text != want {
+			t.Errorf("Kewenangan role: %q", r.text)
+		}
 	}
 }
 

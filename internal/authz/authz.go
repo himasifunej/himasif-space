@@ -60,6 +60,21 @@ var MonitorCaps = []string{
 // ArchiveCaps are what an archive grant opens of a space.
 var ArchiveCaps = []string{api.CapSpaceRead, api.CapNotesRead}
 
+// LeadRoles are the roles that lead a division's operations: the kadiv
+// and any number of pendamping, equal for tasks, deadlines, Ping, reviews
+// (self-approval included), proker and the kadiv step of the notulen
+// reminders (owner's decision, 12 Dec 2026). Roles, access, invitations,
+// 45 and the WhatsApp bot stay the kadiv's: those come from RoleCaps,
+// where the pendamping does not get them.
+var LeadRoles = []string{api.RoleKadiv, api.RoleCompanion}
+
+// Leads reports whether a membership role leads its division's
+// operations (LeadRoles).
+func Leads(role string) bool { return slices.Contains(LeadRoles, role) }
+
+// LeadsAny reports whether any of roles leads (LeadRoles).
+func LeadsAny(roles []string) bool { return slices.ContainsFunc(roles, Leads) }
+
 // RoleCaps returns the capabilities of a built-in membership role.
 func RoleCaps(role string) []string {
 	switch role {

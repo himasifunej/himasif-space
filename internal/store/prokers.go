@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
@@ -263,6 +264,17 @@ func (s *Store) UnfilledMeetings(ctx context.Context, q Querier, from, to time.T
 		err := r.Scan(&u.ID, &u.SpaceID, &u.PeriodID, &u.OwnerDivisionID, &u.OrganizerID, &u.Title, &u.TimeZone, &u.EndsAt, &u.NoteID, &u.Notetaker, &u.Chair, &u.Proker)
 		return u, err
 	})
+}
+
+// DivisionLeads lists who leads a division's operations in a period: the
+// kadiv and its pendamping (authz.LeadRoles).
+func (s *Store) DivisionLeads(ctx context.Context, q Querier, period, division id.ID) ([]id.ID, error) {
+	rows, err := q.Query(ctx, `select m.user_id from memberships m join users u on u.id = m.user_id
+		where m.period_id = $1 and m.division_id = $2 and m.role = any($3) and m.removed_at is null and u.disabled_at is null order by m.user_id`, period, division, authz.LeadRoles)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[id.ID])
 }
 
 // DivisionKadivs lists the active kadiv of a division in a period.

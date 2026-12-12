@@ -360,3 +360,15 @@ Rencana: note "Space — Catatan proker & Refleksi periode" (`de930f6dd163`); ke
 | NTP-03 | **Rantai pengingat** bila catatan rapat/eval belum diisi: H+1 ke notulen, H+2 ke ketua proker, H+3 ke kadiv, lewat pengiriman yang sudah ada |
 | NTP-04 | **AI boleh CRUD catatan**: isinya masuk sebagai **blok baru** bertanda "oleh <AI>", tidak menimpa tulisan orang; perubahan dan hapus punya riwayat dan undo; yang dihapus masuk **sampah** dan bisa dipulihkan; izin Space orang itu tetap berlaku. Scope `notes:read`, `notes:write` |
 | NTP-05 | **Sie tidak dimodelkan**: cukup judul bagian di catatan |
+
+## Keputusan owner 12 Desember 2026 — Pendamping kadiv setara kadiv untuk operasional (#120)
+
+Memperluas Q57 dan Q60. Rincian teknis: `authz.LeadRoles` (`internal/authz/authz.go`) adalah satu-satunya tempat yang menyebut siapa yang memimpin operasional divisi; izin AI (`GET /api/me/ai-scopes`) diturunkan dari hak Space yang sama dengan app.
+
+| No | Keputusan |
+|---|---|
+| PDM-01 | **Pendamping kadiv setara kadiv untuk operasional:** membuat dan mendelegasikan tugas, mengubah tenggat, Ping, tinjauan/ACC (termasuk menyetujui setoran sendiri seperti kadiv), membuat dan mengelola proker, masuk langkah kadiv (H+3) di rantai pengingat notulen, dan aksi draf AI kadiv (`siapkan_*`) |
+| PDM-02 | **Bisa lebih dari satu Pendamping per divisi** (tetap seperti Q60; hanya kadiv asli dan 45 yang satu) |
+| PDM-03 | **Tetap hanya kadiv:** role, akses, undangan, menunjuk/mencopot 45, dan bot WhatsApp |
+| PDM-04 | **Membaca refleksi tetap Kaderisasi, BPH, dan kadiv;** Pendamping tidak ikut (belum diputuskan) |
+| PDM-05 | **Izin AI mengikuti hak yang sama dengan app:** `tasks:write`, `ping:send`, `tasks:review` dari hak Space "Kelola tugas", "Kirim ping", "Tinjau hasil" (kadiv, 45, Pendamping, peran kustom seperti Bendahara); bila definisi peran berubah, izin AI ikut berubah |

@@ -307,7 +307,7 @@ func (a *App) memberActionsSpec(member api.Member, stacked bool) rowActionsSpec 
 var memberRoleSummary = []struct{ role, text string }{
 	{"Kadiv", "Semua, termasuk role, undangan, 45 dan bot."},
 	{"45", "Operasional kadiv dan bot, tanpa role dan akses."},
-	{"Pendamping", "Delegasi, tenggat, ping, tinjauan."},
+	{"Pendamping", "Setara kadiv untuk operasional: tugas, tenggat, ping, tinjauan, proker. Tanpa role, akses, dan bot."},
 	{"Anggota", "Tugas sendiri, komentar, ajukan bantuan."},
 }
 

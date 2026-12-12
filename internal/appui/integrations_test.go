@@ -223,8 +223,8 @@ func fitFor(notFit map[string]string) []api.AIScopeFit {
 // fits (#119).
 func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
 	anggota := map[string]string{
-		api.ScopeTasksWrite: "Hanya untuk kadiv atau Wakil kadiv (45)", api.ScopePingSend: "Hanya untuk kadiv atau Wakil kadiv (45)",
-		api.ScopeTasksReview: "Hanya untuk kadiv, 45, atau peninjau bukti", api.ScopeMonitorRead: "Hanya untuk BPH yang memantau divisi",
+		api.ScopeTasksWrite: `Perlu hak "Kelola tugas" di salah satu Space-mu`, api.ScopePingSend: `Perlu hak "Kirim ping" di salah satu Space-mu`,
+		api.ScopeTasksReview: `Perlu hak "Tinjau hasil" di salah satu Space-mu`, api.ScopeMonitorRead: "Hanya untuk BPH yang memantau divisi",
 		api.ScopeReflectionsRead: "Hanya untuk Divisi Kaderisasi, BPH, dan kadiv",
 	}
 	for _, tc := range []struct {
