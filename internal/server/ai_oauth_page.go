@@ -340,6 +340,9 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, signed := s.pageUser(r)
+	if !signed && s.adoptWebSession(w, r) {
+		return
+	}
 	if !signed {
 		v.View, v.Island = "login", "Ace: masuk dulu, lalu izinkan "+v.ClientName+"."
 		s.renderOAuth(w, r, http.StatusOK, v, "")

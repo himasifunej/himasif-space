@@ -56,6 +56,7 @@ func main() {
 		log.Printf("fonts: %v", err)
 	}
 	api := client.New(apiURL())
+	api.CookieSession = signInPage != ""
 	configureOffline(api)
 	mygo.App.WhenReady(func() {
 		// The window's Update applies the results of network calls on the
@@ -64,6 +65,7 @@ func main() {
 		app := appui.New(api, newTokenStore(), func(fn func()) { win.Update(fn) })
 		app.ServerURL = api.BaseURL
 		app.ClientName = clientName
+		app.SignInPage = signInPage
 		app.Version = appVersion()
 		app.Splash = true
 		app.PreferencesStore = newPreferencesStore()
@@ -97,6 +99,8 @@ func main() {
 		app.Start()
 		if link := startupAccountLink(); link != "" {
 			_ = app.HandleAccountLink(link)
+		} else if action := startupAccountAction(); action != "" {
+			app.OpenAccountAction(action)
 		}
 		watchAccountLinks(func(raw string) {
 			win.Update(func() { _ = app.HandleAccountLink(raw) })

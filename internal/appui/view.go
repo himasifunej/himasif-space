@@ -106,6 +106,13 @@ func (a *App) offline(c *ui.Context) {
 // loginView is the door's login. The order of focus is the form's:
 // email, password, its eye, Masuk, then the two links.
 func (a *App) loginView(c *ui.Context) {
+	// On the web the sign-in is the server's /masuk page, except the login
+	// an account link waits for (an invitation to another account): that
+	// flow resumes in the app after it.
+	if a.cookieSession() && !a.account.awaitingLogin {
+		a.webSignIn(c)
+		return
+	}
 	farewell := a.farewellGen == a.gen && a.gen > 0 && a.loginErr == "" && !a.busy
 	line, mood := loginIsland(a.busy, a.loginErr, a.notice, farewell)
 	a.frontDoor(c, line, mood, func() {

@@ -63,3 +63,10 @@ func (s *Store) SessionActive(ctx context.Context, q Querier, sessionID, userID 
 	err := q.QueryRow(ctx, `select exists(select 1 from sessions where id=$1 and user_id=$2 and revoked_at is null and expires_at>$3)`, sessionID, userID, now).Scan(&active)
 	return active, err
 }
+
+// ExtendSession moves the expiry of a session still in force (the web's
+// cookie session is extended as it is used).
+func (s *Store) ExtendSession(ctx context.Context, sessionID id.ID, expiresAt, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `update sessions set expires_at = $2 where id = $1 and revoked_at is null and expires_at > $3 and expires_at < $2`, sessionID, expiresAt, now)
+	return err
+}
