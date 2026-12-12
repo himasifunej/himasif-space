@@ -11,8 +11,8 @@ import (
 // The AIs Pengaturan → Integrasi offers, with their marks. The logos are
 // the brands' own files (assets/SOURCES.md), drawn unchanged: Claude and
 // Gemini from Simple Icons in their brand colors, the OpenAI Blossom from
-// OpenAI's logo pack in black or white as provided. Muse has no logo we
-// could verify, so it gets a monogram, as "Lainnya" gets a plain icon.
+// OpenAI's logo pack in black or white as provided, Muse traced from the
+// owner's PNG (muse-source.png). "Lainnya" gets a plain icon.
 
 //go:embed assets/ai/*.svg
 var aiLogoFiles embed.FS
@@ -30,9 +30,13 @@ var (
 	aiLogoGemini       = aiLogo("gemini.svg")
 	aiLogoOpenAIBlack  = aiLogo("openai-blossom-black.svg")
 	aiLogoOpenAIWhite  = aiLogo("openai-blossom-white.svg")
+	aiLogoMuse         = aiLogo("muse.svg")
 	aiBrandClaude      = ui.Hex("#D97757") // Simple Icons "claude"
 	aiBrandGemini      = ui.Hex("#8E75B2") // Simple Icons "googlegemini"
 	aiAgentChoiceOrder = api.AIAgents
+	// aiMuseOnDark is Muse's blue lightened for dark themes: the traced
+	// gradient's dark end is 2.5:1 on a dark surface, this is 5.8:1.
+	aiMuseOnDark = ui.Hex("#4C94FF")
 )
 
 // aiAgent is how the page speaks of one AI: its name, the monogram drawn
@@ -50,7 +54,7 @@ type aiAgent struct {
 }
 
 var aiAgentInfo = map[string]aiAgent{
-	api.AIAgentMuse: {key: api.AIAgentMuse, label: "Muse", mono: "MU", where: "halaman connect Muse (jalur API key / Bearer)"},
+	api.AIAgentMuse: {key: api.AIAgentMuse, label: "Muse", where: "halaman connect Muse (jalur API key / Bearer)"},
 	api.AIAgentClaude: {key: api.AIAgentClaude, label: "Claude", where: "connector Claude", steps: []string{
 		"Di Claude: Pengaturan → Connectors → Tambah connector khusus. Isi nama Space dan alamat server di atas.",
 		"Pilih masuk dengan API key atau header Authorization: Bearer, lalu tempel token di bawah. Bila Claude hanya menawarkan OAuth, pakai Claude Desktop atau Claude Code sampai Izinkan lewat OAuth tersedia.",
@@ -87,7 +91,7 @@ func aiAgentMark(c *ui.Context, key, name string, size float32) {
 	t := c.Theme()
 	dark := spaceLuminance(t.Surface) < .35
 	tile := ui.Row(c).Size(size, size).Shrink(0).Radius(size/4).Center().Background(t.SurfaceHover).Border(1, t.Border)
-	if key == api.AIAgentClaude || key == api.AIAgentGemini || key == api.AIAgentChatGPT {
+	if key == api.AIAgentClaude || key == api.AIAgentGemini || key == api.AIAgentChatGPT || key == api.AIAgentMuse {
 		// The light tile under a colored logo on a dark theme would read as
 		// a sticker; the logos keep their own color on the theme's surface.
 		tile.Background(t.Surface)
@@ -96,6 +100,9 @@ func aiAgentMark(c *ui.Context, key, name string, size float32) {
 	// OpenAI's file keeps the Blossom's clear space inside it (the mark is
 	// about half its box), so the file is drawn larger for the same mark.
 	blossom := size * .92
+	// Muse's mark is wide (its file is square, the stroke a third less
+	// high), so it is drawn larger to match the others' weight.
+	muse := size * .78
 	// Decorative: the chip or row around it names the AI.
 	tile.Children(func() {
 		switch key {
@@ -108,6 +115,12 @@ func aiAgentMark(c *ui.Context, key, name string, size float32) {
 				ui.Image(c, aiLogoOpenAIWhite).Size(blossom, blossom).Fit(ui.Contain)
 			} else {
 				ui.Image(c, aiLogoOpenAIBlack).Size(blossom, blossom).Fit(ui.Contain)
+			}
+		case api.AIAgentMuse:
+			if dark {
+				ui.Icon(c, aiLogoMuse).Size(muse, muse).TextColor(aiMuseOnDark)
+			} else {
+				ui.Image(c, aiLogoMuse).Size(muse, muse).Fit(ui.Contain)
 			}
 		case api.AIAgentOther:
 			ui.Icon(c, spaceIcon("spark")).Size(logo*.85, logo*.85).TextColor(t.TextMuted)

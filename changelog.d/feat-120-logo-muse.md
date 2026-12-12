@@ -1,0 +1,1 @@
+- Integrasi AI: Muse kini tampil dengan logonya sendiri (goresan "M" biru) menggantikan monogram "MU", di halaman Izinkan OAuth, dialog Buat token, dan daftar Terhubung. Di tema gelap logonya digambar dengan biru yang lebih terang agar tetap terbaca. (#120)
