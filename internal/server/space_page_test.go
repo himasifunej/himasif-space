@@ -65,7 +65,8 @@ func TestOAuthPageTemplates(t *testing.T) {
 	v := oauthView{View: "consent", ClientName: "Muse", RedirectHost: "muse.example", Verified: true, ClientHost: "muse.example", LogoURL: "/oauth/logo/muse.svg",
 		UserName: "Galen Uji", UserEmail: "galen@contoh.id", Scopes: scopes, Asked: asked, CSRF: "c", Nonce: "n1",
 		EmailOff: "<!--email_off-->", EmailOn: "<!--/email_off-->", Params: map[string]string{"client_id": "x"}}
-	v.Groups, v.On, v.Fit = oauthGroupViews(v.Scopes, v.ClientName)
+	v.Groups, v.On, v.Fit = oauthGroupViews(v.Scopes, v.ClientName, v.ConfirmInSpace)
+	v.PrepareChat, v.PrepareSpace = oauthPrepareChat, oauthPrepareSpace
 	v.Initials = initials(v.UserName)
 	page := render(t, oauthPage, v)
 	assertSpaceLook(t, "consent", page)
@@ -77,7 +78,7 @@ func TestOAuthPageTemplates(t *testing.T) {
 		`name="grant" value="tasks:write" data-g="prepare" data-n="tugas baru">`,
 		`name="grant" value="monitor:read" data-g="read" data-n="pemantauan BPH" disabled`, "Hanya untuk pemantau BPH",
 		`name="action" value="allow"`, `name="action" value="deny"`, `name="action" value="logout"`, "alamat terverifikasi milik muse.example",
-		`<li data-g="prepare" hidden>`, `<li data-g="none" hidden>`, `var client = "Muse";`, "securitypolicyviolation",
+		`<li data-g="prepare" hidden>`, `<li data-g="none" hidden>`, `var client = "Muse", prepared = "Baru dijalankan setelah kamu setujui di chat, dan bisa kamu batalkan di Space.";`, "securitypolicyviolation",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("consent: missing %q", want)

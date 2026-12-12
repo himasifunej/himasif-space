@@ -149,6 +149,8 @@ func (s *Server) protectedResourceMetadata(resource string) http.HandlerFunc {
 			"bearer_methods_supported": []string{"header"},
 			"resource_name":            "Himasif Space",
 			"resource_documentation":   s.origin() + "/developers#oauth",
+			// Not in RFC 9728; some clients show it beside resource_name.
+			"logo_uri": s.spaceLogoURI(),
 		})
 	}
 }
@@ -175,6 +177,8 @@ func (s *Server) authorizationServerMetadata(w http.ResponseWriter, r *http.Requ
 		"authorization_response_iss_parameter_supported": true,
 		"service_documentation":                          o + "/developers#oauth",
 		"ui_locales_supported":                           []string{"id"},
+		// Not in RFC 8414; some clients show it in their connector dialog.
+		"logo_uri": s.spaceLogoURI(),
 	})
 }
 
@@ -460,8 +464,12 @@ func cimdPublicOK(method string, supported []string) bool {
 }
 
 // oauthClientName is what the member sees: the client's name, or the
-// host it sends the member back to.
+// host it sends the member back to. An AI that registers under its
+// company's name is called by its own (oauthKnownAI).
 func oauthClientName(c store.OAuthClient) string {
+	if n := oauthKnownAI(c); n != "" {
+		return n
+	}
 	if c.Name != "" {
 		return c.Name
 	}
@@ -474,6 +482,34 @@ func oauthClientName(c store.OAuthClient) string {
 		}
 	}
 	return "AI tanpa nama"
+}
+
+// geminiRedirectHost is where Gemini's custom connectors come back to:
+// Gemini registers with Dynamic Client Registration as client_name
+// "Google" and a redirect URI on this host (#134).
+const geminiRedirectHost = "oauth-redirect.googleusercontent.com"
+
+// oauthKnownAI is the name of an AI Space knows by more than its client
+// name, "" for the others: Gemini by its redirect host or its client_uri
+// on gemini.google.com, unless its name already says Gemini (a "Gemini
+// CLI" stays one).
+func oauthKnownAI(c store.OAuthClient) string {
+	if strings.Contains(strings.ToLower(c.Name), "gemini") {
+		return ""
+	}
+	gemini := false
+	for _, ru := range c.RedirectURIs {
+		if u, err := url.Parse(ru); err == nil && strings.EqualFold(u.Hostname(), geminiRedirectHost) {
+			gemini = true
+		}
+	}
+	if u, err := url.Parse(c.ClientURI); err == nil && strings.EqualFold(u.Hostname(), "gemini.google.com") {
+		gemini = true
+	}
+	if gemini {
+		return "Gemini"
+	}
+	return ""
 }
 
 // --- Tokens ------------------------------------------------------------------
@@ -667,6 +703,14 @@ func (s *Server) oauthCodeGrant(w http.ResponseWriter, r *http.Request, f url.Va
 		if u.DisabledAt != nil {
 			return refuse("Akun Space ini dinonaktifkan.")
 		}
+		// "Selalu minta persetujuanku di Space" stays with the AI, as the
+		// Izinkan page said, when it is connected again (#134): read before
+		// the connection it replaces is revoked.
+		agent := aiAgentOf(oauthClientName(client))
+		inSpace, err := s.store.AIConfirmInSpaceFor(r.Context(), q, u.ID, client.ClientID, agent, now)
+		if err != nil {
+			return err
+		}
 		// Connecting the same AI again replaces the connection it had.
 		old, err := s.store.ActiveOAuthConnections(r.Context(), q, u.ID, clientID, now)
 		if err != nil {
@@ -687,7 +731,7 @@ func (s *Server) oauthCodeGrant(w http.ResponseWriter, r *http.Request, f url.Va
 		}
 		cid := client.ClientID
 		conn := store.AIConnection{ID: id.New(), UserID: u.ID, Kind: "oauth", Name: oauthClip(oauthClientName(client), 60),
-			Scopes: c.Scopes, CreatedAt: now, ClientID: &cid, Resource: c.Resource, Agent: aiAgentOf(oauthClientName(client))}
+			Scopes: c.Scopes, CreatedAt: now, ClientID: &cid, Resource: c.Resource, Agent: agent, ConfirmInSpace: inSpace}
 		if err := s.store.CreateAIConnection(r.Context(), q, conn, nil); err != nil {
 			return err
 		}

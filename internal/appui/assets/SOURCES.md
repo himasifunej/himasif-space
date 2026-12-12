@@ -86,9 +86,16 @@ is implied. Files are kept exactly as downloaded on 11 December 2026.
   16.40.0 (slug `claude`, brand hex `#D97757`, source claude.ai). Simple Icons
   publishes its SVGs under CC0 1.0; the mark remains Anthropic's trademark.
   Drawn as an icon tinted with the brand hex.
-- `gemini.svg`: Google Gemini mark from Simple Icons 16.40.0 (slug
-  `googlegemini`, brand hex `#8E75B2`, source gemini.google.com). CC0 1.0 for
-  the file; the mark remains Google's trademark. Drawn tinted with the brand hex.
+- `gemini.png`: Google Gemini's 2025 four-point star, rendered unchanged at
+  128 × 128 by Chromium (Playwright's bundled build) on 12 December 2026 from
+  Google's own SVG, as kept on Wikimedia Commons:
+  <https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg>
+  ("Extracted from About Gemini (Inline SVG)", <https://gemini.google/about/>;
+  Commons lists it as public domain, the mark remains Google's trademark). A
+  PNG because the star's colors are blurred shapes (SVG filters), which
+  MyGo's SVG renderer does not draw; the server serves the SVG itself
+  (`internal/server/ai_logos/gemini.svg`). Replaces the purple Simple Icons
+  sparkle of 11 December 2026 (#134).
 - `openai-blossom-black.svg`, `openai-blossom-white.svg`: the OpenAI Blossom
   from OpenAI's official logo pack, <https://cdn.openai.com/brand/openai-logos.zip>,
   linked from <https://openai.com/brand> (files `OAI_OpenAI-Blossom_Black.svg`

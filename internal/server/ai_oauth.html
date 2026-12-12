@@ -175,7 +175,7 @@ if (f) busyForm(f);
 {{else}}
 var form = document.getElementById("consent"), perm = document.getElementById("perm"), zero = document.getElementById("zero");
 var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="grant"]:not([disabled])'));
-var client = {{.ClientName}};
+var client = {{.ClientName}}, prepared = {{if .ConfirmInSpace}}{{.PrepareSpace}}{{else}}{{.PrepareChat}}{{end}};
 function join(a) {
   if (a.length < 2) return a.join("");
   if (a.length > 3) return a.slice(0, 3).join(", ") + ", dan " + (a.length - 3) + " lainnya";
@@ -184,7 +184,7 @@ function join(a) {
 function line(g, nouns) {
   if (!nouns.length) return "";
   if (g === "read") return "Melihat " + join(nouns) + ".";
-  if (g === "prepare") return "Menyiapkan " + join(nouns) + ". Baru terkirim setelah kamu setujui di Space.";
+  if (g === "prepare") return "Menyiapkan " + join(nouns) + ". " + prepared;
   return "Mengubah " + join(nouns) + " atas namamu, tercatat “lewat " + client + "”.";
 }
 function sync() {
