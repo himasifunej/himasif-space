@@ -35,3 +35,43 @@ func AIScopesOAuth() []string {
 	}
 	return out
 }
+
+// AIScopeFit is one scope as it fits the member's roles in their active
+// period (GET /api/me/ai-scopes), for the Izinkan page and Buat token.
+// A scope that does not apply (reading refleksi for a plain anggota,
+// task drafts for someone who is not kadiv or 45) has Applies false and a
+// short Reason; the server enforces rights on every call regardless.
+type AIScopeFit struct {
+	Scope   string `json:"scope"`
+	Label   string `json:"label"`
+	Applies bool   `json:"applies"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// AIScopeOrder is the order scopes are offered in: personal first, then
+// division work, then what only some roles have. Scopes not listed come
+// after, sorted.
+var AIScopeOrder = []string{
+	ScopeRemindersRead, ScopeRemindersWrite, ScopeKnowledgeRead, ScopeKnowledgePropose,
+	ScopeTasksRead, ScopeTasksEvidence, ScopeNotesRead, ScopeNotesWrite, ScopeReflectionsWrite,
+	ScopeMembersRead, ScopeTasksWrite, ScopeTasksReview, ScopePingSend, ScopeReflectionsRead, ScopeMonitorRead,
+}
+
+// AIScopesOrdered is AIScopesOAuth in AIScopeOrder.
+func AIScopesOrdered() []string {
+	all := AIScopesOAuth()
+	out := []string{}
+	for _, sc := range AIScopeOrder {
+		if slices.Contains(all, sc) {
+			out = append(out, sc)
+		}
+	}
+	rest := []string{}
+	for _, sc := range all {
+		if !slices.Contains(out, sc) {
+			rest = append(rest, sc)
+		}
+	}
+	slices.Sort(rest)
+	return append(out, rest...)
+}

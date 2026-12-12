@@ -97,6 +97,13 @@ func oauthScopes(v string) []string {
 	return out
 }
 
+// oauthAsked reports whether a scope parameter names any scope Space
+// knows.
+func oauthAsked(v string) bool {
+	known := api.AIScopesOAuth()
+	return slices.ContainsFunc(strings.Fields(v), func(sc string) bool { return slices.Contains(known, sc) })
+}
+
 func oauthCORS(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("Access-Control-Allow-Origin", "*")

@@ -157,6 +157,7 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+v1+"/tasks", s.aiHandle(s.aiRESTListTasks))
 
 	mux.Handle("GET /api/me/ai-connections", s.handle(s.listAIConnections))
+	mux.Handle("GET /api/me/ai-scopes", s.handle(s.listAIScopeFit))
 	mux.Handle("POST /api/me/ai-connections", s.handle(s.createAIToken))
 	mux.Handle("DELETE /api/me/ai-connections/{connectionId}", s.handle(s.revokeAIConnection))
 

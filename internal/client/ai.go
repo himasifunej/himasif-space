@@ -28,3 +28,12 @@ func (c *Client) CreateAIToken(ctx context.Context, req api.AITokenRequest) (api
 func (c *Client) RevokeAIConnection(ctx context.Context, cid id.ID) error {
 	return c.do(ctx, http.MethodDelete, "/api/me/ai-connections/"+cid.String(), nil, nil)
 }
+
+// AIScopeFit lists every scope an AI may get, with whether it fits the
+// member's roles (GET /api/me/ai-scopes, Space 1.1). An older server
+// answers 404.
+func (c *Client) AIScopeFit(ctx context.Context) ([]api.AIScopeFit, error) {
+	var out api.List[api.AIScopeFit]
+	err := c.do(ctx, http.MethodGet, "/api/me/ai-scopes", nil, &out)
+	return out.Items, err
+}

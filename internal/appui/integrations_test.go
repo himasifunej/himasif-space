@@ -92,7 +92,7 @@ func TestIntegrationsTokenFlow(t *testing.T) {
 			h.click("Buat token sekarang")
 			h.settle()
 			if len(f.made) != 1 || f.made[0].Agent != api.AIAgentMuse || f.made[0].Name != "Muse" ||
-				strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose reminders:write tasks:read" || f.made[0].Days != 90 {
+				strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose reminders:write tasks:read tasks:evidence tasks:write tasks:review ping:send members:read monitor:read reflections:write notes:read notes:write" || f.made[0].Days != 90 {
 				t.Fatalf("made %+v", f.made)
 			}
 			h.want("Langkah 2 dari 4")
@@ -199,4 +199,85 @@ func TestAIPromptHoldsNoToken(t *testing.T) {
 	if p := a.aiPrompt(api.AIAgentMuse, "Muse"); !strings.Contains(p, "https://spacedev.himasif.id/mcp") || !strings.Contains(p, "User-Agent") || !strings.Contains(p, "Muse/1.0") {
 		t.Fatalf("muse prompt %q", p)
 	}
+}
+
+// aiFitFake also says which scopes fit the member (#119).
+type aiFitFake struct {
+	*aiFake
+	fit []api.AIScopeFit
+}
+
+func (f *aiFitFake) AIScopeFit(context.Context) ([]api.AIScopeFit, error) { return f.fit, nil }
+
+func fitFor(notFit map[string]string) []api.AIScopeFit {
+	out := []api.AIScopeFit{}
+	for _, sc := range api.AIScopesOrdered() {
+		out = append(out, api.AIScopeFit{Scope: sc, Label: api.AIScopeText(sc), Applies: notFit[sc] == "", Reason: notFit[sc]})
+	}
+	return out
+}
+
+// Buat token ticks everything that fits the member's roles, shows what
+// does not fit with its reason, and Pilih semua / Kosongkan change every
+// row the member may change. The token carries only what was ticked and
+// fits (#119).
+func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
+	anggota := map[string]string{
+		api.ScopeTasksWrite: "Hanya untuk kadiv atau Wakil kadiv (45)", api.ScopePingSend: "Hanya untuk kadiv atau Wakil kadiv (45)",
+		api.ScopeTasksReview: "Hanya untuk kadiv, 45, atau peninjau bukti", api.ScopeMonitorRead: "Hanya untuk BPH yang memantau divisi",
+		api.ScopeReflectionsRead: "Hanya untuk Divisi Kaderisasi, BPH, dan kadiv",
+	}
+	for _, tc := range []struct {
+		name   string
+		notFit map[string]string
+		want   string
+	}{
+		{"anggota", anggota, "reminders:read knowledge:read knowledge:propose reminders:write tasks:read tasks:evidence members:read reflections:write notes:read notes:write"},
+		{"kadiv", map[string]string{api.ScopeMonitorRead: "Hanya untuk BPH yang memantau divisi"},
+			"reminders:read knowledge:read knowledge:propose reminders:write tasks:read tasks:evidence tasks:write tasks:review ping:send members:read reflections:write reflections:read notes:read notes:write"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, f := integrationsHarness(t, 1440, 900)
+			ff := &aiFitFake{aiFake: f, fit: fitFor(tc.notFit)}
+			h.app.api = ff
+			h.click("Buat token")
+			h.settle()
+			h.want("Kosongkan")
+			if tc.name == "anggota" {
+				h.want("Hanya untuk Divisi Kaderisasi, BPH, dan kadiv")
+			}
+			h.click("Buat token sekarang")
+			h.settle()
+			if len(f.made) != 1 || strings.Join(f.made[0].Scopes, " ") != tc.want {
+				t.Fatalf("made %+v", f.made)
+			}
+		})
+	}
+	t.Run("kosongkan-pilih-semua", func(t *testing.T) {
+		h, f := integrationsHarness(t, 390, 844)
+		h.app.api = &aiFitFake{aiFake: f, fit: fitFor(anggota)}
+		h.click("Buat token")
+		h.settle()
+		h.click("Kosongkan")
+		h.want("Pilih semua")
+		h.click("Buat token sekarang")
+		h.settle()
+		if len(f.made) != 1 || strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose" {
+			t.Fatalf("after Kosongkan made %+v", f.made)
+		}
+	})
+	t.Run("pilih-semua", func(t *testing.T) {
+		h, f := integrationsHarness(t, 1440, 900)
+		h.app.api = &aiFitFake{aiFake: f, fit: fitFor(nil)}
+		h.click("Buat token")
+		h.settle()
+		h.click("Kosongkan")
+		h.click("Pilih semua")
+		h.want("Kosongkan")
+		h.click("Buat token sekarang")
+		h.settle()
+		if len(f.made) != 1 || !strings.Contains(strings.Join(f.made[0].Scopes, " "), "reflections:read") {
+			t.Fatalf("after Pilih semua made %+v", f.made)
+		}
+	})
 }
