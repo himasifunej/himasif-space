@@ -43,3 +43,19 @@ func TestLoadDevicePreferencesDefaults(t *testing.T) {
 		}
 	}
 }
+
+// #127: how Ace hides between notices is kept; unknown, it is the default
+// (Ace's eyes peeking).
+func TestLoadDevicePreferencesIslandHide(t *testing.T) {
+	for data, want := range map[string]string{
+		`{"islandHide":"garis"}`: "garis",
+		`{"islandHide":"tidak"}`: "tidak",
+		`{"islandHide":"intip"}`: "intip",
+		`{"islandHide":"Z"}`:     "",
+		`{}`:                     "",
+	} {
+		if prefs, _ := loadDevicePreferences([]byte(data)); prefs.IslandHide != want {
+			t.Errorf("%s: %q, want %q", data, prefs.IslandHide, want)
+		}
+	}
+}

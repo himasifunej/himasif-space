@@ -40,6 +40,11 @@ type devicePreferences struct {
 	// dragged there: 0 the left edge, .5 the middle (missing: the middle),
 	// 1 the right edge.
 	IslandAnchor float64 `json:"islandAnchor"`
+	// IslandHide is how Ace waits at the top edge between notices, when it
+	// stays on screen (Pulau Ace v3, #127): "" or "intip" its eyes peeking
+	// (the default), "garis" a thin line, "tidak" the notch at rest
+	// (island.ParseHide).
+	IslandHide string `json:"islandHide,omitempty"`
 	// IslandTheme is the island's style: "" Ikut tema (the default, and
 	// what those who never chose get), "hitam", "kaca" or "custom" with
 	// IslandColor ("#rrggbb") and IslandOpacity (.4 to 1). IslandStyle, the
@@ -139,6 +144,9 @@ func loadDevicePreferences(data []byte) (prefs devicePreferences, legacy bool) {
 	}
 	if prefs.Volume < 0 || prefs.Volume > 1 {
 		prefs.Volume = .45
+	}
+	if island.ParseHide(prefs.IslandHide).String() != prefs.IslandHide {
+		prefs.IslandHide = ""
 	}
 	prefs.normalizeAceTired()
 	return prefs, legacy
