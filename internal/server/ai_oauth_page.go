@@ -2,20 +2,20 @@ package server
 
 import (
 	"bytes"
-	"crypto/rand"
 	"embed"
-	"encoding/base64"
 	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/store"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // The Izinkan page of OAuth (/oauth/authorize): a page of the server, no
@@ -26,7 +26,7 @@ import (
 //go:embed ai_oauth.html
 var oauthPageHTML string
 
-var oauthPage = template.Must(template.New("oauth").Parse(oauthPageHTML))
+var oauthPage = template.Must(template.Must(template.New("oauth").Parse(oauthPageHTML)).Parse(spacePageTmpl))
 
 // aiLogos are the logos of AIs the page knows, by a word of the client's
 // name in lower case, as paths served by Space (ai_logos/, the marks of
@@ -72,6 +72,10 @@ func aiAgentOf(name string) string {
 	return api.AIAgentOther
 }
 
+// oauthUnknownAI is the error view's words for an AI Space cannot use;
+// what exactly went wrong goes under Detail.
+const oauthUnknownAI = "AI yang membuka halaman ini belum terdaftar di Space, jadi Space tidak memberinya izin apa pun. Tidak ada data yang dibagikan."
+
 // oauthParams are the parameters of an authorization request, carried
 // through the login and consent forms unchanged.
 var oauthParams = []string{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method", "resource"}
@@ -82,6 +86,126 @@ var oauthParams = []string{"client_id", "redirect_uri", "response_type", "scope"
 type oauthScopeView struct {
 	Name, Label, Reason string
 	Checked, Disabled   bool
+	// Group is the scope's kind (read, prepare, write) and Noun what it
+	// is about in a few words, for the summary above the list.
+	Group, Noun string
+}
+
+// oauthGroupView is one kind of scope in the Izinkan list, and its line
+// in the summary: what the AI may read, what it may prepare for the
+// member to approve, what it may write on their behalf.
+type oauthGroupView struct {
+	Key, Title, Sub string
+	Scopes          []oauthScopeView
+	// On and Fit count the ticked scopes and those that fit the member.
+	On, Fit int
+	// Line is the group's summary of the ticked scopes, "" when none is.
+	Line string
+}
+
+// oauthGroups are the kinds of scope in the order the page shows them,
+// with the scopes of each and a few words for the summary. A scope not
+// named here reads when it ends in ":read" and writes otherwise.
+var oauthGroups = []struct {
+	key, title, sub string
+	nouns           [][2]string
+}{
+	{"read", "Membaca", "Hanya yang boleh kamu lihat sendiri.", [][2]string{
+		{api.ScopeRemindersRead, "Pengingat"}, {api.ScopeTasksRead, "tugas"}, {"notes:read", "Catatan"},
+		{"knowledge:read", "Pengetahuan HIMASIF"}, {"members:read", "nama anggota"}, {"reflections:read", "refleksi"}, {"monitor:read", "pemantauan BPH"}}},
+	{"prepare", "Menyiapkan, kamu setujui dulu", "Tidak ada yang terkirim sebelum kamu menyetujuinya di Space.", [][2]string{
+		{"tasks:evidence", "setoran bukti"}, {api.ScopeTasksWrite, "tugas baru"}, {"ping:send", "Ping"}, {"tasks:review", "ACC bukti"}, {"knowledge:propose", "usulan Pengetahuan"}}},
+	{"write", "Menulis atas namamu", "", [][2]string{
+		{api.ScopeRemindersWrite, "Pengingat"}, {"notes:write", "Catatan"}, {"reflections:write", "refleksimu"}}},
+}
+
+func oauthScopeKind(scope string) (group, noun string) {
+	for _, g := range oauthGroups {
+		for _, n := range g.nouns {
+			if n[0] == scope {
+				return g.key, n[1]
+			}
+		}
+	}
+	if strings.HasSuffix(scope, ":read") {
+		return "read", api.AIScopeText(scope)
+	}
+	return "write", api.AIScopeText(scope)
+}
+
+// oauthJoin says a list in Indonesian, at most three items and the count
+// of the rest: "Pengingat, tugas, Catatan, dan 2 lainnya".
+func oauthJoin(items []string) string {
+	switch {
+	case len(items) == 0:
+		return ""
+	case len(items) == 1:
+		return items[0]
+	case len(items) > 3:
+		return strings.Join(items[:3], ", ") + ", dan " + strconv.Itoa(len(items)-3) + " lainnya"
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " dan " + items[len(items)-1]
+}
+
+// oauthGroupLine is a group's line in the summary for the ticked nouns.
+func oauthGroupLine(group string, nouns []string, client string) string {
+	if len(nouns) == 0 {
+		return ""
+	}
+	switch group {
+	case "read":
+		return "Melihat " + oauthJoin(nouns) + "."
+	case "prepare":
+		return "Menyiapkan " + oauthJoin(nouns) + ". Baru terkirim setelah kamu setujui di Space."
+	}
+	return "Mengubah " + oauthJoin(nouns) + " atas namamu, tercatat “lewat " + client + "”."
+}
+
+// oauthGroupViews sorts the Izinkan list into its groups and writes each
+// group's summary line, as the page's script does again on every change.
+func oauthGroupViews(scopes []oauthScopeView, client string) ([]oauthGroupView, int, int) {
+	out := []oauthGroupView{}
+	on, fit := 0, 0
+	for _, g := range oauthGroups {
+		gv := oauthGroupView{Key: g.key, Title: g.title, Sub: g.sub}
+		nouns := []string{}
+		for _, sc := range scopes {
+			if sc.Group != g.key {
+				continue
+			}
+			gv.Scopes = append(gv.Scopes, sc)
+			if !sc.Disabled {
+				gv.Fit++
+			}
+			if sc.Checked && !sc.Disabled {
+				gv.On++
+			}
+		}
+		if len(gv.Scopes) == 0 {
+			continue
+		}
+		// The group's own order (what members know first), not the order
+		// scopes were added in.
+		rank := func(sc oauthScopeView) int {
+			for i, n := range g.nouns {
+				if n[0] == sc.Name {
+					return i
+				}
+			}
+			return len(g.nouns)
+		}
+		slices.SortStableFunc(gv.Scopes, func(a, b oauthScopeView) int { return rank(a) - rank(b) })
+		for _, sc := range gv.Scopes {
+			if sc.Checked && !sc.Disabled && !slices.Contains(nouns, sc.Noun) {
+				nouns = append(nouns, sc.Noun)
+			}
+		}
+		gv.Line = oauthGroupLine(g.key, nouns, client)
+		on += gv.On
+		fit += gv.Fit
+		out = append(out, gv)
+	}
+	return out, on, fit
 }
 
 type oauthView struct {
@@ -92,7 +216,8 @@ type oauthView struct {
 	LogoURL, Monogram            string
 	UserName, UserEmail, Email   string
 	Scopes                       []oauthScopeView
-	Asked                        int
+	Groups                       []oauthGroupView
+	Asked, On, Fit               int
 	Params                       map[string]string
 	CSRF, Nonce                  string
 	// BackURL is where the "back" view sends the member: the redirect URI
@@ -104,6 +229,12 @@ type oauthView struct {
 	// off the member's email: html/template drops comments of the
 	// template itself, so they are passed in as values.
 	EmailOff, EmailOn template.HTML
+	// Detail is what went wrong in a developer's words, under "Detail
+	// untuk pengembang" of the error view, with the request's ID and time.
+	Detail, RequestID, When string
+	// Mood is how Ace's island looks: "" calm, "bad", "ok".
+	Mood     string
+	Initials string
 }
 
 // oauthRequest is a checked authorization request.
@@ -127,9 +258,23 @@ type oauthRequest struct {
 // (agent.meta.ai sends to muse.ai), which the browser then blocked without
 // a word (#128).
 func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int, v oauthView) {
-	nb := make([]byte, 16)
-	rand.Read(nb)
-	v.Nonce = base64.RawStdEncoding.EncodeToString(nb)
+	v.Nonce = pageNonce()
+	// The island has Ace's eyes: it needs no "Ace:" before its words.
+	s.islandWords(&v)
+	switch {
+	case v.View == "error" || v.Message != "":
+		v.Mood = "bad"
+	case v.View == "back" && !v.Denied:
+		v.Mood = "ok"
+	}
+	if v.View == "consent" {
+		v.Groups, v.On, v.Fit = oauthGroupViews(v.Scopes, v.ClientName)
+		v.Initials = initials(v.UserName)
+	}
+	if v.View == "error" {
+		v.RequestID = requestID(r.Context())
+		v.When = timeutil.Format(s.now(), timeutil.Zone("Asia/Jakarta"), "2 Jan 2006, 15.04 MST")
+	}
 	v.EmailOff, v.EmailOn = "<!--email_off-->", "<!--/email_off-->"
 	if v.CSRF == "" {
 		v.CSRF = s.pageCSRF(r)
@@ -144,18 +289,28 @@ func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int,
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; script-src 'nonce-"+v.Nonce+
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; font-src 'self'; script-src 'nonce-"+v.Nonce+
 		"'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }
 
+// islandWords drops the "Ace: " of the island's words: the island has
+// Ace's eyes.
+func (s *Server) islandWords(v *oauthView) {
+	if rest, ok := strings.CutPrefix(v.Island, "Ace: "); ok && rest != "" {
+		r := []rune(rest)
+		v.Island = string(unicode.ToUpper(r[0])) + string(r[1:])
+	}
+}
+
 // oauthErrorPage answers a request that cannot go back to its client (an
 // unknown client, a redirect URI it did not register): on the page, never
 // by redirecting to an address that is not trusted.
-func (s *Server) oauthErrorPage(w http.ResponseWriter, r *http.Request, title, message string) {
+// detail, when given, says it in a developer's words, folded away.
+func (s *Server) oauthErrorPage(w http.ResponseWriter, r *http.Request, title, message string, detail ...string) {
 	s.log.Info("oauth.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "reason", title, "client_id", r.Form.Get("client_id"))
-	s.renderOAuth(w, r, http.StatusBadRequest, oauthView{View: "error", Island: "Ace: sambungan ini belum bisa dilanjutkan.", Title: title, Message: message})
+	s.renderOAuth(w, r, http.StatusBadRequest, oauthView{View: "error", Island: "Ace: sambungan ini belum bisa dilanjutkan.", Title: title, Message: message, Detail: strings.Join(detail, " ")})
 }
 
 // oauthBack sends the member back to the client with params (code or
@@ -213,11 +368,11 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	client, err := s.oauthClient(r.Context(), clientID)
 	if err != nil {
 		if errors.Is(err, errClientUnknown) {
-			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Space tidak mengenal client_id ini. AI perlu mendaftar dulu (Dynamic Client Registration) atau memakai Client ID Metadata Document.")
+			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", oauthUnknownAI, "Space tidak mengenal client_id ini. AI perlu mendaftar dulu (Dynamic Client Registration) atau memakai Client ID Metadata Document.")
 			return req, false
 		}
 		if isCIMD(clientID) {
-			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Dokumen metadata AI ini ("+oauthClip(clientID, 120)+") tidak bisa dipakai: "+err.Error()+".")
+			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", oauthUnknownAI, "Dokumen metadata AI ini ("+oauthClip(clientID, 120)+") tidak bisa dipakai: "+err.Error()+".")
 			return req, false
 		}
 		s.internal(w, r, err)
@@ -229,7 +384,7 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 		ru = client.RedirectURIs[0]
 	}
 	if ru == "" || !slices.ContainsFunc(client.RedirectURIs, func(reg string) bool { return oauthRedirectMatches(reg, ru) }) {
-		s.oauthErrorPage(w, r, "Alamat kembali tidak cocok", "redirect_uri ini tidak terdaftar untuk AI ini, jadi Space tidak mengirimmu ke sana.")
+		s.oauthErrorPage(w, r, "Alamat kembali tidak cocok", "Alamat kembali yang diminta AI ini tidak terdaftar untuknya, jadi Space tidak mengirimmu ke sana. Tidak ada izin yang diberikan.", "redirect_uri "+oauthClip(ru, 160)+" tidak terdaftar untuk client_id ini.")
 		return req, false
 	}
 	req.redirectURI = ru
@@ -254,6 +409,26 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	req.scopes = oauthScopes(f.Get("scope"))
 	req.asked = oauthAsked(f.Get("scope"))
 	return req, true
+}
+
+// initials are a member's for their avatar: "RP" for "Raka Pratama".
+func initials(name string) string {
+	out := []rune{}
+	for _, w := range strings.Fields(name) {
+		for _, c := range w {
+			if unicode.IsLetter(c) || unicode.IsDigit(c) {
+				out = append(out, unicode.ToUpper(c))
+				break
+			}
+		}
+		if len(out) == 2 {
+			break
+		}
+	}
+	if len(out) < 2 {
+		return monogram(name)
+	}
+	return string(out)
 }
 
 // monogram is the initials an AI without a mark gets: "MC" for "MCP Inspector".
@@ -307,7 +482,8 @@ func oauthScopeViews(fit []api.AIScopeFit, req oauthRequest) ([]oauthScopeView, 
 	out := []oauthScopeView{}
 	for _, f := range fit {
 		on := f.Applies && (!req.asked || slices.Contains(req.scopes, f.Scope))
-		out = append(out, oauthScopeView{Name: f.Scope, Label: f.Label, Reason: f.Reason, Checked: on, Disabled: !f.Applies})
+		g, noun := oauthScopeKind(f.Scope)
+		out = append(out, oauthScopeView{Name: f.Scope, Label: f.Label, Reason: f.Reason, Checked: on, Disabled: !f.Applies, Group: g, Noun: noun})
 	}
 	asked := 0
 	if req.asked {

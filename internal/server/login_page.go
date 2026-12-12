@@ -22,12 +22,12 @@ import (
 // and offers to save and fill the password (the app draws its own login
 // on a canvas, which password managers cannot see). A login here opens a
 // web session and keeps it in the session cookie (web_session.go), then
-// goes to the app. Same look as the OAuth Izinkan page.
+// goes to the app. Same look as the OAuth Izinkan page (space_page.tmpl).
 
 //go:embed login_page.html
 var loginPageHTML string
 
-var loginPage = template.Must(template.New("masuk").Parse(loginPageHTML))
+var loginPage = template.Must(template.Must(template.New("masuk").Parse(loginPageHTML)).Parse(spacePageTmpl))
 
 type loginView struct {
 	Island  string
@@ -36,6 +36,9 @@ type loginView struct {
 	Email   string
 	Next    string
 	CSRF    string
+	// Nonce lets the page's one script run: it shows that the form is
+	// being sent and says when nothing happens (space_page.tmpl).
+	Nonce string
 }
 
 // The sign-in form's CSRF token is bound to a random cookie of the
@@ -97,6 +100,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int,
 		v.Island = "Halo! Masuk dulu, ya."
 	}
 	v.CSRF = s.loginCSRF(w, r)
+	v.Nonce = pageNonce()
 	var buf bytes.Buffer
 	if err := loginPage.Execute(&buf, v); err != nil {
 		s.internal(w, r, err)
@@ -109,7 +113,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int,
 	// same-origin, not no-referrer: with no-referrer the browser posts
 	// the form with "Origin: null", which the origin check refuses.
 	h.Set("Referrer-Policy", "same-origin")
-	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self'; script-src 'nonce-"+v.Nonce+"'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }

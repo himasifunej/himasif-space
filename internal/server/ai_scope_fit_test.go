@@ -86,7 +86,7 @@ func TestAIScopeFitByRole(t *testing.T) {
 	}
 
 	// No scope asked: everything that fits is ticked, what does not is
-	// disabled with its reason, and Pilih semua is on the page.
+	// disabled with its reason, and each group has its all-or-none switch.
 	_, page, _ := b.do("GET", "/oauth/authorize?"+authorizeQuery(clientID, redirect, challenge, "", "s").Encode(), nil, nil)
 	for _, sc := range []string{api.ScopeRemindersWrite, api.ScopeNotesWrite, api.ScopeReflectionsWrite, api.ScopeTasksEvidence} {
 		if r := row(page, sc); !strings.Contains(r, "checked") || strings.Contains(r, "disabled") {
@@ -96,8 +96,8 @@ func TestAIScopeFitByRole(t *testing.T) {
 	if r := row(page, api.ScopeReflectionsRead); strings.Contains(r, "checked") || !strings.Contains(r, "disabled") || !strings.Contains(page, fitNotReflector) {
 		t.Fatalf("reflections:read row %q", r)
 	}
-	if !strings.Contains(page, `id="pilih"`) || !strings.Contains(page, "Pilih semua") {
-		t.Fatal("no Pilih semua")
+	if !strings.Contains(page, `data-all="read"`) || !strings.Contains(page, "Lihat semua izin") {
+		t.Fatal("no group switches")
 	}
 
 	// A narrower ask: only that is ticked, the rest can be added.
