@@ -176,6 +176,7 @@ type App struct {
 	knowledge                 knowledgeUIState
 	proker                    prokerUIState
 	harihMode                 harihModeState
+	harihNote                 harihNoteState
 	archives                  archiveAdminUIState
 	account                   accountFlowState
 	spaceTabs                 spaceTabsUIState

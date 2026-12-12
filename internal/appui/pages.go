@@ -42,8 +42,15 @@ func (a *App) page(c *ui.Context, r *ui.Route) {
 		r.Title("Refleksi periode")
 		a.refleksiView(c)
 	case r.Match(PathHariH):
-		r.Title("List hari-H")
-		a.harihView(c)
+		// List hari-H is a kind of note (#121): the old page's links open
+		// the division's Catatan filtered to it.
+		r.Title("Catatan")
+		if !a.harihNote.redirect {
+			a.harihNote.redirect = true
+			a.async(func() func() {
+				return func() { a.harihNote.redirect = false; a.openHariHNotes() }
+			})
+		}
 	case r.Match(PathReminder):
 		r.Title("Pengingat pribadi")
 		a.remindersView(c)

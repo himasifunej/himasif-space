@@ -96,10 +96,15 @@ func kindPara(text string) api.NoteBlock {
 	return api.NoteBlock{Type: api.BlockParagraph, Spans: []api.Span{{Text: text}}}
 }
 
-// harihNoteContent points to the list: its items live in harih_items,
-// checked live from the List hari-H page.
+// harihNoteCallout is the first block of a list's note. The items live in
+// harih_items and show, checked live, at the top of the note itself
+// (#121); the note's own blocks stay free text and checklists.
+const harihNoteCallout = "Persiapan dan Beres-beres pulang dicentang bersama di bagian atas catatan ini, atau dalam Mode hari-H."
+
+// harihNoteContent is the note's first content: the callout, the proker
+// and the date.
 func harihNoteContent(l api.HariHList) []api.NoteBlock {
-	out := []api.NoteBlock{{Type: api.BlockCallout, Variant: "info", Spans: []api.Span{{Text: "List hari-H: item dan centangnya ada di halaman List hari-H divisi."}}}}
+	out := []api.NoteBlock{{Type: api.BlockCallout, Variant: "info", Spans: []api.Span{{Text: harihNoteCallout}}}}
 	if l.Proker != "" {
 		out = append(out, kindPara("Proker/acara: "+l.Proker))
 	}

@@ -107,10 +107,6 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 		}
 	}
 
-	if !a.isAdmin() && navRow(c, "List hari-H", path == PathHariH, collapsed, iconLead(c, "check"), "", false, nil).Clicked() {
-		a.navigate(PathHariH)
-	}
-
 	if !collapsed {
 		sectionLabel(c, "Organisasi")
 	}

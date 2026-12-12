@@ -457,7 +457,7 @@ func (a *App) loadNoteDetail(preserve bool) {
 				if preserve && a.notes.editor != nil {
 					a.notes.editor.Replace(n.Content)
 				} else {
-					a.notes.editor = newNoteDocumentEditor(n.Content)
+					a.notes.editor = newNoteDocumentEditor(harihNoteBlocks(n))
 				}
 				a.notes.baseVersion, a.notes.conflict = n.Version, false
 				a.notes.baselineTitle = n.Title
@@ -505,6 +505,11 @@ func (a *App) createNote() {
 		return
 	}
 	title := strings.TrimSpace(a.notes.newTitle)
+	if a.notes.meta.newKind == api.NoteKindListHariH {
+		// The list makes its note (#121).
+		a.createHariHNote(title)
+		return
+	}
 	var meeting *api.Meeting
 	if a.notes.share.fromMeeting && a.notes.templateKind == api.TemplateMeeting && a.notes.templateID == id.Nil {
 		meeting = a.nextNoteMeeting(time.Now())

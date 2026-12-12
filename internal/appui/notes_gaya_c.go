@@ -139,6 +139,7 @@ func (a *App) noteDocumentScroll(c *ui.Context, phone bool) {
 				if a.notes.compare != nil {
 					a.noteComparisonView(c)
 				}
+				a.noteHariHPanel(c, phone)
 				if e := a.notes.editor; e != nil {
 					e.SetEditable(a.noteEditing())
 					e.OnExtract = nil

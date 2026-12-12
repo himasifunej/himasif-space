@@ -125,7 +125,7 @@ func (a *App) noteListFiltersB(c *ui.Context) {
 			st.kindFilter = ""
 		}
 		for _, k := range api.NoteKinds {
-			if counts[k] > 0 && chip("f-"+k, api.NoteKindLabel(k), counts[k], st.kindFilter == k) {
+			if (counts[k] > 0 || st.kindFilter == k) && chip("f-"+k, api.NoteKindLabel(k), counts[k], st.kindFilter == k) {
 				st.kindFilter = k
 			}
 		}
