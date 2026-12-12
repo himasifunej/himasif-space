@@ -403,18 +403,19 @@ func (s *Server) fetchClientMetadata(ctx context.Context, clientID string) (stor
 	req.Header.Set("User-Agent", "HimasifSpace-OAuth/1")
 	resp, err := cimdClient.Do(req)
 	if err != nil {
-		return store.OAuthClient{}, err
+		s.log.Info("oauth.cimd_fetch", "client_id", clientID, "err", err)
+		return store.OAuthClient{}, errors.New("alamatnya tidak bisa dihubungi dari server Space (bukan alamat publik, atau tidak menjawab dalam 5 detik)")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return store.OAuthClient{}, errors.New("metadata document: status " + resp.Status)
+		return store.OAuthClient{}, errors.New("alamatnya menjawab " + resp.Status + ", bukan 200")
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10+1))
 	if err != nil {
 		return store.OAuthClient{}, err
 	}
 	if len(body) > 64<<10 {
-		return store.OAuthClient{}, errors.New("metadata document over 64 KB")
+		return store.OAuthClient{}, errors.New("dokumennya lebih dari 64 KB")
 	}
 	var doc struct {
 		ClientID     string   `json:"client_id"`
@@ -423,28 +424,39 @@ func (s *Server) fetchClientMetadata(ctx context.Context, clientID string) (stor
 		LogoURI      string   `json:"logo_uri"`
 		RedirectURIs []string `json:"redirect_uris"`
 		AuthMethod   string   `json:"token_endpoint_auth_method"`
+		AuthMethods  []string `json:"token_endpoint_auth_methods_supported"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return store.OAuthClient{}, errors.New("metadata document is not JSON")
+		return store.OAuthClient{}, errors.New("isinya bukan JSON")
 	}
 	if doc.ClientID != clientID {
-		return store.OAuthClient{}, errors.New("metadata document: client_id differs from its URL")
+		return store.OAuthClient{}, errors.New("client_id di dalam dokumen berbeda dengan alamatnya")
 	}
-	if doc.AuthMethod != "" && doc.AuthMethod != "none" {
-		return store.OAuthClient{}, errors.New("metadata document: only token_endpoint_auth_method none")
+	if !cimdPublicOK(doc.AuthMethod, doc.AuthMethods) {
+		return store.OAuthClient{}, errors.New("AI ini hanya mau masuk dengan " + doc.AuthMethod + ", sedangkan Space hanya menerima klien publik (token_endpoint_auth_method none)")
 	}
 	if len(doc.RedirectURIs) == 0 || len(doc.RedirectURIs) > 10 {
-		return store.OAuthClient{}, errors.New("metadata document: redirect_uris")
+		return store.OAuthClient{}, errors.New("redirect_uris di dokumen kosong atau lebih dari 10")
 	}
 	for _, u := range doc.RedirectURIs {
 		if !oauthRedirectOK(u) {
-			return store.OAuthClient{}, errors.New("metadata document: redirect URI not allowed")
+			return store.OAuthClient{}, errors.New("redirect URI di dokumen tidak diizinkan: " + oauthClip(u, 120))
 		}
 	}
 	now := s.now().UTC()
 	return store.OAuthClient{ClientID: clientID, Kind: "cimd", Name: oauthClip(strings.TrimSpace(doc.ClientName), 200),
 		RedirectURIs: doc.RedirectURIs, LogoURI: httpsOnly(doc.LogoURI), ClientURI: httpsOnly(doc.ClientURI),
 		Metadata: body, CreatedAt: now, FetchedAt: now}, nil
+}
+
+// cimdPublicOK reports whether a client of a metadata document may be
+// served as a public client. Space's metadata offers only "none" at the
+// token endpoint, and a client picks a method both sides support, so a
+// document that prefers another method (ChatGPT's says private_key_jwt)
+// but lists "none" among the methods it supports is fine: it will send
+// no client authentication, and PKCE binds the code to it (#128).
+func cimdPublicOK(method string, supported []string) bool {
+	return method == "" || method == "none" || slices.Contains(supported, "none")
 }
 
 // oauthClientName is what the member sees: the client's name, or the
@@ -562,8 +574,35 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 // (a connection revoked for a reused code or refresh token).
 type grantFail struct{ code, description string }
 
+// assertionClient is the client a client assertion (private_key_jwt,
+// RFC 7523) names, read without checking its signature: Space treats every
+// client as public, so the assertion proves nothing more than a client_id
+// would, and the code stays bound to the client and its PKCE verifier. It
+// lets a client that authenticates anyway, without sending client_id, in.
+func assertionClient(f url.Values) string {
+	if f.Get("client_assertion_type") != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" {
+		return ""
+	}
+	parts := strings.Split(f.Get("client_assertion"), ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return ""
+	}
+	var c struct{ Iss, Sub string }
+	if json.Unmarshal(b, &c) != nil || c.Sub == "" || c.Sub != c.Iss {
+		return ""
+	}
+	return c.Sub
+}
+
 func (s *Server) oauthCodeGrant(w http.ResponseWriter, r *http.Request, f url.Values) {
 	code, verifier, clientID := f.Get("code"), f.Get("code_verifier"), f.Get("client_id")
+	if clientID == "" {
+		clientID = assertionClient(f)
+	}
 	if code == "" || verifier == "" || clientID == "" {
 		oauthError(w, http.StatusBadRequest, "invalid_request", "code, code_verifier dan client_id wajib diisi.")
 		return

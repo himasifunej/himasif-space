@@ -1,9 +1,11 @@
 package server
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -122,6 +124,34 @@ func TestAIChallengeScopeMatchesMetadata(t *testing.T) {
 		ch := s.aiChallenge(r, http.StatusUnauthorized, "token_missing", nil)
 		if !strings.Contains(ch, want) || !strings.Contains(ch, "notes:write") || !strings.Contains(ch, "knowledge:read") {
 			t.Fatalf("%s challenge = %q, want %s", path, ch, want)
+		}
+	}
+}
+
+// #128: ChatGPT's document says private_key_jwt and lists none; Space
+// serves it as a public client. An assertion names its client only when
+// iss and sub agree.
+func TestCIMDPublicAndAssertion(t *testing.T) {
+	for _, c := range []struct {
+		method string
+		sup    []string
+		want   bool
+	}{{"", nil, true}, {"none", nil, true}, {"private_key_jwt", []string{"none", "private_key_jwt"}, true},
+		{"private_key_jwt", nil, false}, {"client_secret_basic", []string{"client_secret_post"}, false}} {
+		if cimdPublicOK(c.method, c.sup) != c.want {
+			t.Errorf("cimdPublicOK(%q, %v)", c.method, c.sup)
+		}
+	}
+	jwt := func(claims string) url.Values {
+		return url.Values{"client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
+			"client_assertion": {"eyJhbGciOiJSUzI1NiJ9." + base64.RawURLEncoding.EncodeToString([]byte(claims)) + ".c2ln"}}
+	}
+	if got := assertionClient(jwt(`{"iss":"https://chatgpt.com/oauth/client.json","sub":"https://chatgpt.com/oauth/client.json"}`)); got != "https://chatgpt.com/oauth/client.json" {
+		t.Errorf("assertion = %q", got)
+	}
+	for _, f := range []url.Values{jwt(`{"iss":"a","sub":"b"}`), jwt(`{"sub":"a"}`), {"client_assertion": {"x.y.z"}}, jwt(`nope`)} {
+		if got := assertionClient(f); got != "" {
+			t.Errorf("assertion %v = %q", f, got)
 		}
 	}
 }

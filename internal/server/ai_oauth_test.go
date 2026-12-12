@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -98,12 +99,28 @@ func (b *browser) allow(q url.Values, grant ...string) url.Values {
 		form[k] = v
 	}
 	form["grant"] = grant
-	c, _, h := b.do("POST", "/oauth/authorize", form, nil)
-	if c != 303 {
-		b.t.Fatalf("allow = %d", c)
+	c, page, h := b.do("POST", "/oauth/authorize", form, nil)
+	if c != 200 || h.Get("Location") != "" {
+		b.t.Fatalf("allow = %d %q", c, h.Get("Location"))
 	}
-	u, _ := url.Parse(h.Get("Location"))
+	u, _ := url.Parse(backLink(b.t, page, h))
 	return u.Query()
+}
+
+// backLink reads where the "back" view sends the member. Izinkan and Tolak
+// answer with this page, not a redirect: Chrome applies the page's
+// form-action to every redirect after the post, and a redirect URI that
+// redirects on (agent.meta.ai to muse.ai) was blocked without a word (#128).
+func backLink(t *testing.T, page string, h http.Header) string {
+	t.Helper()
+	m := regexp.MustCompile(`<a class="go" id="back" href="([^"]+)"`).FindStringSubmatch(page)
+	if m == nil || !strings.Contains(page, "location.replace(a.href)") {
+		t.Fatalf("no back link\n%s", page)
+	}
+	if csp := h.Get("Content-Security-Policy"); !strings.Contains(csp, "form-action 'self';") {
+		t.Fatalf("back CSP = %q", csp)
+	}
+	return html.UnescapeString(m[1])
 }
 
 // ADR 0004 (PR 2): an AI connects with OAuth: it registers (DCR), the
@@ -217,7 +234,9 @@ func TestOAuthFullFlow(t *testing.T) {
 	if c != 200 || !strings.Contains(page, "Izinkan Muse mengakses Space-mu?") || !strings.Contains(page, "Galen Uji") ||
 		!strings.Contains(page, html.EscapeString(api.AIScopeText(api.ScopeRemindersWrite))) || !strings.Contains(page, "muse.example") ||
 		strings.Contains(page, `name="grant" value="offline_access"`) || !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") ||
-		!strings.Contains(h.Get("Content-Security-Policy"), "form-action 'self' https://muse.example") {
+		!strings.Contains(h.Get("Content-Security-Policy"), "form-action 'self';") ||
+		!strings.Contains(page, "<!--email_off-->oauth-galen@himasif.test<!--/email_off-->") ||
+		!strings.Contains(page, `id="fail" role="alert"`) || !strings.Contains(page, "securitypolicyviolation") {
 		t.Fatalf("consent = %d %q\n%s", c, h.Get("Content-Security-Policy"), page)
 	}
 	forged := url.Values{"action": {"allow"}, "grant": {"reminders:read"}, "csrf": {"palsu"}}
@@ -235,9 +254,10 @@ func TestOAuthFullFlow(t *testing.T) {
 	for k, v := range q {
 		deny[k] = v
 	}
-	if c, _, h := b.do("POST", "/oauth/authorize", deny, nil); c != 303 || !strings.HasPrefix(h.Get("Location"), redirect+"?") ||
-		!strings.Contains(h.Get("Location"), "error=access_denied") || !strings.Contains(h.Get("Location"), "iss=http%3A%2F%2Fspace.test") {
+	if c, page, h := b.do("POST", "/oauth/authorize", deny, nil); c != 200 || !strings.Contains(page, "Kamu menolak memberi izin") {
 		t.Fatalf("deny = %d %q", c, h.Get("Location"))
+	} else if l := backLink(t, page, h); !strings.HasPrefix(l, redirect+"?") || !strings.Contains(l, "error=access_denied") || !strings.Contains(l, "iss=http%3A%2F%2Fspace.test") {
+		t.Fatalf("deny back = %q", l)
 	}
 
 	// Izinkan, without tasks:read (unticked).
@@ -453,6 +473,17 @@ func TestOAuthClientMetadataDocument(t *testing.T) {
 		case "/client.json":
 			json.NewEncoder(w).Encode(map[string]any{"client_id": ts.URL + "/client.json", "client_name": "Muse AI",
 				"redirect_uris": []string{ts.URL + "/cb"}, "token_endpoint_auth_method": "none"})
+		case "/chatgpt.json":
+			// As https://chatgpt.com/oauth/client.json (12 Dec 2026): it
+			// prefers private_key_jwt but supports none (#128).
+			json.NewEncoder(w).Encode(map[string]any{"client_id": ts.URL + "/chatgpt.json", "client_name": "ChatGPT",
+				"redirect_uris": []string{ts.URL + "/connector_platform_oauth_redirect"}, "token_endpoint_auth_method": "private_key_jwt",
+				"token_endpoint_auth_methods_supported": []string{"none", "private_key_jwt"},
+				"grant_types":                           []string{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"},
+				"response_types":                        []string{"code"}, "jwks_uri": ts.URL + "/jwks.json"})
+		case "/jwt-only.json":
+			json.NewEncoder(w).Encode(map[string]any{"client_id": ts.URL + "/jwt-only.json", "client_name": "Rahasia",
+				"redirect_uris": []string{ts.URL + "/cb"}, "token_endpoint_auth_method": "private_key_jwt"})
 		case "/liar.json":
 			json.NewEncoder(w).Encode(map[string]any{"client_id": ts.URL + "/lain.json", "redirect_uris": []string{ts.URL + "/cb"}})
 		default:
@@ -482,5 +513,44 @@ func TestOAuthClientMetadataDocument(t *testing.T) {
 	c, tok := oauthPost(t, o.url, "/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {code}, "client_id": {clientID}, "code_verifier": {verifier}})
 	if c != 200 || tok["access_token"] == nil {
 		t.Fatalf("cimd token = %d %v", c, tok)
+	}
+
+	// ChatGPT: a document that prefers private_key_jwt but supports none is
+	// served as a public client, with every scope it asks for (#128).
+	gpt := ts.URL + "/chatgpt.json"
+	gptBack := ts.URL + "/connector_platform_oauth_redirect"
+	gq := authorizeQuery(gpt, gptBack, ch, strings.Join(api.AIScopesOAuth(), " "), "g")
+	gq.Set("ui_locales", "id-ID")
+	if c, page, _ := b.do("GET", "/oauth/authorize?"+gq.Encode(), nil, nil); c != 200 || !strings.Contains(page, "Izinkan ChatGPT mengakses Space-mu?") ||
+		!strings.Contains(page, `<img src="/oauth/logo/openai-blossom-black.svg"`) {
+		t.Fatalf("chatgpt consent = %d\n%s", c, page)
+	}
+	back := b.allow(gq, api.ScopeRemindersRead, api.ScopeTasksRead)
+	if back.Get("state") != "g" || back.Get("code") == "" {
+		t.Fatalf("chatgpt back = %v", back)
+	}
+	// It may authenticate with an assertion and no client_id: the code is
+	// still bound to it and its PKCE verifier.
+	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"iss":"` + gpt + `","sub":"` + gpt + `","aud":"http://space.test/oauth/token"}`))
+	c, tok = oauthPost(t, o.url, "/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {back.Get("code")}, "code_verifier": {verifier},
+		"redirect_uri": {gptBack}, "resource": {"http://space.test/mcp"},
+		"client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}, "client_assertion": {"eyJhbGciOiJSUzI1NiJ9." + claims + ".c2ln"}})
+	if c != 200 || tok["access_token"] == nil || tok["scope"] != "reminders:read tasks:read" {
+		t.Fatalf("chatgpt token = %d %v", c, tok)
+	}
+	var agent string
+	o.st.DB().QueryRow(t.Context(), `select agent from ai_connections where client_id = $1`, gpt).Scan(&agent)
+	if agent != api.AIAgentChatGPT {
+		t.Fatalf("chatgpt agent = %q", agent)
+	}
+
+	// A document that only authenticates with a key is refused, and the
+	// page says why.
+	jq := authorizeQuery(ts.URL+"/jwt-only.json", ts.URL+"/cb", ch, "", "j")
+	if c, page, _ := b.do("GET", "/oauth/authorize?"+jq.Encode(), nil, nil); c != 400 || !strings.Contains(page, "hanya mau masuk dengan private_key_jwt") {
+		t.Fatalf("jwt-only = %d\n%s", c, page)
+	}
+	if _, page, _ := b.do("GET", "/oauth/authorize?"+authorizeQuery(ts.URL+"/tidak-ada.json", ts.URL+"/cb", ch, "", "s").Encode(), nil, nil); !strings.Contains(page, "404") {
+		t.Fatalf("missing document reason\n%s", page)
 	}
 }

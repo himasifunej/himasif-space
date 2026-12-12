@@ -95,6 +95,15 @@ type oauthView struct {
 	Asked                        int
 	Params                       map[string]string
 	CSRF, Nonce                  string
+	// BackURL is where the "back" view sends the member: the redirect URI
+	// with the code or error, registered by the client and checked, so it
+	// may be any scheme the client registered (com.example.app:/cb too).
+	BackURL template.URL
+	Denied  bool
+	// EmailOff and EmailOn keep Cloudflare's Email Address Obfuscation
+	// off the member's email: html/template drops comments of the
+	// template itself, so they are passed in as values.
+	EmailOff, EmailOn template.HTML
 }
 
 // oauthRequest is a checked authorization request.
@@ -111,10 +120,17 @@ type oauthRequest struct {
 	params map[string]string
 }
 
-func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int, v oauthView, formTarget string) {
+// renderOAuth answers a view of the page. Its forms post only to Space
+// itself (form-action 'self'): Izinkan and Tolak are answered with the
+// "back" view, not a redirect, because Chrome applies form-action to every
+// redirect after a form post, and an AI's redirect URI often redirects on
+// (agent.meta.ai sends to muse.ai), which the browser then blocked without
+// a word (#128).
+func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int, v oauthView) {
 	nb := make([]byte, 16)
 	rand.Read(nb)
 	v.Nonce = base64.RawStdEncoding.EncodeToString(nb)
+	v.EmailOff, v.EmailOn = "<!--email_off-->", "<!--/email_off-->"
 	if v.CSRF == "" {
 		v.CSRF = s.pageCSRF(r)
 	}
@@ -123,17 +139,13 @@ func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int,
 		s.internal(w, r, err)
 		return
 	}
-	formAction := "'self'"
-	if formTarget != "" {
-		formAction += " " + formTarget
-	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; script-src 'nonce-"+v.Nonce+
-		"'; connect-src 'self'; form-action "+formAction+"; frame-ancestors 'none'; base-uri 'none'")
+		"'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }
@@ -143,12 +155,14 @@ func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int,
 // by redirecting to an address that is not trusted.
 func (s *Server) oauthErrorPage(w http.ResponseWriter, r *http.Request, title, message string) {
 	s.log.Info("oauth.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "reason", title, "client_id", r.Form.Get("client_id"))
-	s.renderOAuth(w, r, http.StatusBadRequest, oauthView{View: "error", Island: "Ace: sambungan ini belum bisa dilanjutkan.", Title: title, Message: message}, "")
+	s.renderOAuth(w, r, http.StatusBadRequest, oauthView{View: "error", Island: "Ace: sambungan ini belum bisa dilanjutkan.", Title: title, Message: message})
 }
 
 // oauthBack sends the member back to the client with params (code or
-// error), the state and the issuer (RFC 9207).
-func (s *Server) oauthBack(w http.ResponseWriter, r *http.Request, redirectURI, state string, params url.Values) {
+// error), the state and the issuer (RFC 9207). A GET is redirected; a form
+// post gets the "back" view, which goes on by itself and shows a link (see
+// renderOAuth). name is the AI the view names.
+func (s *Server) oauthBack(w http.ResponseWriter, r *http.Request, redirectURI, state string, params url.Values, name string) {
 	u, _ := url.Parse(redirectURI)
 	q := u.Query()
 	for k, v := range params {
@@ -159,18 +173,25 @@ func (s *Server) oauthBack(w http.ResponseWriter, r *http.Request, redirectURI, 
 	}
 	q.Set("iss", s.origin())
 	u.RawQuery = q.Encode()
-	http.Redirect(w, r, u.String(), http.StatusSeeOther)
-}
-
-func redirectTarget(redirectURI string) string {
-	u, err := url.Parse(redirectURI)
-	if err != nil {
-		return ""
+	if r.Method != http.MethodPost {
+		http.Redirect(w, r, u.String(), http.StatusSeeOther)
+		return
 	}
-	if u.Scheme == "http" || u.Scheme == "https" {
-		return u.Scheme + "://" + u.Host
+	host := u.Host
+	if host == "" {
+		host = u.Scheme + ":"
 	}
-	return u.Scheme + ":"
+	if name == "" {
+		name = host
+	}
+	denied := params.Get("code") == ""
+	v := oauthView{View: "back", ClientName: name, RedirectHost: host, BackURL: template.URL(u.String()), Denied: denied}
+	if denied {
+		v.Island, v.Title = "Ace: izin tidak diberikan.", "Kembali ke "+name
+	} else {
+		v.Island, v.Title = "Ace: "+name+" sudah diizinkan.", "Mengirimmu kembali ke "+name+"…"
+	}
+	s.renderOAuth(w, r, http.StatusOK, v)
 }
 
 // checkOAuthRequest checks an authorization request. When the client or
@@ -191,8 +212,12 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	}
 	client, err := s.oauthClient(r.Context(), clientID)
 	if err != nil {
-		if errors.Is(err, errClientUnknown) || isCIMD(clientID) {
-			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Space tidak mengenal client_id ini, atau dokumen metadatanya tidak bisa dibaca. AI perlu mendaftar dulu (Dynamic Client Registration) atau memakai Client ID Metadata Document yang benar.")
+		if errors.Is(err, errClientUnknown) {
+			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Space tidak mengenal client_id ini. AI perlu mendaftar dulu (Dynamic Client Registration) atau memakai Client ID Metadata Document.")
+			return req, false
+		}
+		if isCIMD(clientID) {
+			s.oauthErrorPage(w, r, "AI ini belum dikenal Space", "Dokumen metadata AI ini ("+oauthClip(clientID, 120)+") tidak bisa dipakai: "+err.Error()+".")
 			return req, false
 		}
 		s.internal(w, r, err)
@@ -211,7 +236,7 @@ func (s *Server) checkOAuthRequest(w http.ResponseWriter, r *http.Request) (oaut
 	req.state = f.Get("state")
 	back := func(code, desc string) (oauthRequest, bool) {
 		s.log.Info("oauth.refused", "request_id", requestID(r.Context()), "path", r.URL.Path, "client_id", clientID, "error", code, "description", desc)
-		s.oauthBack(w, r, ru, req.state, url.Values{"error": {code}, "error_description": {desc}})
+		s.oauthBack(w, r, ru, req.state, url.Values{"error": {code}, "error_description": {desc}}, oauthClientName(client))
 		return req, false
 	}
 	if f.Get("response_type") != "code" {
@@ -312,7 +337,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 			v.View, v.Island, v.Message = "login", "Ace: halaman ini sudah lama terbuka. Masuk lagi, ya.", "Halaman kedaluwarsa. Masuk lagi untuk melanjutkan."
 			v.CSRF = pageMAC("csrf", "")
 			s.clearPageSession(w)
-			s.renderOAuth(w, r, http.StatusForbidden, v, "")
+			s.renderOAuth(w, r, http.StatusForbidden, v)
 			return
 		}
 	}
@@ -328,7 +353,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		u, msg := s.pageLogin(r, r.PostForm.Get("email"), r.PostForm.Get("password"))
 		if msg != "" {
 			v.View, v.Island, v.Message, v.Email = "login", "Ace: masuk dulu, lalu izinkan "+v.ClientName+".", msg, r.PostForm.Get("email")
-			s.renderOAuth(w, r, http.StatusOK, v, "")
+			s.renderOAuth(w, r, http.StatusOK, v)
 			return
 		}
 		s.setPageSession(w, u)
@@ -345,7 +370,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	if !signed {
 		v.View, v.Island = "login", "Ace: masuk dulu, lalu izinkan "+v.ClientName+"."
-		s.renderOAuth(w, r, http.StatusOK, v, "")
+		s.renderOAuth(w, r, http.StatusOK, v)
 		return
 	}
 	if u.Kind == api.AccountOrganizationAdmin {
@@ -356,7 +381,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "deny":
 		s.log.Info("oauth.denied", "request_id", requestID(r.Context()), "client_id", req.client.ClientID, "user_id", u.ID)
-		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"error": {"access_denied"}, "error_description": {"Anggota menolak memberi izin."}})
+		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"error": {"access_denied"}, "error_description": {"Anggota menolak memberi izin."}}, v.ClientName)
 		return
 	}
 	fit := s.aiScopeFit(r.Context(), u)
@@ -375,7 +400,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		if len(granted) == 0 {
 			v.View, v.Island, v.UserName, v.UserEmail = "consent", "Ace: pilih paling tidak satu izin.", u.DisplayName, u.Email
 			v.Message = "Centang paling tidak satu izin, atau tekan Tolak."
-			s.renderOAuth(w, r, http.StatusOK, v, redirectTarget(req.redirectURI))
+			s.renderOAuth(w, r, http.StatusOK, v)
 			return
 		}
 		slices.Sort(granted)
@@ -387,9 +412,9 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.log.Info("oauth.allowed", "request_id", requestID(r.Context()), "client_id", req.client.ClientID, "user_id", u.ID, "scopes", strings.Join(granted, " "))
-		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"code": {code}})
+		s.oauthBack(w, r, req.redirectURI, req.state, url.Values{"code": {code}}, v.ClientName)
 		return
 	}
 	v.View, v.Island, v.UserName, v.UserEmail = "consent", "Ace: "+v.ClientName+" minta izin bekerja untukmu.", u.DisplayName, u.Email
-	s.renderOAuth(w, r, http.StatusOK, v, redirectTarget(req.redirectURI))
+	s.renderOAuth(w, r, http.StatusOK, v)
 }
