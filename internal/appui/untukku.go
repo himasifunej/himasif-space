@@ -69,6 +69,9 @@ type untukState struct {
 	rsvp          rsvpState
 	// drafts are the AI drafts waiting for the account (untukku_drafts.go).
 	drafts aiDraftsState
+	// actions are what the account's AIs did in the last 6 hours
+	// (ai_history.go, #125).
+	actions aiActionsState
 }
 
 // ensureMyMeetings reads the period's meetings, again now and then.
@@ -346,6 +349,7 @@ func (a *App) untukkuView(c *ui.Context) {
 			a.untukHead(c, all, now, loc, waiting)
 			a.setupChecklist(c, phone)
 			a.untukDrafts(c, now, loc, phone)
+			a.untukAIActions(c, now, loc, phone)
 			if next, ok := untukNext(all, now); ok {
 				a.untukNextStrip(c, next, now, loc)
 			}

@@ -41,6 +41,16 @@ type AIConnection struct {
 	LastRefusedAt     *time.Time `json:"lastRefusedAt,omitempty"`
 	LastRefusal       string     `json:"lastRefusal,omitempty"`
 	LastRefusalDetail string     `json:"lastRefusalDetail,omitempty"`
+	// ConfirmInSpace is "Selalu minta persetujuanku di Space" (#125): the
+	// AI cannot run its drafts from the chat. Absent (false) from a server
+	// before it.
+	ConfirmInSpace bool `json:"confirmInSpace,omitempty"`
+}
+
+// AIConnectionUpdate changes a connection (PATCH
+// /api/me/ai-connections/{id}); today only ConfirmInSpace.
+type AIConnectionUpdate struct {
+	ConfirmInSpace *bool `json:"confirmInSpace,omitempty"`
 }
 
 // The AIs Pengaturan → Integrasi offers, each with its logo and its own

@@ -816,6 +816,8 @@ func taskEventLabel(action string) string {
 		return "Bukti dicocokkan"
 	case "task.evidence.self_approve":
 		return "Hasil disetujui sendiri"
+	case "task.evidence.review_undo":
+		return "Tinjauan dibatalkan"
 	case "task.forward":
 		return "Diteruskan ke periode baru"
 	case "task.forwarded_in":

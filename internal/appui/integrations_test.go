@@ -93,9 +93,9 @@ func TestIntegrationsIzinkanFlow(t *testing.T) {
 			h.app.integrations.loaded = false
 			h.tt.Frame()
 			h.settle()
-			h.want("Sambungkan AI-mu")
+			h.dontWant("Sambungkan AI-mu")
 			h.dontWant("Buat token")
-			h.click("Hubungkan AI")
+			h.click("Hubungkan AI baru")
 			h.want("Langkah 1 dari 3")
 			h.want("AI mana?")
 			for _, ai := range []string{"Muse", "Claude", "ChatGPT", "Gemini", "Lainnya"} {
@@ -143,7 +143,7 @@ func TestIntegrationsIzinkanFlow(t *testing.T) {
 // pressing Sudah kukirim still ends at Terhubung.
 func TestIntegrationsIzinkanWhileSending(t *testing.T) {
 	h, f := integrationsHarness(t, 1440, 900)
-	h.click("Hubungkan AI")
+	h.click("Hubungkan AI baru")
 	h.click("Claude")
 	h.click("Lanjut")
 	h.want("Tambahkan Space di Claude")
@@ -163,7 +163,7 @@ func TestIntegrationsKeyFlow(t *testing.T) {
 	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			h, f := integrationsHarness(t, size[0], size[1])
-			h.click("Hubungkan AI")
+			h.click("Hubungkan AI baru")
 			h.click("Lainnya")
 			h.want("Lewat API key")
 			h.want("Langkah 1 dari 5")
@@ -218,7 +218,7 @@ func TestIntegrationsKeyFlow(t *testing.T) {
 // its connect page.
 func TestIntegrationsMuseKeyLink(t *testing.T) {
 	h, f := integrationsHarness(t, 390, 844)
-	h.click("Hubungkan AI")
+	h.click("Hubungkan AI baru")
 	h.click("Lanjut")
 	h.click("AI-ku tidak mendukung Izinkan: pakai API key")
 	h.want("Izin untuk Muse")
@@ -387,7 +387,7 @@ func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
 // openKeyScopes opens Hubungkan AI on the key way's scopes, for Muse.
 func openKeyScopes(h *harness) {
 	h.t.Helper()
-	h.click("Hubungkan AI")
+	h.click("Hubungkan AI baru")
 	h.settle()
 	h.click("Lanjut")
 	h.click("AI-ku tidak mendukung Izinkan: pakai API key")

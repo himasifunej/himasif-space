@@ -8,7 +8,8 @@ Keputusan dan rancangan: [ADR 0004](../adr/0004-ai-pihak-ketiga.md). Dokumentasi
 |---|---|
 | `POST /mcp` | Server MCP (JSON-RPC, tanpa sesi). `GET`/`DELETE` → 405 |
 | `/api/ai/v1/*` | REST untuk AI |
-| `/api/me/ai-connections` | Token milik anggota (dipakai Pengaturan → Integrasi, dengan sesi aplikasi) |
+| `/api/me/ai-connections` | Token milik anggota (dipakai Pengaturan → Integrasi, dengan sesi aplikasi). `PATCH …/{id}` `{confirmInSpace}`: saklar "Selalu minta persetujuanku di Space" (#125) |
+| `/api/me/ai-actions`, `/api/me/ai-connections/{id}/actions`, `POST /api/me/ai-actions/{id}/undo` | Riwayat aksi AI (Untukku 6 jam; Riwayat per koneksi) dan Batalkan, hanya sesi aplikasi (#125) |
 | `/developers`, `/developers/openapi.json`, `/llms.txt` | Dokumentasi publik; origin diambil dari `SPACE_PUBLIC_URL` |
 | `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server` | Metadata OAuth (RFC 9728, RFC 8414), publik |
 | `/oauth/authorize` | Halaman Izinkan (html/template, tanpa wasm); masuk lewat form atau sesi aplikasi web |
@@ -25,6 +26,16 @@ Di aplikasi: **Pengaturan › Integrasi › Hubungkan AI** (dulu "Buat token"). 
 
 - **Izinkan (OAuth), bawaan untuk Muse, Claude, ChatGPT, Gemini:** tanpa key. Muse mendapat prompt OAuth (note `d9b96e2067b6` §10b tanpa langkah uji, tanpa User-Agent/1010); Claude, ChatGPT dan Gemini mendapat alamat `/mcp` dan langkah connector. Sejak langkah kirim, dialog memuat ulang daftar koneksi (5 detik, lalu 15 detik setelah 2 menit, berhenti setelah 15 menit) dan menganggap koneksi yang belum ada saat dialog dibuka sebagai hasil Izinkan, lalu menampilkan "Terhubung". Tidak ada endpoint baru.
 - **API key, untuk Lainnya atau tautan "AI-ku tidak mendukung Izinkan":** pilih izin → salin prompt dulu (AI diberi tahu key ditempel di halaman connect-nya, bukan di chat) → "Sudah kukirim" baru membuat key (`POST /api/me/ai-connections`) → salin key (hanya tampil sekali) → menunggu permintaan pertama. Lainnya punya tautan balik "AI-ku mendukung Izinkan (OAuth)".
+
+## Persetujuan di chat, Riwayat, Batalkan (#125)
+
+Aksi AI yang mengenai orang lain berjalan lewat `siapkan_*` → ringkasan dan `draft_id` → AI bertanya "Lanjut?" di chat → `jalankan_draf`. Tiap efeknya menjadi baris `ai_actions` (migrasi 0051) dan tampil di Untukku 6 jam, lalu di Pengaturan › Integrasi › koneksi › Riwayat. Audit: aksi pemilik akun dengan `via`, `confirmedDraft`, `confirmedIn` (`chat`/`space`); pembatalan `ai.action_undo`.
+
+Bila anggota melapor AI-nya menjalankan sesuatu yang tidak ia minta:
+1. Minta ia membuka Riwayat koneksi itu dan menekan **Batalkan** pada barisnya (tugas → Dibatalkan, ACC/revisi → menunggu tinjauan, setoran → ditarik). Ping yang sudah terkirim tidak bisa ditarik; beri tahu penerimanya.
+2. Bila Batalkan ditolak karena tugas sudah diubah orang, perbaiki tugasnya secara manual di board.
+3. Sarankan ia menyalakan **Selalu minta persetujuanku di Space** untuk koneksi itu, atau memutusnya.
+4. Cek log audit (`via: <AI>`) untuk melihat apa saja yang dijalankan koneksi itu.
 
 ## OAuth
 
