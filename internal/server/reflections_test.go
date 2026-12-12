@@ -316,6 +316,9 @@ func TestReflectionMCPTools(t *testing.T) {
 	if res.IsError || len(open.Putaran) != 1 || open.Putaran[0]["sudahDiisi"] != false || !strings.Contains(res.Content[0].Text, api.ReflectionNotice) {
 		t.Fatalf("putaran_refleksi_aktif %+v %+v", res, open)
 	}
+	if want := "5 Nov 2026 · 10.00 WIB"; open.Putaran[0]["tenggatTeks"] != want || !strings.Contains(res.Content[0].Text, want) {
+		t.Fatalf("tenggat %v, want %q: %s", open.Putaran[0]["tenggatTeks"], want, res.Content[0].Text)
+	}
 	var out struct {
 		Pemberitahuan string   `json:"pemberitahuan"`
 		Anonim        bool     `json:"anonim"`
@@ -357,5 +360,17 @@ func TestReflectionMCPTools(t *testing.T) {
 	o.setNow(reflNow.Add(73 * time.Hour))
 	if res := o.tool(tok, "isi_refleksi", map[string]any{"jawaban": []map[string]any{{"pertanyaan": "q1", "teks": "x"}}}, nil); !res.IsError {
 		t.Fatal("isi_refleksi after close")
+	}
+}
+
+// A round's deadline in MCP messages uses Indonesian month names, as the UI
+// does: "13 Des", never "13 Dec" (E2E finding on spacedev db4c0fc).
+func TestReflWhenIndonesian(t *testing.T) {
+	at := time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)
+	if got, want := reflWhen(at, "Asia/Jakarta"), "13 Des 2026 · 23.00 WIB"; got != want {
+		t.Fatalf("reflWhen = %q, want %q", got, want)
+	}
+	if got := reflWhen(at, ""); got != "13 Des 2026 · 23.00 WIB" {
+		t.Fatalf("reflWhen without zone = %q", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/ai"
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/store"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 // MCP tools of refleksi periode (#114). The AI fills in its member's own
@@ -87,12 +88,10 @@ func roundView(rd api.ReflectionRound) map[string]any {
 	return v
 }
 
+// reflWhen shows a round's deadline as every message does (timeutil
+// table): "13 Des 2026 · 23.00 WIB", Indonesian month names, never "Dec".
 func reflWhen(t time.Time, zone string) string {
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		loc = time.UTC
-	}
-	return t.In(loc).Format("2 Jan 2006 15.04 MST")
+	return timeutil.Full(t, timeutil.Zone(zone))
 }
 
 func (s *Server) mcpIsiRefleksi(r *http.Request, p *principal, c *aiCaller, raw json.RawMessage) (map[string]any, error) {
