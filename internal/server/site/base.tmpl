@@ -1,0 +1,55 @@
+{{/* Shared parts of the public site (#136): head, nav, footer, icons. */}}
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Desc}}">
+{{if .Index}}<link rel="canonical" href="{{.Origin}}{{.Path}}">{{else}}<meta name="robots" content="noindex">{{end}}
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151411" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Space HIMASIF">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Desc}}">
+<meta property="og:url" content="{{.Origin}}{{.Path}}">
+<meta property="og:image" content="{{.Origin}}/situs/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Space, Ruang Kerja HIMASIF: setiap tugas punya hasil, PJ, dan tenggat.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/halaman/ikon/space.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/halaman/font/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{asset "space.css"}}">
+<script src="{{asset "space.js"}}"></script>{{end}}
+
+{{define "mark"}}<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="var(--mark-bg)"/><g fill="none" stroke="var(--mark-fg)" stroke-width="2.4" stroke-linejoin="round"><path d="m24 8 14 8v16l-14 8-14-8V16Z"/><path d="m10 16 14 8 14-8M24 24v16M17 12v8l14 8v8"/></g></svg>{{end}}
+
+{{define "theme"}}<button class="iconbtn" type="button" data-theme-toggle aria-label="Ganti tema"><svg class="i s18 t-moon"><use href="#i-moon"/></svg><svg class="i s18 t-sun"><use href="#i-sun"/></svg></button>{{end}}
+
+{{define "nav"}}<a class="skip" href="#isi">Langsung ke isi</a>
+<header class="top{{if .Doc}} docs{{else if .DocsIndex}} docs{{end}}"><div class="wrap nav">
+<a class="brand" href="/" aria-label="Space, ke beranda">{{template "mark"}}<b>Space</b><span>{{if or .Doc .DocsIndex}}Docs{{else}}HIMASIF{{end}}</span></a>
+<nav class="links" aria-label="Utama">
+<a href="/#fitur">Fitur</a><a href="/#peran">Peran</a><a href="/docs/ai"{{if and .Doc (eq .Doc.Slug "ai")}} aria-current="page"{{end}}>Hubungkan AI</a><a href="/docs"{{if or .DocsIndex (and .Doc (ne .Doc.Slug "ai"))}} aria-current="page"{{end}}>Docs</a><a href="/#baru">Yang baru</a>
+</nav>
+<div class="nav-r">
+{{if or .Doc .DocsIndex}}<a class="search" href="/docs" data-pal aria-label="Cari di docs (Ctrl K)"><svg class="i s16"><use href="#i-search"/></svg><span class="lbl-s">Cari di docs</span><kbd>Ctrl K</kbd></a>{{end}}
+{{template "theme"}}
+<a class="btn ghost sm hide-s" href="/masuk">Masuk</a>
+<a class="btn pri sm hide-s" href="/unduh/windows"><svg class="i s16"><use href="#i-download"/></svg>Unduh</a>
+<details class="menu"><summary class="iconbtn" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></summary>
+<nav class="menu-in" aria-label="Menu">
+<a href="/#fitur">Fitur</a><a href="/#peran">Pilih peranmu</a><a href="/docs/ai">Hubungkan AI</a><a href="/docs">Docs</a><a href="/#baru">Yang baru</a><a href="/#pasang">Pasang Space</a>
+<a class="btn pri" href="/masuk">Masuk ke Space</a>
+</nav></details>
+</div></div></header>{{end}}
+
+{{define "footer"}}<footer class="foot"><div class="wrap foot-g">
+<div><a class="brand" href="/">{{template "mark"}}<b>Space</b></a><p>Ruang Kerja HIMASIF, Himpunan Mahasiswa Sistem Informasi Universitas Jember.</p></div>
+<div><h2>Space</h2><ul><li><a href="/masuk">Masuk</a></li><li><a href="/unduh/windows">Unduh untuk Windows</a></li><li><a href="/docs/pasang">Pasang di HP</a></li><li><a href="/#baru">Yang baru</a></li></ul></div>
+<div><h2>Docs</h2><ul><li><a href="/docs/mulai">Mulai</a></li><li><a href="/docs/anggota">Panduan per peran</a></li><li><a href="/docs/ai">Hubungkan AI</a></li><li><a href="/docs/faq">Pertanyaan umum</a></li></ul></div>
+<div><h2>Untuk pengembang</h2><ul><li><a href="/developers">API dan MCP</a></li><li><a href="/llms.txt">llms.txt</a></li><li><a href="/developers/openapi.json">OpenAPI</a></li></ul></div>
+</div></footer>{{end}}

@@ -1,0 +1,67 @@
+---
+title: Hubungkan AI
+summary: AI yang biasa kamu pakai bisa membaca tugasmu dan membuat Pengingat atas namamu. Cukup tekan Izinkan, tanpa key.
+group: Hubungkan AI
+roles: anggota kadiv pendamping bph
+keywords: ai muse chatgpt claude gemini mcp oauth izinkan key token connector
+---
+<h2 id="apa">Apa ini</h2>
+<p>Muse, ChatGPT, Claude, atau Gemini boleh bekerja di Space atas namamu, tidak pernah lebih dari hakmu. Kamu memilih izinnya, AI bertanya dulu sebelum mengubah pekerjaan orang lain, dan kamu bisa memutusnya kapan saja.</p>
+<h2 id="bisa">Yang bisa dilakukan</h2>
+<div class="ask">“Ingatkan aku Kamis jam 7 malam setor bukti poster.”<span>Pengingat dibuat</span></div>
+<div class="ask">“Tugasku apa saja yang tenggatnya minggu ini?”<span>Membaca tugasmu</span></div>
+<div class="ask">“[foto jadwal] Buatkan Pengingat dari jadwal ini.”<span>Sampai 20 Pengingat sekaligus</span></div>
+<div class="ask">“Rangkum notulen rapat Senin, bagian tindak lanjut untukku.”<span>Membaca Catatan</span></div>
+<div class="ask">“Buat tugas desain feed untuk Raka, tenggat Jumat.” (kadiv, 45)<span>Draf, kamu jawab ya di chat</span></div>
+<div class="ask">“Ping anggota yang belum setor minggu ini.” (kadiv, 45)<span>Draf, kamu jawab ya di chat</span></div>
+<p style="margin-top:14px">Membuat tugas untuk orang lain, Ping, ACC, dan menyerahkan hasil disiapkan AI sebagai draf. AI meringkasnya, bertanya <i>Lanjut?</i>, dan menjalankannya hanya setelah kamu sendiri menjawab ya di percakapan itu.</p>
+<h2 id="sambung">Sambungkan dalam 4 langkah</h2>
+<details class="ai" open><summary><img src="/oauth/logo/muse.svg" alt="">Muse</summary>
+<ol class="steps">
+<li>Di Space, buka <b>Hubungkan AI</b> (Pengaturan › Integrasi), lalu pilih <b>Muse</b>.</li>
+<li>Tekan <b>Salin prompt</b> dan kirim di chat Muse. Isinya tanpa key.</li>
+<li>Muse mengirim tautan <b>Izinkan</b>. Buka, masuk bila diminta, periksa izinnya, lalu tekan <b>Izinkan</b>.</li>
+<li>Dialog di Space berubah sendiri menjadi <b>Terhubung</b>.</li>
+</ol></details>
+<details class="ai"><summary><img class="ai-inv" src="/oauth/logo/openai-blossom-black.svg" alt="">ChatGPT</summary>
+<ol class="steps">
+<li>Di Space, buka <b>Hubungkan AI</b> (Pengaturan › Integrasi), lalu pilih <b>ChatGPT</b>. Space menampilkan alamat server.</li>
+<li>Di ChatGPT: Pengaturan › Apps &amp; Connectors › Advanced › Developer mode, lalu <b>Buat connector</b>. Isi alamat server dan pilih OAuth.</li>
+<li>ChatGPT membuka halaman <b>Izinkan</b> Space: masuk bila diminta, periksa izinnya, lalu tekan <b>Izinkan</b>.</li>
+<li>Dialog di Space berubah sendiri menjadi <b>Terhubung</b>.</li>
+</ol></details>
+<details class="ai"><summary><img src="/oauth/logo/claude.svg" alt="">Claude</summary>
+<ol class="steps">
+<li>Di Space, buka <b>Hubungkan AI</b> (Pengaturan › Integrasi), lalu pilih <b>Claude</b>. Space menampilkan alamat server.</li>
+<li>Di Claude: Pengaturan › Connectors › <b>Tambah connector khusus</b>. Isi nama Space dan alamat server.</li>
+<li>Tekan Hubungkan. Claude membuka halaman <b>Izinkan</b> Space: masuk bila diminta, periksa izinnya, lalu tekan <b>Izinkan</b>.</li>
+<li>Dialog di Space berubah sendiri menjadi <b>Terhubung</b>.</li>
+</ol></details>
+<details class="ai"><summary><img src="/oauth/logo/gemini.svg" alt="">Gemini</summary>
+<ol class="steps">
+<li>Di Space, buka <b>Hubungkan AI</b> (Pengaturan › Integrasi), lalu pilih <b>Gemini</b>. Space menampilkan alamat server.</li>
+<li>Tambahkan alamat server itu sebagai server MCP di Gemini (misalnya Gemini CLI).</li>
+<li>Saat Gemini meminta masuk, halaman <b>Izinkan</b> Space terbuka: masuk bila diminta, lalu tekan <b>Izinkan</b>.</li>
+<li>Dialog di Space berubah sendiri menjadi <b>Terhubung</b>.</li>
+</ol></details>
+<details class="ai"><summary><svg class="i s18"><use href="#i-plug"/></svg>Lainnya</summary>
+<ol class="steps">
+<li>Di Space, buka <b>Hubungkan AI</b> (Pengaturan › Integrasi), lalu pilih <b>Lainnya</b>. Bila AI-mu mendukung OAuth, tambahkan alamat server sebagai server MCP dan tekan <b>Izinkan</b> seperti di atas.</li>
+<li>AI-mu tidak mendukung Izinkan? Tekan <b>AI-ku tidak mendukung Izinkan</b>, pilih izinnya, lalu kirim prompt ke AI-mu dulu.</li>
+<li>Salin <b>key</b> dan tempel di pengaturan server MCP AI-mu. Key hanya tampil sekali. <b>Jangan kirim key lewat chat.</b></li>
+<li>Tunggu sampai statusnya <b>Terhubung</b>.</li>
+</ol></details>
+<p>Alamat server MCP adalah alamat Space ditambah <code>/mcp</code>. Dialog Hubungkan AI menampilkannya lengkap, siap disalin.</p>
+<h2 id="izin">Izin dan privasi</h2>
+<ul>
+<li>Izin yang berlaku untuk peranmu sudah tercentang; kosongkan yang tidak kamu mau.</li>
+<li>Berlaku sampai tanggal yang kamu pilih, atau tanpa batas.</li>
+<li>Putuskan kapan saja di Pengaturan › Integrasi. Semua sambungan berhenti saat kata sandimu diganti.</li>
+<li>Yang dikerjakan AI tercatat, misalnya <i>lewat Claude</i>, dengan cara membatalkannya.</li>
+<li>Tidak ada hapus permanen lewat AI.</li>
+<li>Akun admin bersama tidak bisa dihubungkan, dan pemantauan BPH tidak berlaku lewat AI.</li>
+</ul>
+<h2 id="gagal">Kalau tidak tersambung</h2>
+<p>Dialog Hubungkan AI dan Pengaturan › Integrasi menyebut alasannya. Masa berlaku habis atau sambungan diputus: hubungkan lagi. Izin kurang: hubungkan lagi dan centang izin yang dibutuhkan, misalnya membuat Pengingat. Belum ada kabar: cek alamat server, lalu coba lagi.</p>
+<h2 id="dev">Untuk pengembang</h2>
+<p>Server MCP di <code>/mcp</code>, REST di <code>/api/ai/v1</code>, OAuth 2.1. Rinciannya di <a href="/developers">/developers</a>, <a href="/llms.txt">llms.txt</a>, dan <a href="/developers/openapi.json">OpenAPI</a>.</p>

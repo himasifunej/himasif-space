@@ -1,0 +1,45 @@
+{{/* The docs (#136): /docs, the index, and /docs/{slug}, an article. The
+sidebar is A's; Ctrl K opens C's palette. */}}
+{{define "docs"}}<!DOCTYPE html>
+<html lang="id">
+<head>
+{{template "head" .}}
+</head>
+<body>
+{{template "sprite"}}
+{{template "nav" .}}
+<div class="wrap dgrid">
+<aside class="dside" aria-label="Daftar docs"><a class="search" href="/docs" data-pal><svg class="i s16"><use href="#i-search"/></svg>Cari di docs<kbd>Ctrl K</kbd></a>{{template "side" .}}</aside>
+<main id="isi">
+<details class="dmenu"><summary>{{if .Doc}}{{.Doc.Title}}{{else}}Semua topik{{end}}<svg class="i s18"><use href="#i-chevron-right"/></svg></summary>{{template "side" .}}</details>
+{{if .Doc}}{{with .Doc}}
+<nav class="crumb" aria-label="Jejak"><a href="/docs">Docs</a> › {{.Group}}</nav>
+<article class="prose">
+<h1>{{.Title}}</h1>
+<p class="lede">{{.Summary}}</p>
+{{.Body}}
+</article>
+<nav class="pn" aria-label="Artikel lain">{{if .Prev}}<a href="/docs/{{.Prev.Slug}}"><span>Sebelumnya</span>{{.Prev.Title}}</a>{{end}}{{if .Next}}<a class="nx" href="/docs/{{.Next.Slug}}"><span>Berikutnya</span>{{.Next.Title}}</a>{{end}}</nav>
+{{end}}{{else}}
+<div class="prose">
+{{if eq .Page "404"}}<h1>Halaman ini tidak ada</h1><p class="lede">Mungkin alamatnya berubah. Cari lewat Ctrl K, atau pilih salah satu topik di bawah.</p>
+{{else}}<h1>Docs Space</h1><p class="lede">Cara memakai Space, ruang kerja HIMASIF: mulai, panduan per peran, fitur, dan Hubungkan AI.</p>{{end}}
+</div>
+{{range .Groups}}<h2 style="font-size:18px;margin:24px 0 12px">{{.Name}}</h2><div class="dcards">{{range .Docs}}<a href="/docs/{{.Slug}}"><b>{{.Title}}</b><span>{{.Summary}}</span></a>{{end}}</div>{{end}}
+<p class="crumb">Untuk pengembang: <a href="/developers">API dan MCP</a> · <a href="/llms.txt">llms.txt</a> · <a href="/developers/openapi.json">OpenAPI</a></p>
+{{end}}
+</main>
+{{if .Doc}}{{if .Doc.Heads}}<aside class="dtoc" aria-label="Di halaman ini"><b>Di halaman ini</b>{{range .Doc.Heads}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</aside>{{end}}{{end}}
+</div>
+{{template "footer" .}}
+<dialog class="pal" id="pal" aria-label="Cari di docs">
+<div class="pal-q"><svg class="i s18"><use href="#i-search"/></svg><input type="search" placeholder="Cari: Medhum, lupa kata sandi, Izinkan…" aria-label="Cari di docs" aria-controls="pal-list" autocomplete="off"><form method="dialog"><button class="iconbtn" aria-label="Tutup"><svg class="i s16"><use href="#i-x"/></svg></button></form></div>
+<ul class="pal-list" id="pal-list" role="listbox">{{range .Docs}}{{$d := .}}<li><a href="/docs/{{.Slug}}" role="option" data-k="{{lower (print .Title " " .Summary " " .Group " " .Keywords)}}">{{.Title}}<span>{{.Summary}}</span></a></li>{{range .Heads}}<li><a href="/docs/{{$d.Slug}}#{{.ID}}" role="option" data-k="{{lower (print $d.Title " " .Title " " $d.Keywords)}}">{{.Title}}<span>{{$d.Title}}</span></a></li>{{end}}{{end}}</ul>
+<p class="pal-empty" hidden>Tidak ada yang cocok. Coba kata lain, atau tanya kadivmu.</p>
+<div class="pal-f"><span><kbd>↑</kbd> <kbd>↓</kbd> pilih</span><span><kbd>Enter</kbd> buka</span><span><kbd>Esc</kbd> tutup</span></div>
+</dialog>
+</body>
+</html>{{end}}
+
+{{define "side"}}<nav class="side" aria-label="Docs">{{$cur := ""}}{{if .Doc}}{{$cur = .Doc.Slug}}{{end}}{{range .Groups}}<h2>{{.Name}}</h2>{{range .Docs}}<a href="/docs/{{.Slug}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}{{end}}
+<div class="dev"><h2>Untuk pengembang</h2><a href="/developers">API dan MCP</a><a href="/llms.txt">llms.txt</a><a href="/developers/openapi.json">OpenAPI</a></div></nav>{{end}}

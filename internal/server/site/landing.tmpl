@@ -1,0 +1,97 @@
+{{/* The landing page (#136): "/" for a browser not signed in to Space.
+Copy from PANDUAN (internal/guides), CHANGELOG.md and the Pengetahuan
+seed; the pictures are the app with dummy data. */}}
+{{define "landing"}}<!DOCTYPE html>
+<html lang="id">
+<head>
+{{template "head" .}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Space — Ruang Kerja HIMASIF","applicationCategory":"BusinessApplication","operatingSystem":"Windows, Web, Android, iOS","inLanguage":"id","url":"{{.Origin}}/","offers":{"@type":"Offer","price":"0","priceCurrency":"IDR"}}</script>
+</head>
+<body class="home">
+{{template "sprite"}}
+{{template "nav" .}}
+<main id="isi">
+<section class="hero" aria-labelledby="judul"><div class="hexfade" aria-hidden="true"><div class="hexes"></div></div><div class="wrap hero-g">
+<div class="hero-t">
+<h1 class="big" id="judul">Setiap tugas punya hasil, PJ, dan tenggat.</h1>
+<p class="sub">Tugas, rapat, notulen, dan Pengingat semua divisi HIMASIF ada di satu Space. Space yang mengingatkanmu: di laptop, di HP, dan di WhatsApp.</p>
+<div class="ctas">
+<a class="btn pri" href="/unduh/windows"><svg class="i s18"><use href="#i-download"/></svg>Unduh untuk Windows</a>
+<a class="btn" href="/masuk"><svg class="i s18"><use href="#i-globe"/></svg>Buka di web</a>
+</div>
+<span class="alt">Di HP? <a href="#pasang-hp">Pasang dari browser</a> · Android dan iPhone</span>
+</div>
+<div class="hero-v">
+<div class="ace" role="img" aria-label="Ace, maskot Space"><span class="eyes" aria-hidden="true"><i></i><i></i></span><span class="cyc" aria-hidden="true"><span>Pagi. Ada 3 hal untukmu hari ini.</span><span>Tenggat #T1 hari ini 16.00</span><span>Ping dari kadiv: rapat jam 19.00</span></span></div>
+<figure class="shot" style="margin:0"><img class="shot-l" src="{{asset "img/untukku-l.webp"}}" width="1440" height="900" alt="Halaman Untukku di Space: tugas, rapat, dan Pengingat hari ini, disusun per hari." fetchpriority="high"><img class="shot-d" src="{{asset "img/untukku-d.webp"}}" width="1440" height="900" alt="Halaman Untukku di Space dengan tema gelap." loading="lazy"></figure>
+</div>
+</div></section>
+
+<div class="wrap facts"><div><svg class="i s18"><use href="#i-monitor"/></svg>Windows, web, dan HP</div><div><svg class="i s18"><use href="#i-message-circle"/></svg>Bot WhatsApp per divisi, tanpa AI</div><div><svg class="i s18"><use href="#i-shield-check"/></svg>Izin dijaga di server, sesuai peranmu</div></div>
+
+<section class="blk wrap" id="fitur" aria-labelledby="fitur-h"><div class="sec-h"><h2 id="fitur-h">Dari rapat sampai setoran, di satu tempat.</h2><p>Yang dulu tersebar di spreadsheet, chat grup, dan ingatan, sekarang punya tempatnya.</p></div>
+
+<div class="feat"><div class="ft"><span class="lbl"><svg class="i s16"><use href="#i-list-checks"/></svg>Tugas dan setoran</span><h3>Hasil yang diharapkan, PJ utama, tenggat.</h3><p>Setiap tugas jelas sejak dibuat. Kirim hasilmu, tugas masuk Perlu tinjauan, lalu kadiv atau Wakil kadiv (45) mencocokkan. Belum ditinjau? Masih bisa ditarik kembali.</p><a class="more" href="/docs/tugas">Baca di docs <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="fv"><figure class="shot" style="margin:0"><img class="shot-l" src="{{asset "img/board-l.webp"}}" width="1192" height="700" alt="Board tugas divisi dengan kolom Belum mulai, Dikerjakan, Perlu tinjauan, dan Selesai." loading="lazy"><img class="shot-d" src="{{asset "img/board-d.webp"}}" width="1192" height="700" alt="Board tugas divisi, tema gelap." loading="lazy"></figure><p class="cap">Data contoh.</p></div></div>
+
+<div class="feat rev"><div class="ft"><span class="lbl"><svg class="i s16"><use href="#i-notebook-pen"/></svg>Rapat dan notulen</span><h3>Tindak lanjut langsung jadi tugas.</h3><p>Notulis mengambil editor, menjalankan timer per agenda, dan menulis tindak lanjut dengan PJ dan tenggat. Satu ketukan, butir itu menjadi tugas.</p><a class="more" href="/docs/rapat">Baca di docs <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="fv"><figure class="shot" style="margin:0"><img class="shot-l" src="{{asset "img/catatan-l.webp"}}" width="972" height="560" alt="Catatan rapat di Space dengan agenda dan tindak lanjut." loading="lazy"><img class="shot-d" src="{{asset "img/catatan-d.webp"}}" width="972" height="560" alt="Catatan rapat, tema gelap." loading="lazy"></figure><p class="cap">Data contoh.</p></div></div>
+
+<div class="feat"><div class="ft"><span class="lbl"><svg class="i s16"><use href="#i-message-circle"/></svg>Bot WhatsApp dan Medhum</span><h3>Jawaban di grup, tanpa membuka aplikasi.</h3><p>Bot divisi menjawab perintah bot seperti !tugas, !hari, dan !cek, mengirim pengingat terjadwal, dan mencatat bukti setoran. Tanpa AI, berbasis aturan. Medhum, alur konten bersama Mediatek dan Humas, berjalan lewat Space bersama.</p><a class="more" href="/docs/bot">Baca di docs <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="fv"><div class="wa" role="img" aria-label="Contoh percakapan dengan bot WhatsApp divisi: perintah !hari dijawab dengan tugas hari ini."><div class="wa-h"><span class="gav"><svg class="i s16"><use href="#i-users"/></svg></span><span><b>Mediatek HIMASIF</b><span>Bot Space, contoh</span></span><span class="demo">data contoh</span></div>
+<div class="wa-b"><div class="msg me">!hari</div><div class="msg"><span class="who">Bot Space</span>Hari ini, Senin 14 Des:
+• #T1 Desain feed Hari Ibu · tenggat 16.00 · PJ Raka
+• Rapat evaluasi bulanan · 19.00</div><div class="msg me">!cek T1</div><div class="msg"><span class="who">Bot Space</span>#T1 Desain feed Hari Ibu
+Hasil yang diharapkan: 3 slide 1080×1350
+Status: Dikerjakan</div></div></div></div></div>
+
+<div class="feat rev"><div class="ft"><span class="lbl"><svg class="i s16"><use href="#i-monitor"/></svg>Pulau Ace di Windows</span><h3>Kabar datang ke tepi layarmu.</h3><p>Di aplikasi Windows, Ace tinggal di pulau kecil di tepi atas layar. Dibuka, isinya Aksi cepat, Hari ini, dan musik yang sedang diputar. Space juga ada di tray, mengirim notifikasi, dan memperbarui dirinya sendiri.</p><a class="more" href="/docs/ace">Baca di docs <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="fv"><figure class="shot" style="margin:0"><img src="{{asset "img/ace.webp"}}" width="1200" height="520" alt="Pulau Ace di Windows terbuka, menampilkan widget Hari ini." loading="lazy"></figure></div></div>
+</section>
+
+<section class="blk wrap" aria-labelledby="lain-h"><div class="sec-h"><h2 id="lain-h">Dan yang menjaga semuanya tetap rapi.</h2></div><div class="list">
+<a href="/docs/untukku"><span class="lh"><svg class="i s18"><use href="#i-calendar-days"/></svg><h3>Untukku</h3></span><p>Satu garis waktu untuk harimu: tugas, rapat, dan Pengingat dari semua Space-mu, per hari.</p></a>
+<a href="/docs/catatan"><span class="lh"><svg class="i s18"><use href="#i-file-text"/></svg><h3>Catatan dan proker</h3></span><p>Catatan pribadi, proker, rapat, dan list hari-H, dengan pilihan siapa yang membaca.</p></a>
+<a href="/docs/refleksi"><span class="lh"><svg class="i s18"><use href="#i-history"/></svg><h3>Refleksi</h3></span><p>Putaran awal dan akhir periode, dibuka Kaderisasi atau BPH, dengan pengingat sebelum tenggat.</p></a>
+<a href="/docs/pengetahuan"><span class="lh"><svg class="i s18"><use href="#i-book-open"/></svg><h3>Pengetahuan HIMASIF</h3></span><p>Yang biasanya hanya ada di kepala senior: HIMASIF, periode, Medhum, dan peran, di satu halaman.</p></a>
+<a href="/docs/sinkron"><span class="lh"><svg class="i s18"><use href="#i-refresh-cw"/></svg><h3>Sinkron dan luring</h3></span><p>Terhubung atau Luring selalu terlihat. Perubahan saat Luring dikirim begitu tersambung lagi.</p></a>
+<a href="/docs/harih"><span class="lh"><svg class="i s18"><use href="#i-check"/></svg><h3>List hari-H</h3></span><p>Barang persiapan dan beres-beres pulang, dicentang bersama dari beberapa HP.</p></a>
+</div></section>
+
+<section class="blk wrap" id="peran" aria-labelledby="peran-h"><div class="sec-h"><h2 id="peran-h">Pilih peranmu</h2><p>Docs menyusun langkahnya sesuai peranmu di divisi.</p></div>
+<div class="roles">{{range .Roles}}<a href="/docs/{{.Slug}}"><h3>{{.Name}}</h3><span>{{.Desc}}</span><svg class="i"><use href="#i-arrow-right"/></svg></a>{{end}}</div></section>
+
+<section class="blk wrap" id="ai" aria-labelledby="ai-h"><div class="aiband"><div class="ft"><span class="lbl"><svg class="i s16"><use href="#i-plug"/></svg>Hubungkan AI</span><h2 id="ai-h">AI-mu ikut mengurus Pengingat.</h2><p>Pilih AI yang sudah kamu pakai, lalu tekan Izinkan. Tanpa menyalin key. Izinnya sesuai peranmu, kamu bisa memutusnya kapan saja, dan setiap perubahan tercatat lewat AI mana.</p>
+<div class="ai-row"><span class="ai-chip"><img src="/oauth/logo/muse.svg" alt="">Muse</span><span class="ai-chip"><img class="ai-inv" src="/oauth/logo/openai-blossom-black.svg" alt="">ChatGPT</span><span class="ai-chip"><img src="/oauth/logo/claude.svg" alt="">Claude</span><span class="ai-chip"><img src="/oauth/logo/gemini.svg" alt="">Gemini</span></div>
+<a class="more" href="/docs/ai">Cara menyambungkan <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="fv"><figure class="shot tall" style="margin:0"><img class="shot-l" src="{{asset "img/izinkan-l.webp"}}" width="440" height="860" alt="Halaman Izinkan Space: AI meminta izin, izin yang sesuai peranmu sudah tercentang." loading="lazy"><img class="shot-d" src="{{asset "img/izinkan-d.webp"}}" width="440" height="860" alt="Halaman Izinkan Space, tema gelap." loading="lazy"></figure></div></div></section>
+
+<section class="blk wrap" id="cara" aria-labelledby="cara-h"><div class="sec-h"><h2 id="cara-h">Cara kerjanya</h2><p>Empat langkah dari undangan sampai tugas selesai.</p></div><ol class="how">
+<li><b>Kadiv mengundang lewat NIM</b><span>Undangan masuk ke email kampusmu. Buka, verifikasi, dan akunmu siap.</span></li>
+<li><b>Tautkan WhatsApp sekali</b><span>Kirim kode ke chat pribadi bot. Mulai saat itu pengingat sampai ke HP-mu.</span></li>
+<li><b>Rapat, lalu tindak lanjut jadi tugas</b><span>Setiap tugas punya hasil yang diharapkan, satu PJ utama, dan tenggat.</span></li>
+<li><b>Space mengingatkan, kamu menyetor</b><span>Kirim hasil dari Untukku. Kadiv mencocokkan, tugas selesai.</span></li>
+</ol></section>
+
+<section class="blk wrap" id="baru" aria-labelledby="baru-h"><div class="two"><div class="l"><h2 id="baru-h">Yang baru</h2><p>Space diperbarui sering. Aplikasi Windows memperbarui dirinya sendiri.</p><a class="more" href="/docs/baru">Semua catatan rilis <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="r">{{range .Changes}}<div class="rel"><div><b>{{.Version}}</b><small>{{.Date}}</small></div><ul>{{range .Notes}}<li>{{.}}</li>{{end}}</ul></div>{{end}}</div></div></section>
+
+<section class="blk wrap faq" id="faq" aria-labelledby="faq-h"><div class="two"><div class="l"><h2 id="faq-h">Pertanyaan umum</h2><p>Tidak menemukan jawabannya? Tanya kadivmu, atau buka docs.</p><a class="more" href="/docs/faq">Semua pertanyaan <svg class="i s16"><use href="#i-arrow-right"/></svg></a></div>
+<div class="r">{{template "faq-items"}}</div></div></section>
+
+<section class="closing wrap" id="pasang" aria-labelledby="pasang-h"><h2 id="pasang-h">Pasang Space</h2><div class="inst">
+<div><h3><svg class="i"><use href="#i-monitor"/></svg>Windows</h3><p>Pulau Ace, tray, notifikasi, dan cache luring. Memperbarui dirinya sendiri.</p><a class="btn pri" href="/unduh/windows"><svg class="i s18"><use href="#i-download"/></svg>Unduh untuk Windows</a></div>
+<div><h3><svg class="i"><use href="#i-globe"/></svg>Web</h3><p>Semua fitur di browser, tanpa memasang apa pun. Kamu tetap masuk sampai menekan Keluar.</p><a class="btn" href="/masuk">Buka di web</a></div>
+<div id="pasang-hp"><h3><svg class="i"><use href="#i-smartphone"/></svg>HP</h3><p>Belum ada di Play Store atau App Store. Pasang versi web ke layar utama:</p><ol><li><b>Android (Chrome):</b> buka Space, menu ⋮, lalu <b>Pasang aplikasi</b>.</li><li><b>iPhone (Safari):</b> buka Space, Bagikan, lalu <b>Tambahkan ke Layar Utama</b>.</li></ol><a class="btn" href="/docs/pasang#hp">Langkah lengkap</a></div>
+</div></section>
+</main>
+{{template "footer" .}}
+</body>
+</html>{{end}}
+
+{{define "faq-items"}}<details><summary>Siapa yang bisa memakai Space?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Pengurus HIMASIF periode yang berjalan. Akun dibuat lewat undangan dari kadiv divisimu ke email kampus (NIM@mail.unej.ac.id).</p></details>
+<details><summary>Harus memasang aplikasi?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Tidak. Space berjalan di browser. Aplikasi Windows menambah pulau Ace, tray, notifikasi, dan cache luring.</p></details>
+<details><summary>Ada aplikasi Android atau iPhone?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Belum ada di toko aplikasi. Pasang versi web ke layar utama HP-mu: di Android lewat menu Chrome, di iPhone lewat Bagikan › Tambahkan ke Layar Utama. Tampilannya menyesuaikan layar HP.</p></details>
+<details><summary>Apakah bot WhatsApp memakai AI?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Tidak. Bot menjawab perintah bot yang tetap (!tugas, !hari, !cek, …) dan mengirim pengingat terjadwal. AI hanya ada bila kamu sendiri menghubungkan AI-mu lewat Hubungkan AI.</p></details>
+<details><summary>Siapa yang bisa membaca Pengingat pribadiku?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Hanya kamu, kecuali kamu sendiri membagikannya ke orang tertentu. Pengingat pribadi tidak terlihat dari Space divisi, arsip, atau pemantauan.</p></details>
+<details><summary>Lupa kata sandi?<svg class="i s18"><use href="#i-chevron-right"/></svg></summary><p>Tekan Lupa kata sandi di halaman Masuk. Space mengirim tautan atur ulang ke emailmu.</p></details>{{end}}
