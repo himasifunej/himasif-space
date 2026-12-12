@@ -49,10 +49,6 @@ type mcpResponse struct {
 	Error   *mcpError       `json:"error,omitempty"`
 }
 
-// mcpInstructions is what initialize and server/discover tell an AI
-// (ai_konteks.go).
-const mcpInstructions = aiInstructions
-
 type mcpTool struct {
 	Name        string         `json:"name"`
 	Title       string         `json:"title"`
@@ -112,8 +108,13 @@ func mcpTools(c *aiCaller) []mcpTool {
 	all = append(all, mcpRegistered()...)
 	out := []mcpTool{}
 	for _, t := range all {
-		if t.Name == "jalankan_draf" && c != nil && !aiRunsDrafts(c) {
+		if t.Name == "jalankan_draf" && c != nil && (!aiRunsDrafts(c) || c.conn.ConfirmInSpace) {
 			continue
+		}
+		// The member asked to approve every draft in Space (#131): the
+		// siapkan_* tools say so, and jalankan_draf is not listed.
+		if c != nil && c.conn.ConfirmInSpace && strings.HasPrefix(t.Name, "siapkan_") {
+			t.Description += "\nKoneksi ini: pemilik akun menyalakan \"Selalu minta persetujuanku di Space\". Kirim tautanKonfirmasi dari jawabannya kepadanya; ia menekan Setuju di Space. Jangan panggil jalankan_draf."
 		}
 		if c == nil || c.has(mcpToolScope(t.Name)) {
 			out = append(out, t)
@@ -266,7 +267,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 			"protocolVersion": version,
 			"capabilities":    mcpCapabilities(),
 			"serverInfo":      map[string]any{"name": "himasif-space", "title": "Himasif Space", "version": Version},
-			"instructions":    mcpInstructions,
+			"instructions":    s.aiInstructionsFor(r, p, c),
 		}
 	case "ping":
 		res.Result = map[string]any{}

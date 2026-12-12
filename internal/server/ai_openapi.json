@@ -875,6 +875,38 @@
     }
    }
   },
+  "/brief": {
+   "get": {
+    "operationId": "briefUntukAI",
+    "summary": "Brief untuk AI: peran, alat yang bisa dipakai, yang dipantau, ritme cek, cara persetujuan, bahasa (sama dengan resource himasif://brief)",
+    "responses": {
+     "200": {
+      "description": "Brief",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "versi": {
+           "type": "string",
+           "description": "Berubah bila isinya berubah, mis. b-1a2b3c4d"
+          },
+          "teks": {
+           "type": "string",
+           "description": "Markdown"
+          },
+          "ringkas": {
+           "type": "string",
+           "description": "Ringkasan yang juga ada di instructions MCP"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/pengetahuan": {
    "get": {
     "operationId": "bacaPengetahuan",

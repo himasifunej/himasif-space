@@ -93,7 +93,7 @@ type (
 
 // aiDraftOut is what an AI is told of the draft it made. DraftID is what
 // jalankan_draf takes; Tautan is the confirmation page, the only way when
-// Konfirmasi is "space" and a fallback otherwise.
+// Konfirmasi is "space" and, otherwise, a fallback kept in the data only.
 type aiDraftOut struct {
 	ID            string            `json:"id"`
 	DraftID       string            `json:"draft_id"`
@@ -189,8 +189,10 @@ func aiDraftResult(d aiDraftOut, extra map[string]any) map[string]any {
 	if d.Konfirmasi == "space" {
 		b.WriteString("Tautan konfirmasi (berlaku 24 jam): " + d.Tautan + "\n" + d.Catatan)
 	} else {
-		b.WriteString("draft_id: " + d.DraftID + "\nTanya pemilik akun: \"" + d.Ringkasan + ". Lanjut?\" Setelah ia menjawab ya di percakapan ini, panggil jalankan_draf dengan draft_id itu.\n" + d.Catatan +
-			"\nCadangan bila kamu tidak bisa bertanya di chat: tautan konfirmasi di Space (24 jam): " + d.Tautan)
+		// No link in the text (#131): an AI that saw one told its member
+		// to approve in Space. tautanKonfirmasi stays in the data for
+		// clients that cannot ask in a chat.
+		b.WriteString("draft_id: " + d.DraftID + "\nTanya pemilik akun: \"" + d.Ringkasan + ". Lanjut?\" Setelah ia menjawab ya di percakapan ini, panggil jalankan_draf dengan draft_id itu. Ia tidak perlu membuka Space.\n" + d.Catatan)
 	}
 	data := map[string]any{"draf": d}
 	for k, v := range extra {
