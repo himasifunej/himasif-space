@@ -110,9 +110,17 @@ type App struct {
 	// animation (the updater's first check waits for it).
 	FirstScreen func()
 	// Splash shows the opening animation at launch (splash.go); the
-	// desktop and web apps set it, tests leave it off.
+	// desktop app sets it, tests leave it off. The web leaves it off: its
+	// page shows the same animation before the WebAssembly runs, and keeps
+	// it until ContentShown (one loader, not two).
 	Splash         bool
 	firstScreenRun bool
+	// ContentShown is told once, from the UI thread, when a frame past
+	// "Menyambungkan" shows content: the login, or the shell with its
+	// period and divisions loaded and no skeleton standing in for a page.
+	// The web page's opening gives way to the app then.
+	ContentShown    func()
+	contentShownRun bool
 	// SystemScale is the scale factor of the window's monitor (1.5 for
 	// Windows' 150%), for the display scale; nil where unknown (the web).
 	SystemScale    func() float64

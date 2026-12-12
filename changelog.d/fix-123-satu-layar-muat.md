@@ -1,0 +1,1 @@
+- Web: **hanya satu layar muat** (#123). Layar muat Sarang tetap tampil sambil Space menyambung dan memuat halaman pertama, lalu memudar ke isinya. Sebelumnya, setelah layar muat itu masih ada layar kerangka abu-abu kedua.

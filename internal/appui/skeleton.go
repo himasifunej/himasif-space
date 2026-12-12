@@ -15,6 +15,11 @@ import (
 // still. A page that already has its data, even a little stale, shows it
 // instead and refreshes behind it.
 
+// skeletonsDrawn counts the skeleton blocks drawn, so View can tell a
+// frame that shows content from one still waiting for it (ContentShown).
+// Frames are built on the UI thread only.
+var skeletonsDrawn int
+
 // skeletonFrame is how often a shimmering skeleton redraws: slow enough to
 // cost little, fast enough to look smooth.
 const skeletonFrame = 80 * time.Millisecond
@@ -22,6 +27,7 @@ const skeletonFrame = 80 * time.Millisecond
 // skeletonOpacity is the shimmer of the i-th block at now: between .55 and
 // 1, each block a little behind the one before.
 func skeletonOpacity(c *ui.Context, i int) float32 {
+	skeletonsDrawn++
 	if c.Preferences().ReduceMotion {
 		return .8
 	}

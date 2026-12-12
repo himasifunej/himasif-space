@@ -88,8 +88,10 @@ TOUCH_PAN = '''      ;(() => {
 # blinks; while the download is still running after 1.1 s it stretches
 # into the track and its fill is the download, the eyes riding the tip,
 # or runs the track in a loop when the size is unknown. Once the app runs
-# it shrinks back to the pill saying "Menyambungkan…", where the app's own
-# splash begins, and fades out as the app's first frame shows. Colours and
+# it runs the track in a loop saying "Menyambungkan…" while the app
+# confirms the session and loads the first page, and fades out when the
+# app says a frame shows content (space_ready, appui.App.ContentShown): the
+# web's one loader, the app's own opening is off there. Colours and
 # sizes are the splash's; the theme is the one saved in the browser
 # (space.appearance), dark by default. Less motion: no animation, the
 # honeycomb still.
@@ -100,7 +102,8 @@ STYLE = '''    <style>
       html { background: #11110f; color: #aaa294; }
       html.sb-light { background: #f7f5ef; color: #6d6c60; }
       body { color: inherit; }
-      #space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: inherit; transition: opacity .3s ease-out; }
+      #space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: #11110f; transition: opacity .3s ease-out; }
+      .sb-light #space-boot { background: #f7f5ef; }
       #space-boot.sb-gone { opacity: 0; pointer-events: none; }
       .sb-hex { position: absolute; inset: 0; background-image: @HEX_DARK@; background-size: 84px 144px;
         -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 20%, #000 0, rgba(0, 0, 0, .35) 55%, transparent 85%);
@@ -234,12 +237,11 @@ LOADER = TOUCH_PAN + CELLS + PWA + '''      const go = new Go()
         let phase = "pill", part = 0, frame = 0, grow = 0
         const draw = () => {
           frame = 0
-          const track = phase === "load" || phase === "prep"
+          const track = phase !== "pill"
           ace.classList.toggle("sb-track", track)
           ace.classList.toggle("sb-busy", track && part < 0)
           const w = track ? TRACK : PILL, fw = track && part >= 0 ? w * part : 0
           fill.style.width = fw + "px"
-          fill.style.opacity = phase === "run" ? 0 : 1
           eyes.style.left = (track && part >= 0 ? Math.max(14, fw - EYES - 10) : (w - EYES) / 2) - 1 + "px"
           if (part >= 0) el.setAttribute("aria-valuenow", Math.floor(part * 100)); else el.removeAttribute("aria-valuenow")
         }
@@ -264,25 +266,27 @@ LOADER = TOUCH_PAN + CELLS + PWA + '''      const go = new Go()
             later()
           },
           retry(text) { status.textContent = text; part = 0; later() },
-          // ran: the app runs; this gives way to its first frame.
+          // ran: the app runs. Ace keeps running the track until the app
+          // draws a frame with content (space_ready), then fades out over
+          // it; 30 s at the most, so a page that never settles still shows.
           ran() {
             clearTimeout(grow)
             phase = "run"
+            part = -1
             status.textContent = "Menyambungkan…"
             later()
-            const shown = () => [...document.querySelectorAll("body > .mygo-window")].some((w) => w.style.display !== "none")
+            let left = false
             const leave = () => {
-              watch.disconnect()
+              if (left) return
+              left = true
               clearTimeout(cap)
               requestAnimationFrame(() => requestAnimationFrame(() => {
                 el.classList.add("sb-gone")
                 setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320)
               }))
             }
-            const watch = new MutationObserver(() => { if (shown()) leave() })
-            const cap = setTimeout(leave, 20000)
-            watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] })
-            if (shown()) leave()
+            const cap = setTimeout(leave, 30000)
+            window.space_ready = leave
           },
         }
       })()
