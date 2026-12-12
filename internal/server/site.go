@@ -380,7 +380,7 @@ func (s *Server) robotsTxt(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
 		return
 	}
-	fmt.Fprintf(w, "User-agent: *\nAllow: /$\nAllow: /docs\nAllow: /developers\nAllow: /llms.txt\nAllow: /situs/\nAllow: /halaman/font/\nAllow: /unduh/windows\nDisallow: /\n\nSitemap: %s/sitemap.xml\n", s.origin())
+	fmt.Fprintf(w, "User-agent: *\nAllow: /$\nAllow: /docs\nAllow: /developers\nAllow: /llms.txt\nAllow: /situs/\nAllow: /halaman/font/\nAllow: /halaman/ikon/\nAllow: /favicon.ico\nAllow: /apple-touch-icon.png\nAllow: /unduh/windows\nDisallow: /\n\nSitemap: %s/sitemap.xml\n", s.origin())
 }
 
 // sitemapXML lists the pages robots.txt opens.

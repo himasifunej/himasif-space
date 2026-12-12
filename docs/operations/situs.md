@@ -11,7 +11,7 @@ Space melayani halaman publiknya sendiri di domain yang sama dengan aplikasi web
 | `GET /app` | Selalu aplikasi web, dengan atau tanpa sesi (noindex). Tujuan tautan lama `/#/…` dari landing |
 | `GET /docs`, `/docs/{slug}` | Docs: indeks dan artikel. Slug yang tidak ada → 404 HTML noindex |
 | `GET /situs/*` | CSS, JS, gambar, og.png. Dengan `?v=<hash>` di-cache setahun (immutable), tanpanya 1 jam |
-| `GET /robots.txt` | Bila diindeks: `Allow` untuk `/$`, `/docs`, `/developers`, `/llms.txt`, aset; `Disallow: /` untuk sisanya, plus `Sitemap:`. Bila tidak: `Disallow: /` |
+| `GET /robots.txt` | Bila diindeks: `Allow` untuk `/$`, `/docs`, `/developers`, `/llms.txt`, aset situs, huruf, dan ikon Space (`/favicon.ico`, `/apple-touch-icon.png`, `/halaman/ikon/`); `Disallow: /` untuk sisanya, plus `Sitemap:`. Bila tidak: `Disallow: /` |
 | `GET /sitemap.xml` | `/`, `/docs`, `/developers`, semua artikel docs. 404 bila tidak diindeks |
 | Lainnya | Tidak berubah: `/masuk`, `/oauth/*`, `/mcp`, `/.well-known/*`, `/developers`, `/llms.txt`, `/unduh/windows`, `/halaman/*`, `/t/…`, `/r/…`, `/api/*`, file web app (`/space.*.wasm`, `/manifest.webmanifest`, `/icon.png`, …) |
 

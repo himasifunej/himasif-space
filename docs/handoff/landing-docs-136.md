@@ -38,7 +38,7 @@ Tidak ada yang dipindah ke `/app` secara permanen. Aplikasi tetap tinggal di `/`
 - `internal/server/site.go`: rute, render, aset berversi, robots, sitemap, daftar rilis (`siteChanges`) dan peran (`siteRoles`).
 - `internal/server/site/*.tmpl`: `base` (head, nav, footer), `landing`, `docs`, `sprite` (ikon lucide).
 - `internal/server/site/docs/*.html`: 24 artikel. Isinya dari `internal/guides/content`, CHANGELOG, Pengetahuan seed, dan `internal/appui/ai_agents.go`.
-- `internal/server/site/situs/`: `space.css`, `space.js` (tema, siklus pesan Ace, palet, penerus `#/`), `mark.svg`, `og.png`, `img/*.webp`.
+- `internal/server/site/situs/`: `space.css`, `space.js` (tema, siklus pesan Ace, palet, penerus `#/`), `og.png`, `img/*.webp`. Favicon memakai ikon Space bersama dari #134 (`/favicon.ico`, `/halaman/ikon/space.svg`, `/apple-touch-icon.png`).
 - `internal/config`: `SiteIndex` (`SPACE_SITE_INDEX`).
 - `internal/server/server.go`: `siteRoutes` dipasang setelah rute lain; `webApp` menandai halaman aplikasi noindex.
 
