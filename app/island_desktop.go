@@ -501,15 +501,12 @@ func (p *islandPresenter) cut() {
 	}
 	g, ox, oy := p.shape()
 	now := islandOutlineAt{G: g, OX: ox, OY: oy}
-	target := islandOutlineAt{G: p.target, OX: islandOffset(p.target, p.roomTarget, p.anchor), OY: p.liftTarget}
 	prev := p.regionLast
 	if prev == (islandOutlineAt{}) {
 		prev = now
 	}
 	p.regionLast = now
-	// At its target the springs have stopped: the frame before was less
-	// than islandRgnMargin away.
-	pieces := islandRegionFor(now, prev, target, now == target, s)
+	pieces := islandRegionFor(now, prev, s)
 	if slices.Equal(pieces, p.region) {
 		return
 	}
@@ -963,7 +960,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 	ui.Box(c).Fill().Children(func() {
 		// The notch and its shoulders are one shape (islandNotchBody); the
 		// pill above it, clear, clips what is in it and takes the pointer.
-		islandNotchBody(c, ox, oy, gw, gh, cut, ink, islandRing)
+		islandNotchBody(c, ox, oy, gw, gh, cut, ink)
 		pill := ui.Box(c).Absolute().Left(ox).Top(oy).Size(gw, gh).Radius(radii...).Clip()
 		_ = pill.Hovered() // enter/leave redraw without a timer
 		_, _, held := pill.Dragged()
@@ -1015,7 +1012,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 		})
 		if p.geometry[3] > 1 {
 			b := float32(p.geometry[3])
-			dot := ui.ButtonBase(c).Absolute().Left(ox+gw+island.BubbleGap).Top(0).Size(b, b).Radius(b/2).Background(islandInk).Border(1, islandRing).Clip().Center()
+			dot := ui.ButtonBase(c).Absolute().Left(ox+gw+island.BubbleGap).Top(0).Size(b, b).Radius(b / 2).Background(islandInk).Clip().Center() // no ring: the region cuts inside it
 			dot.Label(map[island.Scene]string{island.SceneTimer: "Timer rapat", island.SceneMedia: "Musik"}[f.second])
 			if dot.Clicked() {
 				p.swap = !p.swap
