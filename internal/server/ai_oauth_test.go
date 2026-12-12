@@ -137,6 +137,21 @@ func TestOAuthFullFlow(t *testing.T) {
 	if c != 401 || !strings.Contains(h.Get("WWW-Authenticate"), `resource_metadata="http://space.test/.well-known/oauth-protected-resource/mcp"`) {
 		t.Fatalf("/mcp without token = %d %q", c, h.Get("WWW-Authenticate"))
 	}
+	// A client that probes with GET (Meta's Muse, #117) gets the same
+	// challenge, not a bare 405, or it never reaches discovery.
+	for _, m := range []string{"GET", "DELETE"} {
+		req, _ := http.NewRequest(m, o.url+"/mcp", nil)
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 401 || !strings.Contains(resp.Header.Get("WWW-Authenticate"), `resource_metadata="http://space.test/.well-known/oauth-protected-resource/mcp"`) {
+			t.Fatalf("%s /mcp without token = %d %q", m, resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
+		}
+	}
 
 	// Dynamic Client Registration.
 	reg := func(body string) (int, map[string]any) {
