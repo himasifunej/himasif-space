@@ -12,12 +12,19 @@ Keputusan dan rancangan: [ADR 0004](../adr/0004-ai-pihak-ketiga.md). Dokumentasi
 | `/developers`, `/developers/openapi.json`, `/llms.txt` | Dokumentasi publik; origin diambil dari `SPACE_PUBLIC_URL` |
 | `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server` | Metadata OAuth (RFC 9728, RFC 8414), publik |
 | `/oauth/authorize` | Halaman Izinkan (html/template, tanpa wasm); masuk lewat form atau sesi aplikasi web |
-| `GET /api/me/ai-scopes` | Izin AI dan kecocokannya dengan peran anggota di periode aktif (#119): dipakai halaman Izinkan dan dialog Buat token untuk mencentang default dan menonaktifkan izin yang tidak berlaku (`tasks:write`, `ping:send` dan `tasks:review` mengikuti hak Space yang sama dengan app, yaitu "Kelola tugas", "Kirim ping" dan "Tinjau hasil" dari peran bawaan (kadiv, 45, pendamping) maupun peran kustom seperti Bendahara; `tasks:review` juga untuk anggota Space bersama karena ACC Medhum oleh PJ Humas; `reflections:read` Kaderisasi/BPH/kadiv; `monitor:read` BPH pemantau). Hak tetap diperiksa server di setiap panggilan. |
+| `GET /api/me/ai-scopes` | Izin AI dan kecocokannya dengan peran anggota di periode aktif (#119): dipakai halaman Izinkan dan dialog Hubungkan AI (jalur API key) untuk mencentang default dan menonaktifkan izin yang tidak berlaku (`tasks:write`, `ping:send` dan `tasks:review` mengikuti hak Space yang sama dengan app, yaitu "Kelola tugas", "Kirim ping" dan "Tinjau hasil" dari peran bawaan (kadiv, 45, pendamping) maupun peran kustom seperti Bendahara; `tasks:review` juga untuk anggota Space bersama karena ACC Medhum oleh PJ Humas; `reflections:read` Kaderisasi/BPH/kadiv; `monitor:read` BPH pemantau). Hak tetap diperiksa server di setiap panggilan. |
 | `/oauth/token`, `/oauth/register`, `/oauth/revoke` | Token (kode dan refresh), DCR, pencabutan |
 | `POST /oauth/session` | Halaman server menukar sesi aplikasi web (Bearer, Origin Space) dengan cookie halaman 15 menit |
 | `/.well-known/*` lain, `/oauth/*` lain, `/developers/*` lain, `/mcp/*` | 404 JSON; tidak pernah web app |
 
 Jika proxy di depan Space (Cloudflare, nginx) punya aturan sendiri untuk `/.well-known/`, pastikan path itu tetap diteruskan ke Space. Server AI memanggil `/oauth/token`, `/oauth/register` dan `/.well-known/*` dari servernya sendiri (sering dengan User-Agent bawaan Python), jadi aturan *Skip* Browser Integrity Check untuk `/mcp` perlu mencakup path itu juga (lihat di bawah). `/oauth/authorize` dibuka di browser anggota dan tidak perlu dilewatkan.
+
+## Dialog Hubungkan AI (#123)
+
+Di aplikasi: **Pengaturan › Integrasi › Hubungkan AI** (dulu "Buat token"). Langkah 1 memilih AI (Muse, Claude, ChatGPT, Gemini, Lainnya), lalu satu dari dua jalur:
+
+- **Izinkan (OAuth), bawaan untuk Muse, Claude, ChatGPT, Gemini:** tanpa key. Muse mendapat prompt OAuth (note `d9b96e2067b6` §10b tanpa langkah uji, tanpa User-Agent/1010); Claude, ChatGPT dan Gemini mendapat alamat `/mcp` dan langkah connector. Sejak langkah kirim, dialog memuat ulang daftar koneksi (5 detik, lalu 15 detik setelah 2 menit, berhenti setelah 15 menit) dan menganggap koneksi yang belum ada saat dialog dibuka sebagai hasil Izinkan, lalu menampilkan "Terhubung". Tidak ada endpoint baru.
+- **API key, untuk Lainnya atau tautan "AI-ku tidak mendukung Izinkan":** pilih izin → salin prompt dulu (AI diberi tahu key ditempel di halaman connect-nya, bukan di chat) → "Sudah kukirim" baru membuat key (`POST /api/me/ai-connections`) → salin key (hanya tampil sekali) → menunggu permintaan pertama. Lainnya punya tautan balik "AI-ku mendukung Izinkan (OAuth)".
 
 ## OAuth
 
@@ -49,7 +56,7 @@ Token yang berlaku tidak bisa dibaca dari DB karena hanya hash-nya yang disimpan
    Security Level, DDoS dan managed rules tetap berlaku; `/mcp` dan `/api/ai/v1` selalu meminta Bearer. Sebelum dipasang, zona belum punya custom rule (hanya Normalization, Managed Response Firewall, DDoS L7, Managed Free Ruleset, dynamic redirect). Credential: `cloudflare-tiyo` di vault (izin Zone WAF: Edit).
    Uji dari luar setelah dipasang: `Python-urllib/3.12` → `/mcp` 401 JSON (sebelumnya 1010), `/api/ai/v1/reminders` 401, `/.well-known/oauth-protected-resource` 200, `/oauth/token` 400 JSON dari Space; `Python-urllib` → `/api/health` tetap 1010 (BIC berlaku di path lain); UA browser → `/api/health` 200.
    `space.himasif.id` **belum** tercakup: tambahkan ke daftar host saat 1.1.0 rilis (`http.host in {"spacedev.himasif.id" "space.himasif.id"}`). Membatalkan: hapus rule itu dari ruleset.
-4. Di aplikasi, **Pengaturan › Integrasi › Terhubung** menunjukkan per koneksi kapan terakhir dipakai, atau "Ditolak …: izin kurang (…)" / "terlalu banyak permintaan" bila penolakan terakhir lebih baru dari pemakaian terakhir (kolom `last_refused_*` di `ai_connections`, migrasi 0045, ditulis paling sering semenit sekali per alasan). Penolakan sebelum token dikenali (401) tidak tercatat di koneksi; dialog Buat token menjelaskan 401, 403 dan 1010 bila dua menit belum ada permintaan.
+4. Di aplikasi, **Pengaturan › Integrasi › Terhubung** menunjukkan per koneksi kapan terakhir dipakai, atau "Ditolak …: izin kurang (…)" / "terlalu banyak permintaan" bila penolakan terakhir lebih baru dari pemakaian terakhir (kolom `last_refused_*` di `ai_connections`, migrasi 0045, ditulis paling sering semenit sekali per alasan). Penolakan sebelum token dikenali (401) tidak tercatat di koneksi; dialog Hubungkan AI menjelaskan 401 dan key yang belum ditempel bila dua menit belum ada permintaan (jalur API key), atau cara meminta tautan Izinkan lagi (jalur Izinkan).
 
 ## Memantau
 

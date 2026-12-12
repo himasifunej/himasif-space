@@ -71,67 +71,166 @@ func integrationsHarness(t *testing.T, w, hgt int) (*harness, *aiFake) {
 	return h, f
 }
 
-// Buat token, option A (canvas 5bfe8399a67b, designs 9 and 10): the four
-// steps in a dialog, at a desktop, a tablet and a phone. The token shows
-// once, Salin turns into Tersalin, the prompt holds no token, and the
-// waiting step learns from the list when the AI used Space.
-func TestIntegrationsTokenFlow(t *testing.T) {
+// izinkan adds the connection Izinkan (OAuth) makes when the member
+// allows an AI on Space's page.
+func (f *aiFake) izinkan(agent, name string, scopes ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	conn := api.AIConnection{ID: id.New(), Kind: "oauth", Name: name, Agent: agent, Scopes: scopes, CreatedAt: time.Now()}
+	f.conns = append([]api.AIConnection{conn}, f.conns...)
+}
+
+// Hubungkan AI, the Izinkan way (#123): pick Muse, copy its OAuth prompt
+// (no key, no User-Agent), and the dialog says Terhubung by itself once
+// the member pressed Izinkan, watching for the new connection. At a
+// desktop, a tablet and a phone.
+func TestIntegrationsIzinkanFlow(t *testing.T) {
 	for _, size := range [][2]int{{1440, 900}, {768, 1024}, {390, 844}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			h, f := integrationsHarness(t, size[0], size[1])
+			// An AI connected before is not the one this dialog waits for.
+			f.conns = []api.AIConnection{{ID: id.New(), Kind: "token", Name: "Gemini lama", Agent: api.AIAgentGemini, TokenHint: "Ab12", CreatedAt: time.Now().Add(-time.Hour)}}
+			h.app.integrations.loaded = false
+			h.tt.Frame()
+			h.settle()
 			h.want("Sambungkan AI-mu")
-			h.want("Belum ada AI yang terhubung")
-			h.click("Buat token")
-			h.want("Langkah 1 dari 4")
+			h.dontWant("Buat token")
+			h.click("Hubungkan AI")
+			h.want("Langkah 1 dari 3")
 			h.want("AI mana?")
 			for _, ai := range []string{"Muse", "Claude", "ChatGPT", "Gemini", "Lainnya"} {
 				h.want(ai)
 			}
-			h.click("Claude")
-			h.click("Muse")
-			h.click("Buat token sekarang")
-			h.settle()
-			if len(f.made) != 1 || f.made[0].Agent != api.AIAgentMuse || f.made[0].Name != "Muse" ||
-				strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose reminders:write tasks:read tasks:evidence tasks:write tasks:review ping:send members:read monitor:read reflections:write notes:read notes:write" || f.made[0].Days != 90 {
-				t.Fatalf("made %+v", f.made)
+			h.want("Lewat Izinkan, tanpa key")
+			h.click("Lanjut")
+			h.want("Langkah 2 dari 3")
+			h.want("Kirim prompt ke Muse")
+			h.want("Salin prompt")
+			for _, gone := range []string{"User-Agent", "1010", "Cloudflare", "spc_pat_"} {
+				if strings.Contains(strings.Join(h.tt.Texts(), " "), gone) {
+					t.Fatalf("the prompt says %q", gone)
+				}
 			}
-			h.want("Langkah 2 dari 4")
-			h.want("spc_pat_7Hq2kV9xR4mN8bT1wZ6cJ3pL5sD0fG2a")
-			h.want("Hanya tampil sekali")
-			h.click("Salin token")
+			h.click("Salin prompt")
 			h.want("Tersalin")
-			h.click("Sudah kutempel di halaman connect Muse")
-			h.click("Lanjut: prompt untuk Muse")
-			h.want("Langkah 3 dari 4")
-			h.want("User-Agent")
-			if h.tt.HasText("spc_pat_7Hq2") {
-				t.Fatal("the prompt shows the token")
+			if len(f.made) != 0 {
+				t.Fatal("Izinkan made a key")
+			}
+			h.click("Sudah kukirim")
+			h.want("Langkah 3 dari 3")
+			h.want("Tekan Izinkan di Space")
+			h.want("Menunggu Izinkan…")
+			// Two minutes without Izinkan: the help, with the way out to a key.
+			h.tt.Advance(aiHelpAfter + time.Second)
+			h.settle()
+			h.want("Belum tersambung setelah 2 menit")
+			h.want("AI-ku tidak mendukung Izinkan: pakai API key")
+			// The member presses Izinkan: the next poll finds it.
+			f.izinkan(api.AIAgentMuse, "Muse", api.ScopeRemindersRead, api.ScopeRemindersWrite)
+			pollUntil(h, "Muse terhubung")
+			h.want("Muse terhubung")
+			h.want("Terhubung")
+			h.want("Izin: baca Pengingat, ubah Pengingat")
+			h.want("Diizinkan; menunggu permintaan pertamanya")
+			h.click("Selesai")
+			h.dontWant("Langkah 3 dari 3")
+			h.want("2 koneksi")
+		})
+	}
+}
+
+// Izinkan is watched from the send step on: allowing the AI before
+// pressing Sudah kukirim still ends at Terhubung.
+func TestIntegrationsIzinkanWhileSending(t *testing.T) {
+	h, f := integrationsHarness(t, 1440, 900)
+	h.click("Hubungkan AI")
+	h.click("Claude")
+	h.click("Lanjut")
+	h.want("Tambahkan Space di Claude")
+	h.want("https://api.contoh.test/mcp")
+	h.want("Tekan Hubungkan. Claude membuka halaman Izinkan Space")
+	h.settle()
+	f.izinkan(api.AIAgentClaude, "Claude", api.ScopeRemindersRead)
+	pollUntil(h, "Claude terhubung")
+	h.want("Claude terhubung")
+	h.want("Langkah 3 dari 3")
+}
+
+// Hubungkan AI, the API key way: Lainnya, or "AI-ku tidak mendukung
+// Izinkan". The scopes, then the prompt first, then the key, once, then
+// waiting for its first request.
+func TestIntegrationsKeyFlow(t *testing.T) {
+	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			h, f := integrationsHarness(t, size[0], size[1])
+			h.click("Hubungkan AI")
+			h.click("Lainnya")
+			h.want("Lewat API key")
+			h.want("Langkah 1 dari 5")
+			h.click("Lanjut")
+			h.want("Langkah 2 dari 5")
+			h.want("Izin untuk AI-mu")
+			h.want("Boleh apa saja")
+			h.want("AI-ku mendukung Izinkan (OAuth): tanpa key")
+			h.click("Lanjut: prompt")
+			h.want("Langkah 3 dari 5")
+			h.want("Kirim prompt ke AI-mu dulu")
+			if len(f.made) != 0 {
+				t.Fatal("the key was made before the prompt went")
+			}
+			prompt := h.app.aiPrompt(api.AIAgentOther, "AI lain", true)
+			if !strings.Contains(prompt, "halaman connect") || !strings.Contains(prompt, "Jangan minta key lewat chat") || strings.Contains(prompt, "User-Agent") {
+				t.Fatalf("key prompt %q", prompt)
 			}
 			h.click("Salin prompt")
 			h.click("Sudah kukirim")
 			h.settle()
-			h.want("Langkah 4 dari 4")
-			h.want("Menunggu Muse")
-			h.want("Belum ada permintaan yang sampai ke Space")
-			// Two minutes without a request: the help.
+			if len(f.made) != 1 || f.made[0].Agent != api.AIAgentOther || f.made[0].Name != "AI lain" || f.made[0].Days != 90 {
+				t.Fatalf("made %+v", f.made)
+			}
+			h.want("Langkah 4 dari 5")
+			h.want("spc_pat_7Hq2kV9xR4mN8bT1wZ6cJ3pL5sD0fG2a")
+			h.want("Hanya tampil sekali")
+			h.click("Salin key")
+			h.want("Tersalin")
+			h.click("Sudah kutempel di pengaturan server MCP AI-mu")
+			h.click("Lanjut")
+			h.settle()
+			h.want("Langkah 5 dari 5")
+			h.want("Menunggu AI-mu")
 			h.tt.Advance(aiHelpAfter + time.Second)
 			h.settle()
 			h.want("Belum ada yang sampai ke Space setelah 2 menit")
-			h.want("error 1010")
-			// Muse uses Space: the next poll says so.
+			h.dontWant("1010")
 			h.settle()
 			f.use(h.tt.Now(), "")
 			h.click("Cek lagi")
 			h.settle()
-			h.want("Muse terhubung")
-			h.want("Muse terakhir memakai baru saja")
+			h.want("AI lain terhubung")
 			h.click("Selesai")
-			h.dontWant("Langkah 4 dari 4")
 			h.dontWant("spc_pat_7Hq2")
-			h.want("1 koneksi")
 			h.want("…fG2a")
 		})
 	}
+}
+
+// Muse without Izinkan takes the link to the key way, with a prompt for
+// its connect page.
+func TestIntegrationsMuseKeyLink(t *testing.T) {
+	h, f := integrationsHarness(t, 390, 844)
+	h.click("Hubungkan AI")
+	h.click("Lanjut")
+	h.click("AI-ku tidak mendukung Izinkan: pakai API key")
+	h.want("Izin untuk Muse")
+	h.click("Lanjut: prompt")
+	h.want("Kirim prompt ke Muse dulu")
+	h.click("Sudah kukirim")
+	h.settle()
+	if len(f.made) != 1 || f.made[0].Agent != api.AIAgentMuse || f.made[0].Name != "Muse" {
+		t.Fatalf("made %+v", f.made)
+	}
+	h.want("Key untuk Muse")
+	h.want("Salin, lalu tempel di halaman connect Muse (jalur API key / Bearer).")
 }
 
 // A refusal shows in the list with its fix, and Putuskan asks first.
@@ -145,7 +244,7 @@ func TestIntegrationsRefusalAndRevoke(t *testing.T) {
 	h.settle()
 	h.want("Ditolak")
 	h.want("izin kurang (baca tugasku)")
-	h.want("Token ChatGPT tidak diberi izin baca tugasku")
+	h.want("ChatGPT tidak diberi izin baca tugasku")
 	h.click("Putuskan")
 	h.want("Putuskan ChatGPT?")
 	h.want("Pengingat yang sudah dibuat tetap ada")
@@ -176,7 +275,7 @@ func TestAIStatusLines(t *testing.T) {
 	}
 	// Refused at the same request that marked it used: refused.
 	c.LastRefusedAt, c.LastRefusal, c.LastRefusalDetail = &used, "scope_missing", api.ScopeRemindersWrite
-	if s, line, fix := aiStatus(c, now); s != "bad" || !strings.Contains(line, "izin kurang (ubah Pengingat)") || !strings.Contains(fix, "Buat token baru") {
+	if s, line, fix := aiStatus(c, now); s != "bad" || !strings.Contains(line, "izin kurang (ubah Pengingat)") || !strings.Contains(fix, "Hubungkan lagi") {
 		t.Fatalf("refused: %s %s %s", s, line, fix)
 	}
 	// Used well after the refusal: fine again.
@@ -191,13 +290,22 @@ func TestAIStatusLines(t *testing.T) {
 func TestAIPromptHoldsNoToken(t *testing.T) {
 	a := &App{ServerURL: "https://spacedev.himasif.id"}
 	for _, ag := range api.AIAgents {
-		p := a.aiPrompt(ag, aiAgentOf(ag).label)
-		if strings.Contains(p, "spc_pat_") {
-			t.Fatalf("%s prompt holds a token", ag)
+		for _, key := range []bool{false, true} {
+			p := a.aiPrompt(ag, aiAgentOf(ag).label, key)
+			if strings.Contains(p, "spc_pat_") || strings.Contains(p, "User-Agent") || strings.Contains(p, "1010") {
+				t.Fatalf("%s prompt (key %v) %q", ag, key, p)
+			}
 		}
 	}
-	if p := a.aiPrompt(api.AIAgentMuse, "Muse"); !strings.Contains(p, "https://spacedev.himasif.id/mcp") || !strings.Contains(p, "User-Agent") || !strings.Contains(p, "Muse/1.0") {
-		t.Fatalf("muse prompt %q", p)
+	// Muse's is the OAuth prompt of note d9b96e2067b6 §10b, without tests.
+	p := a.aiPrompt(api.AIAgentMuse, "Muse", false)
+	for _, want := range []string{"Halo Muse", "https://spacedev.himasif.id/mcp", "Dynamic Client Registration", "PKCE (S256)", "\"resource\" = https://spacedev.himasif.id/mcp", "tautan Izinkan", "https://spacedev.himasif.id/developers"} {
+		if !strings.Contains(p, want) {
+			t.Fatalf("muse prompt lacks %q: %q", want, p)
+		}
+	}
+	if strings.Contains(p, "buat_pengingat") || strings.Contains(p, "siapkan_tugas") {
+		t.Fatalf("muse prompt has test steps: %q", p)
 	}
 }
 
@@ -217,7 +325,7 @@ func fitFor(notFit map[string]string) []api.AIScopeFit {
 	return out
 }
 
-// Buat token ticks everything that fits the member's roles, shows what
+// The key way ticks everything that fits the member's roles, shows what
 // does not fit with its reason, and Pilih semua / Kosongkan change every
 // row the member may change. The token carries only what was ticked and
 // fits (#119).
@@ -240,14 +348,12 @@ func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
 			h, f := integrationsHarness(t, 1440, 900)
 			ff := &aiFitFake{aiFake: f, fit: fitFor(tc.notFit)}
 			h.app.api = ff
-			h.click("Buat token")
-			h.settle()
+			openKeyScopes(h)
 			h.want("Kosongkan")
 			if tc.name == "anggota" {
 				h.want("Hanya untuk Divisi Kaderisasi, BPH, dan kadiv")
 			}
-			h.click("Buat token sekarang")
-			h.settle()
+			makeKey(h)
 			if len(f.made) != 1 || strings.Join(f.made[0].Scopes, " ") != tc.want {
 				t.Fatalf("made %+v", f.made)
 			}
@@ -256,12 +362,10 @@ func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
 	t.Run("kosongkan-pilih-semua", func(t *testing.T) {
 		h, f := integrationsHarness(t, 390, 844)
 		h.app.api = &aiFitFake{aiFake: f, fit: fitFor(anggota)}
-		h.click("Buat token")
-		h.settle()
+		openKeyScopes(h)
 		h.click("Kosongkan")
 		h.want("Pilih semua")
-		h.click("Buat token sekarang")
-		h.settle()
+		makeKey(h)
 		if len(f.made) != 1 || strings.Join(f.made[0].Scopes, " ") != "reminders:read knowledge:read knowledge:propose" {
 			t.Fatalf("after Kosongkan made %+v", f.made)
 		}
@@ -269,15 +373,44 @@ func TestIntegrationsScopeDefaultsByRole(t *testing.T) {
 	t.Run("pilih-semua", func(t *testing.T) {
 		h, f := integrationsHarness(t, 1440, 900)
 		h.app.api = &aiFitFake{aiFake: f, fit: fitFor(nil)}
-		h.click("Buat token")
-		h.settle()
+		openKeyScopes(h)
 		h.click("Kosongkan")
 		h.click("Pilih semua")
 		h.want("Kosongkan")
-		h.click("Buat token sekarang")
-		h.settle()
+		makeKey(h)
 		if len(f.made) != 1 || !strings.Contains(strings.Join(f.made[0].Scopes, " "), "reflections:read") {
 			t.Fatalf("after Pilih semua made %+v", f.made)
 		}
 	})
+}
+
+// openKeyScopes opens Hubungkan AI on the key way's scopes, for Muse.
+func openKeyScopes(h *harness) {
+	h.t.Helper()
+	h.click("Hubungkan AI")
+	h.settle()
+	h.click("Lanjut")
+	h.click("AI-ku tidak mendukung Izinkan: pakai API key")
+}
+
+// makeKey goes from the scopes through the prompt to the key.
+func makeKey(h *harness) {
+	h.t.Helper()
+	h.click("Lanjut: prompt")
+	h.click("Sudah kukirim")
+	h.settle()
+}
+
+// pollUntil lets the dialog's polls run, a few seconds at a time, until
+// text shows (or a minute passed).
+func pollUntil(h *harness, text string) {
+	h.t.Helper()
+	for range 12 {
+		if h.tt.HasText(text) {
+			return
+		}
+		h.tt.Advance(5 * time.Second)
+		h.settle()
+	}
+	h.want(text)
 }

@@ -455,7 +455,7 @@ func TestAIRESTTasksAndRoutes(t *testing.T) {
 	resp.Body.Close()
 }
 
-// Buat token, alur A: a token remembers which AI it is for, and the list
+// Hubungkan AI, jalur API key: a token remembers which AI it is for, and the list
 // says when Space last refused that AI and why (a missing scope), so the
 // member sees "Ditolak: izin kurang" without asking the AI.
 func TestAIConnectionAgentAndRefusal(t *testing.T) {

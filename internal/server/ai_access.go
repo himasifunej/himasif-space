@@ -57,7 +57,7 @@ func (c *aiCaller) need(scope string) error {
 		return nil
 	}
 	return &apiError{status: http.StatusForbidden, code: api.CodeForbidden,
-		message: "Koneksi ini tidak diberi izin " + scope + ". Minta izin lagi lewat OAuth dengan scope itu, atau buat token baru di Space (Pengaturan → Integrasi) dengan izin itu dicentang.",
+		message: "Koneksi ini tidak diberi izin " + scope + ". Minta izin lagi lewat OAuth dengan scope itu, atau hubungkan lagi di Space (Pengaturan → Integrasi → Hubungkan AI) dengan izin itu dicentang.",
 		data:    map[string]any{"reason": "scope_missing", "needed": scope, "granted": c.conn.Scopes}}
 }
 
@@ -102,7 +102,7 @@ func (s *Server) aiReject(status int, reason, message string, extra map[string]a
 	return &apiError{status: status, code: code, message: message, data: data}
 }
 
-const aiMakeToken = " Buat token baru di Space: Pengaturan → Integrasi, lalu tempel di halaman sambungan AI (bukan di chat)."
+const aiMakeToken = " Hubungkan lagi di Space: Pengaturan → Integrasi → Hubungkan AI, lewat Izinkan atau dengan API key yang ditempel di halaman sambungan AI (bukan di chat)."
 
 // aiToken reads the token an AI sends. Agents and their connect pages
 // vary: besides "Authorization: Bearer <token>", it takes the token without
@@ -195,7 +195,7 @@ func (s *Server) aiPrincipal(r *http.Request) (*principal, *aiCaller, error) {
 	// address.
 	s.aiAuthLimit.forgive("ip:"+clientIP(r), now)
 	if u.Kind == api.AccountOrganizationAdmin {
-		return nil, nil, s.aiReject(http.StatusForbidden, "admin_account", "Akun admin bersama tidak dapat dipakai AI. Buat token dari akun pribadimu.", nil)
+		return nil, nil, s.aiReject(http.StatusForbidden, "admin_account", "Akun admin bersama tidak dapat dipakai AI. Hubungkan AI dari akun pribadimu.", nil)
 	}
 	// No monitor state: an AI never acts as a BPH monitor, as the bot does
 	// not (monitor.go).

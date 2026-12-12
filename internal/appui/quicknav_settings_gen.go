@@ -162,7 +162,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"Akun", "Keluar", "Aplikasi ini", "button", ""},
 	{"Integrasi", "Integrasi", "Integrasi", "section", ""},
 	{"Integrasi", "Sambungkan AI-mu", "Sambungkan AI-mu", "section", ""},
-	{"Integrasi", "Buat token", "Sambungkan AI-mu", "button", ""},
+	{"Integrasi", "Hubungkan AI", "Sambungkan AI-mu", "button", ""},
 	{"Integrasi", "Terhubung", "Terhubung", "section", ""},
 	{"Pengetahuan", "Pengetahuan HIMASIF", "Pengetahuan HIMASIF", "section", ""},
 	{"Pengetahuan", "Lewati", "Pengetahuan HIMASIF", "button", ""},

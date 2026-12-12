@@ -15,12 +15,23 @@ import (
 )
 
 // Pengaturan → Integrasi: the AIs a member allowed to work for them (ADR
-// 0004). "Buat token" opens the owner's option A (canvas 5bfe8399a67b,
-// designs 9 and 10): a dialog on a desktop, a bottom sheet on a phone, of
-// four steps, izin → token → prompt → menunggu, while Ace says what to do
-// next from its island (in the dialog where there is none). The token is
-// shown in that dialog only, once; the list below says when each AI last
-// used Space, or why Space last refused it.
+// 0004). "Hubungkan AI" (#123, was "Buat token") opens a dialog on a
+// desktop, a bottom sheet on a phone, in the owner's option A style (canvas
+// 5bfe8399a67b), while Ace says what to do next from its island (in the
+// dialog where there is none). It starts with the AI, then goes one of two
+// ways:
+//
+//   - Izinkan (OAuth), for Muse, Claude, ChatGPT, Gemini and any AI that
+//     takes MCP's OAuth: no key. The member sends the prompt or adds the
+//     server address, the AI sends or opens the Izinkan page, the member
+//     presses Izinkan there, and the dialog, watching for a new connection
+//     of theirs, says Terhubung.
+//   - API key, for Lainnya or an AI without Izinkan: the scopes, then the
+//     prompt first (the AI then reminds the member to copy the key from
+//     Space), then the key, shown once, then waiting for its first request.
+//
+// The list below says when each AI last used Space, or why Space last
+// refused it.
 
 // IntegrationsAPI is what the page asks the server.
 type IntegrationsAPI interface {
@@ -40,15 +51,18 @@ type AIScopeFitAPI interface {
 
 var _ AIScopeFitAPI = (*client.Client)(nil)
 
-// The steps of Buat token.
+// The steps of Hubungkan AI. Izinkan goes pick → send → wait; API key
+// goes pick → allow → prompt → token → wait.
 const (
-	aiStepAllow = iota + 1
-	aiStepToken
+	aiStepPick = iota + 1
+	aiStepSend
+	aiStepAllow
 	aiStepPrompt
+	aiStepToken
 	aiStepWait
 )
 
-// aiHelpAfter is how long step 4 waits for the AI's first request before
+// aiHelpAfter is how long the last step waits for the AI's first request before
 // it shows what usually went wrong.
 const aiHelpAfter = 2 * time.Minute
 
@@ -60,24 +74,32 @@ type integrationsUIState struct {
 	// view's clock).
 	polled time.Time
 
-	// Buat token.
+	// Hubungkan AI.
 	open  bool
 	step  int
 	agent string
 	name  string
+	// viaKey is the API key way; otherwise the AI is allowed with Izinkan
+	// (OAuth).
+	viaKey bool
+	// known are the connections there were when the dialog opened (once
+	// the list had loaded: knownSet), so Izinkan's new one is told apart.
+	known    map[id.ID]bool
+	knownSet bool
 	// named is whether the member typed the name, which choosing another
 	// AI then keeps.
 	named        bool
 	write, tasks bool
 	days         int
-	// token is the token just made, shown in step 2 only, once; made is
-	// its connection.
+	// token is the key just made, shown in its step only, once; made is
+	// its connection, or the one Izinkan made.
 	token string
 	made  id.ID
 	// copied are the Salin buttons pressed in this flow, to say Tersalin.
 	copied map[string]bool
 	pasted bool
-	// waitFrom is when step 4 began.
+	// waitFrom is when the waiting began: the send step of Izinkan, the
+	// last step of API key.
 	waitFrom time.Time
 	// said is the Ace line said last, so it is said once; inCard shows it
 	// in the dialog when there is no island to say it.
@@ -116,7 +138,10 @@ func (a *App) runIntegrations(op func(IntegrationsAPI) (string, error)) {
 		return
 	}
 	st := &a.integrations
-	if st.loading || st.busy {
+	// A change waits for no list being loaded: while Hubungkan AI watches
+	// for a connection the list is loaded every few seconds, and the key
+	// must still be made at once.
+	if st.busy || op == nil && st.loading {
 		return
 	}
 	gen := a.gen
@@ -140,7 +165,11 @@ func (a *App) runIntegrations(op func(IntegrationsAPI) (string, error)) {
 			if gen != a.gen {
 				return
 			}
-			st.loading, st.busy = false, false
+			if op != nil {
+				st.busy = false
+			} else {
+				st.loading = false
+			}
 			if err != nil {
 				st.err = a.failed(err)
 				return
@@ -154,11 +183,15 @@ func (a *App) runIntegrations(op func(IntegrationsAPI) (string, error)) {
 	})
 }
 
-// startAIFlow opens Buat token on its first step.
+// startAIFlow opens Hubungkan AI on its first step, picking the AI.
 func (a *App) startAIFlow() {
 	st := &a.integrations
-	st.open, st.step, st.agent = true, aiStepAllow, api.AIAgentMuse
+	st.open, st.step, st.agent, st.viaKey = true, aiStepPick, api.AIAgentMuse, false
 	st.name, st.named = aiAgentOf(st.agent).listName(), false
+	st.known, st.knownSet = map[id.ID]bool{}, st.loaded
+	for _, c := range st.conns {
+		st.known[c.ID] = true
+	}
 	// Everything that fits the member's roles starts ticked (#119);
 	// reading refleksi waits for the server to say it fits.
 	st.write, st.tasks, st.drafts, st.reflWrite, st.harih, st.days = true, true, true, true, true, 90
@@ -219,12 +252,12 @@ func aiFitReason(fit []api.AIScopeFit, scope string) string {
 	return ""
 }
 
-// closeAIFlow closes Buat token. A token already made stays connected,
+// closeAIFlow closes Hubungkan AI. A key already made stays connected,
 // and the toast says so: it is not shown again.
 func (a *App) closeAIFlow() {
 	st := &a.integrations
-	if st.made != id.Nil && st.step < aiStepWait {
-		a.toastInfoText("Token tetap ada di daftar. Putuskan bila tidak dipakai.")
+	if st.viaKey && st.made != id.Nil && st.step < aiStepWait {
+		a.toastInfoText("Key tetap ada di daftar. Putuskan bila tidak dipakai.")
 	}
 	st.open, st.token, st.copied = false, "", nil
 	if a.Ace != nil && st.said != "" {
@@ -270,6 +303,7 @@ func (a *App) createAIToken() {
 		}
 		a.update(func() {
 			st.token, st.made, st.step, st.pasted = made.Token, made.Connection.ID, aiStepToken, false
+			st.known[made.Connection.ID] = true
 		})
 		return "", nil
 	})
@@ -290,23 +324,31 @@ func (a *App) aiDocsURL() string {
 	return strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
 }
 
-// aiPrompt is what the member sends their AI in step 3: Muse's connect
-// prompt (the Bearer way, and a User-Agent of its own so Cloudflare does
-// not answer 1010), or a first request for an AI already connected. It
-// never holds the token.
-func (a *App) aiPrompt(agent, name string) string {
+// aiPrompt is what the member sends their AI, never holding a key: for
+// Izinkan, Muse's connect prompt with OAuth (note d9b96e2067b6 §10b,
+// without its test steps); for API key, a prompt saying the key comes
+// from Space and goes in the AI's connect page, not the chat.
+func (a *App) aiPrompt(agent, name string, viaKey bool) string {
 	server := a.aiServerURL()
 	docs := strings.TrimSuffix(server, "/mcp") + "/developers"
-	if agent == api.AIAgentMuse {
-		return fmt.Sprintf("Halo %[1]s, tolong sambungkan \"Himasif Space\" sebagai server MCP.\n"+
-			"- URL server: %[2]s\n"+
-			"- Cara masuk: API key / Bearer token. Tokennya kutempel sendiri di halaman connect-mu, jangan minta lewat chat.\n"+
-			"- Kirim User-Agent dengan namamu (mis. %[1]s/1.0), bukan bawaan Python, supaya tidak ditolak Cloudflare (error 1010).\n"+
-			"- Petunjuk lengkap: %[3]s\n"+
-			"Setelah tersambung, panggil tools/list lalu ceritakan alat apa saja yang kamu lihat.", name, server, docs)
+	hello := "Halo"
+	if n := strings.TrimSpace(name); n != "" && agent != api.AIAgentOther {
+		hello += " " + n
 	}
-	return "Pakai server MCP \"Himasif Space\": tampilkan pengingatku untuk 7 hari ke depan dan tugas yang kupegang. " +
-		"Kalau belum bisa, sebutkan galat yang kamu terima (mis. 401 atau 403)."
+	if !viaKey {
+		return fmt.Sprintf("%[1]s, aku mau menyambungkan \"Himasif Space\" (aplikasi kerja organisasiku) sebagai server MCP lewat OAuth, tanpa token yang ditempel.\n"+
+			"- URL server MCP (Streamable HTTP): %[2]s\n"+
+			"- Masuk: OAuth 2.1. Server menjawab 401 dengan header WWW-Authenticate yang menunjuk metadata di /.well-known/oauth-protected-resource; daftar klien lewat Dynamic Client Registration, pakai PKCE (S256) dan parameter \"resource\" = %[2]s, lalu simpan refresh token.\n"+
+			"- Jangan minta token, kata sandi, atau kode OAuth lewat chat. Kirimkan saja tautan Izinkan; aku yang membukanya di browser, masuk ke Space, lalu menekan Izinkan.\n"+
+			"- Dokumentasi: %[3]s (ringkas: /llms.txt)\n"+
+			"Setelah tersambung, baca resource himasif://aku lalu sapa aku dengan namaku di Space.", hello, server, docs)
+	}
+	return fmt.Sprintf("%[1]s, tolong sambungkan \"Himasif Space\" (aplikasi kerja organisasiku) sebagai server MCP.\n"+
+		"- URL server MCP (Streamable HTTP): %[2]s\n"+
+		"- Masuk: API key, dikirim sebagai header Authorization: Bearer.\n"+
+		"- Key-nya kusalin dari Space setelah pesan ini, lalu kutempel sendiri di halaman connect-mu. Jangan minta key lewat chat; cukup ingatkan aku untuk menyalinnya dari Space dan tunjukkan tempat menempelnya.\n"+
+		"- Dokumentasi: %[3]s (ringkas: /llms.txt)\n"+
+		"Setelah tersambung, baca resource himasif://aku lalu sapa aku dengan namaku di Space.", hello, server, docs)
 }
 
 var aiScopeLabels = map[string]string{
@@ -358,7 +400,7 @@ func aiStatus(conn api.AIConnection, now time.Time) (state, line, fix string) {
 		}
 		scope := aiScopeLabel(conn.LastRefusalDetail)
 		return "bad", "Ditolak " + when + ": izin kurang (" + scope + ")",
-			"Token " + name + " tidak diberi izin " + scope + ". Buat token baru dengan izin itu, lalu putuskan yang ini."
+			name + " tidak diberi izin " + scope + ". Hubungkan lagi dengan izin itu (Hubungkan AI), lalu putuskan yang ini."
 	case conn.LastUsedAt != nil:
 		return "ok", name + " terakhir memakai " + noteRelative(*conn.LastUsedAt, now, ""), ""
 	}
@@ -417,7 +459,7 @@ func (a *App) integrationsSettings(c *ui.Context) {
 						}
 					})
 				})
-				if primarySpaceButton(c.Key("make-token"), "Buat token", "plus").Disabled(blocked).Clicked() {
+				if primarySpaceButton(c.Key("connect-ai"), "Hubungkan AI", "plus").Disabled(blocked).Clicked() {
 					a.startAIFlow()
 				}
 			})
@@ -452,7 +494,7 @@ func (a *App) integrationsSettings(c *ui.Context) {
 		if conn, ok := a.aiConnection(st.confirm); ok {
 			if confirmDialogView(c, &st.confirmOpen, confirmDialog{
 				key: "ai-revoke", title: "Putuskan " + conn.Name + "?",
-				body:   "Token " + conn.Name + " langsung berhenti. Pengingat yang sudah dibuat tetap ada.",
+				body:   "Akses " + conn.Name + " ke Space langsung berhenti. Pengingat yang sudah dibuat tetap ada.",
 				action: "Putuskan", icon: "close", busy: st.busy,
 			}) {
 				cid, name := conn.ID, conn.Name
@@ -513,31 +555,81 @@ func (a *App) aiConnectionRow(c *ui.Context, conn api.AIConnection, blocked bool
 	})
 }
 
-// aiAce is what Ace says on a step of Buat token, and its face.
-func (a *App) aiAce(conn *api.AIConnection, now time.Time) aceLine {
+// aiWho is how the dialog speaks of the AI: the name in the list, or
+// "AI-mu" for Lainnya unnamed.
+func (a *App) aiWho() string {
 	st := &a.integrations
-	ai := strings.TrimSpace(st.name)
-	if ai == "" {
-		ai = aiAgentOf(st.agent).label
+	name := strings.TrimSpace(st.name)
+	if name == "" || st.agent == api.AIAgentOther && !st.named {
+		if st.agent == api.AIAgentOther {
+			return "AI-mu"
+		}
+		return aiAgentOf(st.agent).label
+	}
+	return name
+}
+
+// aiStepAt is the step's number and how many steps its way has: Izinkan
+// three, API key five.
+func (a *App) aiStepAt() (n, total int) {
+	st := &a.integrations
+	if st.step == aiStepPick {
+		// Lainnya goes the API key way from here.
+		if st.agent == api.AIAgentOther {
+			return 1, 5
+		}
+		return 1, 3
+	}
+	if !st.viaKey {
+		switch st.step {
+		case aiStepSend:
+			return 2, 3
+		}
+		return 3, 3
 	}
 	switch st.step {
 	case aiStepAllow:
-		return aceLine{"Pilih AI-mu dan izinnya. Tokennya hanya untuk AI ini.", AceFaceHappy}
-	case aiStepToken:
-		return aceLine{"Salin token, tempel di " + aiAgentOf(st.agent).where + ". Jangan di chat ya.", AceFaceWink}
+		return 2, 5
 	case aiStepPrompt:
-		return aceLine{"Salin prompt, kirim ke " + ai + ".", AceFaceLook}
+		return 3, 5
+	case aiStepToken:
+		return 4, 5
+	}
+	return 5, 5
+}
+
+// aiAce is what Ace says on a step of Hubungkan AI, and its face.
+func (a *App) aiAce(conn *api.AIConnection, now time.Time) aceLine {
+	st := &a.integrations
+	ai := a.aiWho()
+	switch st.step {
+	case aiStepPick:
+		return aceLine{"Pilih AI-mu. Muse, Claude, ChatGPT, dan Gemini cukup lewat Izinkan.", AceFaceHappy}
+	case aiStepSend:
+		if st.agent == api.AIAgentMuse {
+			return aceLine{"Salin prompt, kirim ke " + ai + ".", AceFaceLook}
+		}
+		return aceLine{"Tambahkan alamat server di " + ai + ".", AceFaceLook}
+	case aiStepAllow:
+		return aceLine{"Pilih izinnya. Key-nya hanya untuk AI ini.", AceFaceHappy}
+	case aiStepPrompt:
+		return aceLine{"Kirim prompt dulu, key-nya sesudah itu.", AceFaceLook}
+	case aiStepToken:
+		return aceLine{"Salin key, tempel di " + aiAgentOf(st.agent).where + ". Jangan di chat ya.", AceFaceWink}
 	}
 	if conn != nil {
-		switch state, _, _ := aiStatus(*conn, now); state {
-		case "ok":
-			return aceLine{ai + " terhubung!", AceFaceHappy}
-		case "bad":
+		switch state, _, _ := aiStatus(*conn, now); {
+		case state == "bad":
 			return aceLine{"Ditolak: izin kurang. Lihat caranya di bawah.", ""}
+		case state == "ok" || !st.viaKey:
+			return aceLine{conn.Name + " terhubung!", AceFaceHappy}
 		}
 	}
 	if now.Sub(st.waitFrom) >= aiHelpAfter {
 		return aceLine{"Belum ada kabar dari " + ai + ".", ""}
+	}
+	if !st.viaKey {
+		return aceLine{"Tekan Izinkan di Space ya.", AceFaceWink}
 	}
 	return aceLine{"Menunggu " + ai + "…", AceFaceLook}
 }
@@ -566,8 +658,57 @@ func (a *App) aiCopy(c *ui.Context, key, label, value, toast string, primary boo
 	}
 }
 
-// aiFlowDialog is Buat token: centered on a desktop, a bottom sheet on a
-// phone, with its step, four bars and close at the top, the step in the
+// aiNewConn is the connection made since the dialog opened that is not
+// a key of its own: what Izinkan made. The one for the chosen AI comes
+// first, then the newest.
+func (a *App) aiNewConn() *api.AIConnection {
+	st := &a.integrations
+	if !st.loaded {
+		return nil
+	}
+	if !st.knownSet {
+		// The list had not loaded when the dialog opened: what it holds
+		// now was there before.
+		for _, c := range st.conns {
+			st.known[c.ID] = true
+		}
+		st.knownSet = true
+		return nil
+	}
+	var best *api.AIConnection
+	for i := range st.conns {
+		c := &st.conns[i]
+		if st.known[c.ID] {
+			continue
+		}
+		mine, bestMine := c.Agent == st.agent, best != nil && best.Agent == st.agent
+		if best == nil || mine && !bestMine || mine == bestMine && c.CreatedAt.After(best.CreatedAt) {
+			best = c
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	cn := *best
+	return &cn
+}
+
+// aiToKey turns to the API key way, at its scopes.
+func (a *App) aiToKey() {
+	st := &a.integrations
+	st.viaKey, st.step, st.copied = true, aiStepAllow, map[string]bool{}
+}
+
+// aiToIzinkan turns to the Izinkan way, at sending, and starts watching
+// for the connection it makes.
+func (a *App) aiToIzinkan(now time.Time) {
+	st := &a.integrations
+	st.viaKey, st.step, st.copied = false, aiStepSend, map[string]bool{}
+	st.waitFrom, st.polled = now, time.Time{}
+}
+
+// aiFlowDialog is Hubungkan AI: centered on a desktop, a bottom sheet on
+// a phone, with its step, its bars and close at the top, the step in the
 // middle and its actions at the foot.
 func (a *App) aiFlowDialog(c *ui.Context) {
 	st := &a.integrations
@@ -575,11 +716,18 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 	w, h := viewSize(c)
 	phone := isMobile(c) || w < 600
 	now := c.Now()
+	// Izinkan: the member allows the AI on Space's own page; the new
+	// connection it makes is what the dialog waits for.
+	if !st.viaKey && st.made == id.Nil && (st.step == aiStepSend || st.step == aiStepWait) {
+		if n := a.aiNewConn(); n != nil {
+			st.made, st.step = n.ID, aiStepWait
+		}
+	}
 	var conn *api.AIConnection
 	if cn, ok := a.aiConnection(st.made); ok {
 		conn = &cn
 	}
-	if st.step == aiStepWait {
+	if st.step == aiStepWait || !st.viaKey && st.step == aiStepSend {
 		a.aiPoll(c, conn, now)
 	}
 	line := a.aiAce(conn, now)
@@ -589,6 +737,7 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 			st.inCard = false
 		}
 	}
+	n, total := a.aiStepAt()
 	open := true
 	ui.DialogBase(c.Key("ai-flow"), &open, func(backdrop, panel ui.Element) {
 		dialogMotion(backdrop, panel)
@@ -601,18 +750,29 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 			backdrop.Justify(ui.Start).Padding(min(float32(110), h/7), 0, 0, 0)
 			panel.Width(min(float32(560), w-48)).MaxHeight(h - 150).Radius(16)
 		}
-		panel.Column().Background(t.Surface).Border(1, t.Border).Label("Buat token untuk AI").Children(func() {
+		panel.Column().Background(t.Surface).Border(1, t.Border).Label("Hubungkan AI").Children(func() {
 			ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Padding(14, 18, 12, 20).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-				ui.Text(c, fmt.Sprintf("Langkah %d dari 4", st.step)).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					ui.Text(c, "Hubungkan AI").FontSize(13).FontWeight(600).MaxLines(1)
+					// Short, to fit beside the bars on a phone.
+					way := "Izinkan"
+					if st.viaKey {
+						way = "API key"
+					}
+					if st.step == aiStepPick {
+						way = "pilih AI"
+					}
+					ui.Text(c, fmt.Sprintf("Langkah %d dari %d · %s", n, total, way)).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+				})
 				ui.Row(c).Gap(4).Shrink(0).Children(func() {
-					for i := range 4 {
+					for i := range total {
 						bar := ui.Box(c.Key(i)).Size(22, 4).Radius(2).Background(t.Border)
-						if i < st.step {
+						if i < n {
 							bar.Background(t.Accent)
 						}
 					}
 				})
-				if spaceIconButton(c, "Tutup Buat token", "close").Clicked() {
+				if spaceIconButton(c, "Tutup Hubungkan AI", "close").Clicked() {
 					a.closeAIFlow()
 				}
 			})
@@ -622,12 +782,16 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 						a.aceSaysInCard(c, line)
 					}
 					switch st.step {
+					case aiStepPick:
+						a.aiStepPickView(c)
+					case aiStepSend:
+						a.aiStepSendView(c)
 					case aiStepAllow:
 						a.aiStepAllowView(c)
-					case aiStepToken:
-						a.aiStepTokenView(c)
 					case aiStepPrompt:
 						a.aiStepPromptView(c)
+					case aiStepToken:
+						a.aiStepTokenView(c)
 					default:
 						a.aiStepWaitView(c, conn, now)
 					}
@@ -646,9 +810,9 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 	}
 }
 
-// aiPoll asks for the list while step 4 waits: every 5 seconds for the
-// first two minutes, then every 15, and stops after 15 minutes (Cek lagi
-// asks once more), until the AI used Space.
+// aiPoll asks for the list while the dialog waits for the AI: every 5
+// seconds for the first two minutes, then every 15, and stops after 15
+// minutes (Cek lagi asks once more), until the AI used Space.
 func (a *App) aiPoll(c *ui.Context, conn *api.AIConnection, now time.Time) {
 	st := &a.integrations
 	if conn != nil && conn.LastUsedAt != nil {
@@ -680,10 +844,11 @@ func aiStepTitle(c *ui.Context, title, note string) {
 	}
 }
 
-func (a *App) aiStepAllowView(c *ui.Context) {
+// aiStepPickView is the first step: which AI, and the way it connects.
+func (a *App) aiStepPickView(c *ui.Context) {
 	st := &a.integrations
 	t := c.Theme()
-	aiStepTitle(c, "AI mana?", "Satu token untuk satu AI. AI tidak pernah bisa lebih dari hakmu di Space.")
+	aiStepTitle(c, "AI mana?", "AI tidak pernah bisa lebih dari hakmu di Space, dan bisa kamu putuskan kapan saja.")
 	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 		for _, k := range aiAgentChoiceOrder {
 			info := aiAgentOf(k)
@@ -709,6 +874,80 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 			}
 		}
 	})
+	icon, way, note := "lock", "Lewat Izinkan, tanpa key", "Kamu mengirim prompt atau alamat server, lalu menekan Izinkan di halaman Space. Izinnya dipilih di sana."
+	switch st.agent {
+	case api.AIAgentClaude, api.AIAgentChatGPT, api.AIAgentGemini:
+		note = "Kamu menambahkan alamat server di " + aiAgentOf(st.agent).label + ", lalu menekan Izinkan di halaman Space. Izinnya dipilih di sana."
+	case api.AIAgentOther:
+		icon, way, note = "link", "Lewat API key", "Kamu memilih izin, mengirim prompt, lalu menempel key dari Space di halaman connect AI-mu. AI-mu mendukung Izinkan (OAuth)? Pilih caranya di langkah berikut."
+	}
+	ui.Row(c.Key("ai-way")).FillWidth().Gap(10).AlignItems(ui.Start).Padding(12, 14).Radius(10).Background(t.SurfaceHover).Children(func() {
+		ui.Icon(c, spaceIcon(icon)).Size(16, 16).Shrink(0).TextColor(t.TextMuted)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, way).FontSize(13).Bold()
+			ui.Text(c, note).FontSize(12).TextColor(t.TextMuted)
+		})
+	})
+}
+
+// aiServerRow is the MCP address with its Salin.
+func (a *App) aiServerRow(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c.Key("ai-server")).FillWidth().Gap(6).Children(func() {
+		ui.Text(c, "Alamat server MCP").FontSize(12).TextColor(t.TextMuted)
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c.Key("mcp-url"), a.aiServerURL()).Font(FontMono).FontSize(13).Selectable().Grow(1).MinWidth(0).MaxLines(2).Padding(9, 12).Radius(8).Background(t.SurfaceHover)
+			a.aiCopy(c, "copy-url", "Salin", a.aiServerURL(), "Alamat server tersalin.", false)
+		})
+	})
+}
+
+// aiNumbered are steps under a number each.
+func aiNumbered(c *ui.Context, key string, steps []string) {
+	t := c.Theme()
+	for i, s := range steps {
+		ui.Row(c.Key(fmt.Sprint(key, i))).FillWidth().Gap(10).AlignItems(ui.Start).Children(func() {
+			ui.Row(c).Size(22, 22).Shrink(0).Center().Radius(11).Background(t.SurfaceHover).Children(func() {
+				ui.Text(c, fmt.Sprint(i+1)).FontSize(12).Bold()
+			})
+			ui.Text(c, s).FontSize(13).Grow(1).MinWidth(0)
+		})
+	}
+}
+
+// aiPromptBox is the prompt with its Salin prompt.
+func (a *App) aiPromptBox(c *ui.Context, prompt string) {
+	t := c.Theme()
+	ui.Text(c.Key("ai-prompt"), prompt).FontSize(13).LineHeight(1.5).Selectable().FillWidth().Padding(12, 14).Radius(10).Background(t.SurfaceHover)
+	ui.Row(c).Gap(8).Children(func() {
+		a.aiCopy(c, "copy-prompt", "Salin prompt", prompt, "Prompt tersalin. Kirim ke "+a.aiWho()+".", true)
+	})
+}
+
+// aiStepSendView is Izinkan's second step: Muse gets the prompt, an AI
+// that adds a server itself the address and its connector's steps.
+func (a *App) aiStepSendView(c *ui.Context) {
+	st := &a.integrations
+	ai := a.aiWho()
+	if st.agent == api.AIAgentMuse {
+		aiStepTitle(c, "Kirim prompt ke "+ai, ai+" lalu mengirim tautan Izinkan. Tanpa token, tanpa key.")
+		a.aiPromptBox(c, a.aiPrompt(st.agent, st.name, false))
+	} else {
+		aiStepTitle(c, "Tambahkan Space di "+ai, "Tanpa key: "+ai+" meminta izin lewat halaman Izinkan Space.")
+		a.aiServerRow(c)
+		aiNumbered(c, "oauth-step", aiAgentOf(st.agent).oauthSteps)
+	}
+	if doorLink(c, "ai-no-izinkan", "AI-ku tidak mendukung Izinkan: pakai API key").Clicked() {
+		a.aiToKey()
+	}
+}
+
+// aiStepAllowView is API key's scopes: the name in the list, what the
+// key may do, and how long.
+func (a *App) aiStepAllowView(c *ui.Context) {
+	st := &a.integrations
+	t := c.Theme()
+	aiStepTitle(c, "Izin untuk "+a.aiWho(), "Satu key untuk satu AI. AI tidak pernah bisa lebih dari hakmu di Space.")
 	ui.Field(c, "Nama di daftar", func() {
 		before := st.name
 		ui.TextInput(c.Key("ai-name"), &st.name).Placeholder(aiAgentOf(st.agent).label).Disabled(st.busy)
@@ -786,9 +1025,22 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 			}
 		}
 	})
+	if st.agent == api.AIAgentOther {
+		if doorLink(c, "ai-has-izinkan", "AI-ku mendukung Izinkan (OAuth): tanpa key").Clicked() {
+			a.aiToIzinkan(c.Now())
+		}
+	}
 }
 
-// aiTokenWhere is where step 2 tells the member to paste the token.
+// aiStepPromptView is API key's prompt, sent before the key exists.
+func (a *App) aiStepPromptView(c *ui.Context) {
+	st := &a.integrations
+	ai := a.aiWho()
+	aiStepTitle(c, "Kirim prompt ke "+ai+" dulu", "Isinya tanpa key. "+ai+" akan mengingatkanmu menyalin key dari Space; key-nya muncul di langkah berikut.")
+	a.aiPromptBox(c, a.aiPrompt(st.agent, st.name, true))
+}
+
+// aiTokenWhere is where the key step tells the member to paste the key.
 func (a *App) aiTokenWhere() string {
 	st := &a.integrations
 	where := aiAgentOf(st.agent).where
@@ -798,27 +1050,15 @@ func (a *App) aiTokenWhere() string {
 	return where
 }
 
+// aiStepTokenView is API key's key, shown once.
 func (a *App) aiStepTokenView(c *ui.Context) {
 	st := &a.integrations
 	t := c.Theme()
 	info := aiAgentOf(st.agent)
-	aiStepTitle(c, "Token untuk "+st.name, "Salin, lalu tempel di "+a.aiTokenWhere()+".")
+	aiStepTitle(c, "Key untuk "+a.aiWho(), "Salin, lalu tempel di "+a.aiTokenWhere()+".")
 	if st.agent != api.AIAgentMuse {
-		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, "Alamat server MCP").FontSize(12).TextColor(t.TextMuted)
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c.Key("mcp-url"), a.aiServerURL()).Font(FontMono).FontSize(13).Selectable().Grow(1).MinWidth(0).MaxLines(2).Padding(9, 12).Radius(8).Background(t.SurfaceHover)
-				a.aiCopy(c, "copy-url", "Salin", a.aiServerURL(), "Alamat server tersalin.", false)
-			})
-		})
-		for i, s := range info.steps {
-			ui.Row(c.Key(fmt.Sprint("step", i))).FillWidth().Gap(10).AlignItems(ui.Start).Children(func() {
-				ui.Row(c).Size(22, 22).Shrink(0).Center().Radius(11).Background(t.SurfaceHover).Children(func() {
-					ui.Text(c, fmt.Sprint(i+1)).FontSize(12).Bold()
-				})
-				ui.Text(c, s).FontSize(13).Grow(1).MinWidth(0)
-			})
-		}
+		a.aiServerRow(c)
+		aiNumbered(c, "key-step", info.keySteps)
 		if info.bearerHint {
 			muted(c, "Cara masuk: API key / Bearer token, di header Authorization: Bearer spc_pat_….").FontSize(13)
 		}
@@ -826,66 +1066,87 @@ func (a *App) aiStepTokenView(c *ui.Context) {
 	ui.Column(c).FillWidth().Gap(10).Padding(14).Radius(12).Border(1, t.Border).Background(spaceMix(t.Accent, t.Surface, .93)).Children(func() {
 		ui.Text(c.Key("ai-token"), st.token).Font(FontMono).FontSize(13).Selectable().FillWidth().MaxLines(3)
 		ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			a.aiCopy(c, "copy-token", "Salin token", st.token, "Token tersalin. Tempel di "+a.aiTokenWhere()+", bukan di chat.", true)
+			a.aiCopy(c, "copy-token", "Salin key", st.token, "Key tersalin. Tempel di "+a.aiTokenWhere()+", bukan di chat.", true)
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
 			ui.Icon(c, spaceIcon("alert")).Size(16, 16).Shrink(0).TextColor(t.Warning)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, "Hanya tampil sekali. Jangan kirim lewat chat.").FontSize(13).Bold()
-				ui.Text(c, "Siapa pun yang memegangnya bisa membuat pengingat atas namamu.").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, "Siapa pun yang memegangnya bisa memakai Space atas namamu, sebatas izin tadi.").FontSize(12).TextColor(t.TextMuted)
 			})
 		})
 	})
 }
 
-func (a *App) aiStepPromptView(c *ui.Context) {
-	st := &a.integrations
-	t := c.Theme()
-	note := "Kirim di chat. Isinya tanpa token."
-	if st.agent != api.AIAgentMuse {
-		note = "Kirim di chat " + st.name + " untuk mencoba sambungannya. Isinya tanpa token."
-	}
-	aiStepTitle(c, "Prompt untuk "+st.name, note)
-	prompt := a.aiPrompt(st.agent, st.name)
-	ui.Text(c.Key("ai-prompt"), prompt).FontSize(13).LineHeight(1.5).Selectable().FillWidth().Padding(12, 14).Radius(10).Background(t.SurfaceHover)
-	ui.Row(c).Gap(8).Children(func() {
-		a.aiCopy(c, "copy-prompt", "Salin prompt", prompt, "Prompt tersalin. Kirim ke "+st.name+".", true)
-	})
-}
-
+// aiStepWaitView is the last step: waiting for Izinkan or for the key's
+// first request, then Terhubung.
 func (a *App) aiStepWaitView(c *ui.Context, conn *api.AIConnection, now time.Time) {
 	st := &a.integrations
 	t := c.Theme()
-	state, line := "wait", "Belum ada permintaan yang sampai ke Space"
-	fix := ""
+	ai := a.aiWho()
+	state, line, fix := "wait", "Belum ada permintaan yang sampai ke Space", ""
+	if !st.viaKey {
+		line = "Menunggu Izinkan…"
+	}
+	name, mark := ai, st.agent
 	if conn != nil {
 		state, line, fix = aiStatus(*conn, now)
+		if !st.viaKey && state == "wait" {
+			line = "Diizinkan; menunggu permintaan pertamanya"
+		}
+		name = conn.Name
+		if conn.Agent != "" {
+			mark = conn.Agent
+		}
 	}
-	title := "Menunggu " + st.name
-	note := "Begitu " + st.name + " memakai token, statusnya berubah di sini. Dialog ini boleh ditutup."
-	if state == "ok" {
-		title, note = st.name+" terhubung", "Coba minta "+st.name+": \"ingatkan aku besok jam 9 ketemuan di sekre\"."
+	connected := conn != nil && (state == "ok" || !st.viaKey)
+	switch {
+	case connected:
+		aiStepTitle(c, name+" terhubung", "Coba minta "+name+": \"ingatkan aku besok jam 9 ketemuan di sekre\".")
+	case !st.viaKey && st.agent == api.AIAgentMuse:
+		aiStepTitle(c, "Tekan Izinkan di Space", "Buka tautan Izinkan dari "+ai+", masuk ke Space bila diminta, lalu tekan Izinkan. Dialog ini berubah sendiri begitu tersambung.")
+	case !st.viaKey:
+		aiStepTitle(c, "Tekan Izinkan di Space", ai+" membuka halaman Izinkan Space. Masuk bila diminta, lalu tekan Izinkan. Dialog ini berubah sendiri begitu tersambung.")
+	default:
+		aiStepTitle(c, "Menunggu "+ai, "Begitu "+ai+" memakai key, statusnya berubah di sini. Dialog ini boleh ditutup.")
 	}
-	aiStepTitle(c, title, note)
-	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Padding(12).Radius(10).Border(1, t.Border).Children(func() {
-		aiAgentMark(c, st.agent, st.name, 36)
+	ui.Row(c.Key("ai-wait-row")).FillWidth().Gap(12).AlignItems(ui.Center).Padding(12).Radius(10).Border(1, t.Border).Children(func() {
+		aiAgentMark(c, mark, name, 36)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, st.name).Bold()
+			// The name alone: the header already says which way it came, and
+			// a phone has no room for more beside the Terhubung pill.
+			ui.Text(c, name).Bold().MaxLines(1)
 			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 				aiStatusDot(c, state)
 				ui.Text(c.Key("ai-wait-status"), line).FontSize(13).TextColor(t.TextMuted).Shrink(1).MinWidth(0)
 			})
+			if conn != nil {
+				ui.Text(c, "Izin: "+aiScopesText(conn.Scopes)).FontSize(12).TextColor(faint(t)).MaxLines(3)
+			}
 		})
+		if connected {
+			statusPill(c, "Terhubung", t.Success)
+		}
 	})
 	if fix != "" {
 		ui.Text(c, fix).FontSize(13).Padding(10, 12).Radius(8).Background(t.SurfaceHover).FillWidth()
 	}
-	if state == "wait" && now.Sub(st.waitFrom) >= aiHelpAfter {
+	if conn == nil || state == "wait" && st.viaKey {
+		if now.Sub(st.waitFrom) < aiHelpAfter {
+			return
+		}
 		ui.Column(c.Key("ai-help")).FillWidth().Gap(8).Padding(12, 14).Radius(10).Background(t.SurfaceHover).Children(func() {
+			if !st.viaKey {
+				ui.Text(c, "Belum tersambung setelah 2 menit").FontSize(13).Bold()
+				ui.Text(c, "Belum ada tautan Izinkan? Minta "+ai+": \"kirim tautan Izinkan Space\". Halaman Izinkan bilang tautannya kedaluwarsa? Minta tautan baru.").FontSize(13)
+				if doorLink(c, "ai-help-key", "AI-ku tidak mendukung Izinkan: pakai API key").Clicked() {
+					a.aiToKey()
+				}
+				return
+			}
 			ui.Text(c, "Belum ada yang sampai ke Space setelah 2 menit").FontSize(13).Bold()
-			ui.Text(c, st.name+" bilang 403 / error 1010? Itu Cloudflare, bukan tokennya: minta "+st.name+" memakai User-Agent namanya (sudah ada di prompt).").FontSize(13)
-			ui.Text(c, st.name+" bilang 401? Token salah salin. Putuskan, lalu buat token baru.").FontSize(13)
-			ui.Text(c, "Token belum ditempel? Token tidak bisa ditampilkan lagi. Putuskan, lalu buat token baru.").FontSize(13)
+			ui.Text(c, ai+" bilang 401? Key salah salin. Putuskan, lalu hubungkan lagi.").FontSize(13)
+			ui.Text(c, "Key belum ditempel? Key tidak bisa ditampilkan lagi. Putuskan, lalu hubungkan lagi.").FontSize(13)
 		})
 	}
 }
@@ -895,39 +1156,66 @@ func (a *App) aiFlowFoot(c *ui.Context, conn *api.AIConnection) {
 	st := &a.integrations
 	t := c.Theme()
 	blocked := st.busy || a.conn != connOnline
+	back := func(step int) {
+		if spaceButton(c.Key("ai-back"), "Kembali", "left", false).Border(1, t.Border).Disabled(st.busy).Clicked() {
+			st.step, st.err = step, ""
+		}
+	}
 	switch st.step {
-	case aiStepAllow:
+	case aiStepPick:
 		if spaceButton(c.Key("ai-cancel"), "Batal", "", false).Border(1, t.Border).Clicked() {
 			a.closeAIFlow()
 		}
-		label := "Buat token sekarang"
-		if st.busy {
-			label = "Membuat token…"
+		if primarySpaceButton(c.Key("ai-next"), "Lanjut", "right").Clicked() {
+			if st.agent == api.AIAgentOther {
+				a.aiToKey()
+			} else {
+				a.aiToIzinkan(c.Now())
+			}
 		}
-		if primarySpaceButton(c.Key("ai-make"), label, "lock").Disabled(blocked).Clicked() {
+	case aiStepSend:
+		back(aiStepPick)
+		label := "Sudah kutambahkan"
+		if st.agent == api.AIAgentMuse {
+			label = "Sudah kukirim"
+		}
+		if primarySpaceButton(c.Key("ai-sent"), label, "send").Clicked() {
+			st.step = aiStepWait
+		}
+	case aiStepAllow:
+		back(aiStepPick)
+		if primarySpaceButton(c.Key("ai-next-prompt"), "Lanjut: prompt", "right").Disabled(st.busy).Clicked() {
+			if strings.TrimSpace(st.name) == "" {
+				st.err = "Beri nama AI-nya dulu, misalnya Muse."
+			} else {
+				st.step, st.err = aiStepPrompt, ""
+			}
+		}
+	case aiStepPrompt:
+		back(aiStepAllow)
+		label := "Sudah kukirim"
+		if st.busy {
+			label = "Membuat key…"
+		}
+		if primarySpaceButton(c.Key("ai-sent"), label, "send").Disabled(blocked).Clicked() {
 			a.createAIToken()
 		}
 	case aiStepToken:
-		// In the foot, so a phone sees it under a long token step.
-		// Its own line: the button wraps under it, at the right.
+		// In the foot, so a phone sees it under a long key step. Its own
+		// line: the button wraps under it, at the right.
 		ui.Row(c).FillWidth().Children(func() {
 			where, _, _ := strings.Cut(a.aiTokenWhere(), " (")
 			ui.Checkbox(c.Key("ai-pasted"), &st.pasted, "Sudah kutempel di "+where)
 		})
-		if primarySpaceButton(c.Key("ai-next-prompt"), "Lanjut: prompt untuk "+st.name, "right").Disabled(!st.pasted).Clicked() {
-			st.step = aiStepPrompt
-		}
-	case aiStepPrompt:
-		if spaceButton(c.Key("ai-back"), "Kembali", "left", false).Border(1, t.Border).Clicked() {
-			// Still this dialog: the token shows until it closes.
-			st.step = aiStepToken
-		}
-		if primarySpaceButton(c.Key("ai-sent"), "Sudah kukirim", "send").Clicked() {
+		if primarySpaceButton(c.Key("ai-next-wait"), "Lanjut", "right").Disabled(!st.pasted).Clicked() {
 			st.step, st.waitFrom, st.polled = aiStepWait, c.Now(), time.Time{}
 		}
 	default:
-		done := conn != nil && conn.LastUsedAt != nil
+		done := conn != nil && (conn.LastUsedAt != nil || !st.viaKey)
 		if !done {
+			if !st.viaKey {
+				back(aiStepSend)
+			}
 			if spaceButton(c.Key("ai-recheck"), "Cek lagi", "refresh", false).Border(1, t.Border).Disabled(st.loading).Clicked() {
 				st.polled = c.Now()
 				a.runIntegrations(nil)

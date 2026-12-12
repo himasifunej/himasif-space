@@ -141,7 +141,7 @@ var skipCalls = map[string]bool{"pageNotice": true, "pageEmpty": true, "pageUnav
 // the ping composer's parts are its states, found by its heading; Kredit
 // (Tentang › Dibuat oleh) holds credits, not settings.
 var skipFuncs = map[string]bool{"waHero": true, "pingComposerBody": true, "pingComposerFooter": true, "pingSentView": true, "kreditSettings": true,
-	// Buat token's dialog: its steps are reached from the Buat token button.
+	// Hubungkan AI's dialog: its steps are reached from the Hubungkan AI button.
 	"aiFlowDialog": true, "aiConnectionRow": true}
 
 // generic labels say nothing on their own in a search: confirmations,

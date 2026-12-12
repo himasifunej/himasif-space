@@ -13,7 +13,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/api"
 )
 
-// #119: the Izinkan page and Buat token tick every scope that fits the
+// #119: the Izinkan page and Hubungkan AI tick every scope that fits the
 // member's roles, show the rest disabled with a reason, follow a
 // narrower scope the AI asked for, and let the member add scopes that fit
 // but never one that does not.

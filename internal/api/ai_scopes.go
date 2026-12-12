@@ -37,7 +37,7 @@ func AIScopesOAuth() []string {
 }
 
 // AIScopeFit is one scope as it fits the member's roles in their active
-// period (GET /api/me/ai-scopes), for the Izinkan page and Buat token.
+// period (GET /api/me/ai-scopes), for the Izinkan page and Hubungkan AI.
 // A scope that does not apply (reading refleksi for a plain anggota,
 // task drafts for someone who is not kadiv or 45) has Applies false and a
 // short Reason; the server enforces rights on every call regardless.

@@ -37,11 +37,12 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 
 <h2 id="mulai">Mulai dalam 3 langkah</h2>
 <ol>
-<li>Buka Space → <b>Pengaturan → Integrasi</b> → <b>Buat token</b>. Beri nama AI-nya (mis. "Muse"), pilih izin, lalu salin token <code>spc_pat_…</code>. Token hanya tampil sekali.</li>
-<li>Di aplikasi AI-mu, pilih sambungan dengan <b>API key / Bearer token</b>, isi alamat server <code>{{ORIGIN}}/mcp</code>, lalu tempel token di kolom token. <b>Jangan tempel token di chat.</b></li>
+<li>Buka Space → <b>Pengaturan → Integrasi</b> → <b>Hubungkan AI</b>, lalu pilih AI-mu (Muse, Claude, ChatGPT, Gemini, atau Lainnya).</li>
+<li><b>Lewat Izinkan (OAuth), tanpa key</b>: kirim prompt dari Space ke Muse, atau tambahkan alamat server <code>{{ORIGIN}}/mcp</code> sebagai connector di Claude, ChatGPT atau Gemini. AI-nya mengirim atau membuka halaman Izinkan Space; tekan <b>Izinkan</b>, dan dialog di Space berubah menjadi "Terhubung".<br>
+<b>Lewat API key</b> (Lainnya, atau AI yang tidak mendukung Izinkan): pilih izin, kirim prompt dulu, lalu salin key <code>spc_pat_…</code> (hanya tampil sekali) dan tempel di halaman connect AI-mu sebagai <b>API key / Bearer token</b>. <b>Jangan tempel key di chat.</b></li>
 <li>Coba: "ingatkan aku besok jam 9 ketemuan di sekre". Pengingatnya muncul di Space → Untukku.</li>
 </ol>
-<p>Token bisa diputus kapan saja di Pengaturan → Integrasi. Token juga berhenti otomatis saat kata sandi diganti, akun dinonaktifkan, atau masa berlakunya habis (30, 90 atau 365 hari).</p>
+<p>Koneksi bisa diputus kapan saja di Pengaturan → Integrasi. Token juga berhenti otomatis saat kata sandi diganti, akun dinonaktifkan, atau masa berlakunya habis (30, 90 atau 365 hari).</p>
 
 <h2 id="mcp">Server MCP</h2>
 <table>
@@ -127,10 +128,10 @@ nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:0 0 8px}
 <tr><th>Status</th><th><code>reason</code></th><th>Artinya, dan yang dilakukan anggota</th></tr>
 <tr><td>401</td><td><code>token_missing</code></td><td>Permintaan tidak membawa token. Isi token di halaman sambungan AI.</td></tr>
 <tr><td>401</td><td><code>token_format</code></td><td>Yang dikirim bukan token AI Space (harus berawalan <code>spc_pat_</code>).</td></tr>
-<tr><td>401</td><td><code>token_unknown</code></td><td>Token tidak dikenal: salah salin, atau dari instans Space lain. Buat token baru.</td></tr>
-<tr><td>401</td><td><code>token_revoked</code></td><td>Diputus di Pengaturan → Integrasi, atau kata sandi diganti. Buat token baru.</td></tr>
-<tr><td>401</td><td><code>token_expired</code></td><td>Masa berlaku habis. Buat token baru.</td></tr>
-<tr><td>403</td><td><code>scope_missing</code></td><td>Token tidak diberi izin itu (<code>needed</code>). Buat token dengan izin itu. Di MCP berupa hasil alat <code>isError</code>.</td></tr>
+<tr><td>401</td><td><code>token_unknown</code></td><td>Token tidak dikenal: salah salin, atau dari instans Space lain. Hubungkan lagi (Hubungkan AI).</td></tr>
+<tr><td>401</td><td><code>token_revoked</code></td><td>Diputus di Pengaturan → Integrasi, atau kata sandi diganti. Hubungkan lagi (Hubungkan AI).</td></tr>
+<tr><td>401</td><td><code>token_expired</code></td><td>Masa berlaku habis. Hubungkan lagi (Hubungkan AI).</td></tr>
+<tr><td>403</td><td><code>scope_missing</code></td><td>Token tidak diberi izin itu (<code>needed</code>). Hubungkan lagi dengan izin itu. Di MCP berupa hasil alat <code>isError</code>.</td></tr>
 <tr><td>403</td><td><code>account_disabled</code>, <code>admin_account</code></td><td>Akun nonaktif, atau akun admin bersama.</td></tr>
 <tr><td>403</td><td><code>origin_not_allowed</code></td><td>Origin <code>null</code> atau <code>http</code> bukan localhost.</td></tr>
 <tr><td>429</td><td><code>rate_limited</code></td><td>Batas tercapai; coba lagi nanti.</td></tr>
@@ -203,7 +204,7 @@ POST {{ORIGIN}}/oauth/token
 <li>AI bekerja <b>sebagai anggota</b>, tidak pernah lebih: izin token menyempitkan, hak anggota di Space menyempitkan lagi. Token AI tidak membuka bagian lain API Space.</li>
 <li>Space hanya menyimpan hash token. Token yang bocor: putus di Pengaturan → Integrasi, lalu buat yang baru.</li>
 <li>Setiap perubahan oleh AI tercatat di riwayat pengingat sebagai "lewat &lt;nama AI&gt;".</li>
-<li>Akun admin bersama tidak dapat membuat token atau mengizinkan AI.</li>
+<li>Akun admin bersama tidak dapat menghubungkan AI, baik lewat Izinkan maupun API key.</li>
 <li>Halaman Izinkan tidak bisa dibingkai situs lain, selalu menampilkan host tujuan kembali, dan dilindungi token CSRF. Kata sandi hanya diketik di domain Space, tidak pernah di AI.</li>
 </ul>
 <p style="color:var(--soft);font-size:14px;margin-top:40px">Himasif Space · <a href="/">Buka Space</a> · <a href="/llms.txt">llms.txt</a></p>
