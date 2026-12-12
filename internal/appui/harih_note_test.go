@@ -86,9 +86,9 @@ func kindParaTest(s string) api.NoteBlock {
 	return api.NoteBlock{Type: api.BlockParagraph, Spans: []api.Span{{Text: s}}}
 }
 
-func hasTextPrefix(h *harness, prefix string) bool {
+func hasTextSuffix(h *harness, suffix string) bool {
 	for _, s := range h.tt.Texts() {
-		if strings.HasPrefix(s, prefix) {
+		if strings.HasSuffix(s, suffix) {
 			return true
 		}
 	}
@@ -103,7 +103,11 @@ func TestHariHInNote(t *testing.T) {
 	openNotes(h)
 	h.drain()
 	h.want("List hari-H · Hanya Divisi " + h.api.divisions[0].Name)
-	for _, s := range []string{"PERSIAPAN", "BERES-BERES PULANG", "Kabel roll", "×2", "Bagas", "Mira", "Sapu ruangan", "Mode hari-H", "Salin dari acara sebelumnya"} {
+	// Beside the note's panel the columns are one line under the item.
+	h.want("×2 · milik Bagas · PJ Mira")
+	h.app.notes.panelPref = 2
+	h.tt.Frame()
+	for _, s := range []string{"PERSIAPAN", "BERES-BERES PULANG", "Kabel roll", "Jumlah", "Milik", "Dicentang", "×2", "Bagas", "Mira", "Sapu ruangan", "Mode hari-H", "Salin dari acara sebelumnya"} {
 		h.want(s)
 	}
 	h.dontWant(harihLegacyCallout)
@@ -115,7 +119,7 @@ func TestHariHInNote(t *testing.T) {
 	if !f.rf.checks[item.ID] {
 		t.Fatalf("check not sent: %v", f.rf.checks)
 	}
-	if !hasTextPrefix(h, "Ani Wulandari · ") {
+	if !hasTextSuffix(h, " · Ani Wulandari") {
 		t.Fatalf("who checked not shown: %v", h.tt.Texts())
 	}
 	h.app.harihNote.form(api.HariHPersiapan).text = "Lakban x3"
@@ -174,8 +178,12 @@ func TestHariHCreateFromNotesAndOldRoute(t *testing.T) {
 	if h.app.notes.newTitle != "Hari-H Seminar (contoh)" {
 		t.Fatalf("title %q", h.app.notes.newTitle)
 	}
+	f.notes = append(f.notes, api.Note{ID: nid, SpaceID: h.app.notes.space, OwnerDivisionID: h.api.divisions[0].ID, Title: "Hari-H Seminar (contoh)", Kind: api.NoteKindListHariH})
 	h.app.createNote()
 	h.drain()
+	if h.app.notes.selected != nid {
+		t.Fatalf("the new list's note is not open: %v", h.app.notes.selected)
+	}
 	if len(f.rf.created) != 1 || f.rf.created[0].Title != "Hari-H Seminar (contoh)" || f.rf.created[0].Proker != "Seminar (contoh)" || f.rf.created[0].CopyFrom == nil {
 		t.Fatalf("created %+v", f.rf.created)
 	}
@@ -183,9 +191,17 @@ func TestHariHCreateFromNotesAndOldRoute(t *testing.T) {
 		t.Fatal("sheet still open")
 	}
 
+	// From another Space's page: the Space changes, the filter stays.
+	h.app.access.selected, h.app.notes = id.Nil, notesUIState{}
 	h.app.router.Push(PathHariH)
 	h.drain()
 	if h.app.router.Path() != PathSpaces || h.app.chrome.tab != "Catatan" || h.app.notes.meta.kindFilter != api.NoteKindListHariH {
 		t.Fatalf("/hari-h went to %q %q %q", h.app.router.Path(), h.app.chrome.tab, h.app.notes.meta.kindFilter)
+	}
+	// Buat catatan from that filter starts a List hari-H.
+	h.app.notes.meta.newKind = ""
+	h.click("Buat catatan")
+	if !h.app.notes.createOpen || h.app.notes.meta.newKind != api.NoteKindListHariH {
+		t.Fatalf("sheet %v kind %q", h.app.notes.createOpen, h.app.notes.meta.newKind)
 	}
 }

@@ -148,6 +148,9 @@ func (a *App) noteHariHPanel(c *ui.Context, phone bool) {
 	st := &a.harih
 	l := a.noteHariHList(n)
 	online := a.conn == connOnline
+	// The columns need room; beside the note's panel the rows show them
+	// as one muted line, as on a phone.
+	phone = phone || a.harihNoteNarrow(c)
 	box.Children(func() {
 		ui.Row(c.Key("hn-head")).FillWidth().MinWidth(0).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -205,6 +208,18 @@ func (a *App) noteHariHPanel(c *ui.Context, phone bool) {
 			}).Disabled(st.busy || !online)
 		}
 	})
+}
+
+// harihNoteNarrow reports whether the document is too narrow for the
+// item columns: the window less the sidebar, the notes list, the note's
+// panel when shown and the document's padding.
+func (a *App) harihNoteNarrow(c *ui.Context) bool {
+	w, _ := viewSize(c)
+	doc := w - 248 - 220 - 80
+	if a.notePanelShown(c) {
+		doc -= notePanelWidth
+	}
+	return min(doc, noteDocWidth) < 660
 }
 
 func harihChecked(l *api.HariHList) int {
@@ -310,9 +325,10 @@ func (a *App) noteHariHItem(c *ui.Context, it api.HariHItem, phone bool) {
 	on := it.CheckedAt != nil
 	checked := ""
 	if on {
+		// The time first: a long name is cut in the column.
 		checked = timeutil.Clock(*it.CheckedAt, homeLoc())
 		if it.CheckedBy != nil {
-			checked = it.CheckedBy.DisplayName + " · " + checked
+			checked += " · " + it.CheckedBy.DisplayName
 		}
 	}
 	if st.pending[it.ID] {
@@ -404,8 +420,10 @@ func (a *App) openHariHNotes() {
 	}
 	a.navigate(PathSpaces)
 	a.chrome.tab = "Catatan"
-	a.notes.meta.kindFilter, a.notes.meta.prokerFilter = api.NoteKindListHariH, id.Nil
+	// ensureNotes resets the notes of a newly chosen Space: the filter
+	// goes after it.
 	a.ensureNotes()
+	a.notes.meta.kindFilter, a.notes.meta.prokerFilter = api.NoteKindListHariH, id.Nil
 }
 
 // beginHariHNote opens "Catatan baru" in the division's Space with the
@@ -562,7 +580,9 @@ func (a *App) createHariHNote(title string) {
 			}
 			nid := *l.NoteID
 			a.notes.notice = "List hari-H dibuat"
+			// Opened once the list, read again, has it (prokerOpenPending).
 			a.proker.openNote = nid
+			a.notes.loaded = false
 			a.loadNotes()
 		}, err
 	})

@@ -34,6 +34,11 @@ func (a *App) notesView(c *ui.Context) {
 			b := spaceButton(c, "Buat catatan", "plus", true).Disabled(!a.notesCanCreate() || a.notesWriteBlocked())
 			if b.Clicked() {
 				a.beginNote()
+				// From the List hari-H filter, the new note is one (#121).
+				if a.notes.meta.kindFilter == api.NoteKindListHariH {
+					a.notes.meta.newKind, a.notes.meta.newVisibility = api.NoteKindListHariH, ""
+					a.harihNote.newProker, a.harihNote.copyFrom = "", id.Nil
+				}
 			}
 		})
 		a.notesFeedback(c)
