@@ -65,10 +65,11 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.want("Jam posting bawaan bila kosong")
 		h.click("Jam posting bawaan: Belum ditetapkan")
 		h.tt.Frame()
-		// One 24-hour clock: hours 00–23, no AM/PM (audit F26).
-		h.want("Jam, 24 jam")
-		h.click("Jam 16")
-		h.click("Menit 30")
+		// One 24-hour clock, typed or stepped, no AM/PM (audit F26, #122).
+		h.want("Jam (24 jam, WIB)")
+		h.app.medhum.postingClock = "16.25"
+		h.tt.Frame()
+		h.click("Majukan jam 5 menit")
 		h.dontWant("PM")
 		if got := h.app.medhum.postingClock; got != "16.30" {
 			t.Fatalf("posting clock %q", got)

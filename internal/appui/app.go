@@ -96,6 +96,10 @@ type App struct {
 	ExportFile     func(name, mediaType string, data []byte) (string, error)
 	Notifications  NotificationSink
 	DeviceSettings func(*ui.Context)
+	// PickTime opens the platform's own time picker on current ("HH:MM"
+	// or empty) and calls done with the time chosen, "HH:MM"; nil where
+	// there is none (the desktop), which keeps the typed clock (#122).
+	PickTime func(current string, done func(clock string))
 	// Ace is this device's Ace for the onboarding; nil on the web.
 	Ace AceDevice
 	// Web is what only the browser has; nil in the desktop app.

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
 type datePickerState struct {
@@ -118,32 +117,16 @@ func calendarGrid(c *ui.Context, p *datePickerState, value *string) {
 	}
 }
 
-func clockField(c *ui.Context, key, label string, value *string, required bool) {
-	t := c.Theme()
+// clockField is a labelled time of day outside the date dialogs (a
+// meeting's end, a task's times): the same one clock (clockControl,
+// #122), with Lewati when the time may be left out.
+func (a *App) clockField(c *ui.Context, key, label string, value *string, required bool) {
 	ui.Column(c.Key(key)).FillWidth().MinWidth(0).Gap(8).Children(func() {
 		fieldLabel(c, label, required)
-		ui.Row(c).FillWidth().MinWidth(0).Height(44).Padding(4, 8).Gap(8).Radius(9).Background(t.Background).Border(1, t.Border).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, spaceIcon("clock")).Size(16, 16).TextColor(t.TextMuted)
-			ui.TextInput(c.Key("value"), value).Label(label).Placeholder("JJ.MM, 24 jam").Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
-		})
-		ui.Row(c).FillWidth().Wrap().Gap(4).Children(func() {
-			for _, delta := range []int{-15, 15} {
-				label := fmt.Sprintf("%+d", delta)
-				if spaceButton(c, label, "", false).Label(fmt.Sprintf("%+d menit %s", delta, key)).Tooltip(fmt.Sprintf("%+d menit", delta)).MinHeight(24).Padding(4, 6).Grow(1).MinWidth(0).Clicked() {
-					h, m, ok := timeutil.ParseClock(*value)
-					if !ok {
-						h, m = 9, 0
-					} else {
-						at := time.Date(2000, 1, 1, h, m, 0, 0, time.UTC).Add(time.Duration(delta) * time.Minute)
-						h, m = at.Hour(), at.Minute()
-					}
-					*value = timeutil.ClockText(h, m)
-				}
-			}
-			if !required && spaceButton(c, "Lewati", "", false).Label("Lewati "+label).MinHeight(24).Padding(4, 6).Clicked() {
-				*value = ""
-			}
-		})
+		a.clockControl(c, "value", label, value)
+		if !required && *value != "" && spaceButton(c, "Lewati", "", false).Label("Lewati "+label).MinHeight(24).Padding(4, 6).Clicked() {
+			*value = ""
+		}
 	})
 }
 
@@ -219,10 +202,10 @@ func (a *App) taskSchedule(c *ui.Context, d *taskDraft) {
 		if d.plannedStart != "" || d.deadline != "" {
 			ui.Row(c).FillWidth().Gap(10).Children(func() {
 				if d.plannedStart != "" {
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() { clockField(c, "task-start-time", "Jam mulai", &d.plannedStartTime, false) })
+					ui.Column(c).Grow(1).MinWidth(0).Children(func() { a.clockField(c, "task-start-time", "Jam mulai", &d.plannedStartTime, false) })
 				}
 				if d.deadline != "" {
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() { clockField(c, "task-deadline-time", "Jam tenggat", &d.deadlineTime, false) })
+					ui.Column(c).Grow(1).MinWidth(0).Children(func() { a.clockField(c, "task-deadline-time", "Jam tenggat", &d.deadlineTime, false) })
 				}
 			})
 		}

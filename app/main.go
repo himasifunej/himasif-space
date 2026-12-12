@@ -83,6 +83,7 @@ func main() {
 		// default tile on the taskbar instead of the embedded Space logo.
 		_ = win.SetIcon(applicationIcon)
 		app.PickFile = func(maxBytes int64, done func(appui.SelectedFile, error)) { pickFile(win, maxBytes, done) }
+		app.PickTime = pickTime
 		app.ExportFile = func(name, mediaType string, data []byte) (string, error) {
 			return exportFile(win, name, mediaType, data)
 		}
