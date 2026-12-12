@@ -137,7 +137,14 @@ func (s *Server) aiRESTListTasks(w http.ResponseWriter, r *http.Request, p *prin
 // agent with the HTML of "Memuat Space…".
 func (s *Server) aiRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /mcp", s.aiHandle(s.mcp))
-	mux.HandleFunc("/mcp", s.mcpNotAllowed)
+	// Any other method is authenticated first: a client without a token
+	// gets the 401 and its Bearer challenge (resource_metadata), which is
+	// how it finds OAuth. Meta's Muse probes with GET /mcp and gave up on a
+	// bare 405 (#117); with a token, GET still answers 405.
+	mux.Handle("/mcp", s.aiHandle(func(w http.ResponseWriter, r *http.Request, _ *principal, _ *aiCaller) error {
+		s.mcpNotAllowed(w, r)
+		return nil
+	}))
 	mux.HandleFunc("/mcp/", s.aiNotFound)
 
 	v1 := "/api/ai/v1"
