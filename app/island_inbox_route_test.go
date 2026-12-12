@@ -167,7 +167,7 @@ func TestIslandInboxDetailsPicture(t *testing.T) {
 	p.mu.Unlock()
 	islandPaletteFor(devicePreferences{IslandTheme: islandThemeBlack}, nil).use()
 	pill := func(c *ui.Context, fn func()) {
-		g := island.Geometry(island.SceneNotice, true)
+		g := island.NotchGeometry(island.SceneNotice, true)
 		left := float32(island.ContentLeft(island.SceneNotice, true))
 		ui.Column(c).Fill().Padding(16).Background(ui.RGB(96, 110, 140)).Children(func() {
 			ui.Box(c).Size(float32(g[0]), float32(g[1])).Radius(float32(g[2])).Background(islandInk).TextColor(islandText).Children(func() {
@@ -175,7 +175,7 @@ func TestIslandInboxDetailsPicture(t *testing.T) {
 			})
 		})
 	}
-	tt := ui.NewTester(func(c *ui.Context) { pill(c, func() { p.noticeDetails(c, x, 0) }) }, 472, 216)
+	tt := ui.NewTester(func(c *ui.Context) { pill(c, func() { p.noticeDetails(c, x, 0) }) }, 592, 228)
 	tt.Frame()
 	for _, want := range []string{"Ping 2", "1 dari 3", "Tandai dibaca", "Hari ini", "Tandai semua dibaca"} {
 		if !tt.HasText(want) {
@@ -183,7 +183,11 @@ func TestIslandInboxDetailsPicture(t *testing.T) {
 		}
 	}
 	shots := []image.Image{cloneImage(tt.Image())}
-	tt2 := ui.NewTester(func(c *ui.Context) { pill(c, func() { p.restDetails(c, time.Now(), 3) }) }, 472, 216)
+	// Hari ini, chosen over the notices, is the carousel's widget (#127).
+	p.pages.Go(island.PageToday)
+	tt2 := ui.NewTester(func(c *ui.Context) {
+		pill(c, func() { p.carousel(c, islandFrame{inbox: 3}, time.Now(), true) })
+	}, 592, 228)
 	tt2.Frame()
 	if !tt2.HasText("Kabar · 3") {
 		t.Fatalf("Hari ini without the way back: %q", tt2.Texts())

@@ -117,17 +117,17 @@ func TestIslandMediaShownProgressAndApp(t *testing.T) {
 // overshoot past the largest, and the shape sits in it as far along as
 // the island is along the screen.
 func TestIslandEnvelopeHoldsEveryShape(t *testing.T) {
-	scenes := []island.Scene{island.SceneIdle, island.SceneNotice, island.SceneTimer, island.SceneMedia}
+	scenes := []island.Scene{island.SceneIdle, island.SceneNotice, island.SceneTimer, island.SceneMedia, island.SceneMuse, island.SceneSync, island.SceneUpload}
 	for _, s := range scenes {
 		for _, open := range []bool{false, true} {
-			g := island.Geometry(s, open)
+			g := island.NotchGeometry(s, open)
 			bubbles := []float64{0, island.BubbleSize}
 			if open {
 				bubbles = bubbles[:1] // the details take the island: no circle
 			}
 			for _, bubble := range bubbles {
 				shape := islandShape(g, bubble)
-				if w := islandGroupWidth(shape); w > float64(islandEnvelope[0]) || g[1] > float64(islandEnvelope[1]) {
+				if w := islandGroupWidth(shape) + 2*island.NotchShoulder; w > float64(islandEnvelope[0]) || g[1] > float64(islandEnvelope[1]) {
 					t.Errorf("scene %v open %v bubble %v: %v×%v outside the window", s, open, bubble, w, g[1])
 				}
 			}
@@ -144,14 +144,16 @@ func TestIslandEnvelopeHoldsEveryShape(t *testing.T) {
 	if w := islandGroupWidth([4]float64{240, 40, 20, 36}); w != 284 {
 		t.Fatalf("with circle %v", w)
 	}
-	idle := islandShape(island.Geometry(island.SceneIdle, false), 0)
-	if x := islandOffset(idle, 0, 0); x != 0 {
+	// The shoulders (#127) keep island.NotchShoulder clear each side.
+	const sh = island.NotchShoulder
+	idle := islandShape(island.NotchGeometry(island.SceneIdle, false), 0)
+	if x := islandOffset(idle, 0, 0); x != sh {
 		t.Errorf("at the left edge the pill starts at %v", x)
 	}
-	if x := islandOffset(idle, 0, 1); x+islandGroupWidth(idle) != float64(islandEnvelope[0]) {
+	if x := islandOffset(idle, 0, 1); x+islandGroupWidth(idle) != float64(islandEnvelope[0])-sh {
 		t.Errorf("at the right edge the pill ends at %v", x+islandGroupWidth(idle))
 	}
-	if x := islandOffset(idle, 0, .5); x != (float64(islandEnvelope[0])-120)/2 {
+	if x := islandOffset(idle, 0, .5); x != (float64(islandEnvelope[0])-idle[0])/2 {
 		t.Errorf("in the middle the pill starts at %v", x)
 	}
 	// With a "+N", Ace grows 28 DIP to the right, its eyes where they
@@ -163,7 +165,7 @@ func TestIslandEnvelopeHoldsEveryShape(t *testing.T) {
 			t.Errorf("anchor %v: with +N the pill starts at %v, not %v", anchor, x, was)
 		}
 	}
-	if x := islandOffset(badged, island.BadgeRoom, 1); x+islandGroupWidth(badged) != float64(islandEnvelope[0]) {
+	if x := islandOffset(badged, island.BadgeRoom, 1); x+islandGroupWidth(badged) != float64(islandEnvelope[0])-sh {
 		t.Errorf("at the right edge the wider pill ends at %v", x+islandGroupWidth(badged))
 	}
 	for in, want := range map[float64]float64{-1: 0, 2: 1, .25: .25, math.NaN(): .5} {
@@ -241,5 +243,26 @@ func TestIslandStyles(t *testing.T) {
 	}
 	if islandOpacity(.1) != .4 || islandOpacity(0) != 1 {
 		t.Fatal("opacity bounds")
+	}
+}
+
+// #127: the notch hanging from the edge has square top corners and its
+// concave shoulders; peeking, it is cut where it leaves the window; a
+// tired Ace sagging below the edge is a pill again.
+func TestIslandNotchCut(t *testing.T) {
+	rest := islandShape(island.NotchGeometry(island.SceneIdle, false), 0)
+	if c := islandNotchCut(rest, 20, 0); c != (islandCut{Radius: 16, Square: 16, Shoulder: island.NotchShoulder}) {
+		t.Errorf("rest %+v", c)
+	}
+	g, top := island.HiddenGeometry(island.HidePeek)
+	if c := islandNotchCut(islandShape(g, 0), 20, top); c.Shoulder != island.NotchShoulder || c.Square != 16 {
+		t.Errorf("peek %+v", c)
+	}
+	g, top = island.HiddenGeometry(island.HideLine)
+	if c := islandNotchCut(islandShape(g, 0), 20, top); c.Shoulder != 4 || c.Radius != 2 {
+		t.Errorf("line %+v", c)
+	}
+	if c := islandNotchCut(rest, 20, 6); c != (islandCut{Radius: 16}) {
+		t.Errorf("sagging %+v", c)
 	}
 }

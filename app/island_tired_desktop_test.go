@@ -25,7 +25,7 @@ import (
 func (p *islandPresenter) restFrame(now time.Time, inbox int, expanded, reduced bool, prefs devicePreferences) {
 	scene := island.SceneIdle
 	rest := !expanded
-	geometry, room := island.Geometry(scene, expanded), 0.
+	geometry, room := island.NotchGeometry(scene, expanded), 0.
 	if rest && inbox > 0 {
 		geometry[0] += island.BadgeRoom
 		room = island.BadgeRoom
@@ -85,7 +85,8 @@ func TestIslandBadgeResizeStaysInTheWindow(t *testing.T) {
 						t.Fatalf("%s: shape collapsed to %v", where, g)
 					}
 					left := islandOffset(p.geometry, p.room, anchor)
-					if !math.IsNaN(prevLeft) && anchor < 1 && math.Abs(left-prevLeft) > 60 {
+					// 90: the notch opens from 204 to 560 wide (#127), the pill did from 148 to 400.
+					if !math.IsNaN(prevLeft) && anchor < 1 && math.Abs(left-prevLeft) > 90 {
 						t.Fatalf("%s: the pill's left edge jumped %v → %v", where, prevLeft, left)
 					}
 					prevLeft = left
@@ -103,12 +104,12 @@ func TestIslandBadgeResizeStaysInTheWindow(t *testing.T) {
 					}
 				}
 			}
-			// Settled at rest with 7 unread: 148 wide, eyes where they were.
-			if p.geometry[0] != 148 || p.room != island.BadgeRoom {
+			// Settled at rest with 7 unread: 204 wide (the notch, #127), eyes where they were.
+			if p.geometry[0] != 204 || p.room != island.BadgeRoom {
 				t.Fatalf("anchor %v: settled at %v (room %v)", anchor, p.geometry, p.room)
 			}
 			if anchor < 1 {
-				if got, want := islandOffset(p.geometry, p.room, anchor)+60, islandOffset(islandFirst, 0, anchor)+60; got != want {
+				if got, want := islandOffset(p.geometry, p.room, anchor)+88, islandOffset(islandFirst, 0, anchor)+88; got != want {
 					t.Errorf("anchor %v: eyes at %v with +N, %v without", anchor, got, want)
 				}
 			}
@@ -127,7 +128,7 @@ func TestIslandTiredOffStillWidens(t *testing.T) {
 		now = now.Add(16 * time.Millisecond)
 		p.restFrame(now, 20, false, false, prefs)
 	}
-	if p.geometry[0] != 148 || p.pose != island.RestPose() {
+	if p.geometry[0] != 204 || p.pose != island.RestPose() {
 		t.Fatalf("off: %v, %+v", p.geometry, p.pose)
 	}
 }

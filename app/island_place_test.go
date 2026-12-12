@@ -44,10 +44,11 @@ func TestIslandPlaceStaysOnTheMonitor(t *testing.T) {
 			t.Errorf("%s: %d+%d past the right edge %d", c.name, x, pw, c.work.Right)
 		}
 	}
-	// Anchor 0 sits a gap from the left, 1 a gap from the right, at the top.
+	// Anchor 0 sits a gap from the left, 1 a gap from the right, at the
+	// very top: the notch hangs from the edge (#127).
 	work := islandRect{0, 0, 1920, 1040}
 	x, y, pw, _ := islandPlace(work, 1, islandEnvelope[0], islandEnvelope[1], 0)
-	if x != islandTopGap || y != islandTopGap {
+	if x != islandTopGap || y != 0 {
 		t.Errorf("left at %d,%d", x, y)
 	}
 	x, _, _, _ = islandPlace(work, 1, islandEnvelope[0], islandEnvelope[1], 1)

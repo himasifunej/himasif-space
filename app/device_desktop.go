@@ -158,6 +158,9 @@ type desktopDevice struct {
 	mu                sync.Mutex
 	deliveryMu        sync.Mutex
 	notificationPrefs atomic.Value
+	// islandMute is when Aksi cepat's "Senyapkan 1 jam" ends, in Unix
+	// nanoseconds: until then device notices wait, as in the quiet hours.
+	islandMute atomic.Int64
 	// displayScale is the scale factor of the main window's monitor, as
 	// float64 bits, for the display scale (appui.App.SystemScale).
 	displayScale        atomic.Uint64

@@ -35,6 +35,7 @@ var (
 	procIslandCreateRoundRectRgn    = islandGDI32.NewProc("CreateRoundRectRgn")
 	procIslandDeleteObject          = islandGDI32.NewProc("DeleteObject")
 	procIslandCreateEllipticRgn     = islandGDI32.NewProc("CreateEllipticRgn")
+	procIslandCreateRectRgn         = islandGDI32.NewProc("CreateRectRgn")
 	procIslandCombineRgn            = islandGDI32.NewProc("CombineRgn")
 	procIslandGetDpiForMonitor      = syscall.NewLazyDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	procIslandDwmSetWindowAttribute = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
@@ -244,11 +245,13 @@ func islandPrepareWindow(hwnd uintptr) {
 	procIslandSetWindowLongPtr.Call(hwnd, uintptr(islandGWLExStyle), style|0x08000000|0x00000080)
 }
 
-// islandWindowShape cuts the window, w DIP wide, to the pill (g: width,
-// height, radius) ox DIP from its left and oy from its top (Ace sagging
-// when tired), and the second activity's circle (g[3]) beside it. The
-// region is all Windows shows and hit-tests of the window: the rest of
-// it, kept for the largest shape, is the desktop's.
+// islandWindowShape cuts the window, w DIP wide, to the notch (g: width,
+// height, radius of its bottom corners) ox DIP from its left and oy from
+// its top (up out of the window, peeking; down, Ace sagging when tired),
+// with its concave shoulders where it meets the top edge (islandNotchCut),
+// and the second activity's circle (g[3]) beside it. The region is all
+// Windows shows and hit-tests of the window: the rest of it, kept for the
+// largest shape, is the desktop's.
 func islandWindowShape(hwnd uintptr, g [4]float64, ox, oy float64, w int) {
 	var client islandRect
 	ok, _, _ := procIslandGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
@@ -256,18 +259,49 @@ func islandWindowShape(hwnd uintptr, g [4]float64, ox, oy float64, w int) {
 		return
 	}
 	s := float64(client.Right) / float64(w)
-	px := func(v float64) uintptr { return uintptr(int(v*s + .5)) }
-	radius := px(2 * math.Min(g[2], g[1]/2))
+	px := func(v float64) uintptr { return uintptr(int(math.Round(v * s))) }
+	cut := islandNotchCut(g, ox, oy)
+	radius := px(2 * cut.Radius)
 	region, _, _ := procIslandCreateRoundRectRgn.Call(px(ox), px(oy), px(ox+g[0])+1, px(oy+g[1])+1, radius, radius)
 	if region == 0 {
 		return
 	}
+	or := func(part uintptr) {
+		if part != 0 {
+			procIslandCombineRgn.Call(region, region, part, 2) // RGN_OR
+			procIslandDeleteObject.Call(part)
+		}
+	}
+	if cut.Square > 0 {
+		// The top corners square, where the notch meets the edge.
+		top, _, _ := procIslandCreateRectRgn.Call(px(ox), px(oy), px(ox+g[0]), px(oy+cut.Square))
+		or(top)
+	}
+	if cut.Shoulder > 0 {
+		sh := cut.Shoulder
+		for _, x := range [2]float64{ox - sh, ox + g[0]} {
+			// A square at the edge beside the notch, less the circle
+			// whose quarter makes the shoulder concave.
+			sq, _, _ := procIslandCreateRectRgn.Call(px(x), 0, px(x+sh), px(sh))
+			if sq == 0 {
+				continue
+			}
+			// The circle's centre is the square's outer bottom corner.
+			cx := x
+			if x > ox {
+				cx = x + sh
+			}
+			if hole, _, _ := procIslandCreateEllipticRgn.Call(px(cx-sh), 0, px(cx+sh)+1, px(2*sh)+1); hole != 0 {
+				procIslandCombineRgn.Call(sq, sq, hole, 4) // RGN_DIFF
+				procIslandDeleteObject.Call(hole)
+			}
+			or(sq)
+		}
+	}
 	if g[3] > .5 {
 		x := ox + g[0] + 8 // island.BubbleGap
-		if dot, _, _ := procIslandCreateEllipticRgn.Call(px(x), 0, px(x+g[3])+1, px(g[3])+1); dot != 0 {
-			procIslandCombineRgn.Call(region, region, dot, 2) // RGN_OR
-			procIslandDeleteObject.Call(dot)
-		}
+		dot, _, _ := procIslandCreateEllipticRgn.Call(px(x), 0, px(x+g[3])+1, px(g[3])+1)
+		or(dot)
 	}
 	ok, _, _ = procIslandSetWindowRgn.Call(hwnd, region, 1)
 	if ok == 0 {
