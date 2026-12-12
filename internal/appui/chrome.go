@@ -62,8 +62,9 @@ func (a *App) resetWorkspace() {
 	a.whatsapp = whatsappUIState{seq: a.whatsapp.seq + 1}
 	a.connectors = connectorUIState{seq: a.connectors.seq + 1}
 	a.medhum = medhumState{seq: a.medhum.seq + 1}
-	// Another account's AIs must not show, nor be told apart as new.
-	a.integrations = integrationsUIState{}
+	// Another account's AIs must not show, be told apart as new, nor
+	// count in the sidebar (#135).
+	a.integrations, a.aiPromo = integrationsUIState{}, aiPromoState{}
 	p, err := a.chrome.preferences, a.chrome.preferencesErr
 	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "Akun"}
 	a.workspace = workspaceui.New()
@@ -210,6 +211,7 @@ func (a *App) shell(c *ui.Context) {
 	a.TickEmergencySheet(c.Now())
 	a.tickRealtime(c)
 	a.tickIntegrations()
+	a.aiPromoTick(c)
 	a.tickNotes(c.Now())
 	a.tickDeliveries(c.Now())
 	c.After(15 * time.Second)
@@ -237,6 +239,7 @@ func (a *App) shell(c *ui.Context) {
 		a.meetingSheetRoot(c)
 		a.noteSheetRoot(c)
 		a.pingDialog(c)
+		a.aiFlowRoot(c)
 		a.onboardingOverlays(c)
 		a.updateCardView(c)
 		a.toasts(c)
@@ -281,6 +284,7 @@ func (a *App) shell(c *ui.Context) {
 	a.meetingSheetRoot(c)
 	a.noteSheetRoot(c)
 	a.pingDialog(c)
+	a.aiFlowRoot(c)
 	a.onboardingOverlays(c)
 	a.updateCardView(c)
 	a.toasts(c)

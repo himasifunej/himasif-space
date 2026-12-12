@@ -181,6 +181,9 @@ func (a *App) navActions() []navItem {
 	if a.onboardingSpace() != nil {
 		out = append(out, action("tour", "Mulai tur Space", "compass", "tur panduan pengenalan onboarding", func(*ui.Context) { a.startTour() }))
 	}
+	if a.aiPromoAvailable() {
+		out = append(out, action("ai", "Hubungkan AI", "spark", "ai claude chatgpt gpt openai gemini muse integrasi mcp asisten", func(*ui.Context) { a.openAIIntro() }))
+	}
 	out = append(out, action("appearance", "Buka panel tampilan", "palette", "tema warna aksen kepadatan", func(*ui.Context) { a.chrome.appearance = true }))
 	for _, mode := range []struct{ key, title, icon string }{{"dark", "Tema gelap", "moon"}, {"light", "Tema terang", "sun"}, {"system", "Tema ikuti sistem", "monitor"}} {
 		mode := mode

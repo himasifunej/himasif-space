@@ -27,6 +27,16 @@ Di aplikasi: **Pengaturan › Integrasi › Hubungkan AI** (dulu "Buat token"). 
 - **Izinkan (OAuth), bawaan untuk Muse, Claude, ChatGPT, Gemini:** tanpa key. Muse mendapat prompt OAuth (note `d9b96e2067b6` §10b tanpa langkah uji, tanpa User-Agent/1010); Claude, ChatGPT dan Gemini mendapat alamat `/mcp` dan langkah connector. Sejak langkah kirim, dialog memuat ulang daftar koneksi (5 detik, lalu 15 detik setelah 2 menit, berhenti setelah 15 menit) dan menganggap koneksi yang belum ada saat dialog dibuka sebagai hasil Izinkan, lalu menampilkan "Terhubung". Tidak ada endpoint baru.
 - **API key, untuk Lainnya atau tautan "AI-ku tidak mendukung Izinkan":** pilih izin → salin prompt dulu (AI diberi tahu key ditempel di halaman connect-nya, bukan di chat) → "Sudah kukirim" baru membuat key (`POST /api/me/ai-connections`) → salin key (hanya tampil sekali) → menunggu permintaan pertama. Lainnya punya tautan balik "AI-ku mendukung Izinkan (OAuth)".
 
+## Promosi Hubungkan AI (#135)
+
+Anggota menemukan Hubungkan AI tanpa membuka Pengaturan. Ini opsi A kanvas `09c257a9009a`, ditambah sapaan Ace dari opsi B dan pencarian Ctrl K dari opsi C:
+
+- Sidebar: entri **Hubungkan AI** dengan logo keempat AI, di atas Panduan. Setelah ada AI terhubung, entri menjadi **AI terhubung · N** dan membuka daftar dengan Hubungkan AI lain, Kelola (Pengaturan → Integrasi), dan Pelajari. Di HP entri ini berupa baris di atas Menu. Akun admin bersama tidak melihatnya.
+- Jumlah N dibaca dari `GET /api/me/ai-connections`: sekali saat masuk, lalu lagi saat halaman lain dibuka bila daftar sudah lebih dari 2 menit, dan tiap 10 menit bila satu halaman terus terbuka. Event realtime `ai` (#133) memperbaruinya lebih cepat bila server mengirimnya.
+- Dialog yang dibuka dari sidebar, Menu, Ace, atau Ctrl K mulai dengan langkah **Minta AI-mu bekerja di Space**: contoh per peran, empat jaminan, dan catatan bahwa brief peran dikirim otomatis. Tombol di Pengaturan → Integrasi tetap langsung ke pilih AI.
+- Ace menyapa sekali per akun per perangkat (disimpan di preferensi perangkat `aiGreeted`), 20 detik setelah Space dibuka, hanya bila belum ada AI terhubung dan onboarding atau tur tidak berjalan. Tanpa pulau (web, pulau mati) sapaannya berupa toast dengan tombol Lihat.
+- **Pelajari** membuka `/docs/ai` di server anggota itu (`aiDocsPage` di `internal/appui/ai_promo.go`). Bila konstanta itu dikosongkan, Pelajari membuka artikel Panduan `hubungkan-ai`.
+
 ## Persetujuan di chat, Riwayat, Batalkan (#125)
 
 Aksi AI yang mengenai orang lain berjalan lewat `siapkan_*` → ringkasan dan `draft_id` → AI bertanya "Lanjut?" di chat → `jalankan_draf`. Tiap efeknya menjadi baris `ai_actions` (migrasi 0051) dan tampil di Untukku 6 jam, lalu di Pengaturan › Integrasi › koneksi › Riwayat. Audit: aksi pemilik akun dengan `via`, `confirmedDraft`, `confirmedIn` (`chat`/`space`); pembatalan `ai.action_undo`.

@@ -508,9 +508,6 @@ func (a *App) integrationsSettings(c *ui.Context) {
 			ui.Text(c, a.aiDocsURL()).Font(FontMono).FontSize(12).Selectable()
 		})
 	})
-	if st.open {
-		a.aiFlowDialog(c)
-	}
 	if st.historyOpen {
 		a.aiHistoryDialog(c)
 	}
@@ -605,6 +602,9 @@ func (a *App) aiWho() string {
 // three, API key five.
 func (a *App) aiStepAt() (n, total int) {
 	st := &a.integrations
+	if st.step == aiStepIntro {
+		return 0, 3
+	}
 	if st.step == aiStepPick {
 		// Lainnya goes the API key way from here.
 		if st.agent == api.AIAgentOther {
@@ -635,6 +635,8 @@ func (a *App) aiAce(conn *api.AIConnection, now time.Time) aceLine {
 	st := &a.integrations
 	ai := a.aiWho()
 	switch st.step {
+	case aiStepIntro:
+		return aceLine{"Ini yang bisa AI-mu kerjakan di Space.", AceFaceHappy}
 	case aiStepPick:
 		return aceLine{"Pilih AI-mu. Muse, Claude, ChatGPT, dan Gemini cukup lewat Izinkan.", AceFaceHappy}
 	case aiStepSend:
@@ -794,7 +796,11 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 					if st.step == aiStepPick {
 						way = "pilih AI"
 					}
-					ui.Text(c, fmt.Sprintf("Langkah %d dari %d · %s", n, total, way)).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+					sub := fmt.Sprintf("Langkah %d dari %d · %s", n, total, way)
+					if st.step == aiStepIntro {
+						sub = "Yang bisa dilakukan AI-mu"
+					}
+					ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
 				})
 				ui.Row(c).Gap(4).Shrink(0).Children(func() {
 					for i := range total {
@@ -814,6 +820,8 @@ func (a *App) aiFlowDialog(c *ui.Context) {
 						a.aceSaysInCard(c, line)
 					}
 					switch st.step {
+					case aiStepIntro:
+						a.aiStepIntroView(c)
 					case aiStepPick:
 						a.aiStepPickView(c)
 					case aiStepSend:
@@ -1194,6 +1202,8 @@ func (a *App) aiFlowFoot(c *ui.Context, conn *api.AIConnection) {
 		}
 	}
 	switch st.step {
+	case aiStepIntro:
+		a.aiIntroFoot(c)
 	case aiStepPick:
 		if spaceButton(c.Key("ai-cancel"), "Batal", "", false).Border(1, t.Border).Clicked() {
 			a.closeAIFlow()
