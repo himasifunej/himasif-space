@@ -62,6 +62,8 @@ func (a *App) resetWorkspace() {
 	a.whatsapp = whatsappUIState{seq: a.whatsapp.seq + 1}
 	a.connectors = connectorUIState{seq: a.connectors.seq + 1}
 	a.medhum = medhumState{seq: a.medhum.seq + 1}
+	// Another account's AIs must not show, nor be told apart as new.
+	a.integrations = integrationsUIState{}
 	p, err := a.chrome.preferences, a.chrome.preferencesErr
 	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "Akun"}
 	a.workspace = workspaceui.New()
@@ -207,6 +209,7 @@ func (a *App) shell(c *ui.Context) {
 	a.tickOffline(c.Now())
 	a.TickEmergencySheet(c.Now())
 	a.tickRealtime(c)
+	a.tickIntegrations()
 	a.tickNotes(c.Now())
 	a.tickDeliveries(c.Now())
 	c.After(15 * time.Second)

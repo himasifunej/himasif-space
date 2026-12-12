@@ -298,6 +298,8 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		d.island.refreshPosition()
 		d.readDisplayScale()
 	})
+	// Back to the front: AIs connected meanwhile show in Integrasi (#133).
+	win.OnFocus(func() { win.Update(app.Refocused) })
 	win.OnMove(func() {
 		if d.island.win != nil && d.island.win.IsVisible() {
 			d.island.refreshPosition()

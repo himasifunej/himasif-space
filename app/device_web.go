@@ -51,6 +51,21 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 	}
 	app.DeviceSettings = settings.View
 	watchBrowserNotificationPermission(win)
+	watchRefocus(win, app)
+}
+
+// watchRefocus tells the app when the tab comes back to the front, so
+// AIs connected meanwhile show in Integrasi (#133).
+func watchRefocus(win *mygo.Window, app *appui.App) {
+	defer func() { recover() }()
+	back := js.FuncOf(func(js.Value, []js.Value) any {
+		if js.Global().Get("document").Get("visibilityState").String() != "hidden" {
+			win.Update(app.Refocused)
+		}
+		return nil
+	})
+	js.Global().Call("addEventListener", "focus", back)
+	js.Global().Get("document").Call("addEventListener", "visibilitychange", back)
 }
 
 // browserNotificationPermission reads Notification.permission as it is now;

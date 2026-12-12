@@ -73,6 +73,17 @@ type integrationsUIState struct {
 	// polled is when the list was last asked for while waiting (by the
 	// view's clock).
 	polled time.Time
+	// The list kept fresh (#133, integrations_live.go): seen are the
+	// connections of the last list (seenSet once one loaded), to tell
+	// which AI connected or disconnected elsewhere; stale asks for the
+	// list again, heard says the server told of a change; shown and
+	// onPage whether the page was drawn since the last frame and the one
+	// before; loadedAt when the last list arrived.
+	seen          map[id.ID]api.AIConnection
+	seenSet       bool
+	stale, heard  bool
+	shown, onPage bool
+	loadedAt      time.Time
 
 	// Hubungkan AI.
 	open  bool
@@ -182,6 +193,7 @@ func (a *App) runIntegrations(op func(IntegrationsAPI) (string, error)) {
 				return
 			}
 			a.conn = connOnline
+			a.aiConnectionsChanged(conns, op == nil)
 			st.conns, st.loaded = conns, true
 			if notice != "" {
 				st.notice = notice
@@ -437,6 +449,7 @@ func (a *App) aiConnection(cid id.ID) (api.AIConnection, bool) {
 
 func (a *App) integrationsSettings(c *ui.Context) {
 	st := &a.integrations
+	a.integrationsShown()
 	if !st.loaded && !st.loading && st.err == "" {
 		a.runIntegrations(nil)
 	}
