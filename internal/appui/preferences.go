@@ -32,6 +32,9 @@ type Preferences struct {
 	// is a pointer, replaced on every change, so Preferences stays
 	// comparable.
 	SpaceTabs *SpaceTabLayouts `json:"spaceTabs,omitempty"`
+	// AIGreeted lists, comma separated, the accounts Ace has told on this
+	// device that an AI can work in Space (#135), so it says so once.
+	AIGreeted string `json:"aiGreeted,omitempty"`
 }
 
 type PreferencesStore interface {

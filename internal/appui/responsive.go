@@ -299,6 +299,7 @@ func (a *App) lainnyaPage(c *ui.Context) {
 		ui.Column(c).FillWidth().Padding(16, 16, 32, 16).Gap(14).Children(func() {
 			a.menuHeader(c)
 			a.installCard(c)
+			a.aiMenuRow(c)
 			ui.Grid(c).FillWidth().Columns(2).Gap(10).Children(func() {
 				for _, e := range entries {
 					b := ui.ButtonBase(c.Key(e.label)).Label(e.label).Column().Gap(10).Padding(14).MinHeight(92).Radius(14).Background(t.Surface).Border(1, t.Border).AlignItems(ui.Start)

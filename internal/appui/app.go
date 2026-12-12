@@ -194,6 +194,7 @@ type App struct {
 	monitoring       monitoringUIState
 	digest           monitorDigestUIState
 	integrations     integrationsUIState
+	aiPromo          aiPromoState
 	knowledge        knowledgeUIState
 	proker           prokerUIState
 	harihMode        harihModeState
