@@ -336,7 +336,7 @@ func (a *App) medhumList(c *ui.Context) {
 	t := c.Theme()
 	loc := a.medhumZone()
 	ui.Row(c.Key("medhum-list-tools")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.TextInput(c, &a.medhum.filter).Label("Cari konten").Placeholder("Cari judul konten atau PJ…").Grow(1).MinWidth(0)
+		ui.TextInput(c, &a.medhum.filter).Label("Cari konten").Placeholder("Cari judul konten atau PJ…").Search().Grow(1).MinWidth(0)
 		if spaceIconButton(c, "Muat ulang konten", "refresh").Disabled(a.medhum.loading || a.medhum.busy).Clicked() {
 			a.medhum.err = ""
 			a.loadMedhum()

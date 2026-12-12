@@ -179,7 +179,8 @@ func (a *App) takePendingDeletes() []func(context.Context) error {
 
 // dangerButton is the one red button: the action of a ConfirmDialog. Its
 // text is the theme's background on the danger colour, readable on both
-// themes (8.3:1 dark, 5.7:1 light; audit C-03, A-04).
+// themes (8.3:1 dark, 5.7:1 light; audit C-03, A-04), and so is its focus
+// ring.
 func dangerButton(c *ui.Context, label, icon string) ui.Element {
 	t := c.Theme()
 	b := ui.ButtonBase(c.Key("danger-"+label)).Label(label).Row().AlignItems(ui.Center).Justify(ui.Center).Gap(8).MinHeight(36).Padding(0, 14).Radius(8).Background(t.Danger).TextColor(t.Background).Border(1, t.Danger).Shrink(0).Transition(motionState)
@@ -187,7 +188,9 @@ func dangerButton(c *ui.Context, label, icon string) ui.Element {
 	if b.Hovered() || b.Pressed() {
 		b.Background(spaceMix(t.Danger, t.Text, .85))
 	}
-	b.FocusRing(b.FocusVisible()).Children(func() {
+	// Its ring is the danger colour, not the accent: the keyboard lands
+	// on the one action that cannot be undone (MyGo's FocusRingColor).
+	b.FocusRingColor(ui.RGBA(t.Danger.R, t.Danger.G, t.Danger.B, .7)).FocusRing(b.FocusVisible()).Children(func() {
 		if icon != "" {
 			ui.Icon(c, spaceIcon(icon)).Size(16, 16).Shrink(0)
 		}

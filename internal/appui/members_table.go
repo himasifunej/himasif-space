@@ -346,7 +346,7 @@ func (a *App) memberToolbar(c *ui.Context, phone bool, now time.Time) {
 		box.Row().AlignItems(ui.Center)
 	}
 	box.Children(func() {
-		in := ui.TextInput(c.Key("member-search"), &m.query).Label("Cari anggota").Placeholder("Cari nama, NIM atau kelompok")
+		in := ui.TextInput(c.Key("member-search"), &m.query).Label("Cari anggota").Placeholder("Cari nama, NIM atau kelompok").Search()
 		if wide {
 			in.Width(260).Shrink(0)
 		} else {

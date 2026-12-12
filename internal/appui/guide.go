@@ -225,7 +225,7 @@ func (a *App) guideView(c *ui.Context) {
 					st.role = roles[i]
 				}
 			})
-			ui.TextInput(c.Key("guide-search"), &st.query).Label("Cari panduan").Placeholder("Cari: undang, WhatsApp, timer, periode…").FillWidth().MaxWidth(560)
+			ui.TextInput(c.Key("guide-search"), &st.query).Label("Cari panduan").Placeholder("Cari: undang, WhatsApp, timer, periode…").Search().FillWidth().MaxWidth(560)
 			list := a.guideMatches(role, st.query)
 			if len(list) == 0 {
 				pageEmpty(c, "search", "Tidak ada panduan yang cocok", "Coba kata lain, atau ganti role di atas.")

@@ -131,7 +131,7 @@ func (a *App) headerSearch(c *ui.Context, width float32) {
 		shortcut := c.Shortcut(ui.Ctrl, ui.KeyK) || c.Shortcut(ui.Cmd, ui.KeyK)
 		anchor := ui.Row(c).FillWidth().Height(34).Padding(0, 10).Gap(8).AlignItems(ui.Center).Radius(8).Background(t.Surface).Border(1, t.Border).Children(func() {
 			ui.Icon(c, chromeIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-			input = ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
+			input = ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Search().Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
 			if shortcut && a.toggleSearch() {
 				input.Focus()
 			}
@@ -167,7 +167,7 @@ func (a *App) headerSearchButton(c *ui.Context) {
 	b.FocusRing(b.FocusVisible()).Children(func() { ui.Icon(c, chromeIcon("search")).Size(16, 16) })
 	focus := (shortcut || b.Clicked()) && a.toggleSearch()
 	popover(c, b, &a.chrome.searchOpen, 320, func() {
-		input := ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).FillWidth()
+		input := ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Search().FillWidth()
 		if focus {
 			input.Focus()
 		}

@@ -119,7 +119,7 @@ func (a *App) spacePicker(c *ui.Context) {
 				a.pickerPeriods(c)
 			})
 			list := func() {
-				ui.TextInput(c.Key("picker-search"), &a.access.pickerQuery).Label("Cari Space").Placeholder("Cari Space… (Ctrl K mencari di mana saja)").FillWidth()
+				ui.TextInput(c.Key("picker-search"), &a.access.pickerQuery).Label("Cari Space").Placeholder("Cari Space… (Ctrl K mencari di mana saja)").Search().FillWidth()
 				if a.access.notice != "" {
 					pageNotice(c, "lock", "Akses diperbarui", a.access.notice)
 				}

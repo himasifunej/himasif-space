@@ -34,7 +34,6 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 			ready.Invoke()
 		}
 	}
-	appui.HoldTouchPan = func() { js.Global().Set("space_pan_hold", true) }
 	app.SessionChanged = func(uid id.ID) {
 		notifications.mu.Lock()
 		notifications.active = uid
