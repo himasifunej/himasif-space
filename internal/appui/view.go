@@ -18,6 +18,7 @@ func (a *App) View(c *ui.Context) {
 	c.SetTheme(paletteTheme(dark, a.chrome.preferences))
 	t := c.Theme()
 	splash := false
+	skeletons := skeletonsDrawn
 	ui.Column(c).Fill().Background(t.Background).TextColor(t.Text).Children(func() {
 		if bar := c.TitleBar(); bar.Height > 0 {
 			ui.Row(c).FillWidth().Height(bar.Height).Shrink(0).Padding(0, bar.Right+12, 0, bar.Left+12).AlignItems(ui.Center).DragWindow().Background(t.Surface).Children(func() {
@@ -49,6 +50,18 @@ func (a *App) View(c *ui.Context) {
 			a.FirstScreen()
 		}
 	}
+	if !a.contentShownRun && a.ContentShown != nil && a.screen != screenStarting && !splash &&
+		skeletonsDrawn == skeletons && a.shellSettled() {
+		a.contentShownRun = true
+		a.ContentShown()
+	}
+}
+
+// shellSettled reports whether the shell has what every page stands on:
+// the periods and divisions, loaded or failed. Other screens have nothing
+// to wait for.
+func (a *App) shellSettled() bool {
+	return a.screen != screenShell || !a.periodsLoading && !a.divisionsLoading
 }
 
 // DarkAppearance resolves the device theme for auxiliary native windows too.

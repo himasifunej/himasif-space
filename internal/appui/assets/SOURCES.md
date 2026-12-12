@@ -77,7 +77,7 @@ fetched on 8 November 2026 from <https://github.com/IBM/plex>
 The desktop app embeds only the TTFs and the web app only the WOFF2s
 (`../fonts_desktop.go`, `../fonts_web.go`), about 300 KB in the WebAssembly.
 
-## AI marks (`ai/`, Integrasi › Buat token)
+## AI marks (`ai/`, Integrasi › Hubungkan AI)
 
 Used only to name which AI a token is for; no endorsement by these companies
 is implied. Files are kept exactly as downloaded on 11 December 2026.

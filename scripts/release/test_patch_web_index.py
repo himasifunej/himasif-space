@@ -103,7 +103,14 @@ class PatchWebIndex(unittest.TestCase):
         # the compiler, which keeps its compiled code only for that one.
         self.assertIn('localStorage.setItem("space.wasm", space_wasm)', page)
         self.assertIn('if (space_seen() || !res.body', page)
-        self.assertIn('body > .mygo-window', page)
+        # One loader: the splash stays until the app says a frame shows
+        # content, not as soon as its window appears.
+        self.assertIn('window.space_ready = leave', page)
+        self.assertIn('setTimeout(leave, 30000)', page)
+        self.assertNotIn('MutationObserver', page)
+        # The app draws under it meanwhile: the splash is opaque.
+        self.assertIn('#space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: #11110f;', page)
+        self.assertIn('.sb-light #space-boot { background: #f7f5ef; }', page)
         self.assertIn('window.space_pan_hold', page)
 
     def test_wasm_exec_is_versioned(self):

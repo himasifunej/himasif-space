@@ -40,31 +40,51 @@ var (
 )
 
 // aiAgent is how the page speaks of one AI: its name, the monogram drawn
-// when it has no logo, where its token goes, and how its member connects
-// it (the steps under the token).
+// when it has no logo, where its key goes, and how its member connects it.
 type aiAgent struct {
 	key, label, mono string
-	// where says where the token is pasted, after "tempel di".
+	// where says where an API key is pasted, after "tempel di".
 	where string
-	// steps are the connector's steps under the token, for AIs that add
-	// a server themselves; Muse is told in its prompt instead.
-	steps []string
-	// bearerHint says the token goes in as an API key or Bearer token.
+	// oauthSteps are the connector's steps under the server address on
+	// the Izinkan way, for AIs that add a server themselves; Muse is sent
+	// a prompt instead.
+	oauthSteps []string
+	// keySteps are the same on the API key way, under the address.
+	keySteps []string
+	// bearerHint says the key goes in as an API key or Bearer token.
 	bearerHint bool
 }
 
 var aiAgentInfo = map[string]aiAgent{
 	api.AIAgentMuse: {key: api.AIAgentMuse, label: "Muse", where: "halaman connect Muse (jalur API key / Bearer)"},
-	api.AIAgentClaude: {key: api.AIAgentClaude, label: "Claude", where: "connector Claude", steps: []string{
-		"Di Claude: Pengaturan → Connectors → Tambah connector khusus. Isi nama Space dan alamat server di atas.",
-		"Pilih masuk dengan API key atau header Authorization: Bearer, lalu tempel token di bawah. Bila Claude hanya menawarkan OAuth, pakai Claude Desktop atau Claude Code sampai Izinkan lewat OAuth tersedia.",
-	}},
-	api.AIAgentChatGPT: {key: api.AIAgentChatGPT, label: "ChatGPT", where: "connector ChatGPT", steps: []string{
-		"Di ChatGPT: Pengaturan → Apps & Connectors → Advanced → Developer mode, lalu Buat connector. Isi alamat server di atas.",
-		"Pilih masuk dengan API key atau Bearer token, lalu tempel token di bawah. Bila hanya ada OAuth, tunggu Izinkan lewat OAuth (segera hadir).",
-	}},
-	api.AIAgentGemini: {key: api.AIAgentGemini, label: "Gemini", where: "pengaturan server MCP Gemini", bearerHint: true},
-	api.AIAgentOther:  {key: api.AIAgentOther, label: "Lainnya", mono: "AI", where: "pengaturan server MCP AI-mu", bearerHint: true},
+	api.AIAgentClaude: {key: api.AIAgentClaude, label: "Claude", where: "connector Claude",
+		oauthSteps: []string{
+			"Di Claude: Pengaturan → Connectors → Tambah connector khusus. Isi nama Space dan alamat server di atas.",
+			"Tekan Hubungkan. Claude membuka halaman Izinkan Space: masuk bila diminta, periksa izinnya, lalu tekan Izinkan.",
+		},
+		keySteps: []string{
+			"Di Claude: Pengaturan → Connectors → Tambah connector khusus. Isi nama Space dan alamat server di atas.",
+			"Pilih masuk dengan API key atau header Authorization: Bearer, lalu tempel key di bawah.",
+		}},
+	api.AIAgentChatGPT: {key: api.AIAgentChatGPT, label: "ChatGPT", where: "connector ChatGPT",
+		oauthSteps: []string{
+			"Di ChatGPT: Pengaturan → Apps & Connectors → Advanced → Developer mode, lalu Buat connector. Isi alamat server di atas dan pilih OAuth.",
+			"ChatGPT membuka halaman Izinkan Space: masuk bila diminta, periksa izinnya, lalu tekan Izinkan.",
+		},
+		keySteps: []string{
+			"Di ChatGPT: Pengaturan → Apps & Connectors → Advanced → Developer mode, lalu Buat connector. Isi alamat server di atas.",
+			"Pilih masuk dengan API key atau Bearer token, lalu tempel key di bawah.",
+		}},
+	api.AIAgentGemini: {key: api.AIAgentGemini, label: "Gemini", where: "pengaturan server MCP Gemini", bearerHint: true,
+		oauthSteps: []string{
+			"Tambahkan alamat server di atas sebagai server MCP di Gemini (mis. Gemini CLI).",
+			"Saat Gemini meminta masuk, halaman Izinkan Space terbuka: masuk bila diminta, lalu tekan Izinkan.",
+		}},
+	api.AIAgentOther: {key: api.AIAgentOther, label: "Lainnya", mono: "AI", where: "pengaturan server MCP AI-mu", bearerHint: true,
+		oauthSteps: []string{
+			"Tambahkan alamat server di atas sebagai server MCP di AI-mu, dengan masuk lewat OAuth.",
+			"AI-mu membuka atau mengirim halaman Izinkan Space: masuk bila diminta, lalu tekan Izinkan.",
+		}},
 }
 
 // listName is the name a new token of this AI gets in the list: its
