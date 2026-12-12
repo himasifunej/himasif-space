@@ -25,11 +25,11 @@ const (
 	LockUpdate = " for update"
 )
 
-const periodColumns = `id, label, starts_on, ends_on, time_zone, status`
+const periodColumns = `id, label, starts_on, ends_on, time_zone, status, jargon`
 
 func scanPeriod(row pgx.Row) (api.Period, error) {
 	var p api.Period
-	err := row.Scan(&p.ID, &p.Label, &p.StartsOn, &p.EndsOn, &p.TimeZone, &p.Status)
+	err := row.Scan(&p.ID, &p.Label, &p.StartsOn, &p.EndsOn, &p.TimeZone, &p.Status, &p.Jargon)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNotFound
 	}
@@ -48,6 +48,11 @@ func (s *Store) SetPeriodStatus(ctx context.Context, q Querier, pid id.ID, statu
 		closed = &now
 	}
 	return scanPeriod(q.QueryRow(ctx, `update periods set status = $2, closed_at = $3 where id = $1 returning `+periodColumns, pid, status, closed))
+}
+
+// SetPeriodJargon changes the nama jargon of a period; "" clears it.
+func (s *Store) SetPeriodJargon(ctx context.Context, q Querier, pid id.ID, jargon string) (api.Period, error) {
+	return scanPeriod(q.QueryRow(ctx, `update periods set jargon = $2 where id = $1 returning `+periodColumns, pid, jargon))
 }
 
 // PeriodDivisions returns the divisions of a period, by name.

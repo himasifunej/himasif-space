@@ -21,13 +21,18 @@ const (
 	// OnboardWebAppBannerOff hides the web's "Pakai Space untuk Windows"
 	// bar for good: "Jangan ingatkan lagi", in every browser.
 	OnboardWebAppBannerOff = "webAppBannerOff"
+	// OnboardJargonLater is "Nanti saja" on Untukku's prompt for BPH to
+	// fill the period's nama jargon (#132): the prompt comes back some
+	// days after it. Unlike the other marks it takes the time of the
+	// latest press.
+	OnboardJargonLater = "jargonLater"
 	// OnboardWAHello is set by the server once it queued the test message
 	// to a member's newly linked WhatsApp; clients cannot set it.
 	OnboardWAHello = "waHello"
 )
 
 // OnboardingKeys are the marks a client may set or clear.
-var OnboardingKeys = []string{OnboardWelcome, OnboardProfile, OnboardTasks, OnboardTour, OnboardChecklistHidden, OnboardHandover, OnboardWebAppBannerOff}
+var OnboardingKeys = []string{OnboardWelcome, OnboardProfile, OnboardTasks, OnboardTour, OnboardChecklistHidden, OnboardHandover, OnboardWebAppBannerOff, OnboardJargonLater}
 
 // Onboarding is the caller's onboarding progress: the marks recorded, by
 // key, and what the server derives. Accounts that existed before

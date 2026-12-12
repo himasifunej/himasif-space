@@ -242,6 +242,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/periods", s.handle(s.createPeriod))
 	mux.Handle("POST /api/periods/{periodId}/activate", s.handle(s.activatePeriod))
 	mux.Handle("POST /api/periods/{periodId}/close", s.handle(s.closePeriod))
+	mux.Handle("PUT /api/periods/{periodId}/jargon", s.handle(s.setPeriodJargon))
 	mux.Handle("GET /api/periods/{periodId}/monitors", s.handle(s.listMonitorGrants))
 	mux.Handle("POST /api/periods/{periodId}/monitors", s.handle(s.grantMonitor))
 	mux.Handle("DELETE /api/periods/{periodId}/monitors/{grantId}", s.handle(s.revokeMonitor))

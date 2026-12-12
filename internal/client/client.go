@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 // DefaultTimeout bounds each request when Client.HTTP is nil.
@@ -182,6 +183,13 @@ func (c *Client) Periods(ctx context.Context) ([]api.Period, error) {
 	var l api.List[api.Period]
 	err := c.do(ctx, http.MethodGet, "/api/periods", nil, &l)
 	return l.Items, err
+}
+
+// SetPeriodJargon fills or clears the nama jargon of a period (BPH).
+func (c *Client) SetPeriodJargon(ctx context.Context, periodID id.ID, jargon string) (api.Period, error) {
+	var out api.Period
+	err := c.do(ctx, http.MethodPut, "/api/periods/"+periodID.String()+"/jargon", api.PeriodJargonUpdate{Jargon: jargon}, &out)
+	return out, err
 }
 
 // Divisions lists the divisions.

@@ -172,6 +172,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"Pengetahuan", "Ringkasan perubahan", "Sunting Pengetahuan", "field", ""},
 	{"Pengetahuan", "Simpan versi baru", "Sunting Pengetahuan", "button", ""},
 	{"Pengetahuan", "Sunting", "Pengetahuan HIMASIF", "button", ""},
+	{"Pengetahuan", "Nama jargon kepengurusan", "Nama jargon kepengurusan", "section", ""},
 	{"Pengetahuan", "Riwayat versi", "Riwayat versi", "section", ""},
 	{"Pengetahuan", "Lihat", "Riwayat versi", "button", ""},
 	{"Pengetahuan", "Pulihkan versi ini", "Riwayat versi", "button", ""},
