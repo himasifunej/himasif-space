@@ -13,3 +13,7 @@ Branch `feat/116-notes-ui-b`. Owner memilih opsi B "Proker sebagai pusat" dari c
 | Refleksi dan rekap | `refleksi_b.go` | Satu pertanyaan per langkah. Rekap dikelompokkan per divisi dari `GET /api/reflection-rounds/{id}/recap`. Tidak ada tombol "Ingatkan" karena belum ada endpoint pengingat manual; pengingat otomatis 114 tetap jalan. |
 
 Uji: unit test headless untuk semua logika baru. Playwright (Chromium bawaan) dijalankan di 1440 dan 390 terhadap server uji pribadi dengan akun `[DUMMY]`; tangkapan layar ada di `docs/screenshots/116-notes-ui-b/`.
+
+## Refleksi: alat pengelola dan Buka putaran (feat/refleksi-ui-b, 12 Des 2026)
+
+Sisa UI minimum 114 di halaman Refleksi digambar ulang dengan komponen B: `refleksi_manage.go`. Rekap/Baca jadi pil toggle, Perpanjang 3 hari dan Tutup sekarang (merah) tombol bergaris di kanan; di HP keempatnya bertumpuk selebar layar. "Buka putaran" jadi kartu form "Putaran baru": kartu pilihan awal/akhir (yang sudah ada di periode itu nonaktif), Tenggat lewat `whenField` (kalender + `clockControl`/PickTime) dengan pilihan cepat 3/7/14 hari, ringkasan, lalu tombol. Pilihan cepat dibulatkan ke 5 menit berikutnya (dulu tepat sekarang + N hari). Peringatan tenggat lewat atau > 3 bulan menyalin aturan `createReflectionRound`; server tetap penentu. Izin dan API tidak berubah. Tangkapan layar: `docs/screenshots/refleksi-ui-b/` (Playwright Chromium bawaan, server uji 8796, akun `[DUMMY]`).

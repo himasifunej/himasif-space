@@ -20,15 +20,19 @@ type refleksiFake struct {
 	created  []api.HariHListRequest
 	addItems [][]api.HariHItemRequest
 	recap    api.ReflectionRecap
+	opened   []api.ReflectionRoundRequest
+	updates  []api.ReflectionRoundUpdate
 }
 
 func (f *refleksiFake) Reflections(context.Context, id.ID) (api.ReflectionOverview, error) {
 	return f.ov, nil
 }
 func (f *refleksiFake) OpenReflectionRound(_ context.Context, _ id.ID, r api.ReflectionRoundRequest) (api.ReflectionRound, error) {
+	f.opened = append(f.opened, r)
 	return api.ReflectionRound{Kind: r.Kind}, nil
 }
-func (f *refleksiFake) UpdateReflectionRound(context.Context, id.ID, api.ReflectionRoundUpdate) (api.ReflectionRound, error) {
+func (f *refleksiFake) UpdateReflectionRound(_ context.Context, _ id.ID, u api.ReflectionRoundUpdate) (api.ReflectionRound, error) {
+	f.updates = append(f.updates, u)
 	return api.ReflectionRound{}, nil
 }
 func (f *refleksiFake) SubmitReflection(_ context.Context, rid id.ID, r api.ReflectionSubmit) (api.Reflection, error) {
