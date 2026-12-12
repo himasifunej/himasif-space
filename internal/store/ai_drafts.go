@@ -30,6 +30,8 @@ type AIDraft struct {
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
 	DecidedAt      *time.Time
+	// ConfirmedIn is where it was confirmed: "space" or "chat" (#125).
+	ConfirmedIn string
 }
 
 // Expired reports whether a pending draft can no longer be confirmed.
@@ -37,12 +39,12 @@ func (d AIDraft) Expired(now time.Time) bool {
 	return d.Status == "pending" && !now.Before(d.ExpiresAt)
 }
 
-const aiDraftColumns = `d.id, d.user_id, d.connection_id, c.name, d.kind, d.summary, d.payload, d.preview, d.status, d.result, d.created_at, d.expires_at, d.decided_at`
+const aiDraftColumns = `d.id, d.user_id, d.connection_id, c.name, d.kind, d.summary, d.payload, d.preview, d.status, d.result, d.created_at, d.expires_at, d.decided_at, coalesce(d.confirmed_in, '')`
 
 func scanAIDraft(row pgx.Row) (AIDraft, error) {
 	var d AIDraft
 	var result []byte
-	err := row.Scan(&d.ID, &d.UserID, &d.ConnectionID, &d.ConnectionName, &d.Kind, &d.Summary, &d.Payload, &d.Preview, &d.Status, &result, &d.CreatedAt, &d.ExpiresAt, &d.DecidedAt)
+	err := row.Scan(&d.ID, &d.UserID, &d.ConnectionID, &d.ConnectionName, &d.Kind, &d.Summary, &d.Payload, &d.Preview, &d.Status, &result, &d.CreatedAt, &d.ExpiresAt, &d.DecidedAt, &d.ConfirmedIn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIDraft{}, ErrNotFound
 	}
@@ -104,13 +106,14 @@ func (s *Store) CountPendingAIDrafts(ctx context.Context, q Querier, connectionI
 }
 
 // DecideAIDraft settles a pending draft as confirmed or rejected, with
-// what came of it.
-func (s *Store) DecideAIDraft(ctx context.Context, q Querier, did id.ID, status string, result any, now time.Time) error {
+// what came of it; in is where: "space" (the /k/ page or Untukku) or
+// "chat" (jalankan_draf, #125).
+func (s *Store) DecideAIDraft(ctx context.Context, q Querier, did id.ID, status, in string, result any, now time.Time) error {
 	b, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
-	tag, err := q.Exec(ctx, `update ai_drafts set status = $2, result = $3, decided_at = $4 where id = $1 and status = 'pending'`, did, status, b, now)
+	tag, err := q.Exec(ctx, `update ai_drafts set status = $2, result = $3, decided_at = $4, confirmed_in = $5 where id = $1 and status = 'pending'`, did, status, b, now, in)
 	if err != nil {
 		return err
 	}
@@ -118,6 +121,13 @@ func (s *Store) DecideAIDraft(ctx context.Context, q Querier, did id.ID, status 
 		return ErrConflict
 	}
 	return nil
+}
+
+// SetAIDraftLink gives a pending draft a new confirmation link, whose
+// token hashes to linkHash: the old link stops working.
+func (s *Store) SetAIDraftLink(ctx context.Context, q Querier, did id.ID, linkHash []byte) error {
+	_, err := q.Exec(ctx, `update ai_drafts set link_hash = $2 where id = $1 and status = 'pending'`, did, linkHash)
+	return err
 }
 
 // SetAIDraftPayload replaces a pending draft's payload and preview, as when

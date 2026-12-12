@@ -30,7 +30,7 @@ func (a *App) settingsGroups() []settingsGroup {
 		}
 	}
 	account := []settingsEntry{{"Akun", "Akun dan aplikasi", "Nama, email, kata sandi, keluar", "user"}}
-	account = append(account, settingsEntry{"Integrasi", "Sambungkan ke AI", "Muse, Claude, ChatGPT: Hubungkan AI dan izinnya", "spark"})
+	account = append(account, settingsEntry{"Integrasi", "Hubungkan AI", "Muse, Claude, ChatGPT: koneksi, izin, dan riwayatnya", "spark"})
 	if a.isMonitor() {
 		account = append(account, settingsEntry{"Ringkasan mingguan", "Ringkasan mingguan BPH", "Senin 07.00, WhatsApp atau email", "eye"})
 	}

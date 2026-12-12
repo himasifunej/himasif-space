@@ -383,6 +383,7 @@ func (s *Server) Handler() http.Handler {
 	// member's AI connections and the developer docs.
 	s.aiRoutes(mux)
 	s.aiDraftRoutes(mux)
+	s.aiActionRoutes(mux)
 	// Pengetahuan HIMASIF and the needs AIs record (#112).
 	s.knowledgeRoutes(mux)
 	// Refleksi periode and list hari-H (#114).

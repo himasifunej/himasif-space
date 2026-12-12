@@ -350,7 +350,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	if u.Kind == api.AccountOrganizationAdmin {
 		s.clearPageSession(w)
-		s.oauthErrorPage(w, r, "Akun admin bersama tidak bisa dipakai AI", "Sambungkan AI dari akun pribadimu sendiri. Buka tautan ini lagi, lalu masuk dengan akun pribadi.")
+		s.oauthErrorPage(w, r, "Akun admin bersama tidak bisa dipakai AI", "Hubungkan AI dari akun pribadimu sendiri. Buka tautan ini lagi, lalu masuk dengan akun pribadi.")
 		return
 	}
 	switch action {

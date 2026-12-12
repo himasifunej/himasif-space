@@ -55,3 +55,17 @@ Tanggal: 11 Desember 2026, WIB. Menerapkan note "Space — integrasi agen AI (MC
 | Foto bukti | Tautan unggah `/unggah/<token>` sekali pakai, 30 menit, satu gambar ≤ 5 MB (jenis dari isi berkas), lewat `uploadTaskAttachment` yang sudah ada. Foto baru menjadi bukti setelah draf setorannya disetujui |
 | Pemantauan | `ringkasan_divisi` dengan scope `monitor:read` memakai `/monitor` sebagai pemilik akun, hanya bila ia memegang `org.monitor`. Pengecualian sempit dari "principal AI tanpa status pemantau": baca saja, tercatat seperti pembacaan dashboard |
 | Scope | Diterbitkan juga untuk token pribadi: `tasks:write`, `tasks:review`, `tasks:evidence`, `ping:send`, `members:read`, `monitor:read`. Aman karena semua yang menulis untuk orang lain melewati draf dan konfirmasi manusia {{Perlu keputusan owner: note §12.5 butir 5}} |
+
+## Lanjutan #125: persetujuan di chat
+
+Tanggal: 12 Desember 2026, WIB. Keputusan owner CHT-01–CHT-08 di [decision register](../decision-register.md). **Menggantikan** baris "Konfirmasi" bagian #115 di atas: konfirmasi di Space tidak lagi wajib. Baris lain bagian itu tetap berlaku.
+
+| Area | Keputusan |
+|---|---|
+| Persetujuan | AI menampilkan ringkasan draf dan bertanya di chat; pada "ya" pemilik akun ia memanggil alat **`jalankan_draf(draft_id)`**. Server memeriksa: draf milik pemilik token dan koneksi yang sama (lainnya 404 "tidak ditemukan"), scope jenis drafnya, belum diputuskan, belum kedaluwarsa. Lalu `aiSettleDraft` menjalankannya persis seperti Setuju di `/k/`: handler API yang ada, sebagai pemilik akun, hak dicek ulang, draf diklaim lebih dulu dalam transaksi. Audit: `via` nama AI, `confirmedDraft`, `confirmedIn: "chat"`; `ai_drafts.confirmed_in` mencatat `chat` atau `space` |
+| Riwayat | Tabel `ai_actions` (migrasi `0051_ai_actions.sql`): satu baris per efek (tiap tugas, Ping, tinjauan, setoran) dengan orang yang terkena, versi tugas sesaat setelah aksi, dan data pembatalannya. `GET /api/me/ai-actions` (Untukku, 6 jam terakhir dan belum dibatalkan), `GET /api/me/ai-connections/{id}/actions` (Riwayat, 100 terakhir) |
+| Batalkan | `POST /api/me/ai-actions/{id}/undo`, hanya sesi aplikasi pemilik akun (token AI 401). Ditolak 409 bila versi tugas sudah berubah sejak aksi AI. Tugas: `moveTask` ke Dibatalkan dengan alasan "Dibatalkan dari Riwayat AI"; setoran: `withdrawTaskEvidence`; tinjauan: bukti kembali `pending` dan tugas ke Perlu tinjauan (`task.evidence.review_undo`), PJ diberi tahu; Ping: hanya `delivery_recipients` yang masih `queued` dengan `available_at` di masa depan yang dibatalkan. Audit `ai.action_undo` |
+| Saklar | `ai_connections.confirm_in_space` (bawaan false), `PATCH /api/me/ai-connections/{id}` `{confirmInSpace}`. Bila nyala, `siapkan_*` menjawab `konfirmasi: "space"` dan `jalankan_draf` menolak (`confirm_in_space`, 403) sambil memberi tautan `/k/` baru (token diganti; tautan lama tidak berlaku) |
+| Batas | 30 baris impor, 30 penerima Ping, draf 24 jam, 20 draf menunggu per koneksi. Baris impor tanpa hasil yang diharapkan ditandai sejak `siapkan_*` |
+
+Konsekuensi dan risiko: Space tidak bisa memastikan bahwa "ya" di chat datang dari pemilik akun, atau bahwa perintahnya bukan dari pesan terusan. Risiko ini diterima owner dan dimitigasi dengan instruksi tool, riwayat + Batalkan, batas jumlah, cek hak saat dijalankan, dan saklar per koneksi. Ping yang sudah terkirim tidak bisa ditarik.

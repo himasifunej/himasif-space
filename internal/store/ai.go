@@ -40,13 +40,16 @@ type AIConnection struct {
 	// the URI its tokens are for (the canonical URI of /mcp).
 	ClientID *string
 	Resource string
+	// ConfirmInSpace is "Selalu minta persetujuanku di Space" (#125): the
+	// AI may not run a draft from the chat, only send its /k/ link.
+	ConfirmInSpace bool
 }
 
-const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason, c.agent, c.last_refused_at, c.last_refused_reason, c.last_refused_detail, c.client_id, c.resource`
+const aiConnectionColumns = `c.id, c.user_id, c.kind, c.name, c.scopes, c.token_hint, c.created_at, c.last_used_at, c.expires_at, c.revoked_at, c.revoked_reason, c.agent, c.last_refused_at, c.last_refused_reason, c.last_refused_detail, c.client_id, c.resource, c.confirm_in_space`
 
 func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 	var c AIConnection
-	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason, &c.Agent, &c.LastRefusedAt, &c.LastRefusedReason, &c.LastRefusedDetail, &c.ClientID, &c.Resource}, extra...)...)
+	err := row.Scan(append([]any{&c.ID, &c.UserID, &c.Kind, &c.Name, &c.Scopes, &c.TokenHint, &c.CreatedAt, &c.LastUsedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevokedReason, &c.Agent, &c.LastRefusedAt, &c.LastRefusedReason, &c.LastRefusedDetail, &c.ClientID, &c.Resource, &c.ConfirmInSpace}, extra...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIConnection{}, ErrNotFound
 	}
@@ -145,6 +148,13 @@ func (s *Store) CountAIConnections(ctx context.Context, q Querier, uid id.ID, no
 func (s *Store) RevokeAIConnection(ctx context.Context, q Querier, cid, uid id.ID, reason string, now time.Time) (AIConnection, error) {
 	return scanAIConnection(q.QueryRow(ctx, `update ai_connections c set revoked_at = $3, revoked_reason = $4
 		where c.id = $1 and c.user_id = $2 and c.revoked_at is null returning `+aiConnectionColumns, cid, uid, now, reason))
+}
+
+// SetAIConfirmInSpace sets a member's connection's "Selalu minta
+// persetujuanku di Space" and returns the connection.
+func (s *Store) SetAIConfirmInSpace(ctx context.Context, q Querier, cid, uid id.ID, on bool) (AIConnection, error) {
+	return scanAIConnection(q.QueryRow(ctx, `update ai_connections c set confirm_in_space = $3
+		where c.id = $1 and c.user_id = $2 and c.revoked_at is null returning `+aiConnectionColumns, cid, uid, on))
 }
 
 // RevokeUserAIConnections ends every connection of an account.

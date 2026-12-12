@@ -112,6 +112,9 @@ func mcpTools(c *aiCaller) []mcpTool {
 	all = append(all, mcpRegistered()...)
 	out := []mcpTool{}
 	for _, t := range all {
+		if t.Name == "jalankan_draf" && c != nil && !aiRunsDrafts(c) {
+			continue
+		}
 		if c == nil || c.has(mcpToolScope(t.Name)) {
 			out = append(out, t)
 		}
