@@ -220,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/web-session", s.webSessionFromBearer)
 	mux.HandleFunc("GET /masuk", s.loginPageGet)
 	mux.HandleFunc("POST /masuk", s.loginPagePost)
+	mux.HandleFunc("GET /halaman/font/{file}", pageFont)
 	mux.Handle("GET /api/me", s.authed(s.me))
 	mux.Handle("GET /api/periods", s.authed(s.periods))
 	mux.Handle("GET /api/divisions", s.authed(s.divisions))

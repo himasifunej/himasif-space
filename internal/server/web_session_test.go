@@ -78,7 +78,7 @@ func TestWebSignInPageForm(t *testing.T) {
 		`name="email" type="email"`,
 		`autocomplete="username"`,
 		`type="password" autocomplete="current-password"`,
-		`<button type="submit">Masuk</button>`,
+		`type="submit" data-verb="Masuk"`,
 		`name="csrf"`,
 	} {
 		if !strings.Contains(page, want) {

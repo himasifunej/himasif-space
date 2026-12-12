@@ -113,7 +113,7 @@ func (b *browser) allow(q url.Values, grant ...string) url.Values {
 // redirects on (agent.meta.ai to muse.ai) was blocked without a word (#128).
 func backLink(t *testing.T, page string, h http.Header) string {
 	t.Helper()
-	m := regexp.MustCompile(`<a class="go" id="back" href="([^"]+)"`).FindStringSubmatch(page)
+	m := regexp.MustCompile(`<a class="btn pri" id="back" href="([^"]+)"`).FindStringSubmatch(page)
 	if m == nil || !strings.Contains(page, "location.replace(a.href)") {
 		t.Fatalf("no back link\n%s", page)
 	}

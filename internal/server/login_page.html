@@ -1,64 +1,36 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{{template "space-head"}}
 <meta name="referrer" content="same-origin">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#151411">
 <title>Masuk · Space HIMASIF</title>
-<link rel="icon" href="/favicon.ico">
-<style>
-:root{--bg:#f4efe5;--card:#fffdf8;--ink:#24221c;--soft:#6b665b;--line:#e3dccd;--acc:#1a1915;--accInk:#fffdf8;--warn:#9a3b1f;--chip:#efebe3}
-@media (prefers-color-scheme:dark){:root{--bg:#11110f;--card:#1b1a16;--ink:#efebe3;--soft:#b7b0a2;--line:#3c382f;--acc:#d7c3a0;--accInk:#1a1915;--chip:#24221c;--warn:#f0a487}}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.band{height:96px;background:#151411 url(/mail/band-sarang-gelap.png) center/cover no-repeat}
-.wrap{max-width:440px;margin:-56px auto 0;padding:0 16px 40px}
-.island{display:inline-flex;align-items:center;gap:10px;background:#1a1915;color:#fff;border-radius:999px;padding:8px 16px 8px 12px;font-size:14px;line-height:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:100%}
-.island img{width:27px;height:16px;flex:none}
-.card{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
-.brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.mark{width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:8px;flex:none}
-.mark img{width:100%;height:100%;object-fit:contain;display:block}
-.brand b{display:block;font-size:17px;line-height:22px}
-.brand span{display:block;font-size:13px;color:var(--soft)}
-h1{font-size:22px;line-height:28px;margin:0 0 6px;letter-spacing:-.01em}
-.sub{color:var(--soft);margin:0 0 6px;font-size:15px}
-label.f{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
-input.t{width:100%;font:inherit;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
-input.t:focus{outline:2px solid var(--acc);outline-offset:1px}
-button{font:inherit;font-weight:600;border-radius:10px;padding:12px 18px;cursor:pointer;border:1px solid var(--acc);min-height:48px;width:100%;margin-top:22px;background:var(--acc);color:var(--accInk)}
-.err{background:rgba(154,59,31,.1);color:var(--warn);border-radius:10px;padding:10px 14px;margin:14px 0 0;font-size:14px}
-.ok{background:var(--chip);border-radius:10px;padding:10px 14px;margin:14px 0 0;font-size:14px}
-.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-top:16px;font-size:14px}
-.links a{color:var(--soft);padding:6px 0}
-.foot{margin-top:16px;font-size:13px;color:var(--soft)}
-@media (max-width:420px){.card{padding:18px}h1{font-size:20px}}
-</style>
 </head>
 <body>
-<div class="band" aria-hidden="true"></div>
-<main class="wrap">
-<div class="island" role="status"><img src="/mail/ace-eyes.png" alt="">{{.Island}}</div>
-<div class="card">
-<div class="brand"><div class="mark"><img src="/mail/himasif-mark.png" alt=""></div><div><b>Space</b><span>Ruang Kerja HIMASIF</span></div></div>
+{{template "space-bg"}}
+<div class="island{{if .Message}} bad{{end}}" id="island" role="status"><span class="eyes" aria-hidden="true"><i></i><i></i></span><span class="msg">{{.Island}}</span></div>
+<main class="narrow">
+<div class="lockup"><span class="tile">{{template "space-cube"}}</span><span><b>Space</b><small>Ruang Kerja HIMASIF</small></span></div>
 <h1>Masuk ke Space</h1>
-<p class="sub">Pakai email dan kata sandi akun Space-mu. Kamu tetap masuk di peramban ini sampai menekan Keluar.</p>
-{{if .Notice}}<p class="ok" role="status">{{.Notice}}</p>{{end}}
-{{if .Message}}<p class="err" role="alert">{{.Message}}</p>{{end}}
-<form method="post" action="/masuk" id="masuk">
+<p class="lead">Pakai email dan kata sandi akun Space-mu. Kamu tetap masuk di peramban ini sampai menekan Keluar.</p>
+{{if .Notice}}<p class="banner ok" role="status"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>{{.Notice}}</span></p>{{end}}
+{{if .Message}}<p class="banner" role="alert">{{template "space-alert-icon"}}<span>{{.Message}}</span></p>{{end}}
+<form method="post" action="/masuk" id="masuk" class="stack">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="next" value="{{.Next}}">
-<label class="f" for="email">Email</label>
-<input class="t" id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="{{.Email}}"{{if not .Email}} autofocus{{end}}>
-<label class="f" for="password">Kata sandi</label>
-<input class="t" id="password" name="password" type="password" autocomplete="current-password" required{{if .Email}} autofocus{{end}}>
-<button type="submit">Masuk</button>
+<div class="fld"><label for="email">Email</label><span class="inp"><input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="{{.Email}}"{{if not .Email}} autofocus{{end}}></span></div>
+<div class="fld"><label for="password">Kata sandi</label><span class="inp"><input id="password" name="password" type="password" autocomplete="current-password" required{{if .Email}} autofocus{{end}}>{{template "space-eye"}}</span></div>
+<button class="btn pri" type="submit" data-verb="Masuk" data-busy="Memeriksa…" data-island="Memeriksa akunmu…">Masuk</button>
 </form>
 <div class="links"><a href="/?akun=lupa">Lupa kata sandi?</a><a href="/?akun=tautan">Buka tautan dari email</a></div>
-<p class="foot">Akun dibuat lewat undangan dari kadiv.</p>
-</div>
+<p class="fine c">Akun dibuat lewat undangan dari kadiv.</p>
 </main>
+{{template "space-toast"}}
+<script nonce="{{.Nonce}}">
+(function(){
+{{template "space-busy"}}
+var f = document.getElementById("masuk");
+if (f) busyForm(f);
+})();
+</script>
 </body>
 </html>
