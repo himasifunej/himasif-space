@@ -9,7 +9,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -63,56 +62,70 @@ func TestIslandNotchCutNeverFolds(t *testing.T) {
 	}
 }
 
-var (
-	notchTestBack = color.RGBA{40, 90, 200, 255}
-	notchTestInk  = ui.RGB(10, 10, 10)
-	notchTestRing = ui.RGB(230, 30, 30)
-)
+// notchTestInk is the notch's color in these tests: the dark brown of
+// "Ikut tema" on a dark Space, where owners saw the black edge (#127c).
+var notchTestInk = ui.RGB(46, 36, 30)
 
-// islandNotchRender draws case k at scale s, as the island draws it, on a
-// blue desktop.
-func islandNotchRender(k islandNotchCase, s float32) (*image.RGBA, float32) {
-	const ox = 16
-	cut := islandNotchCut(k.g, ox, k.oy)
-	w, h := (int(k.g[0])+2*ox+3)/4*4, 64 // whole pixels at every scale
+// islandNotchRender draws case k at scale s as the island's window holds
+// it: the notch on nothing, w DIP wide (a multiple of 4, whole pixels at
+// every scale).
+func islandNotchRender(k islandNotchCase, s float32, w int) *image.RGBA {
+	cut := islandNotchCut(k.g, notchTestOX, k.oy)
+	h := 64
+	if k.g[1] > 48 {
+		h = int(k.g[1]) + 16
+	}
 	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Size(float32(w), float32(h)).Background(ui.RGB(notchTestBack.R, notchTestBack.G, notchTestBack.B)).Children(func() {
-			islandNotchBody(c, ox, float32(k.oy), float32(k.g[0]), float32(k.g[1]), cut, notchTestInk, notchTestRing)
+		c.Root().Background(ui.Transparent)
+		ui.Box(c).Size(float32(w), float32(h)).Children(func() {
+			islandNotchBody(c, notchTestOX, float32(k.oy), float32(k.g[0]), float32(k.g[1]), cut, notchTestInk)
 		})
 	}, w, h)
 	tt.SetScale(s)
 	tt.Frame()
-	return tt.Image(), ox
+	return tt.Image()
 }
+
+const notchTestOX = 16
+
+func notchTestWidth(k islandNotchCase) int { return (int(k.g[0]) + 2*notchTestOX + 3) / 4 * 4 }
 
 var islandNotchScales = []float32{1, 1.25, 1.5, 2}
 
+// notchOpaque reports whether pixel x, y of m is the notch's ink, whole.
+func notchOpaque(m *image.RGBA, x, y int) bool {
+	if !(image.Point{x, y}.In(m.Bounds())) {
+		return false
+	}
+	c := m.RGBAAt(x, y)
+	d := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
+	return c.A == 255 && d(c.R, notchTestInk.R)+d(c.G, notchTestInk.G)+d(c.B, notchTestInk.B) <= 3
+}
+
 // The notch and its shoulders are one shape: across the row just under
 // the top edge, from one shoulder's curve to the other's, every pixel is
-// the notch's ink, with neither the ring nor the desktop between the
-// shoulders and the notch (the seam owners saw on Windows).
+// the notch's ink, whole, with nothing between the shoulders and the
+// notch (the seam owners saw on Windows, #127b).
 func TestIslandNotchNoSeam(t *testing.T) {
 	for _, k := range islandNotchCases() {
-		cut := islandNotchCut(k.g, 16, k.oy)
+		cut := islandNotchCut(k.g, notchTestOX, k.oy)
 		if cut.Square <= 0 {
 			continue
 		}
 		for _, s := range islandNotchScales {
-			m, ox := islandNotchRender(k, s)
+			m := islandNotchRender(k, s, notchTestWidth(k))
 			sh := cut.Shoulder
 			y := sh * .25
-			// The shoulder's curve at y, then in past the ring (1 DIP
-			// across its slope, and the soft edge).
-			in := sh - math.Sqrt(sh*sh-(sh-y)*(sh-y)) - 2.5
-			from, to := float64(ox)-in, float64(ox)+k.g[0]+in
-			if from >= float64(ox) {
+			// The shoulder's curve at y, then past its soft edge.
+			in := sh - math.Sqrt(sh*sh-(sh-y)*(sh-y)) - 1.5
+			from, to := notchTestOX-in, notchTestOX+k.g[0]+in
+			if from >= notchTestOX {
 				continue // too little shows for a row across the joint
 			}
 			py := int(y * float64(s))
 			for px := int(math.Ceil(from * float64(s))); float64(px+1) <= to*float64(s); px++ {
-				c := m.RGBAAt(px, py)
-				if int(c.R)+int(c.G)+int(c.B) > 3*24 {
-					t.Errorf("%s at %.2fx: pixel %d,%d is %v, not the notch's ink", k.name, s, px, py, c)
+				if !notchOpaque(m, px, py) {
+					t.Errorf("%s at %.2fx: pixel %d,%d is %v, not the notch's ink", k.name, s, px, py, m.RGBAAt(px, py))
 					break
 				}
 			}
@@ -120,147 +133,150 @@ func TestIslandNotchNoSeam(t *testing.T) {
 	}
 }
 
-// The window's region holds every pixel the notch draws, at every scale
-// and through the morphs, so Windows never cuts its soft edge; and it
-// reaches no more than a few pixels past it, so the desktop around keeps
-// its clicks.
-func TestIslandRegionCoversNotch(t *testing.T) {
-	near := islandRgnMargin + 3 // the thin line's shoulders are smaller than the margin
+// #127c: every pixel of the window's region is one the notch covers whole,
+// so what the window holds where it draws nothing (black on owners'
+// Windows) never shows, not even as a dark edge; and the region leaves out
+// no more than the notch's soft edge.
+func TestIslandRegionInsideNotch(t *testing.T) {
 	for _, k := range islandNotchCases() {
 		for _, s := range islandNotchScales {
-			m, ox := islandNotchRender(k, s)
-			pieces := islandRegionPieces([]islandOutlineAt{{G: k.g, OX: float64(ox), OY: k.oy}}, float64(s))
-			in := func(x, y int) bool {
-				for _, p := range pieces {
-					if p.contains(x, y) {
-						return true
-					}
-				}
-				return false
-			}
+			m := islandNotchRender(k, s, notchTestWidth(k))
+			pieces := islandRegionPieces(islandOutlineAt{G: k.g, OX: notchTestOX, OY: k.oy}, float64(s))
+			bad, lost := 0, 0
 			b := m.Bounds()
-			drawn := func(x, y int) bool {
-				if !(image.Point{x, y}.In(b)) {
-					return false
-				}
-				return m.RGBAAt(x, y) != notchTestBack
-			}
-			missed, extra := 0, 0
 			for y := b.Min.Y; y < b.Max.Y; y++ {
 				for x := b.Min.X; x < b.Max.X; x++ {
-					switch d, r := drawn(x, y), in(x, y); {
-					case d && !r:
-						if missed == 0 {
-							t.Errorf("%s at %.2fx: drawn pixel %d,%d outside the region", k.name, s, x, y)
+					switch in, op := islandRgnHas(pieces, x, y), notchOpaque(m, x, y); {
+					case in && !op:
+						if bad == 0 {
+							t.Errorf("%s at %.2fx: region pixel %d,%d is %v, not the notch's ink", k.name, s, x, y, m.RGBAAt(x, y))
 						}
-						missed++
-					case r && !d:
-						found := false
-						for dy := -near; dy <= near && !found; dy++ {
-							for dx := -near; dx <= near && !found; dx++ {
-								found = drawn(x+dx, y+dy)
+						bad++
+					case op && !in:
+						edge := false
+						for dy := -3; dy <= 3 && !edge; dy++ {
+							for dx := -3; dx <= 3 && !edge; dx++ {
+								edge = !notchOpaque(m, x+dx, y+dy) && (image.Point{x + dx, y + dy}.In(b))
 							}
 						}
-						if !found {
-							extra++
+						if !edge {
+							lost++
 						}
 					}
 				}
 			}
-			if missed > 0 {
-				t.Errorf("%s at %.2fx: %d drawn pixels outside the region", k.name, s, missed)
+			if bad > 0 {
+				t.Errorf("%s at %.2fx: %d region pixels not the notch's ink", k.name, s, bad)
 			}
-			if extra > 0 {
-				t.Errorf("%s at %.2fx: %d region pixels more than %d from the drawing", k.name, s, extra, near)
+			if lost > 0 {
+				t.Errorf("%s at %.2fx: %d pixels inside the notch left out of the region", k.name, s, lost)
 			}
 		}
 	}
 }
 
-// Pictures for the handoff: each case at each scale, drawn on the blue
-// desktop, with the window's region outlined in yellow where it reaches
-// past the drawing.
+func islandRgnHas(pieces []islandRgnPiece, x, y int) bool {
+	for _, p := range pieces {
+		if p.contains(x, y) {
+			return true
+		}
+	}
+	return false
+}
+
+// islandMorphFrames are the frames of a morph from a to b, n of them, the
+// last one b.
+func islandMorphFrames(name string, a, b islandNotchCase, n int) []islandNotchCase {
+	out := make([]islandNotchCase, 0, n)
+	for i := 1; i <= n; i++ {
+		q := island.Ease(float64(i) / float64(n))
+		var g [4]float64
+		for j := range 3 {
+			g[j] = a.g[j] + (b.g[j]-a.g[j])*q
+		}
+		k := islandNotchCase{fmt.Sprintf("%s-%02d", name, i), g, a.oy + (b.oy-a.oy)*q}
+		if i == n {
+			k.g, k.oy = b.g, b.oy
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+func islandMorphs() map[string][2]islandNotchCase {
+	c := islandNotchCases()
+	return map[string][2]islandNotchCase{"buka": {c[0], c[1]}, "tutup": {c[1], c[0]}, "intip": {c[0], c[2]}, "muncul": {c[2], c[0]}}
+}
+
+// #127c: through a morph, the region of each frame lies inside both that
+// frame's picture and the one before, whichever Windows shows with it:
+// no black frame, no black box, while it opens and closes.
+func TestIslandRegionDuringMorph(t *testing.T) {
+	const w = 600
+	for name, ab := range islandMorphs() {
+		frames := islandMorphFrames(name, ab[0], ab[1], 12)
+		for _, s := range []float32{1, 1.5} {
+			prev, prevPic := ab[0], islandNotchRender(ab[0], s, w)
+			for _, k := range frames {
+				pic := islandNotchRender(k, s, w)
+				pieces := islandRegionFor(islandOutlineAt{G: k.g, OX: notchTestOX, OY: k.oy}, islandOutlineAt{G: prev.g, OX: notchTestOX, OY: prev.oy}, float64(s))
+				b := pic.Bounds()
+				for y := b.Min.Y; y < b.Max.Y; y++ {
+					for x := b.Min.X; x < b.Max.X; x++ {
+						if islandRgnHas(pieces, x, y) && !(notchOpaque(pic, x, y) && notchOpaque(prevPic, x, y)) {
+							t.Fatalf("%s at %.2fx: region pixel %d,%d left empty by this frame or the last", k.name, s, x, y)
+						}
+					}
+				}
+				prev, prevPic = k, pic
+			}
+		}
+	}
+}
+
+// islandComposite is what Windows shows of the window m with the region
+// pieces over a wallpaper: the region's pixels as the window holds them
+// over black (what owners saw where it draws nothing), the wallpaper
+// elsewhere.
+func islandComposite(m *image.RGBA, pieces []islandRgnPiece, wall color.RGBA) *image.RGBA {
+	out := image.NewRGBA(m.Bounds())
+	for y := out.Rect.Min.Y; y < out.Rect.Max.Y; y++ {
+		for x := out.Rect.Min.X; x < out.Rect.Max.X; x++ {
+			if islandRgnHas(pieces, x, y) {
+				c := m.RGBAAt(x, y) // premultiplied: over black, as it is
+				out.SetRGBA(x, y, color.RGBA{c.R, c.G, c.B, 255})
+			} else {
+				out.SetRGBA(x, y, wall)
+			}
+		}
+	}
+	return out
+}
+
+// Pictures for the handoff: each case at each scale and frames of the
+// morphs, as Windows would show them over a light and a dark wallpaper,
+// what the window holds where it draws nothing taken as black.
 func TestIslandNotchPictures(t *testing.T) {
 	dir := os.Getenv("SPACE_UI_CAPTURE_DIR")
 	if dir == "" {
 		t.Skip("SPACE_UI_CAPTURE_DIR unset")
 	}
+	walls := map[string]color.RGBA{"terang": {236, 232, 224, 255}, "gelap": {24, 30, 44, 255}}
+	shoot := func(k islandNotchCase, s float32, w int, name string) {
+		m := islandNotchRender(k, s, w)
+		pieces := islandRegionPieces(islandOutlineAt{G: k.g, OX: notchTestOX, OY: k.oy}, float64(s))
+		for wn, wall := range walls {
+			writePNG(t, filepath.Join(dir, fmt.Sprintf("%s-%s.png", name, wn)), islandComposite(m, pieces, wall))
+		}
+	}
 	for _, k := range islandNotchCases() {
 		for _, s := range islandNotchScales {
-			m, ox := islandNotchRender(k, s)
-			name := fmt.Sprintf("takik-%s-%d.png", k.name, int(s*100))
-			writePNG(t, filepath.Join(dir, name), m)
-			pieces := islandRegionPieces([]islandOutlineAt{{G: k.g, OX: float64(ox), OY: k.oy}}, float64(s))
-			r := image.NewRGBA(m.Bounds())
-			copy(r.Pix, m.Pix)
-			for y := r.Rect.Min.Y; y < r.Rect.Max.Y; y++ {
-				for x := r.Rect.Min.X; x < r.Rect.Max.X; x++ {
-					for _, p := range pieces {
-						if p.contains(x, y) && m.RGBAAt(x, y) == notchTestBack {
-							r.SetRGBA(x, y, color.RGBA{240, 200, 40, 255})
-							break
-						}
-					}
-				}
-			}
-			writePNG(t, filepath.Join(dir, "region-"+name), r)
+			shoot(k, s, notchTestWidth(k), fmt.Sprintf("takik-%s-%d", k.name, int(s*100)))
 		}
 	}
-}
-
-// #127 flicker: a morph from rest to open cuts the window a few times,
-// not on each of its frames, and every region holds the frame before,
-// this one and the target; settled, the region is the notch's own.
-func TestIslandRegionDuringMorph(t *testing.T) {
-	rest := island.NotchGeometry(island.SceneIdle, false)
-	open := island.NotchGeometry(island.SceneIdle, true)
-	at := func(g [3]float64) islandOutlineAt {
-		x := islandShape(g, 0)
-		return islandOutlineAt{G: x, OX: islandOffset(x, 0, .5), OY: 0}
-	}
-	target := at(open)
-	for _, s := range islandNotchScales {
-		var last []islandRgnPiece
-		cuts := 0
-		prev := at(rest)
-		const frames = 24
-		for i := 1; i <= frames; i++ {
-			q := island.Ease(float64(i) / frames)
-			now := at([3]float64{rest[0] + (open[0]-rest[0])*q, rest[1] + (open[1]-rest[1])*q, rest[2] + (open[2]-rest[2])*q})
-			if i == frames {
-				now = target // the springs snap to it
-			}
-			pieces := islandRegionFor(now, prev, target, now == target, float64(s))
-			for _, o := range []islandOutlineAt{now, prev, target} {
-				for _, p := range islandRegionPieces([]islandOutlineAt{o}, float64(s)) {
-					for y := max(p.T, 0); y < p.B; y++ {
-						for x := p.L; x < p.R; x++ {
-							if !p.contains(x, y) {
-								continue
-							}
-							inside := false
-							for _, r := range pieces {
-								inside = inside || r.contains(x, y)
-							}
-							if !inside {
-								t.Fatalf("%.2fx frame %d: pixel %d,%d of a notch outside the region", s, i, x, y)
-							}
-						}
-					}
-				}
-			}
-			if !slices.Equal(pieces, last) {
-				cuts++
-				last = pieces
-			}
-			prev = now
-		}
-		if want := islandRegionPieces([]islandOutlineAt{target}, float64(s)); !slices.Equal(last, want) {
-			t.Errorf("%.2fx: settled region %+v, want the notch's own", s, last)
-		}
-		t.Logf("%.2fx: %d region changes in %d frames", s, cuts, frames)
-		if cuts > 8 {
-			t.Errorf("%.2fx: %d region changes in %d frames", s, cuts, frames)
+	for name, ab := range islandMorphs() {
+		for _, k := range islandMorphFrames(name, ab[0], ab[1], 6) {
+			shoot(k, 1.25, 600, "gerak-"+k.name+"-125")
 		}
 	}
 }

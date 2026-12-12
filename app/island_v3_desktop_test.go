@@ -122,7 +122,7 @@ func v3Notch(c *ui.Context, s island.Scene, expanded bool, g [3]float64, lift fl
 		radii = []float32{0, 0, r, r}
 	}
 	ui.Box(c).Size(w+2*ox, float32(max(64, g[1]+lift+16))).Background(ui.RGB(96, 110, 140)).Children(func() {
-		islandNotchBody(c, ox, float32(lift), w, h, cut, islandInk, islandRing)
+		islandNotchBody(c, ox, float32(lift), w, h, cut, islandInk)
 		ui.Box(c).Absolute().Left(ox).Top(float32(lift)).Size(w, h).Radius(radii...).TextColor(islandText).Clip().Children(func() {
 			ex, ey := island.EyesAt(s, expanded, g[0], g[1])
 			eyeH := float32(island.EyeHeight)

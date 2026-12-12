@@ -1,0 +1,1 @@
+- **Tepi pulau Ace bersih** (#127c): garis gelap tipis di sekeliling pulau Ace dan bahunya hilang, begitu pula kilatan hitam saat takik membuka dan menutup. Tepinya kini bersih di wallpaper terang maupun gelap, di skala 100–200%.

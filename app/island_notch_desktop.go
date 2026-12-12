@@ -83,20 +83,16 @@ func islandNotchOutline(path *ui.Path, ox, oy, w, h float32, cut islandCut, clos
 }
 
 // islandNotchBody draws the notch, w×h at ox, oy in its parent, and its
-// shoulders as one filled shape in ink, under a ring of 1 DIP inside its
-// outline: one path, so nothing between the shoulders and the notch can
-// show a seam, at any scale and through every frame of a morph.
-func islandNotchBody(c *ui.Context, ox, oy, w, h float32, cut islandCut, ink, ring ui.Color) {
+// shoulders as one filled shape in ink: one path, so nothing between the
+// shoulders and the notch can show a seam. It has no ring: the window's
+// region (islandRegionPieces) cuts its edge a pixel inside the outline,
+// where a ring would show as broken bits of line.
+func islandNotchBody(c *ui.Context, ox, oy, w, h float32, cut islandCut, ink ui.Color) {
 	sh := float32(cut.Shoulder)
 	ui.Box(c.Key("notch-body")).Absolute().Left(0).Top(0).Size(ox+w+sh+2, max(oy+h, 0)+2).Draw(func(p *ui.Painter, rc ui.Rect) {
-		var fill, edge ui.Path
+		var fill ui.Path
 		islandNotchOutline(&fill, rc.X+ox, rc.Y+oy, w, h, cut, true)
-		islandNotchOutline(&edge, rc.X+ox, rc.Y+oy, w, h, cut, false)
 		p.FillPath(&fill, ink)
-		if ring.A > 0 {
-			// Stroked twice as wide and kept inside the fill: 1 DIP in.
-			p.ClipPath(&fill, func() { p.StrokePath(&edge, 2, ring) })
-		}
 	})
 }
 
@@ -105,14 +101,27 @@ func islandNotchBody(c *ui.Context, ox, oy, w, h float32, cut islandCut, ink, ri
 type islandOutlineAt struct {
 	G      [4]float64
 	OX, OY float64
+	// Inner, when set, is the cut (islandInner's) in place of the one
+	// islandNotchCut would give.
+	Inner *islandCut
 }
 
-// islandRgnMargin is how many pixels the window's region reaches past the
-// drawn outline: GDI regions are cut on whole pixels, without anti-aliasing,
-// and its round shapes are approximations; the window around the drawing
-// is transparent, so the margin keeps every soft edge pixel shown and
-// clickable, and the desktop gets the rest.
-const islandRgnMargin = 2
+// cut is how the outline is cut.
+func (o islandOutlineAt) cut() islandCut {
+	if o.Inner != nil {
+		return *o.Inner
+	}
+	return islandNotchCut(o.G, o.OX, o.OY)
+}
+
+// islandRgnInset is how many pixels inside the drawn outline the window's
+// region keeps to. Owners saw what the window holds where it draws nothing
+// as black, not as the desktop (#127c): the region of #127b, reaching 2
+// pixels past the drawing, drew a dark line around the island, and its
+// rectangle while moving black boxes. So every pixel of the region is one
+// the notch covers whole, its soft edge outside the region: the edge is
+// GDI's, on whole pixels, and clean on any wallpaper.
+const islandRgnInset = 1
 
 // islandRgnPiece is one part of the window's region, in pixels: a
 // rectangle (L, T, R, B, GDI's right and bottom exclusive), rounded by
@@ -125,44 +134,56 @@ type islandRgnPiece struct {
 	Hole       [4]int
 }
 
-// islandRegionPieces are the region's parts covering the outlines o at
-// scale s (pixels per DIP): the notch, its square top, its shoulders, the
-// second circle, each islandRgnMargin pixels past what is drawn.
-func islandRegionPieces(o []islandOutlineAt, s float64) []islandRgnPiece {
-	const m = islandRgnMargin
-	lo := func(v float64) int { return int(math.Floor(v*s)) - m }
-	hi := func(v float64) int { return int(math.Ceil(v*s)) + m }
+// islandRegionPieces are the region's parts for the outline o at scale s
+// (pixels per DIP): the notch, its square top, its shoulders and the
+// second circle, each islandRgnInset pixels inside what is drawn.
+func islandRegionPieces(o islandOutlineAt, s float64) []islandRgnPiece {
+	const m = islandRgnInset
+	lo := func(v float64) int { return int(math.Ceil(v*s)) + m }  // a left or top edge
+	hi := func(v float64) int { return int(math.Floor(v*s)) - m } // a right or bottom edge
+	g, ox, oy := o.G, o.OX, o.OY
 	var out []islandRgnPiece
-	for _, a := range o {
-		g, ox, oy := a.G, a.OX, a.OY
-		cut := islandNotchCut(g, ox, oy)
-		if g[0] > 0 && g[1] > 0 && oy+g[1] > 0 {
-			round := int(math.Ceil(2*cut.Radius*s)) + 2*m
-			out = append(out, islandRgnPiece{L: lo(ox), T: lo(oy), R: hi(ox + g[0]), B: hi(oy + g[1]), Round: round})
+	cut := o.cut()
+	if g[0] > 0 && g[1] > 0 && oy+g[1] > 0 {
+		round := max(0, int(math.Floor(2*(cut.Radius*s-m))))
+		body := islandRgnPiece{L: lo(ox), T: lo(oy), R: hi(ox + g[0]), B: hi(oy + g[1]), Round: round}
+		if cut.Square > 0 {
+			// Hanging from the edge: its top goes up out of the window,
+			// far enough that the rounding of its bottom corners is whole
+			// (GDI flattens it in a shorter rectangle).
+			body.T = min(body.T, -m, body.B-round-1)
+		}
+		if body.R > body.L && body.B > body.T {
+			out = append(out, body)
 			if cut.Square > 0 {
-				// Hanging: square from above the edge to the bottom corners.
-				out = append(out, islandRgnPiece{L: lo(ox), T: min(lo(oy), 0), R: hi(ox + g[0]), B: hi(oy + g[1] - cut.Radius)})
+				// Square from above the edge down to the bottom corners.
+				if b := int(math.Floor((oy + g[1] - cut.Radius) * s)); b > body.T {
+					out = append(out, islandRgnPiece{L: body.L, T: body.T, R: body.R, B: b})
+				}
 			}
-			if sh := cut.Shoulder; sh > 0 {
-				rad := sh*s - m // the circle drawn outside, m pixels smaller
-				for _, left := range [2]bool{true, false} {
-					cx := ox - sh
-					p := islandRgnPiece{L: lo(ox - sh), T: min(lo(oy), 0), R: lo(ox) + 1, B: hi(sh)}
-					if !left {
-						cx = ox + g[0] + sh
-						p.L, p.R = hi(ox+g[0])-1, hi(ox+g[0]+sh)
-					}
-					if rad > 0 {
-						x, y := cx*s, sh*s
-						p.Hole = [4]int{int(math.Round(x - rad)), int(math.Round(y - rad)), int(math.Round(x+rad)) + 1, int(math.Round(y+rad)) + 1}
-					}
+		}
+		if sh := cut.Shoulder; sh > 0 && cut.Square > 0 && body.R > body.L {
+			rad := sh*s + m // the circle drawn outside, m pixels larger
+			y := sh * s
+			for _, left := range [2]bool{true, false} {
+				cx := (ox - sh) * s
+				p := islandRgnPiece{L: int(math.Floor(cx)), T: -m, R: body.L, B: int(math.Floor(y))}
+				if !left {
+					cx = (ox + g[0] + sh) * s
+					p.L, p.R = body.R, int(math.Ceil(cx))
+				}
+				p.Hole = [4]int{int(math.Floor(cx - rad)), int(math.Floor(y - rad)), int(math.Ceil(cx+rad)) + 1, int(math.Ceil(y+rad)) + 1}
+				if p.R > p.L && p.B > p.T {
 					out = append(out, p)
 				}
 			}
 		}
-		if g[3] > .5 {
-			x := ox + g[0] + 8 // island.BubbleGap
-			out = append(out, islandRgnPiece{L: lo(x), T: lo(0), R: hi(x + g[3]), B: hi(g[3]), Ellipse: true})
+	}
+	if g[3] > .5 {
+		x := ox + g[0] + 8 // island.BubbleGap
+		d := islandRgnPiece{L: lo(x), T: lo(0), R: hi(x + g[3]), B: hi(g[3]), Ellipse: true}
+		if d.R > d.L && d.B > d.T {
+			out = append(out, d)
 		}
 	}
 	return out
@@ -170,7 +191,7 @@ func islandRegionPieces(o []islandOutlineAt, s float64) []islandRgnPiece {
 
 // contains reports whether pixel x, y is in the piece, the way GDI cuts
 // it (near enough: its round shapes may differ by a pixel, which the
-// margin takes).
+// inset takes).
 func (p islandRgnPiece) contains(x, y int) bool {
 	in := func(l, t, r, b int, ellipse bool, round int) bool {
 		if x < l || x >= r || y < t || y >= b {
@@ -196,30 +217,38 @@ func (p islandRgnPiece) contains(x, y int) bool {
 	return p.Hole == [4]int{} || !in(p.Hole[0], p.Hole[1], p.Hole[2], p.Hole[3], true, 0)
 }
 
-// islandRgnStep is the grid, in DIP, a moving notch's region snaps out to.
-const islandRgnStep = 8
+// islandInner is a notch inside both a and b: what two frames of a morph
+// both draw (islandRegionFor). Its box is in both boxes, its bottom
+// corners as round as the rounder, its shoulders as small as the smaller,
+// and square at the top only where both hang from the edge.
+func islandInner(a, b islandOutlineAt) islandOutlineAt {
+	if a.Inner == nil && b.Inner == nil && a.G == b.G && a.OX == b.OX && a.OY == b.OY {
+		return a
+	}
+	left := math.Max(a.OX, b.OX)
+	right := math.Min(a.OX+a.G[0], b.OX+b.G[0])
+	top := math.Max(a.OY, b.OY)
+	bottom := math.Min(a.OY+a.G[1], b.OY+b.G[1])
+	if right <= left || bottom <= top || bottom <= 0 {
+		return islandOutlineAt{}
+	}
+	ca, cb := a.cut(), b.cut()
+	w, h := right-left, bottom-top
+	cut := islandCut{Radius: math.Min(math.Max(ca.Radius, cb.Radius), math.Min(w, h)/2)}
+	if ca.Square > 0 && cb.Square > 0 {
+		// Hanging, what is above the window does not count.
+		cut.Radius = math.Min(math.Max(ca.Radius, cb.Radius), math.Min(w/2, bottom))
+		cut.Square = math.Min(cut.Radius, h)
+		cut.Shoulder = math.Max(0, math.Min(math.Min(ca.Shoulder, cb.Shoulder), bottom-cut.Radius))
+	}
+	return islandOutlineAt{G: [4]float64{w, h, cut.Radius, math.Min(a.G[3], b.G[3])}, OX: left, OY: top, Inner: &cut}
+}
 
-// islandRegionFor is the window's region at scale s for the notch now, the
-// last frame's (prev) and where it is going (target). Settled, it is the
-// notch's own shape. Moving, it is one rectangle around all three, out to
-// a grid of islandRgnStep DIP: a region that changes on every frame of a
-// morph makes Windows compose the window anew each time, which flickered;
-// this one changes a few times a morph, and the clear window around the
-// notch shows nothing where it is wider.
-func islandRegionFor(now, prev, target islandOutlineAt, settled bool, s float64) []islandRgnPiece {
-	if settled {
-		return islandRegionPieces([]islandOutlineAt{now}, s)
-	}
-	all := islandRegionPieces([]islandOutlineAt{now, prev, target}, s)
-	if len(all) == 0 {
-		return nil
-	}
-	b := all[0]
-	for _, p := range all[1:] {
-		b.L, b.T, b.R, b.B = min(b.L, p.L), min(b.T, p.T), max(b.R, p.R), max(b.B, p.B)
-	}
-	q := max(1, int(math.Round(islandRgnStep*s)))
-	down := func(v int) int { return int(math.Floor(float64(v)/float64(q))) * q }
-	up := func(v int) int { return int(math.Ceil(float64(v)/float64(q))) * q }
-	return []islandRgnPiece{{L: down(b.L), T: min(down(b.T), 0), R: up(b.R), B: up(b.B)}}
+// islandRegionFor is the window's region at scale s while the island
+// draws now, the last frame having drawn prev: inside both, as Windows
+// may show the new region with either frame's picture, so none of its
+// pixels is ever one that picture leaves empty (black, #127c). Settled,
+// it is the notch's own.
+func islandRegionFor(now, prev islandOutlineAt, s float64) []islandRgnPiece {
+	return islandRegionPieces(islandInner(now, prev), s)
 }

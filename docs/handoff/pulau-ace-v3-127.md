@@ -92,3 +92,33 @@ Hasilnya, satu morf diam → terbuka dalam 24 frame kini mengubah region 2 kali,
 **Untuk owner (hanya bisa di Windows):**
 - Bahu dan takik menyatu di 100/125/150/200%, juga saat membuka/menutup dan mengintip.
 - Tidak ada kedipan saat hover membuka takik, saat mengintip, dan saat Ace capek.
+
+## Perbaikan #127c: tepi bersih, tanpa garis dan kilatan hitam
+
+Masukan owner setelah mencoba dev f394db4 di Windows: bahu sudah menyatu, tetapi ada garis hitam tipis di sekeliling pulau, terlihat juga saat diam (kartu Aksi cepat dan bahu, gaya Ikut tema gelap), dan ada kilatan atau artefak hitam saat membuka dan menutup. Branch `fix/127c-tepi-ace`.
+
+**Penyebab.** Di Windows owner, bagian jendela pulau yang tidak digambar tampil **hitam**, bukan desktop. Asumsi #127b ("di luar gambar jendelanya bening") salah untuk mesin itu. Akibatnya:
+- region #127b melebar 2 piksel di luar gambar, sehingga jalur 2 piksel itu tampil sebagai garis hitam di sekeliling pulau, juga di sepanjang bahu;
+- piksel tepi beranti-alias (setengah transparan) bercampur dengan hitam, sehingga ada halo gelap;
+- selama bergerak, region #127b berupa persegi berkisi 8 DIP di sekeliling bentuk, sehingga sudut persegi yang tidak tergambar menjadi kotak hitam yang berkedip saat membuka dan menutup.
+
+Region tepat sebelum #127b menyembunyikan masalah ini karena hampir seluruh region tertutup gambar; yang tersisa hanya pinggiran tipis yang tidak terlihat di gaya Hitam. Sumber hitamnya belum bisa dipastikan tanpa Windows: bisa aksen `ACCENT_ENABLE_TRANSPARENTGRADIENT` di `islandClearBackdrop` dengan warna alfa 0 yang digambar DWM sebagai hitam, bisa juga isi jendela di luar swap chain. Karena itu perbaikannya tidak bergantung pada sumber tersebut.
+
+**Perbaikan: region selalu di dalam piksel yang tergambar penuh.**
+- `islandRegionPieces` kini memotong region `islandRgnInset` (1 piksel) **di dalam** garis luar: tepi kiri/atas dibulatkan ke atas lalu +1, tepi kanan/bawah dibulatkan ke bawah lalu −1, jari-jari sudut dikurangi 1 piksel, dan lingkaran cekung bahu ditambah 1 piksel. Setiap piksel di region adalah warna takik, opak penuh, dan pinggiran lembutnya ada di luar region. Hasilnya, tepi mengikuti piksel GDI dan bersih di wallpaper apa pun, apa pun isi jendela di luar gambar.
+- Badan takik yang menggantung dipanjangkan ke atas jendela supaya pembulatan sudut bawahnya utuh, karena GDI memipihkan elips di persegi yang terlalu pendek.
+- Selama bergerak, region adalah takik yang ada di dalam frame ini **dan** frame sebelumnya (`islandInner`: kotak irisan, sudut serapat yang lebih bulat, bahu sekecil yang lebih kecil). Windows boleh menampilkan region baru bersama gambar mana pun, dan tidak ada pikselnya yang kosong. Region berubah tiap frame, tetap tanpa redraw (`SetWindowRgn(..., 0)` sejak #127b) dan hanya bila pikselnya berubah.
+- Cincin 1 DIP di takik dan di lingkaran aktivitas kedua dihapus. Region yang memotong 1 piksel di dalam tepi akan menyisakan cincin itu sebagai potongan garis.
+
+**Batasan.** Gaya **Kaca** dan **Custom** dengan transparansi di bawah 100% punya isi setengah transparan. Di mesin yang menampilkan area kosong jendela sebagai hitam, keduanya akan terlihat lebih gelap dari yang diniatkan. Ini belum diuji di Windows.
+
+**Uji:**
+- `TestIslandRegionInsideNotch`: setiap piksel region adalah tinta takik yang opak penuh, dan yang tertinggal di luar region hanya pinggiran lembut, di skala 1/1,25/1,5/2 untuk diam, terbuka, mengintip, garis, frame tengah morf, dan pil Ace capek;
+- `TestIslandRegionDuringMorph`: buka, tutup, intip, dan muncul, 12 frame, di skala 1 dan 1,5. Region tiap frame tertutup penuh oleh gambar frame itu dan frame sebelumnya;
+- `TestIslandNotchNoSeam` (tanpa cincin) dan `TestIslandNotchCutNeverFolds`.
+- Gambar di `docs/screenshots/127c-tepi-ace/`: `takik-<state>-<skala>-{terang,gelap}.png` dan `gerak-{buka,tutup}-NN-125-…` (frame morf). Gambar disusun seperti yang Windows tampilkan dengan region, di atas wallpaper terang dan gelap, dengan area kosong jendela dianggap hitam (kasus terburuk). Dibuat dengan `SPACE_UI_CAPTURE_DIR=… go test -run TestIslandNotchPictures ./app`.
+
+**Untuk owner (hanya bisa di Windows):**
+- Tidak ada garis atau halo gelap di sekeliling takik dan bahu (Ikut tema gelap dan terang, Hitam), di 100/125/150/200%, di wallpaper terang dan gelap.
+- Tidak ada kilatan hitam saat membuka, menutup, dan mengintip.
+- Tepi lengkung kini mengikuti piksel (tanpa anti-alias); apakah masih terasa rapi?
