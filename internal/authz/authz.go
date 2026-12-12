@@ -63,9 +63,12 @@ var ArchiveCaps = []string{api.CapSpaceRead, api.CapNotesRead}
 // LeadRoles are the roles that lead a division's operations: the kadiv
 // and any number of pendamping, equal for tasks, deadlines, Ping, reviews
 // (self-approval included), proker and the kadiv step of the notulen
-// reminders (owner's decision, 12 Dec 2026). Roles, access, invitations,
-// 45 and the WhatsApp bot stay the kadiv's: those come from RoleCaps,
-// where the pendamping does not get them.
+// reminders (owner's decision, 12 Dec 2026), and, with BPH, editing
+// Pengetahuan HIMASIF and deciding AI proposals there; a BPH monitor pings
+// them (PDM-06). Roles, access, invitations, 45, the WhatsApp bot, sharing
+// a note publicly and configuring SOP stay the kadiv's: the first come from
+// RoleCaps, where the pendamping does not get them, the last two check the
+// kadiv role itself.
 var LeadRoles = []string{api.RoleKadiv, api.RoleCompanion}
 
 // Leads reports whether a membership role leads its division's

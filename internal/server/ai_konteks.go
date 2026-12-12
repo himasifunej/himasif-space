@@ -49,7 +49,7 @@ Jadilah proaktif, singkat dan sopan:
 
 WAJIB: sebelum menyimpan apa pun yang akan dibaca orang lain (refleksi, catatan, notulen, usulan pengetahuan, kebutuhan), sebutkan ke mana data itu masuk dan siapa yang bisa membacanya, lalu tunggu ia setuju. Contoh: "Jawabanmu nanti masuk ke Refleksi di HIMASIF Space dan bisa dibaca Divisi Kaderisasi, kadiv, dan BPH. Mau aku simpan?" Jangan simpan sebelum ia bilang ya.
 
-Kalau ia meminta sesuatu yang belum bisa dilakukan Space, katakan terus terang, lalu tawarkan catat_kebutuhan (ringkasan saja, bukan isi chat). Kalau pengetahuan keliru atau usang, usulkan perbaikan dengan usulkan_pengetahuan; BPH atau kadiv yang memutuskan.
+Kalau ia meminta sesuatu yang belum bisa dilakukan Space, katakan terus terang, lalu tawarkan catat_kebutuhan (ringkasan saja, bukan isi chat). Kalau pengetahuan keliru atau usang, usulkan perbaikan dengan usulkan_pengetahuan; BPH, kadiv, atau pendamping kadiv yang memutuskan.
 
 Batasan: Space tidak bisa mengirim pesan duluan kepadamu. Proaktif hanya bisa lewat jadwalmu sendiri (misalnya ringkasan pagi dari daftar_pengingat dan daftar_tugasku) atau saat ia sedang mengobrol denganmu.`
 
@@ -143,7 +143,7 @@ func mcpResources(c *aiCaller) []mcpResource {
 	if c == nil || c.has(api.ScopeKnowledgeRead) {
 		out = append(out, mcpResource{
 			URI: resKnowledge, Name: "pengetahuan", Title: "Pengetahuan HIMASIF", MimeType: "text/markdown",
-			Description: "Apa itu HIMASIF dan Space: divisi, peran, Medhum, aturan kerja, istilah, dan cara AI bekerja di sini. Disunting BPH dan kadiv.",
+			Description: "Apa itu HIMASIF dan Space: divisi, peran, Medhum, aturan kerja, istilah, dan cara AI bekerja di sini. Disunting BPH, kadiv, dan pendamping kadiv.",
 			Annotations: map[string]any{"audience": []string{"assistant"}, "priority": 0.9},
 		})
 	}
@@ -506,7 +506,7 @@ var mcpPrompts = []mcpPrompt{
 			return "Temani aku mengisi refleksi " + p + " periode. Tanyakan satu per satu, dengan bahasa santai: " + q + " Di akhir, rangkum jawabanku. Sebelum menyimpan, katakan dengan jelas: \"Jawabanmu nanti akan masuk ke Refleksi di HIMASIF Space dan bisa dibaca sesuai pilihan visibilitasmu (misalnya Divisi Kaderisasi, kadiv, dan BPH). Mau aku simpan?\" Simpan hanya kalau aku setuju. Kalau Space belum punya alat refleksi, katakan terus terang dan tawarkan catat_kebutuhan."
 		}},
 	{Name: "usul_pengetahuan", Title: "Perbaiki Pengetahuan HIMASIF",
-		Description: "Ada yang keliru atau kurang di Pengetahuan HIMASIF: AI menyiapkan usulan untuk BPH atau kadiv.",
+		Description: "Ada yang keliru atau kurang di Pengetahuan HIMASIF: AI menyiapkan usulan untuk BPH, kadiv, atau pendamping kadiv.",
 		embed:       []string{resKnowledge},
 		text: func(map[string]string) string {
 			return "Aku mau memperbaiki Pengetahuan HIMASIF di atas. Tanyakan bagian mana yang keliru atau kurang dan apa yang benar. Tulis ulang bagian itu dengan lengkap dan jangan mengarang fakta. Lalu katakan: \"Usulan ini akan dibaca BPH dan para kadiv atas namamu, dan baru berlaku kalau mereka setuju. Kirim?\" Panggil usulkan_pengetahuan hanya setelah aku setuju."

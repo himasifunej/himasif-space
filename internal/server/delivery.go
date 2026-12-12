@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 	"net/http"
@@ -279,13 +280,15 @@ func (s *Server) sendPing(w http.ResponseWriter, r *http.Request, p *principal) 
 				return badRequest("Penerima tidak lagi menjadi anggota ruang ini.")
 			}
 			if view.Access == api.AccessMonitor {
-				// A monitor pings a kadiv, not the members (decision 5).
+				// A monitor pings who leads the division, the kadiv or a
+				// pendamping (authz.LeadRoles), not the members (decision 5,
+				// PDM-06).
 				var kadiv bool
-				if err := q.QueryRow(r.Context(), `select exists(select 1 from memberships m join space_divisions sd on sd.period_id=m.period_id and sd.division_id=m.division_id where sd.space_id=$1 and m.user_id=$2 and m.removed_at is null and m.role='kadiv')`, sid, uid).Scan(&kadiv); err != nil {
+				if err := q.QueryRow(r.Context(), `select exists(select 1 from memberships m join space_divisions sd on sd.period_id=m.period_id and sd.division_id=m.division_id where sd.space_id=$1 and m.user_id=$2 and m.removed_at is null and m.role=any($3))`, sid, uid, authz.LeadRoles).Scan(&kadiv); err != nil {
 					return err
 				}
 				if !kadiv {
-					return fail(http.StatusForbidden, api.CodeForbidden, "Pemantau hanya dapat mengirim ping ke kadiv.")
+					return fail(http.StatusForbidden, api.CodeForbidden, "Pemantau hanya dapat mengirim ping ke kadiv atau pendamping kadiv.")
 				}
 			}
 		}

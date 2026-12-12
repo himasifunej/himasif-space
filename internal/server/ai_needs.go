@@ -350,7 +350,7 @@ func (s *Server) aiPropose(r *http.Request, p *principal, c *aiCaller, in aiProp
 	if err != nil {
 		return aiProposeOut{}, err
 	}
-	return aiProposeOut{ID: k.ID.String(), Bagian: k.Section, Mengganti: k.Replaces, Status: "menunggu keputusan BPH atau kadiv"}, nil
+	return aiProposeOut{ID: k.ID.String(), Bagian: k.Section, Mengganti: k.Replaces, Status: "menunggu keputusan BPH, kadiv, atau pendamping kadiv"}, nil
 }
 
 type aiNeedIn struct {

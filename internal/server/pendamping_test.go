@@ -76,3 +76,65 @@ func TestPendampingLeadsOperations(t *testing.T) {
 		t.Fatalf("pendamping invites = %d", c)
 	}
 }
+
+// PDM-06 (12 Dec 2026): a pendamping edits Pengetahuan HIMASIF like a
+// kadiv and receives a BPH monitor's Ping, and the monitor dashboard lists
+// them; sharing a note publicly and configuring SOP stay the kadiv's.
+func TestPendampingKnowledgeAndMonitorPing(t *testing.T) {
+	o := newMonitorOrg(t)
+	med := o.scope(o.period.ID, "mediatek")
+	pTok, pAcc := o.join(o.kadiv, o.period.ID, "mediatek", "pd6-pendamping@himasif.test", "Pendamping Enam")
+	companion := api.RoleCompanion
+	if c := o.call("PATCH", med+"/members/"+pAcc.User.ID.String(), o.kadiv, api.UpdateMemberRequest{Role: &companion, Groups: []string{}, CustomRoleIDs: []id.ID{}}, nil); c != 200 {
+		t.Fatalf("make pendamping = %d", c)
+	}
+
+	// Pengetahuan HIMASIF: the pendamping may edit; a plain member may not.
+	var k api.Knowledge
+	if c := o.call("GET", "/api/knowledge", pTok, nil, &k); c != 200 || !k.CanEdit {
+		t.Fatalf("pendamping knowledge = %d canEdit %v", c, k.CanEdit)
+	}
+	save := api.KnowledgeSave{BaseVersion: k.Version, Body: k.Body + "\nBaris dari pendamping.", Summary: "uji pendamping"}
+	if c, _ := o.errCode("PUT", "/api/knowledge", o.member, save); c != 403 {
+		t.Fatalf("member saves knowledge = %d", c)
+	}
+	var saved api.Knowledge
+	if c := o.call("PUT", "/api/knowledge", pTok, save, &saved); c != 200 || saved.Version != k.Version+1 {
+		t.Fatalf("pendamping saves knowledge = %d v%d", c, saved.Version)
+	}
+
+	// A BPH monitor sees and pings the pendamping, not a plain member.
+	o.grant()
+	var ov api.MonitorOverview
+	if c := o.call("GET", "/api/periods/"+o.period.ID.String()+"/monitor", o.bph, nil, &ov); c != 200 {
+		t.Fatalf("overview = %d", c)
+	}
+	sid := o.spaces["division-mediatek"]
+	listed := false
+	for _, s := range ov.Spaces {
+		if s.SpaceID == sid {
+			listed = slices.ContainsFunc(s.Kadiv, func(p api.PersonRef) bool { return p.ID == pAcc.User.ID })
+		}
+	}
+	if !listed {
+		t.Fatal("the monitor dashboard does not list the pendamping to ping")
+	}
+	ping := func(to id.ID) api.PingRequest {
+		return api.PingRequest{Message: "Mohon cek progres divisi.", Recipients: []id.ID{to}, Channels: []string{"device"}}
+	}
+	if c := o.call("POST", "/api/spaces/"+sid.String()+"/pings", o.bph, ping(pAcc.User.ID), nil); c != 201 && c != 200 {
+		t.Fatalf("monitor pings pendamping = %d", c)
+	}
+	if c, _ := o.errCode("POST", "/api/spaces/"+sid.String()+"/pings", o.bph, ping(o.memberID)); c != 403 {
+		t.Fatalf("monitor pings a member = %d", c)
+	}
+
+	// Still the kadiv's: sharing someone's note publicly, configuring SOP.
+	if c, _ := o.errCode("POST", "/api/notes/"+o.note.ID.String()+"/public-link", pTok, nil); c != 403 {
+		t.Fatalf("pendamping shares the kadiv's note publicly = %d", c)
+	}
+	sop := "/api/periods/" + o.period.ID.String() + "/divisions/" + o.div["mediatek"].ID.String() + "/sop/policy"
+	if c, _ := o.errCode("PUT", sop, pTok, api.SOPPolicyRequest{}); c != 403 {
+		t.Fatalf("pendamping configures SOP = %d", c)
+	}
+}

@@ -372,3 +372,4 @@ Memperluas Q57 dan Q60. Rincian teknis: `authz.LeadRoles` (`internal/authz/authz
 | PDM-03 | **Tetap hanya kadiv:** role, akses, undangan, menunjuk/mencopot 45, dan bot WhatsApp |
 | PDM-04 | **Membaca refleksi tetap Kaderisasi, BPH, dan kadiv;** Pendamping tidak ikut (belum diputuskan) |
 | PDM-05 | **Izin AI mengikuti hak yang sama dengan app:** `tasks:write`, `ping:send`, `tasks:review` dari hak Space "Kelola tugas", "Kirim ping", "Tinjau hasil" (kadiv, 45, Pendamping, peran kustom seperti Bendahara); bila definisi peran berubah, izin AI ikut berubah |
+| PDM-06 | **Ditambah 12 Des 2026:** Pendamping juga **menyunting Pengetahuan HIMASIF dan memutuskan usulan AI** di sana seperti kadiv, dan **ikut menerima Ping dari BPH pemantau** (dasbor pemantauan menyebut kadiv dan pendamping). **Tetap hanya kadiv:** membagikan catatan secara publik (kecuali catatan tulisannya sendiri, seperti anggota lain) dan mengatur SOP |

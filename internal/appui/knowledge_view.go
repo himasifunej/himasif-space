@@ -225,7 +225,7 @@ func (a *App) knowledgeSettings(c *ui.Context) {
 	}
 	t := c.Theme()
 	loc := homeLoc()
-	settingsBody(c, "Pengetahuan HIMASIF", "Yang perlu diketahui pengurus, dan AI yang tersambung ke Space, tentang HIMASIF dan cara kerja di Space. BPH dan kadiv menyuntingnya; AI hanya boleh mengusulkan.", func() {
+	settingsBody(c, "Pengetahuan HIMASIF", "Yang perlu diketahui pengurus, dan AI yang tersambung ke Space, tentang HIMASIF dan cara kerja di Space. BPH, kadiv, dan pendamping kadiv menyuntingnya; AI hanya boleh mengusulkan.", func() {
 		if st.err != "" {
 			pageNotice(c, "alert", "Belum berhasil", st.err)
 		}

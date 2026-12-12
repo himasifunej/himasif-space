@@ -12,5 +12,5 @@ const (
 func init() {
 	AIScopesIssued = append(AIScopesIssued, ScopeKnowledgeRead, ScopeKnowledgePropose)
 	AIScopeLabel[ScopeKnowledgeRead] = "Membaca Pengetahuan HIMASIF"
-	AIScopeLabel[ScopeKnowledgePropose] = "Mengusulkan perbaikan Pengetahuan HIMASIF (BPH atau kadiv yang memutuskan)"
+	AIScopeLabel[ScopeKnowledgePropose] = "Mengusulkan perbaikan Pengetahuan HIMASIF (BPH, kadiv, atau pendamping kadiv yang memutuskan)"
 }

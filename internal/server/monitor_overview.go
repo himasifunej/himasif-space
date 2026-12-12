@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 	"github.com/himasifunej/himasif-space/internal/timeutil"
@@ -133,7 +134,7 @@ func (s *Server) buildMonitorOverview(ctx context.Context, q store.Querier, peri
 		kadiv[did] = append(kadiv[did], p)
 		return nil
 	}, `select m.division_id, u.id, u.display_name from memberships m join users u on u.id = m.user_id
-		where m.period_id = $1 and m.role = 'kadiv' and m.removed_at is null and u.disabled_at is null order by u.display_name`, period.ID)
+		where m.period_id = $1 and m.role = any($2) and m.removed_at is null and u.disabled_at is null order by u.display_name`, period.ID, authz.LeadRoles)
 	if err != nil {
 		return out, err
 	}
