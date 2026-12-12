@@ -86,14 +86,14 @@ func TestMCPContext(t *testing.T) {
 	}
 	// 2026-07-28 has no initialize: server/discover gives the same.
 	disc, e := o.rpc(full, "2026-07-28", "server/discover", map[string]any{"_meta": map[string]any{}})
-	if e != nil || disc["instructions"] != aiInstructions || disc["cacheScope"] != "private" || disc["ttlMs"] == nil || disc["resultType"] != "complete" {
+	if e != nil || disc["instructions"] != instr || disc["cacheScope"] != "private" || disc["ttlMs"] == nil || disc["resultType"] != "complete" {
 		t.Fatalf("discover %v %+v", disc, e)
 	}
 	if v, _ := disc["supportedVersions"].([]any); len(v) == 0 {
 		t.Fatalf("discover versions %v", disc)
 	}
-	if len(aiInstructions) > 4000 {
-		t.Errorf("instructions are %d characters; keep them short", len(aiInstructions))
+	if len(instr) > 4500 {
+		t.Errorf("instructions are %d characters; keep them short", len(instr))
 	}
 
 	// Resources follow the scopes.
@@ -160,7 +160,7 @@ func TestMCPContext(t *testing.T) {
 		t.Fatalf("prompts/get %+v", e)
 	}
 	msgs, _ := pg["messages"].([]any)
-	if len(msgs) != 3 {
+	if len(msgs) != 4 { // brief, aku, pengetahuan, the prompt
 		t.Fatalf("kenali_aku messages %v", pg)
 	}
 	first, _ := msgs[0].(map[string]any)["content"].(map[string]any)

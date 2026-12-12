@@ -262,6 +262,7 @@ func (s *Server) knowledgeRoutes(mux *http.ServeMux) {
 
 	v1 := "/api/ai/v1"
 	mux.Handle("GET "+v1+"/aku", s.aiHandle(s.aiRESTMe))
+	mux.Handle("GET "+v1+"/brief", s.aiHandle(s.aiRESTBrief))
 	mux.Handle("GET "+v1+"/pengetahuan", s.aiHandle(s.aiRESTKnowledge))
 	mux.Handle("POST "+v1+"/pengetahuan/usulan", s.aiHandle(s.aiRESTPropose))
 	mux.Handle("POST "+v1+"/kebutuhan", s.aiHandle(s.aiRESTNeed))

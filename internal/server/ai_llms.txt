@@ -31,6 +31,7 @@ Cadangan untuk AI yang hanya mendukung API key: token pribadi. Anggota membuatny
 - tandai_selesai(id, selesai?=true)
 - ubah_tenggat(id, waktu?, zona?)
 - daftar_tugasku(status?=aktif|perlu_tinjauan|selesai|semua, sebelum?, batas?)
+- baca_brief() — brief untuk AI: peran, yang dipantau, ritme cek proaktif, cara persetujuan (sama dengan resource himasif://brief)
 - siapa_aku() — siapa pengurus yang kamu bantu (sama dengan resource himasif://aku)
 - baca_pengetahuan(bagian?) — Pengetahuan HIMASIF (resource himasif://pengetahuan, izin knowledge:read)
 - usulkan_pengetahuan(bagian, isi, alasan?, disetujui) — usulan; BPH atau kadiv yang memutuskan (knowledge:propose)
@@ -60,4 +61,4 @@ waktu: `2026-12-14` (tanggal), `2026-12-14T09:00` (WIB bila zona kosong), atau k
 
 ## Konteks
 
-Baca `instructions` (initialize, atau server/discover di 2026-07-28), lalu resource himasif://aku dan himasif://pengetahuan. Prompts: kenali_aku, ringkasan_harian, setelah_rapat, menjelang_hari_h, refleksi, usul_pengetahuan. Sebelum menyimpan apa pun yang dibaca orang lain, sebutkan ke mana data masuk dan siapa yang membacanya, lalu tunggu persetujuan (disetujui: true). Space tidak bisa mengirim pesan duluan ke AI.
+Baca `instructions` (initialize, atau server/discover di 2026-07-28): isinya menyertakan ringkasan brief pengurus ini dan versinya. Lalu baca resource himasif://brief (brief lengkap: peran, alat, yang dipantau, ritme cek, persetujuan sesuai saklarnya, bahasa), himasif://aku, dan himasif://pengetahuan. Tawarkan setelan proaktif dari brief sekali, dan pasang jadwalnya di sisimu hanya setelah ia setuju; baca ulang brief bila versinya berubah. Prompts: kenali_aku, ringkasan_harian, setelah_rapat, menjelang_hari_h, refleksi, usul_pengetahuan. Sebelum menyimpan apa pun yang dibaca orang lain, sebutkan ke mana data masuk dan siapa yang membacanya, lalu tunggu persetujuan (disetujui: true). Space tidak bisa mengirim pesan duluan ke AI.

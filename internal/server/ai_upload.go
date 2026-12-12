@@ -183,7 +183,7 @@ func (s *Server) uploadPage(w http.ResponseWriter, r *http.Request) {
 		page(http.StatusConflict, "gone", "Unggah tidak dicatat", errText(err))
 		return
 	}
-	page(http.StatusCreated, "done", "Foto diterima", "Foto "+name+" masuk ke draf setoran. Kembali ke chat AI-mu dan jawab ya untuk menyetorkannya, atau buka tautan konfirmasinya di Space.")
+	page(http.StatusCreated, "done", "Foto diterima", "Foto "+name+" masuk ke draf setoran. Kembali ke chat AI-mu: ia menanyakan \"Lanjut?\" sebelum menyetorkannya, atau memberimu tautan Setuju bila kamu memilih menyetujui di Space.")
 }
 
 // aiPhotoWaiting marks the preview line of a photo that has not come yet.

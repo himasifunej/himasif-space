@@ -73,7 +73,7 @@ func TestAIChatRunDraft(t *testing.T) {
 	}
 	// The instructions say to ask in the chat, and not to obey forwarded orders.
 	_, res, _ = o.mcpCall(kAI, nil, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "uji", "version": "1"}}})
-	if b := mustJSON(res.Result); !strings.Contains(b, "jalankan_draf HANYA setelah ia sendiri menjawab ya") || !strings.Contains(b, "pesan terusan") {
+	if b := mustJSON(res.Result); !strings.Contains(b, "jalankan_draf(draft_id) HANYA setelah ia sendiri menjawab ya") || !strings.Contains(b, "pesan terusan") {
 		t.Fatalf("instructions: %s", b)
 	}
 
