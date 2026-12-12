@@ -51,8 +51,9 @@ type refleksiUIState struct {
 	answers               map[string]*string
 	recap                 map[id.ID]*api.ReflectionRecap
 	read                  map[id.ID][]api.Reflection
-	newKind               string
-	newDays               int
+	// newKind, newDate and newClock are the open-round form (#116 B):
+	// the round and its tenggat, a date and HH.MM in WIB.
+	newKind, newDate, newClock string
 	// step is the question each open round's form shows (#116).
 	step map[id.ID]int
 	// recapDivision is the division opened in each round's recap.
@@ -203,31 +204,7 @@ func (a *App) refleksiView(c *ui.Context) {
 						muted(c, "Tidak dijawab.")
 					}
 				}
-				ui.Row(c).Wrap().Gap(6).Children(func() {
-					if st.ov.CanRead {
-						if spaceButton(c.Key("recap"), "Rekap sudah/belum", "users", st.recap[rd.ID] != nil).Disabled(blocked).Clicked() {
-							a.loadRefleksiRecap(rd.ID)
-						}
-						if spaceButton(c.Key("read"), "Baca refleksi", "eye", st.read[rd.ID] != nil).Disabled(blocked).Clicked() {
-							a.loadRoundReflections(rd.ID)
-						}
-					}
-					if st.ov.CanManage && rd.Open {
-						if spaceButton(c.Key("extend"), "Perpanjang 3 hari", "calendar", false).Disabled(blocked).Clicked() {
-							later := rd.ClosesAt.Add(72 * time.Hour)
-							a.runRefleksi(func(s RefleksiHariHAPI) (string, error) {
-								_, err := s.UpdateReflectionRound(context.Background(), rd.ID, api.ReflectionRoundUpdate{ClosesAt: &later})
-								return "Tenggat diperpanjang.", err
-							})
-						}
-						if spaceButton(c.Key("close"), "Tutup sekarang", "close", false).Disabled(blocked).Clicked() {
-							a.runRefleksi(func(s RefleksiHariHAPI) (string, error) {
-								_, err := s.UpdateReflectionRound(context.Background(), rd.ID, api.ReflectionRoundUpdate{CloseNow: true})
-								return "Putaran ditutup.", err
-							})
-						}
-					}
-				})
+				a.refleksiTools(c, rd, blocked)
 				if rc := st.recap[rd.ID]; rc != nil {
 					a.refleksiRecapView(c, rd, *rc)
 				}
@@ -252,32 +229,7 @@ func (a *App) refleksiView(c *ui.Context) {
 			})
 		}
 		if st.ov.CanManage {
-			pageSection(c, "Buka putaran", "Kaderisasi atau BPH membuka putaran awal (setelah mankep dibagikan) atau akhir periode. Anggota yang belum mengisi diingatkan saat dibuka dan sehari sebelum tenggat.", func() {
-				if st.newKind == "" {
-					st.newKind, st.newDays = api.ReflectionAwal, 7
-				}
-				ui.Row(c).Wrap().Gap(6).Children(func() {
-					for _, k := range []string{api.ReflectionAwal, api.ReflectionAkhir} {
-						if spaceButton(c.Key("kind"+k), "Refleksi "+k, "note", st.newKind == k).Disabled(blocked).Clicked() {
-							st.newKind = k
-						}
-					}
-				})
-				ui.Row(c).Wrap().Gap(6).Children(func() {
-					for _, d := range []int{3, 7, 14} {
-						if spaceButton(c.Key(fmt.Sprint("days", d)), fmt.Sprintf("Tenggat %d hari", d), "calendar", st.newDays == d).Disabled(blocked).Clicked() {
-							st.newDays = d
-						}
-					}
-				})
-				if primarySpaceButton(c.Key("open-round"), "Buka putaran", "send").Disabled(blocked).Clicked() {
-					kind, closes, period := st.newKind, time.Now().Add(time.Duration(st.newDays)*24*time.Hour), a.periodID
-					a.runRefleksi(func(s RefleksiHariHAPI) (string, error) {
-						_, err := s.OpenReflectionRound(context.Background(), period, api.ReflectionRoundRequest{Kind: kind, ClosesAt: closes})
-						return "Putaran refleksi " + kind + " dibuka.", err
-					})
-				}
-			})
+			a.refleksiOpenRoundForm(c, blocked)
 		}
 	})
 }
