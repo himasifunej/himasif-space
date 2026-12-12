@@ -373,3 +373,16 @@ Memperluas Q57 dan Q60. Rincian teknis: `authz.LeadRoles` (`internal/authz/authz
 | PDM-04 | **Membaca refleksi tetap Kaderisasi, BPH, dan kadiv;** Pendamping tidak ikut (belum diputuskan) |
 | PDM-05 | **Izin AI mengikuti hak yang sama dengan app:** `tasks:write`, `ping:send`, `tasks:review` dari hak Space "Kelola tugas", "Kirim ping", "Tinjau hasil" (kadiv, 45, Pendamping, peran kustom seperti Bendahara); bila definisi peran berubah, izin AI ikut berubah |
 | PDM-06 | **Ditambah 12 Des 2026:** Pendamping juga **menyunting Pengetahuan HIMASIF dan memutuskan usulan AI** di sana seperti kadiv, dan **ikut menerima Ping dari BPH pemantau** (dasbor pemantauan menyebut kadiv dan pendamping). **Tetap hanya kadiv:** membagikan catatan secara publik (kecuali catatan tulisannya sendiri, seperti anggota lain) dan mengatur SOP |
+
+## Keputusan owner 12 Desember 2026 — Sesi web di cookie dan halaman masuk HTML (#124)
+
+Menggantikan K-11 (kotak "Tetap masuk" dengan `localStorage`, belum pernah diterapkan). Rincian: [ADR 0005](adr/0005-sesi-web-cookie.md).
+
+| No | Keputusan |
+|---|---|
+| SES-01 | **Sesi web disimpan di cookie** HttpOnly, Secure, SameSite=Lax selama 30 hari, diperpanjang saat dipakai, dan bisa dicabut dari server. Token panjang tidak disimpan di `localStorage` atau `sessionStorage` |
+| SES-02 | **Keluar** mengakhiri sesi di server dan menghapus cookie |
+| SES-03 | **CSRF** dicegah untuk permintaan ber-cookie: origin yang sama dan header aplikasi untuk perubahan data |
+| SES-04 | **Masuk di web lewat formulir HTML** `/masuk` buatan server (gaya A+Ace seperti halaman Izinkan OAuth) agar pengelola kata sandi browser mengenalinya |
+| SES-05 | **Desktop tidak berubah** (token di Windows Credential Manager) |
+

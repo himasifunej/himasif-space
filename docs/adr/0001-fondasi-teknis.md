@@ -13,7 +13,7 @@ Tanggal: 27 Oktober 2026, WIB. Status: **berlaku**. Menyelesaikan sebagian `OPEN
 | Identitas | UUIDv7 dibuat aplikasi, tidak pernah dari judul/baris/deadline | SYN-06 |
 | Waktu | `timestamptz` (UTC) untuk instan; `date` + tipe `timeutil.Date` untuk tanggal tanpa jam; zona ruang default `Asia/Jakarta` | MED-04/05, NFR-10 |
 | Auth | Email + kata sandi; Argon2id (19 MiB, t=2, p=1); token sesi bearer 32 byte acak, server hanya menyimpan SHA-256-nya; TTL default 30 hari; batas 10 percobaan login / 15 menit per email dan per IP | Pengguna: email+pw dulu |
-| Penyimpanan token klien | Desktop: credential store OS (`mygo.Secrets`, Windows Credential Manager); web: `sessionStorage` tab | NFR-09 |
+| Penyimpanan token klien | Desktop: credential store OS (`mygo.Secrets`, Windows Credential Manager); web: `sessionStorage` tab (sejak 12 Des 2026: cookie sesi HttpOnly, [ADR 0005](0005-sesi-web-cookie.md)) | NFR-09 |
 | Email | Antarmuka `mail.Mailer` dengan driver SMTP generik; dev = Mailpit (SMTP lokal). Produksi: SMTP Amazon SES (`himasif.id` terverifikasi, kredensial di `secrets.env` di luar repo; terbukti mengirim ke simulator SES pada 27 Okt) atau Zoho Mail bila diputuskan — cukup ganti env | Pengguna: Zoho/SES, tunda kredensial |
 | Umur undangan | 7 hari, bisa dikirim ulang (diimplementasikan Sesi 1B) | Pengguna (OPEN-10) |
 | Audit | Tabel `audit_events` append-only (trigger menolak update/delete), mencatat aktor, sumber kanal, scope, target, nilai sebelum/sesudah | ACC-11, ACC-13, NFR-05 |
