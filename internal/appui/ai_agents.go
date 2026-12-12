@@ -1,16 +1,20 @@
 package appui
 
 import (
+	"bytes"
 	"embed"
+	"image/png"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/api"
 )
 
 // The AIs Pengaturan → Integrasi offers, with their marks. The logos are
-// the brands' own files (assets/SOURCES.md), drawn unchanged: Claude and
-// Gemini from Simple Icons in their brand colors, the OpenAI Blossom from
+// the brands' own files (assets/SOURCES.md), drawn unchanged: Claude from
+// Simple Icons in its brand color, Gemini's 2025 star (a PNG rendered from
+// Google's SVG, whose blurred colors MyGo's SVG cannot draw), the OpenAI Blossom from
 // OpenAI's logo pack in black or white as provided, Muse traced from the
 // owner's PNG (muse-source.png). "Lainnya" gets a plain icon.
 
@@ -27,17 +31,27 @@ func aiLogo(name string) *ui.SVG {
 
 var (
 	aiLogoClaude       = aiLogo("claude.svg")
-	aiLogoGemini       = aiLogo("gemini.svg")
 	aiLogoOpenAIBlack  = aiLogo("openai-blossom-black.svg")
 	aiLogoOpenAIWhite  = aiLogo("openai-blossom-white.svg")
 	aiLogoMuse         = aiLogo("muse.svg")
 	aiBrandClaude      = ui.Hex("#D97757") // Simple Icons "claude"
-	aiBrandGemini      = ui.Hex("#8E75B2") // Simple Icons "googlegemini"
 	aiAgentChoiceOrder = api.AIAgents
 	// aiMuseOnDark is Muse's blue lightened for dark themes: the traced
 	// gradient's dark end is 2.5:1 on a dark surface, this is 5.8:1.
 	aiMuseOnDark = ui.Hex("#4C94FF")
 )
+
+//go:embed assets/ai/gemini.png
+var aiLogoGeminiPNG []byte
+
+// aiLogoGemini is Gemini's star, decoded the first time a page shows it.
+var aiLogoGemini = sync.OnceValue(func() *ui.Bitmap {
+	img, err := png.Decode(bytes.NewReader(aiLogoGeminiPNG))
+	if err != nil {
+		panic("appui: invalid embedded Gemini logo: " + err.Error())
+	}
+	return ui.NewBitmap(FitImage(img, logoSide))
+})
 
 // aiAgent is how the page speaks of one AI: its name, the monogram drawn
 // when it has no logo, where its key goes, and how its member connects it.
@@ -129,7 +143,7 @@ func aiAgentMark(c *ui.Context, key, name string, size float32) {
 		case api.AIAgentClaude:
 			ui.Icon(c, aiLogoClaude).Size(logo, logo).TextColor(aiBrandClaude)
 		case api.AIAgentGemini:
-			ui.Icon(c, aiLogoGemini).Size(logo, logo).TextColor(aiBrandGemini)
+			ui.Image(c, aiLogoGemini()).Size(logo, logo).Fit(ui.Contain)
 		case api.AIAgentChatGPT:
 			if dark {
 				ui.Image(c, aiLogoOpenAIWhite).Size(blossom, blossom).Fit(ui.Contain)

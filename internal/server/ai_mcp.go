@@ -266,7 +266,7 @@ func (s *Server) mcpOne(r *http.Request, p *principal, c *aiCaller, m mcpRequest
 		res.Result = map[string]any{
 			"protocolVersion": version,
 			"capabilities":    mcpCapabilities(),
-			"serverInfo":      map[string]any{"name": "himasif-space", "title": "Himasif Space", "version": Version},
+			"serverInfo":      s.spaceServerInfo(),
 			"instructions":    s.aiInstructionsFor(r, p, c),
 		}
 	case "ping":

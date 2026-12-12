@@ -82,7 +82,7 @@ func (s *Server) mcpKonteks(r *http.Request, p *principal, c *aiCaller, m mcpReq
 			"supportedVersions": mcpVersions,
 			"capabilities":      mcpCapabilities(),
 			"instructions":      s.aiInstructionsFor(r, p, c),
-			"_meta":             map[string]any{"io.modelcontextprotocol/serverInfo": map[string]any{"name": "himasif-space", "title": "Himasif Space", "version": Version}},
+			"_meta":             map[string]any{"io.modelcontextprotocol/serverInfo": s.spaceServerInfo()},
 			"ttlMs":             mcpListTTL.Milliseconds(),
 			"cacheScope":        "private",
 		}, nil, true

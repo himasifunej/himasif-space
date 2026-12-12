@@ -58,10 +58,23 @@ func scanAIConnection(row pgx.Row, extra ...any) (AIConnection, error) {
 
 // CreateAIConnection records a connection whose token hashes to tokenHash.
 func (s *Store) CreateAIConnection(ctx context.Context, q Querier, c AIConnection, tokenHash []byte) error {
-	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at, agent, client_id, resource)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt, c.Agent, c.ClientID, c.Resource)
+	_, err := q.Exec(ctx, `insert into ai_connections (id, user_id, kind, name, scopes, token_hash, token_hint, created_at, expires_at, agent, client_id, resource, confirm_in_space)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		c.ID, c.UserID, c.Kind, c.Name, c.Scopes, tokenHash, c.TokenHint, c.CreatedAt, c.ExpiresAt, c.Agent, c.ClientID, c.Resource, c.ConfirmInSpace)
 	return err
+}
+
+// AIConfirmInSpaceFor reports whether a member has "Selalu minta
+// persetujuanku di Space" on for an AI they have connected: an active
+// connection of the same OAuth client, or of the same known AI (agent
+// other than "" and "other"), since an AI that registers anew each time
+// (Gemini, by Dynamic Client Registration) comes with a new client.
+func (s *Store) AIConfirmInSpaceFor(ctx context.Context, q Querier, uid id.ID, clientID, agent string, now time.Time) (bool, error) {
+	var on bool
+	err := q.QueryRow(ctx, `select exists (select 1 from ai_connections c
+		where c.user_id = $1 and c.confirm_in_space and c.revoked_at is null and (c.expires_at is null or c.expires_at > $4)
+		  and (c.client_id = $2 or ($3 not in ('', 'other') and c.agent = $3)))`, uid, clientID, agent, now).Scan(&on)
+	return on, err
 }
 
 // NoteAIRefusal records that a request of a connection was refused, for

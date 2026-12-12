@@ -113,7 +113,7 @@ var oauthGroups = []struct {
 	{"read", "Membaca", "Hanya yang boleh kamu lihat sendiri.", [][2]string{
 		{api.ScopeRemindersRead, "Pengingat"}, {api.ScopeTasksRead, "tugas"}, {"notes:read", "Catatan"},
 		{"knowledge:read", "Pengetahuan HIMASIF"}, {"members:read", "nama anggota"}, {"reflections:read", "refleksi"}, {"monitor:read", "pemantauan BPH"}}},
-	{"prepare", "Menyiapkan, kamu setujui dulu", "Tidak ada yang terkirim sebelum kamu menyetujuinya di Space.", [][2]string{
+	{"prepare", "Menyiapkan, kamu setujui dulu", "", [][2]string{
 		{"tasks:evidence", "setoran bukti"}, {api.ScopeTasksWrite, "tugas baru"}, {"ping:send", "Ping"}, {"tasks:review", "ACC bukti"}, {"knowledge:propose", "usulan Pengetahuan"}}},
 	{"write", "Menulis atas namamu", "", [][2]string{
 		{api.ScopeRemindersWrite, "Pengingat"}, {"notes:write", "Catatan"}, {"reflections:write", "refleksimu"}}},
@@ -147,8 +147,25 @@ func oauthJoin(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " dan " + items[len(items)-1]
 }
 
-// oauthGroupLine is a group's line in the summary for the ticked nouns.
-func oauthGroupLine(group string, nouns []string, client string) string {
+// Where a prepared action is approved (#125): in the chat with the AI,
+// unless the member switched on "Selalu minta persetujuanku di Space" for
+// this AI (oauthConfirmInSpace). The page's script says the same.
+const (
+	oauthPrepareChat  = "Baru dijalankan setelah kamu setujui di chat, dan bisa kamu batalkan di Space."
+	oauthPrepareSpace = "Baru terkirim setelah kamu setujui di Space."
+)
+
+// oauthPrepareSub is the "prepare" group's words under its title.
+func oauthPrepareSub(inSpace bool) string {
+	if inSpace {
+		return "Tidak ada yang terkirim sebelum kamu menyetujuinya di Space."
+	}
+	return "AI-mu menanyakannya dulu di chat; yang dijalankan tercatat di Space dan bisa dibatalkan."
+}
+
+// oauthGroupLine is a group's line in the summary for the ticked nouns;
+// inSpace says where prepared actions are approved.
+func oauthGroupLine(group string, nouns []string, client string, inSpace bool) string {
 	if len(nouns) == 0 {
 		return ""
 	}
@@ -156,18 +173,24 @@ func oauthGroupLine(group string, nouns []string, client string) string {
 	case "read":
 		return "Melihat " + oauthJoin(nouns) + "."
 	case "prepare":
-		return "Menyiapkan " + oauthJoin(nouns) + ". Baru terkirim setelah kamu setujui di Space."
+		if inSpace {
+			return "Menyiapkan " + oauthJoin(nouns) + ". " + oauthPrepareSpace
+		}
+		return "Menyiapkan " + oauthJoin(nouns) + ". " + oauthPrepareChat
 	}
 	return "Mengubah " + oauthJoin(nouns) + " atas namamu, tercatat “lewat " + client + "”."
 }
 
 // oauthGroupViews sorts the Izinkan list into its groups and writes each
 // group's summary line, as the page's script does again on every change.
-func oauthGroupViews(scopes []oauthScopeView, client string) ([]oauthGroupView, int, int) {
+func oauthGroupViews(scopes []oauthScopeView, client string, inSpace bool) ([]oauthGroupView, int, int) {
 	out := []oauthGroupView{}
 	on, fit := 0, 0
 	for _, g := range oauthGroups {
 		gv := oauthGroupView{Key: g.key, Title: g.title, Sub: g.sub}
+		if g.key == "prepare" {
+			gv.Sub = oauthPrepareSub(inSpace)
+		}
 		nouns := []string{}
 		for _, sc := range scopes {
 			if sc.Group != g.key {
@@ -200,7 +223,7 @@ func oauthGroupViews(scopes []oauthScopeView, client string) ([]oauthGroupView, 
 				nouns = append(nouns, sc.Noun)
 			}
 		}
-		gv.Line = oauthGroupLine(g.key, nouns, client)
+		gv.Line = oauthGroupLine(g.key, nouns, client, inSpace)
 		on += gv.On
 		fit += gv.Fit
 		out = append(out, gv)
@@ -210,16 +233,21 @@ func oauthGroupViews(scopes []oauthScopeView, client string) ([]oauthGroupView, 
 
 type oauthView struct {
 	View, Island, Title, Message string
-	ClientName, ClientHost       string
-	RedirectHost                 string
-	Verified                     bool
-	LogoURL, Monogram            string
-	UserName, UserEmail, Email   string
-	Scopes                       []oauthScopeView
-	Groups                       []oauthGroupView
-	Asked, On, Fit               int
-	Params                       map[string]string
-	CSRF, Nonce                  string
+	// ConfirmInSpace is the member's "Selalu minta persetujuanku di
+	// Space" for this AI (#125), which the "prepare" line follows; the
+	// Prepare words are that line's endings, for the page's script.
+	ConfirmInSpace             bool
+	PrepareChat, PrepareSpace  string
+	ClientName, ClientHost     string
+	RedirectHost               string
+	Verified                   bool
+	LogoURL, Monogram          string
+	UserName, UserEmail, Email string
+	Scopes                     []oauthScopeView
+	Groups                     []oauthGroupView
+	Asked, On, Fit             int
+	Params                     map[string]string
+	CSRF, Nonce                string
 	// BackURL is where the "back" view sends the member: the redirect URI
 	// with the code or error, registered by the client and checked, so it
 	// may be any scheme the client registered (com.example.app:/cb too).
@@ -268,7 +296,8 @@ func (s *Server) renderOAuth(w http.ResponseWriter, r *http.Request, status int,
 		v.Mood = "ok"
 	}
 	if v.View == "consent" {
-		v.Groups, v.On, v.Fit = oauthGroupViews(v.Scopes, v.ClientName)
+		v.Groups, v.On, v.Fit = oauthGroupViews(v.Scopes, v.ClientName, v.ConfirmInSpace)
+		v.PrepareChat, v.PrepareSpace = oauthPrepareChat, oauthPrepareSpace
 		v.Initials = initials(v.UserName)
 	}
 	if v.View == "error" {
@@ -562,6 +591,12 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	fit := s.aiScopeFit(r.Context(), u)
 	v.Scopes, v.Asked = oauthScopeViews(fit, req)
+	inSpace, err := s.store.AIConfirmInSpaceFor(r.Context(), s.store.DB(), u.ID, req.client.ClientID, aiAgentOf(v.ClientName), s.now())
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	v.ConfirmInSpace = inSpace
 	switch action {
 	case "allow":
 		// The member may add scopes the AI did not ask for, but never one
