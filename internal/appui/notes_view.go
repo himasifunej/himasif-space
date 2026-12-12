@@ -27,7 +27,7 @@ func (a *App) notesView(c *ui.Context) {
 	ui.Column(c.Key(a.gen)).Grow(1).MinHeight(0).FillWidth().MinWidth(0).Gap(0).Children(func() {
 		ui.Row(c).FillWidth().MinWidth(0).Wrap().Padding(12, 18).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Catatan bersama").FontSize(15).Bold().Grow(1).MinWidth(0)
-			ui.TextInput(c.Key("notes-filter"), &a.notes.filter).Width(180).Label("Cari catatan").Placeholder("Cari judul atau pencatat…")
+			ui.TextInput(c.Key("notes-filter"), &a.notes.filter).Width(180).Label("Cari catatan").Placeholder("Cari judul atau pencatat…").Search()
 			if spaceIconButton(c, "Muat ulang catatan", "refresh").Disabled(a.notes.loading || a.notes.busy).Clicked() {
 				a.loadNotes()
 			}

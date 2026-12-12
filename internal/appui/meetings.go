@@ -466,7 +466,7 @@ func (a *App) meetingForm(c *ui.Context) {
 	})
 	formSection(c, fmt.Sprintf("Peserta · %d dari %d", len(d.participants), len(a.meetings.members)), "Yang dipilih mendapat undangan dan menjawab Kehadiranmu.", func() {
 		if len(a.meetings.members) > 6 {
-			ui.TextInput(c.Key("meeting-who"), &a.meetings.who).Label("Cari peserta").Placeholder("Cari anggota…").FillWidth()
+			ui.TextInput(c.Key("meeting-who"), &a.meetings.who).Label("Cari peserta").Placeholder("Cari anggota…").Search().FillWidth()
 		}
 		ui.Column(c.Key("meeting-people")).FillWidth().Radius(8).Border(1, t.Border).Children(func() {
 			first := true

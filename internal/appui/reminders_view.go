@@ -272,7 +272,7 @@ func (a *App) reminderListColumn(c *ui.Context) {
 	ui.Column(c.Key("rm-tools")).FillWidth().Padding(14, 16, 10, 16).Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Height(34).Gap(8).AlignItems(ui.Center).Padding(0, 10).Radius(8).Border(1, t.Border).Children(func() {
 			ui.Icon(c, spaceIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari pengingat").Placeholder("Cari judul atau catatan…")
+			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari pengingat").Placeholder("Cari judul atau catatan…").Search()
 		})
 		if i := quietSeg(c, "Daftar pengingat", []string{"Aktif", "Selesai", "Dibagikan kepadaku"}, nil, st.tab); i >= 0 && i != st.tab {
 			st.tab, st.picked = i, nil
@@ -925,7 +925,7 @@ func (a *App) reminderRecipientsView(c *ui.Context, blocked bool) {
 				}
 				return
 			}
-			ui.TextInput(c.Key("reminder-recipient-filter"), &st.recipientFilter).FillWidth().Label("Cari akun penerima").Placeholder("Cari nama…")
+			ui.TextInput(c.Key("reminder-recipient-filter"), &st.recipientFilter).FillWidth().Label("Cari akun penerima").Placeholder("Cari nama…").Search()
 			q := strings.ToLower(strings.TrimSpace(st.recipientFilter))
 			count := 0
 			for _, m := range st.candidates {
