@@ -431,7 +431,7 @@ func (a *App) meetingForm(c *ui.Context) {
 	formSection(c, "Waktu", "Zona "+d.zone+". Jam selesai boleh kosong: rapat berlangsung sampai selesai.", func() {
 		a.whenField(c, "meeting-when", "Mulai rapat", &d.date, &d.start, true)
 		formPair(c, func() {
-			clockField(c, "meeting-end", "Jam selesai", &d.end, false)
+			a.clockField(c, "meeting-end", "Jam selesai", &d.end, false)
 		}, func() {
 			if d.end != "" {
 				a.dateField(c, "meeting-end-date", "Tanggal selesai (jika beda hari)", &d.endDate, false, false)

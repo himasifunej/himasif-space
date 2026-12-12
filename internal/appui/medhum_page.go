@@ -610,10 +610,10 @@ func (a *App) clockModalField(c *ui.Context, key, label string, value *string, d
 		ui.Text(c, text).MaxLines(1)
 	})
 	if b.Clicked() && !disabled {
-		st.open, st.minutes = true, false
+		st.open = true
 	}
 	a.whenDialog(c, key, label, st, func(bool) {
-		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() { clockPicker(c, key, value) })
+		ui.Column(c).FillWidth().Gap(8).Children(func() { a.clockPicker(c, key, value) })
 	}, func() {
 		if spaceButton(c, "Kosongkan", "close", false).Clicked() {
 			*value = ""

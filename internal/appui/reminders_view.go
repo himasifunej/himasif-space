@@ -762,7 +762,7 @@ func reminderPill(c *ui.Context, key, label, icon, text, note string, on bool) u
 
 func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 	ws := a.when(reminderWhenKey)
-	ws.open, ws.clockTab, ws.minutes = true, clock, false
+	ws.open, ws.clockTab = true, clock
 	if day, err := time.Parse(time.DateOnly, d.date); err == nil {
 		ws.picker.month = day
 	}
@@ -772,7 +772,7 @@ func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 }
 
 // reminderWhenDialog is Space's date-and-time picker for the sentence:
-// the calendar and the analog clock, Tanpa jam, Selesai. Always WIB.
+// the calendar and the clock, Tanpa jam, Selesai. Always WIB.
 func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 	ws := a.when(reminderWhenKey)
 	a.whenDialog(c, reminderWhenKey, "Waktu pengingat", ws, func(wide bool) {
@@ -787,7 +787,7 @@ func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 			if d.date != before && !wide {
 				ws.clockTab = true
 			}
-		}, func() { clockPicker(c, reminderWhenKey, &d.clock) })
+		}, func() { a.clockPicker(c, reminderWhenKey, &d.clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			d.clock = ""

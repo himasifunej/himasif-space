@@ -8,12 +8,12 @@ import (
 	"github.com/himasifunej/himasif-space/internal/timeutil"
 )
 
-// whenState belongs to one date-and-time field: its dialog, which part the
-// analog clock edits, and, on phones, whether the clock replaces the
-// calendar. Range fields also track which endpoint is being edited.
+// whenState belongs to one date-and-time field: its dialog and whether it
+// was opened for the time (Pengingat's pills). Range fields also track
+// which endpoint is being edited.
 type whenState struct {
-	open, minutes, clockTab, editEnd bool
-	picker                           datePickerState
+	open, clockTab, editEnd bool
+	picker                  datePickerState
 }
 
 func (a *App) when(key string) *whenState {
@@ -58,7 +58,7 @@ func whenButton(c *ui.Context, key, label, text string, active bool) ui.Element 
 }
 
 // whenField is one field for a date and an optional time. It opens the
-// calendar and the analog clock together; on phones as a bottom sheet.
+// calendar and the clock together; on phones as a bottom sheet.
 func (a *App) whenField(c *ui.Context, key, label string, date, clock *string, required bool) {
 	st := a.when(key)
 	ui.Column(c.Key(key)).FillWidth().MinWidth(0).Gap(8).Children(func() {
@@ -68,7 +68,7 @@ func (a *App) whenField(c *ui.Context, key, label string, date, clock *string, r
 			text = "Pilih tanggal dan jam"
 		}
 		if whenButton(c, "button", label, text, st.open).Clicked() {
-			st.open, st.clockTab, st.minutes = true, false, false
+			st.open, st.clockTab = true, false
 			if d, err := time.Parse(time.DateOnly, *date); err == nil {
 				st.picker.month = d
 			}
@@ -80,12 +80,8 @@ func (a *App) whenField(c *ui.Context, key, label string, date, clock *string, r
 	a.whenDialog(c, key, label, st, func(wide bool) {
 		ui.Text(c, whenSummary(*date, *clock)).FontSize(13).TextColor(c.Theme().TextMuted)
 		whenBody(c, st, wide, func() {
-			before := *date
 			calendarGrid(c, &st.picker, date)
-			if *date != before && !wide {
-				st.clockTab = true
-			}
-		}, func() { clockPicker(c, key, clock) })
+		}, func() { a.clockPicker(c, key, clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			*clock = ""
@@ -105,28 +101,18 @@ func whenSummary(date, clock string) string {
 }
 
 // whenBody lays out the calendar and the clock side by side when the
-// dialog is wide, and as two tabs on phones.
+// dialog is wide, and the clock under the calendar on phones: the clock
+// is one field now (#122), so it needs no tab of its own.
 func whenBody(c *ui.Context, st *whenState, wide bool, calendar, clock func()) {
 	if wide {
 		ui.Row(c).FillWidth().Gap(18).AlignItems(ui.Start).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(calendar)
-			ui.Column(c).Width(240).Shrink(0).Gap(8).AlignItems(ui.Center).Children(clock)
+			ui.Column(c).Width(240).Shrink(0).Gap(8).Children(clock)
 		})
 		return
 	}
-	ui.Row(c).FillWidth().Gap(4).Children(func() {
-		if spaceButton(c, "Tanggal", "calendar", !st.clockTab).Grow(1).Clicked() {
-			st.clockTab = false
-		}
-		if spaceButton(c, "Jam", "clock", st.clockTab).Grow(1).Clicked() {
-			st.clockTab = true
-		}
-	})
-	if st.clockTab {
-		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(clock)
-	} else {
-		calendar()
-	}
+	calendar()
+	ui.Column(c).FillWidth().Gap(8).Children(clock)
 }
 
 func (a *App) whenDialog(c *ui.Context, key, title string, st *whenState, body func(wide bool), extra func()) {
@@ -167,63 +153,13 @@ func (a *App) whenDialog(c *ui.Context, key, title string, st *whenState, body f
 	})
 }
 
-// clockPicker edits a 24-hour clock (audit F26, F-13): typed as "16.30"
-// (a colon is read too), or picked from the 24 hours and the quarter
-// hours, with a slider for the exact minute. There is no AM or PM.
-func clockPicker(c *ui.Context, key string, value *string) {
-	t := c.Theme()
-	hour, minute, set := 9, 0, *value != ""
-	if h, m, ok := timeutil.ParseClock(*value); ok {
-		hour, minute = h, m
-	}
-	put := func(h, m int) { *value = timeutil.ClockText(h, m) }
-	ui.Column(c.Key(key + "-clock")).Width(236).MaxWidth(mustWidth(c) - 40).Gap(10).Children(func() {
-		ui.TextInput(c.Key(key+"-typed"), value).Label("Jam, 24 jam").Placeholder("JJ.MM, contoh 16.30").FillWidth()
-		if *value != "" && !set {
-			set = true
-		}
-		if _, _, ok := timeutil.ParseClock(*value); *value != "" && !ok {
-			ui.Text(c, "Tulis jam 24 jam, misalnya 07.30 atau 16.00.").FontSize(11).TextColor(t.Danger)
-		}
-		muted(c, "Jam").FontSize(11)
-		for row := 0; row < 4; row++ {
-			ui.Row(c.Key(key + "-h" + string(rune('a'+row)))).FillWidth().Gap(4).Children(func() {
-				for col := 0; col < 6; col++ {
-					h := row*6 + col
-					label := timeutil.ClockText(h, 0)[:2]
-					b := ui.ButtonBase(c.Key(h)).Label("Jam " + label).Grow(1).Basis(0).MinWidth(0).Height(30).Radius(7).Center().TextColor(t.Text)
-					if set && h == hour {
-						b.Background(t.Accent).TextColor(t.AccentText)
-					} else if b.Hovered() {
-						b.Background(t.SurfaceHover)
-					}
-					b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, label).FontSize(12) })
-					if b.Clicked() {
-						put(h, minute)
-					}
-				}
-			})
-		}
-		muted(c, "Menit").FontSize(11)
-		ui.Row(c.Key(key + "-quarters")).FillWidth().Gap(4).Children(func() {
-			for _, m := range []int{0, 15, 30, 45} {
-				label := timeutil.ClockText(0, m)[3:]
-				b := ui.ButtonBase(c.Key(m)).Label("Menit " + label).Grow(1).Basis(0).MinWidth(0).Height(30).Radius(7).Center().TextColor(t.Text)
-				if set && m == minute {
-					b.Background(t.Accent).TextColor(t.AccentText)
-				} else if b.Hovered() {
-					b.Background(t.SurfaceHover)
-				}
-				b.FocusRing(b.FocusVisible()).Children(func() { ui.Text(c, label).FontSize(12) })
-				if b.Clicked() {
-					put(hour, m)
-				}
-			}
-		})
-		v := float64(minute)
-		if ui.StepSlider(c.Key(key+"-minute"), &v, 0, 59, 1).Label("Menit").FillWidth().Changed() {
-			put(hour, int(v))
-		}
+// clockPicker is the time half of the date-and-time dialogs: one 24-hour
+// clock (clockControl, #122), always WIB. Before #122 it was a typed
+// field, a grid of the 24 hours, the quarter hours and a minute slider.
+func (a *App) clockPicker(c *ui.Context, key string, value *string) {
+	ui.Column(c.Key(key + "-time")).FillWidth().MinWidth(0).Gap(6).Children(func() {
+		muted(c, "Jam (24 jam, WIB)").FontSize(11)
+		a.clockControl(c, key, "Jam", value)
 	})
 }
 
@@ -246,7 +182,7 @@ func (a *App) rangeWhenField(c *ui.Context, key string, d *taskDraft) {
 			text = start + "  →  " + end
 		}
 		if whenButton(c, "button", "Jadwal tugas", text, st.open).Clicked() {
-			st.open, st.clockTab, st.minutes = true, false, false
+			st.open, st.clockTab = true, false
 			st.editEnd = d.plannedStart != "" && d.deadline == ""
 		}
 	})
@@ -294,11 +230,8 @@ func (a *App) rangeWhenField(c *ui.Context, key string, d *taskDraft) {
 				if st.editEnd && d.deadlineTime == "" && d.deadline != "" {
 					d.deadlineTime = "23.59"
 				}
-				if !wide && *value == d.deadline {
-					st.clockTab = true
-				}
 			}
-		}, func() { clockPicker(c, key, clock) })
+		}, func() { a.clockPicker(c, key, clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			if st.editEnd {

@@ -79,6 +79,7 @@ var spaceIcons = func() map[string]*ui.SVG {
 		"left":     `<path d="m15 5-7 7 7 7"/>`,
 		"right":    `<path d="m9 5 7 7-7 7"/>`,
 		"down":     `<path d="m6 9 6 6 6-6"/>`,
+		"up":       `<path d="m6 15 6-6 6 6"/>`,
 		"edit":     `<path d="m15 4 5 5M4 20l4-1L21 6l-5-5L3 14Z"/>`,
 		"filter":   `<path d="M4 7h16M7 12h10M10 17h4"/><circle cx="8" cy="7" r="2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/>`,
 		"external": `<path d="M7 7h10v10M7 17 17 7"/>`,
