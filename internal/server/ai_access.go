@@ -456,7 +456,10 @@ func (s *Server) aiChallenge(r *http.Request, status int, reason string, data an
 	}
 	switch {
 	case status == http.StatusUnauthorized:
-		ch := `Bearer realm="Space", resource_metadata="` + meta + `", scope="` + strings.Join(oauthDefaultScopes, " ") + `"`
+		// The scope names everything the metadata advertises: MCP clients
+		// (2025-11-25) ask for the challenge's scope first, and the Izinkan
+		// page still lets the member untick what the AI should not get.
+		ch := `Bearer realm="Space", resource_metadata="` + meta + `", scope="` + strings.Join(api.AIScopesOAuth(), " ") + `"`
 		if reason != "token_missing" {
 			ch += `, error="invalid_token", error_description="` + reason + `"`
 		}

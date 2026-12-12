@@ -1,6 +1,8 @@
 package server
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
@@ -98,6 +100,22 @@ func TestOAuthClientMarks(t *testing.T) {
 	for _, l := range aiLogos {
 		if _, err := aiLogoFiles.ReadFile("ai_logos/" + strings.TrimPrefix(l, "/oauth/logo/")); err != nil {
 			t.Fatalf("logo %s: %v", l, err)
+		}
+	}
+}
+
+// The 401 challenge names every scope the protected resource metadata
+// advertises, or a client that takes its scope from the header (MCP
+// 2025-11-25, Meta's Muse) asks for three and loses notes, knowledge and
+// drafts (#118).
+func TestAIChallengeScopeMatchesMetadata(t *testing.T) {
+	s := &Server{cfg: config.Config{PublicURL: "https://spacedev.himasif.id"}}
+	want := `scope="` + strings.Join(api.AIScopesOAuth(), " ") + `"`
+	for _, path := range []string{"/mcp", "/api/ai/v1/reminders"} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		ch := s.aiChallenge(r, http.StatusUnauthorized, "token_missing", nil)
+		if !strings.Contains(ch, want) || !strings.Contains(ch, "notes:write") || !strings.Contains(ch, "knowledge:read") {
+			t.Fatalf("%s challenge = %q, want %s", path, ch, want)
 		}
 	}
 }

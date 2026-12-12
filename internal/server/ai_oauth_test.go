@@ -137,6 +137,9 @@ func TestOAuthFullFlow(t *testing.T) {
 	if c != 401 || !strings.Contains(h.Get("WWW-Authenticate"), `resource_metadata="http://space.test/.well-known/oauth-protected-resource/mcp"`) {
 		t.Fatalf("/mcp without token = %d %q", c, h.Get("WWW-Authenticate"))
 	}
+	if !strings.Contains(h.Get("WWW-Authenticate"), `scope="`+strings.Join(api.AIScopesOAuth(), " ")+`"`) {
+		t.Fatalf("/mcp challenge scope differs from the metadata: %q", h.Get("WWW-Authenticate"))
+	}
 	// A client that probes with GET (Meta's Muse, #117) gets the same
 	// challenge, not a bare 405, or it never reaches discovery.
 	for _, m := range []string{"GET", "DELETE"} {
