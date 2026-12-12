@@ -185,26 +185,28 @@ type App struct {
 	pingUI                    pingUIState
 	card                      cardState
 	untuk                     untukState
-	uiPrefs                   uiPreferencesSync
-	taskNotification          taskNotificationState
-	organization              organizationUIState
-	monitorAdmin              monitorAdminUIState
-	monitoring                monitoringUIState
-	digest                    monitorDigestUIState
-	integrations              integrationsUIState
-	knowledge                 knowledgeUIState
-	proker                    prokerUIState
-	harihMode                 harihModeState
-	harihNote                 harihNoteState
-	archives                  archiveAdminUIState
-	account                   accountFlowState
-	spaceTabs                 spaceTabsUIState
-	loads                     loadCache
-	jobdesk                   jobdeskUIState
-	home                      homeUIState
-	onb                       onboardingState
-	setup                     setupState
-	guide                     guideState
+	// island is what the desktop's island has seen (island_v3.go).
+	island           islandState
+	uiPrefs          uiPreferencesSync
+	taskNotification taskNotificationState
+	organization     organizationUIState
+	monitorAdmin     monitorAdminUIState
+	monitoring       monitoringUIState
+	digest           monitorDigestUIState
+	integrations     integrationsUIState
+	knowledge        knowledgeUIState
+	proker           prokerUIState
+	harihMode        harihModeState
+	harihNote        harihNoteState
+	archives         archiveAdminUIState
+	account          accountFlowState
+	spaceTabs        spaceTabsUIState
+	loads            loadCache
+	jobdesk          jobdeskUIState
+	home             homeUIState
+	onb              onboardingState
+	setup            setupState
+	guide            guideState
 
 	api    API
 	tokens TokenStore
