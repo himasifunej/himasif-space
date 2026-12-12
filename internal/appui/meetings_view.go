@@ -211,7 +211,6 @@ func meetingListMax(w float32) float32 {
 func (a *App) meetingListEdge(c *ui.Context, shown, window float32) {
 	edge := ui.Box(c.Key("meetings-list-resize")).Label("Ubah lebar daftar rapat").Tooltip("Tarik untuk mengubah lebar · panah kiri/kanan").
 		Absolute().Right(0).Top(0).Width(6).FillHeight().Cursor(ui.CursorResizeEW).Focusable()
-	holdTouchPan(edge)
 	set := func(w float32) {
 		a.chrome.preferences.MeetingListWidth = min(max(w, meetingListNarrow), meetingListMax(window))
 	}

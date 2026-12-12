@@ -18,7 +18,7 @@ Handoff dari sesi Claude di aws-vps (3d9d996fdf80) supaya pekerjaan bisa dilanju
 - Tab Space mengikuti canvas: 9 tab (Beranda, Board tugas, Agenda, Catatan, Rapat, Tinjauan, Ping, Anggota, Bot WhatsApp), bisa digeser urutannya, "Atur tab" untuk tampil/sembunyi. Urutan disimpan **per perangkat** (preferences), belum per akun.
 - Tampilan (rekomendasi Claude, menunggu persetujuan owner): tombol Tampilan di sidebar membuka popover kecil (Tema, Aksen, Kepadatan) + tautan "Semua pengaturan tampilan…" ke panel lengkap bergaya enowX (palet, aksen kustom, warna board), juga ada di Pengaturan → Perangkat ini → Tampilan dan tema.
 - Font IBM Plex Sans/Mono di-embed (desktop TTF, web WOFF2).
-- Web HP: loader (`scripts/release/patch_web_index.py`) mengubah geser jari jadi scroll; elemen yang ditarik (jam analog, tepi resize) memanggil `holdTouchPan`.
+- Web HP: loader (`scripts/release/patch_web_index.py`) mengubah geser jari jadi scroll; elemen yang ditarik (jam analog, tepi resize) memanggil `holdTouchPan`. Sejak #126 (MyGo v0.11.1) keduanya dihapus: MyGo sendiri yang menggeser dan melempar isi di bawah jari, dan memberi jari ke elemen yang ditarik.
 
 ## Berikutnya
 1. Cek visual yang belum: halaman Reminder dan Arsip (desktop), lalu semua halaman baru di HP 390 px (Jobdesk, Beranda, Agenda, Anggota, detail tugas). Juga font Plex di desktop Windows dan menggeser urutan tab dengan mouse.

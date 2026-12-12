@@ -111,7 +111,10 @@ class PatchWebIndex(unittest.TestCase):
         # The app draws under it meanwhile: the splash is opaque.
         self.assertIn('#space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: #11110f;', page)
         self.assertIn('.sb-light #space-boot { background: #f7f5ef; }', page)
-        self.assertIn('window.space_pan_hold', page)
+        # MyGo pans and flings what scrolls under a finger itself since
+        # v0.10/v0.11; the page's own touch-to-wheel shim is gone.
+        self.assertNotIn('space_pan_hold', page)
+        self.assertNotIn('new WheelEvent', page)
 
     def test_wasm_exec_is_versioned(self):
         self.assertIn('<script src="wasm_exec.js?v=0c949f4996f9"></script>', web.patch(MYGO_PAGE, 1, '0c949f4996f9'))
