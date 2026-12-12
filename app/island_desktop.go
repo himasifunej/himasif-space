@@ -4,7 +4,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"net/url"
 	"runtime/debug"
@@ -23,8 +22,13 @@ import (
 
 var errIslandUnavailable = errors.New("dynamic island unavailable; use OS toast")
 
-// islandTopGap is the island's distance from the top of the work area, in
-// DIP, as in the approved canvas.
+// islandClockRoom is what the time beside Ace's eyes takes of the notch
+// at rest: the eyes move left by half of it.
+const islandClockRoom = 44
+
+// islandTopGap is the island's distance from the sides of the work area,
+// in DIP, as in the approved canvas. Since v3 (#127) it hangs from the top
+// edge itself, as a notch.
 const islandTopGap = 6
 
 // islandIdleDestroy is how long an empty island keeps its window, when it
@@ -37,7 +41,7 @@ const islandObstructionGrace = 1500 * time.Millisecond
 
 // islandFirst is the shape a window starts from, before its first frame:
 // Ace at rest.
-var islandFirst = islandShape(island.Geometry(island.SceneIdle, false), 0)
+var islandFirst = islandShape(island.NotchGeometry(island.SceneIdle, false), 0)
 
 // islandShape is the pill (width, height, radius) and the second
 // activity's circle beside it (0: none), in DIP.
@@ -55,7 +59,10 @@ func islandShape(g [3]float64, bubble float64) [4]float64 {
 // and the part just uncovered undrawn (the glitching eyes and the box seen
 // while the island expanded), and the pill's pixels moved with the
 // window's rounding.
-var islandEnvelope = [2]int{472, 200}
+//
+// Since v3 (#127) the largest shape is the notch opened, 560×196, and the
+// shoulders, island.NotchShoulder each side, are inside the window too.
+var islandEnvelope = [2]int{560 + 2*island.NotchShoulder + 12, 212}
 
 // islandGroupWidth is how wide a shape is: the pill, and the circle 8 DIP
 // right of it.
@@ -73,9 +80,11 @@ func islandGroupWidth(g [4]float64) float64 {
 // added to Ace at rest (island.BadgeRoom, springing with the shape): it
 // grows to the right, the eyes staying put, unless that would leave the
 // window at the right edge.
+// The shoulders keep island.NotchShoulder clear on either side.
 func islandOffset(g [4]float64, room, anchor float64) float64 {
-	free := float64(islandEnvelope[0]) - islandGroupWidth(g)
-	return math.Max(0, math.Min(free, math.Max(0, free+room)*anchor))
+	const s = island.NotchShoulder
+	free := float64(islandEnvelope[0]) - 2*s - islandGroupWidth(g)
+	return s + math.Max(0, math.Min(free, math.Max(0, free+room)*anchor))
 }
 
 // islandAnchor is a saved position along the top of the screen, within
@@ -250,11 +259,18 @@ type islandPresenter struct {
 	// details stay open; todayPending opens them once the notice shown
 	// has left (showToday).
 	today, todayPending bool
-	breath              island.Breather
-	born                time.Time
-	happyUntil          time.Time
-	media               *islandMediaWatcher
-	mediaActive         bool
+	// pages is the opened notch's widget (Pulau Ace v3, #127); reveal
+	// brings the hidden notch out as the pointer nears the top edge;
+	// lift is how far up out of the window the notch is drawn (Ace's
+	// eyes peeking), springing toward liftTarget.
+	pages                          island.Carousel
+	reveal                         island.Reveal
+	lift, liftVelocity, liftTarget float64
+	breath                         island.Breather
+	born                           time.Time
+	happyUntil                     time.Time
+	media                          *islandMediaWatcher
+	mediaActive                    bool
 }
 
 // islandDrag is a press on the pill: where the pointer and the island were
@@ -457,6 +473,8 @@ func (p *islandPresenter) forget() {
 	p.room, p.roomVelocity, p.roomFrom, p.roomTarget = 0, 0, 0, 0
 	p.tired, p.pose = island.Tired{}, island.RestPose()
 	p.expander.Reset()
+	p.pages.Reset()
+	p.lift, p.liftVelocity, p.liftTarget = 0, 0, 0
 }
 
 // show puts the hidden window on screen, cut to its shape.
@@ -500,13 +518,13 @@ func (p *islandPresenter) shape() ([4]float64, float64, float64) {
 		sx, sy = sx*jx, sy*jy
 	}
 	if sx == 1 && sy == 1 && pose.X == 0 && pose.Y == 0 {
-		return g, ox, 0
+		return g, ox, p.lift
 	}
 	w, h := g[0]*sx, math.Min(g[1]*sy, float64(islandEnvelope[1]))
 	d := [4]float64{w, h, math.Min(g[2], h/2), g[3]}
 	ox += (g[0]-w)/2 + pose.X
 	oy := math.Max(0, math.Min(g[1]*(1-pose.SY)+pose.Y, float64(islandEnvelope[1])-h))
-	return d, math.Max(0, math.Min(ox, float64(islandEnvelope[0])-islandGroupWidth(d))), oy
+	return d, math.Max(0, math.Min(ox, float64(islandEnvelope[0])-islandGroupWidth(d))), oy + p.lift
 }
 
 // travel is how far, in pixels, the island goes from the left edge to the
@@ -665,6 +683,12 @@ type islandFrame struct {
 	until         time.Time
 	timer         appui.IslandTimer
 	media         islandMedia
+	hasMedia      bool
+	muse          appui.IslandMuse
+	activity      appui.IslandActivity
+	// The carousel's Aksi cepat and Hari ini, read while it is open.
+	day   appui.IslandDay
+	quick []appui.IslandQuick
 }
 
 func (p *islandPresenter) view(c *ui.Context) {
@@ -726,7 +750,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 	p.prevAnchor = p.anchor
 	px, py, pointerOK := p.pointer()
 	// A press that drags the island neither hovers nor opens it.
-	overPill := pointerOK && !p.drag.moved && insideIsland(px, py, [3]float64{p.geometry[0], p.geometry[1], p.geometry[2]})
+	overPill := pointerOK && !p.drag.moved && insideIsland(px, py-p.lift, [3]float64{p.geometry[0], p.geometry[1], p.geometry[2]})
 	f := p.frame(c, now, prefs, overPill)
 	// Notices kept unseen hold Ace on screen even without "Selalu tampil".
 	if f.scene == island.SceneIdle && !prefs.IslandAlwaysOn && f.notice == nil && f.inbox == 0 {
@@ -759,11 +783,28 @@ func (p *islandPresenter) view(c *ui.Context) {
 	// Ace at rest grows to the right with a "+N", clear of its eyes, and
 	// back once the inbox is empty; tired, it sags (island.Tired).
 	rest := f.scene == island.SceneIdle && !f.expanded && f.notice == nil
-	geometry, room := island.Geometry(f.scene, f.expanded), 0.
+	geometry, room := island.NotchGeometry(f.scene, f.expanded), 0.
 	if rest && f.inbox > 0 {
 		geometry[0] += island.BadgeRoom
 		room = island.BadgeRoom
 	}
+	// Between notices Ace hides at the top edge as set (Saat
+	// disembunyikan): its eyes peeking, or a thin line; the pointer
+	// nearing brings the notch out. Unread notices keep it out.
+	hide := island.ParseHide(prefs.IslandHide)
+	canHide := islandCanHide(prefs, rest, f.inbox, p.drag.on)
+	near := pointerOK && p.reveal.Near(px-p.geometry[0]/2, py)
+	p.reveal.Tick(now, near || overPill || !canHide)
+	hidden := canHide && !p.reveal.Shown
+	p.liftTarget = 0
+	if hidden {
+		geometry, p.liftTarget = island.HiddenGeometry(hide)
+	}
+	if !p.shown {
+		p.lift, p.liftVelocity = p.liftTarget, 0
+	}
+	// Out at rest, the time beside the eyes.
+	clock := rest && f.inbox == 0 && !hidden
 	th := island.Thresholds(prefs.AceTiredRatio, prefs.AceTiredTop, prefs.AceTiredHeavy, prefs.AceTiredSleepy)
 	pose, badge := p.tired.Frame(now, f.inbox, th, prefs.AceTired, rest, p.awake, reduced)
 	p.pose = pose
@@ -783,8 +824,14 @@ func (p *islandPresenter) view(c *ui.Context) {
 	p.show()
 	p.shown = true
 
-	// Ace's eyes.
+	// Ace's eyes: under the edge, peeking; left of the time.
 	ex, ey := island.EyesAt(f.scene, f.expanded, p.target[0]-p.roomTarget, p.target[1])
+	switch {
+	case hidden && p.liftTarget < 0:
+		ey = (p.target[1] - p.liftTarget) / 2
+	case clock:
+		ex -= islandClockRoom / 2
+	}
 	dt := islandFrameStep(p.last, now)
 	for i, t := range [2]float64{ex, ey} {
 		if reduced {
@@ -822,6 +869,9 @@ func (p *islandPresenter) view(c *ui.Context) {
 	}
 	if now.Before(p.happyUntil) {
 		eyeH, open = 6, 1 // happy arcs, after an action
+	}
+	if hidden {
+		eyeH = 9 // peeking from under the edge
 	}
 	// Ace speaking in the onboarding has a face of its own.
 	faceH, wink, down, speaking := aceFace(f.notice)
@@ -883,8 +933,18 @@ func (p *islandPresenter) view(c *ui.Context) {
 	eyeShift := (drawn[0]-p.geometry[0])/2 + p.jelly.EyeLag(p.moveDir)
 	eyeScaleY := drawn[1] / p.geometry[1]
 	dragging := false
+	// Hanging from the edge, the notch's top corners are square and it
+	// meets the edge with concave shoulders (islandNotchCut, as the
+	// window's region).
+	cut := islandNotchCut(drawn, dox, doy)
+	radii := []float32{gr}
+	if cut.Square > 0 {
+		radii = []float32{0, 0, gr, gr}
+	}
+	ink := tiredInk(islandInk, pose.Warm)
 	ui.Box(c).Fill().Children(func() {
-		pill := ui.Box(c).Absolute().Left(ox).Top(oy).Size(gw, gh).Radius(gr).Background(tiredInk(islandInk, pose.Warm)).Border(1, islandRing).Clip()
+		islandShoulders(c, ox, gw, float32(cut.Shoulder), ink)
+		pill := ui.Box(c).Absolute().Left(ox).Top(oy).Size(gw, gh).Radius(radii...).Background(ink).Border(1, islandRing).Clip()
 		_ = pill.Hovered() // enter/leave redraw without a timer
 		_, _, held := pill.Dragged()
 		dragged := p.dragFrame(held)
@@ -897,7 +957,11 @@ func (p *islandPresenter) view(c *ui.Context) {
 			// Kaca reads as glass without the system's blur: a soft light
 			// sheen over the top half, under a light edge (the ring).
 			if prefs.IslandTheme == islandThemeGlass {
-				ui.Box(c.Key("sheen")).Absolute().Left(0).Top(0).Size(gw, gh*.5).Radius(gr, gr, 0, 0).Background(ui.RGBA(255, 255, 255, .09))
+				top := gr
+				if cut.Square > 0 {
+					top = 0
+				}
+				ui.Box(c.Key("sheen")).Absolute().Left(0).Top(0).Size(gw, gh*.5).Radius(top, top, 0, 0).Background(ui.RGBA(255, 255, 255, .09))
 			}
 			// The eyes: two capsules, nodding to music, blinking, looking.
 			// Tired, the lids drop and slant and the eyes look down.
@@ -906,6 +970,9 @@ func (p *islandPresenter) view(c *ui.Context) {
 			w := float32(island.EyeWidth * scale * pose.Pop)
 			cy := float32((p.eyes[1]+gy+bop)*eyeScaleY + pose.EyeY)
 			for _, side := range [2]float64{-1, 1} {
+				if gh < 12 {
+					break // a thin line: no room for eyes
+				}
 				cx := float32(p.eyes[0] + side*(island.EyePair-island.EyeWidth)/2*scale + gx + eyeShift + pose.GlanceX)
 				h := h
 				if wink && side < 0 {
@@ -915,6 +982,11 @@ func (p *islandPresenter) view(c *ui.Context) {
 			}
 			if rest {
 				tiredParticles(c, pose, float32(p.eyes[0]+eyeShift), gw, gh)
+			}
+			if clock {
+				ui.Box(c.Key("clock")).Absolute().Left(float32(p.eyes[0]+eyeShift) + island.EyePair/2 + 8).Top(0).Height(gh).Center().Opacity(alpha).Children(func() {
+					ui.Text(c, islandClock(now)).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(islandMuted)
+				})
 			}
 			p.content(c, f, now, alpha, reduced)
 			if rest {
@@ -966,6 +1038,22 @@ func (p *islandPresenter) view(c *ui.Context) {
 	if d := p.tired.Next(now, breathing, reduced); d > 0 {
 		next = min(next, d)
 	}
+	// Hidden, the pointer's nearing is looked for more often; out, the
+	// notch hides once the pointer has been away for island.RevealHold.
+	if canHide && !p.reveal.Shown {
+		next = min(next, 150*time.Millisecond)
+	}
+	if t := p.reveal.HidesAt(); !t.IsZero() {
+		next = min(next, max(time.Millisecond, t.Sub(now)))
+	}
+	switch {
+	case f.scene == island.SceneMuse && !reduced:
+		next = min(next, 100*time.Millisecond) // the ring running out
+	case f.scene == island.SceneMuse:
+		next = min(next, time.Second)
+	case (f.scene == island.SceneSync || f.scene == island.SceneUpload) && !reduced:
+		next = min(next, 66*time.Millisecond)
+	}
 	if moving || gazing || alpha < 1 || !f.closing.IsZero() || open < 1 || now.Before(p.happyUntil) || dragging || sliding || wobbling {
 		next = 16 * time.Millisecond
 	}
@@ -976,34 +1064,38 @@ func (p *islandPresenter) view(c *ui.Context) {
 // activities (the meeting timer, then music), else Ace at rest.
 func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePreferences, overPill bool) islandFrame {
 	var f islandFrame
-	live := []island.Scene{}
+	// What goes on, first first: Muse's last action while it can be
+	// undone, the meeting timer, a sync or an upload, music (#127).
+	var museOK, timerOK, actOK, mediaOK bool
 	if p.spikeLive != nil {
-		t, tok, m, mok := p.spikeLive(now)
-		if tok {
+		var t appui.IslandTimer
+		var m islandMedia
+		t, timerOK, m, mediaOK = p.spikeLive(now)
+		if timerOK {
 			f.timer = t
-			live = append(live, island.SceneTimer)
 		}
-		if mok {
+		if mediaOK {
 			f.media = m
-			live = append(live, island.SceneMedia)
 		}
 	} else if prefs.IslandAlwaysOn {
 		if p.d.app != nil {
-			if t, ok := p.d.app.IslandTimer(now); ok {
-				f.timer = t
-				live = append(live, island.SceneTimer)
-			}
+			f.muse, museOK = p.d.app.IslandMuse(now, island.MuseUndo)
+			f.timer, timerOK = p.d.app.IslandTimer(now)
+			f.activity, actOK = p.d.app.IslandActivity()
 		}
 		if m, ok := p.media.Current(); ok && m.Shown(now) {
-			f.media = m
-			live = append(live, island.SceneMedia)
+			f.media, mediaOK = m, true
 		}
 	}
-	if len(live) < 2 {
+	f.hasMedia = mediaOK
+	if !timerOK || !mediaOK {
 		p.swap = false
-	} else if p.swap {
-		live[0], live[1] = live[1], live[0]
 	}
+	activity := ""
+	if actOK {
+		activity = f.activity.Kind
+	}
+	live := islandLive(museOK, timerOK, activity, mediaOK, p.swap)
 	account := p.account() // before p.mu: offer takes p.d.mu, then p.mu
 	p.mu.Lock()
 	p.m.Tick(now, overPill || p.spikeOpen, false, c.Shortcut(0, ui.KeyEscape))
@@ -1018,14 +1110,10 @@ func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePrefer
 	p.mu.Unlock()
 	switch {
 	case f.notice != nil:
-		if len(live) > 0 {
-			f.second = live[0]
-		}
+		f.second = islandSecond(live, 0)
 	case len(live) > 0:
 		f.scene = live[0]
-		if len(live) > 1 {
-			f.second = live[1]
-		}
+		f.second = islandSecond(live, 1)
 	}
 	if f.notice == nil {
 		if f.scene != p.scene {
@@ -1034,6 +1122,7 @@ func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePrefer
 		p.expander.Tick(now, overPill, false)
 		if !p.expander.Expanded {
 			p.today = false
+			p.pages.Reset()
 		}
 		f.expanded = p.expander.Expanded || p.spikeOpen
 		// Unread first (owner's rc.2/rc.3 report: "+1" led to Hari ini).
@@ -1056,6 +1145,9 @@ func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePrefer
 	}
 	if f.expanded {
 		f.second = island.SceneIdle // the details take the island
+		if f.notice == nil && p.d.app != nil {
+			f.day, f.quick = p.d.app.IslandDay(now), p.d.app.IslandQuickActions()
+		}
 	}
 	return f
 }
@@ -1100,6 +1192,7 @@ func (p *islandPresenter) openToday(f islandFrame) bool {
 	}
 	p.todayPending, p.today = false, true
 	p.expander.Open()
+	p.pages.Go(island.PageToday)
 	return true
 }
 
@@ -1174,6 +1267,16 @@ func (p *islandPresenter) step(now time.Time, reduced bool) bool {
 		p.room, p.roomVelocity = p.roomTarget, 0
 	}
 	p.room = math.Max(0, math.Min(p.room, island.BadgeRoom))
+	if reduced {
+		p.lift, p.liftVelocity = p.liftTarget, 0
+	} else {
+		p.lift, p.liftVelocity = island.Spring(p.lift, p.liftVelocity, p.liftTarget, dt)
+	}
+	if math.Abs(p.lift-p.liftTarget) > .1 || math.Abs(p.liftVelocity) > .1 {
+		moving = true
+	} else {
+		p.lift, p.liftVelocity = p.liftTarget, 0
+	}
 	p.geometry[3] = math.Max(0, p.geometry[3])
 	// The spring's overshoot stays within the window.
 	p.geometry[0] = math.Min(p.geometry[0], float64(islandEnvelope[0]))
@@ -1313,15 +1416,19 @@ func (p *islandPresenter) content(c *ui.Context, f islandFrame, now time.Time, a
 				ui.Text(c, f.timer.Title).FontSize(13).MaxLines(1).Grow(1).MinWidth(0).TextColor(islandMuted)
 				ui.Text(c, f.timer.Clock).FontSize(14).FontWeight(600).FontFeatures("tnum").TextColor(islandTimerColor(f.timer))
 			})
+		case f.scene == island.SceneMuse:
+			p.museCard(c, f.muse, now)
+		case f.scene == island.SceneSync || f.scene == island.SceneUpload:
+			p.activity(c, f.activity, now, reduced)
 		case f.scene == island.SceneMedia && f.expanded:
-			p.mediaDetails(c, f.media, now, reduced)
+			p.carousel(c, f, now, reduced)
 		case f.scene == island.SceneMedia:
 			ui.Row(c).Fill().AlignItems(ui.Center).Gap(10).Children(func() {
 				ui.Text(c, f.media.Title).FontSize(14).FontWeight(600).MaxLines(1).Grow(1).MinWidth(0)
 				islandWave(c, now, f.media.Playing && !reduced, 1)
 			})
 		case f.expanded:
-			p.restDetails(c, now, f.inbox)
+			p.carousel(c, f, now, reduced)
 		}
 	})
 }
@@ -1584,41 +1691,6 @@ func (p *islandPresenter) mediaDetails(c *ui.Context, m islandMedia, now time.Ti
 	})
 }
 
-// restDetails is Ace's details at rest: the day's next meeting, and the
-// way into Space.
-func (p *islandPresenter) restDetails(c *ui.Context, now time.Time, inbox int) {
-	today := ""
-	if p.d.app != nil {
-		today = p.d.app.IslandToday(now)
-	}
-	if today == "" {
-		today = "Tidak ada rapat lagi hari ini"
-	}
-	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Hari ini").FontSize(15).FontWeight(600).Grow(1).MinWidth(0)
-			// Back to the notices waiting, chosen away from.
-			if inbox > 0 && islandLink(c, fmt.Sprintf("Kabar · %d", inbox)) {
-				p.showInbox()
-			}
-		})
-		ui.Text(c, today).FontSize(13).MaxLines(1).TextColor(islandMuted)
-		ui.Box(c).Height(16)
-		ui.Row(c).Gap(8).Children(func() {
-			if p.islandAction(c, "Buka Space", nil, true) {
-				p.act("")
-			}
-			if p.islandAction(c, "Pengaturan pulau Ace", nil, false) {
-				p.d.win.Update(func() {
-					p.d.win.Show()
-					p.d.win.Focus()
-					p.d.app.OpenDeviceSettings()
-				})
-			}
-		})
-	})
-}
-
 // islandIcons are the island's own glyphs, beside appui's.
 var islandIcons = func() map[string]*ui.SVG {
 	paths := map[string]string{
@@ -1629,6 +1701,14 @@ var islandIcons = func() map[string]*ui.SVG {
 		"next":     `<path d="M5 5v14l10-7Z" fill="currentColor"/><path d="M19 5v14"/>`,
 		"close":    `<path d="M6 6l12 12M18 6 6 18"/>`,
 		"previous": `<path d="M19 5v14L9 12Z" fill="currentColor"/><path d="M5 5v14"/>`,
+		"left":     `<path d="m15 18-6-6 6-6"/>`,
+		"right":    `<path d="m9 18 6-6-6-6"/>`,
+		"plus":     `<path d="M12 5v14M5 12h14"/>`,
+		"send":     `<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>`,
+		"bell":     `<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>`,
+		"home":     `<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/>`,
+		"sync":     `<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>`,
+		"upload":   `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>`,
 	}
 	icons := make(map[string]*ui.SVG, len(paths))
 	for name, path := range paths {

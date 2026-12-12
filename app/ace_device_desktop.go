@@ -168,7 +168,10 @@ func (a aceDevice) SetQuietHours(on bool, from, to int) {
 	a.d.prefs.QuietHours, a.d.prefs.QuietFrom, a.d.prefs.QuietTo = on, min(max(from, 0), 23), min(max(to, 0), 23)
 	a.d.save()
 }
-func (a aceDevice) Quiet(t time.Time) bool { return a.d.prefs.quietAt(t) }
+func (a aceDevice) Quiet(t time.Time) bool {
+	muted, _ := a.d.muted(t)
+	return muted || a.d.prefs.quietAt(t)
+}
 
 func (a aceDevice) Autostart() bool { return a.d.prefs.Autostart }
 func (a aceDevice) SetAutostart(on bool) error {

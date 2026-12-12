@@ -19,6 +19,10 @@ const (
 	SceneNotice
 	SceneTimer
 	SceneMedia
+	// v3 (notch.go): Muse's undoable action, and short activities.
+	SceneMuse
+	SceneSync
+	SceneUpload
 )
 
 // Geometry is the pill's width, height and radius, in DIP, as in the
