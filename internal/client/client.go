@@ -36,8 +36,43 @@ type Client struct {
 	// HTTP sends the requests; nil uses a client with DefaultTimeout.
 	HTTP    *http.Client
 	Offline *OfflineRepository
+	// CookieSession: the web app, whose session lives in the server's
+	// HttpOnly cookie (#124). Requests say they come from the app
+	// (RequestHeader), a bearer in memory is still sent when set, and the
+	// offline cache is keyed by the browser's session instead of a token.
+	CookieSession bool
 
 	mu sync.Mutex // guards Token after the first request
+}
+
+// RequestHeader is the header every request carries, which the server
+// asks of a request that changes something with the web's session cookie
+// (CSRF): a page of another site cannot send it.
+const RequestHeader = "X-Space-Request"
+
+// cookieOfflineKey stands for the web's cookie session in offline keys.
+const cookieOfflineKey = "web-cookie-session"
+
+// session is c's account identity, pinned for one operation.
+func (c *Client) session() *Client {
+	return &Client{BaseURL: c.BaseURL, HTTP: c.HTTP, Token: c.token(), Offline: c.Offline, CookieSession: c.CookieSession}
+}
+
+// offlineKey is what the offline cache knows the session by: the bearer,
+// or the browser's cookie session.
+func (c *Client) offlineKey() string {
+	if c.CookieSession {
+		return cookieOfflineKey
+	}
+	return c.token()
+}
+
+// setRequestHeaders sets the session headers of req.
+func (c *Client) setRequestHeaders(req *http.Request) {
+	req.Header.Set(RequestHeader, "1")
+	if tok := c.token(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 }
 
 // New returns a client of the API at baseURL.
@@ -119,7 +154,20 @@ func (c *Client) Login(ctx context.Context, req api.LoginRequest) (api.LoginResp
 // Logout ends the session of the client's token on the server. It leaves
 // the token set; the caller clears it.
 func (c *Client) Logout(ctx context.Context) error {
-	return c.do(ctx, http.MethodPost, "/api/auth/logout", nil, nil)
+	err := c.do(ctx, http.MethodPost, "/api/auth/logout", nil, nil)
+	if err == nil || IsUnauthenticated(err) {
+		c.forgetOfflineSession()
+	}
+	return err
+}
+
+// WebSession trades the bearer token of a web session for the server's
+// session cookie (POST /api/auth/web-session): a token an older web build
+// kept in the tab moves to the cookie once.
+func (c *Client) WebSession(ctx context.Context, token string) error {
+	pinned := c.session()
+	pinned.SetToken(token)
+	return pinned.doPinned(ctx, http.MethodPost, "/api/auth/web-session", nil, nil)
 }
 
 // Me returns the account of the client's token.
@@ -147,8 +195,7 @@ func (c *Client) Divisions(ctx context.Context) ([]api.Division, error) {
 // response into out, when not nil.
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
 	// Pin account identity before network I/O and before touching local cache.
-	session := &Client{BaseURL: c.BaseURL, HTTP: c.HTTP, Token: c.token(), Offline: c.Offline}
-	return session.doPinned(ctx, method, path, body, out)
+	return c.session().doPinned(ctx, method, path, body, out)
 }
 func (c *Client) doPinned(ctx context.Context, method, path string, body, out any) error {
 	return c.doPinnedLimit(ctx, method, path, body, out, maxBody)
@@ -176,9 +223,7 @@ func (c *Client) doPinnedLimit(ctx context.Context, method, path string, body, o
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if tok := c.token(); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
+	c.setRequestHeaders(req)
 	hc := c.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: DefaultTimeout}

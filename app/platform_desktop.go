@@ -14,6 +14,10 @@ import (
 // clientName names this app to the server at login.
 const clientName = "desktop"
 
+// signInPage is "" on the desktop: its own login, its bearer token kept
+// in the system's credential store.
+const signInPage = ""
+
 // defaultAPIURL is the server of the desktop app, unless SPACE_API_URL
 // names another. Builds may set it:
 //

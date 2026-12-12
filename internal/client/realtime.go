@@ -23,7 +23,7 @@ func (c *Client) WatchChanges(ctx context.Context, period, space id.ID, event fu
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token())
+	c.setRequestHeaders(req)
 	req.Header.Set("Accept", "text/event-stream")
 	h := http.Client{}
 	if c.HTTP != nil {

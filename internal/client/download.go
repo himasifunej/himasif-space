@@ -20,9 +20,7 @@ func (c *Client) download(ctx context.Context, path, mediaType string, limit int
 		return nil, err
 	}
 	req.Header.Set("Accept", mediaType)
-	if tok := pinned.token(); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
+	pinned.setRequestHeaders(req)
 	hc := pinned.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: DefaultTimeout}

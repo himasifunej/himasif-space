@@ -129,6 +129,13 @@ type App struct {
 	SeenWhatsNew func(version string)
 	// ClientName names the app to the server at login: "desktop" or "web".
 	ClientName string
+	// SignInPage is the server's sign-in page ("/masuk") on the web, whose
+	// session is the server's cookie (web_signin.go); "" on the desktop.
+	SignInPage string
+	// signInSent is the session generation the browser was sent to the
+	// sign-in page in; signInNext the route to come back to.
+	signInSent int
+	signInNext string
 	// Notifier is the device's notification layer (notifier.go); nil where
 	// the device has none.
 	Notifier Notifier
@@ -294,16 +301,22 @@ func (a *App) Start() {
 	a.gen++
 	gen := a.gen
 	write := a.tokenWrite()
+	cookie := a.cookieSession()
+	route := a.router.Path()
 	a.async(func() func() {
-		token, err := a.tokens.Load()
-		if err != nil || token == "" {
-			return func() {
-				if gen == a.gen {
-					a.screen = screenLogin
+		if cookie {
+			a.startCookieSession()
+		} else {
+			token, err := a.tokens.Load()
+			if err != nil || token == "" {
+				return func() {
+					if gen == a.gen {
+						a.screen = screenLogin
+					}
 				}
 			}
+			a.api.SetToken(token)
 		}
-		a.api.SetToken(token)
 		user, err := a.api.Me(context.Background())
 		if client.IsUnauthenticated(err) {
 			a.api.SetToken("")
@@ -316,6 +329,11 @@ func (a *App) Start() {
 			switch {
 			case err == nil:
 				a.enterShell(user)
+			case client.IsUnauthenticated(err) && cookie:
+				// No cookie session (or no more): the sign-in page, back
+				// to this route after.
+				a.signInNext = route
+				a.screen = screenLogin
 			case client.IsUnauthenticated(err):
 				a.notice = "Sesi berakhir. Silakan masuk lagi."
 				a.screen = screenLogin
@@ -542,8 +560,16 @@ func (a *App) logout() {
 		for _, commit := range deletes {
 			_ = commit(ctx)
 		}
-		_ = a.api.Logout(ctx) // best effort: the token is forgotten anyway
+		err := a.api.Logout(ctx) // best effort: the token is forgotten anyway
 		cancel()
+		if a.cookieSession() && client.IsUnreachable(err) {
+			// The web's cookie can only be ended by the server: stay
+			// signed in rather than seem signed out.
+			return func() {
+				a.loggingOut = false
+				a.toastError("Keluar perlu koneksi ke server. Coba lagi saat terhubung.")
+			}
+		}
 		write("")
 		return func() {
 			if gen == a.gen {
