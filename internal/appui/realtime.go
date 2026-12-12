@@ -77,8 +77,17 @@ func (a *App) tickRealtime(c *ui.Context) {
 					r.connected = true
 					r.failures = 0
 					r.lastEvent = time.Now()
-					if event == "change" || event == "ready" {
+					switch event {
+					case "change":
 						r.dirty = true
+					case "ready":
+						r.dirty = true
+						// What happened while the stream was away.
+						if a.integrations.seenSet {
+							a.integrations.stale = true
+						}
+					case "ai":
+						a.aiHeard()
 					}
 				})
 			})
@@ -122,6 +131,11 @@ func (a *App) tickRealtime(c *ui.Context) {
 		}
 		a.PollDeliveries()
 		a.harihRealtime()
+		// Without the stream, an AI connected elsewhere shows on the open
+		// Integrasi page with the next poll (#133).
+		if !r.connected && a.integrations.onPage && a.integrations.loaded {
+			a.integrations.stale = true
+		}
 		// "WhatsApp tertaut" appears once the bot got the member's code.
 		if a.whatsapp.linkStatus != nil && !a.whatsapp.linkStatusLoading {
 			a.loadWALinkStatus()

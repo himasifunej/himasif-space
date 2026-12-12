@@ -13,7 +13,8 @@ import (
 // WatchChanges holds an account-pinned SSE stream. A separate HTTP client has
 // no whole-response timeout: context cancellation closes the stream on route,
 // session or application changes. Normal API requests keep their own timeout.
-// Callback events are ready, heartbeat and change, never resource contents.
+// Callback events are ready, heartbeat, change and ai (an AI of the member
+// connected or disconnected), never resource contents.
 func (c *Client) WatchChanges(ctx context.Context, period, space id.ID, event func(string)) error {
 	query := url.Values{"periodId": {period.String()}}
 	if space != id.Nil {
@@ -50,7 +51,7 @@ func (c *Client) WatchChanges(ctx context.Context, period, space id.ID, event fu
 			kind = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
 		}
 		if line == "" {
-			if kind == "ready" || kind == "change" || kind == "heartbeat" {
+			if kind == "ready" || kind == "change" || kind == "heartbeat" || kind == "ai" {
 				event(kind)
 			}
 			kind = ""
