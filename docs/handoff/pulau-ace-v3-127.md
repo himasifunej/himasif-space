@@ -18,7 +18,7 @@ Cabang `feat/127-pulau-ace-v3`, dari `chore/126-mygo-0-11` (#126 belum digabung 
 | Scene baru `SceneMuse`, `SceneSync`, `SceneUpload` | `internal/island/ace.go` |
 | Data dari aplikasi: `IslandDay` (Hari ini), `IslandQuickActions`/`IslandQuickAct` (Aksi cepat), `IslandMuse`/`IslandMuseUndo`, `IslandActivity` | `internal/appui/island_v3.go` (+ `island_v3_test.go`) |
 | Setelan `islandHide` ("" / `intip`, `garis`, `tidak`) dan baris "Saat disembunyikan" (tampil bila "Selalu tampil" menyala) | `app/device_desktop.go`, `app/device_settings_desktop.go` |
-| Takik di Y 0, envelope 592×212, bahu cekung, sudut atas siku | `app/island_place.go`, `app/island_desktop.go` (`islandEnvelope`, `islandOffset`, `shape`), `app/island_notch_desktop.go`, `app/island_windows.go` (`islandWindowShape`) |
+| Takik di Y 0, envelope 592×212, bahu cekung, sudut atas siku | `app/island_place.go`, `app/island_desktop.go` (`islandEnvelope`, `islandOffset`, `shape`), `app/island_notch_desktop.go`, `app/island_windows.go` (`islandSetRegion`, sejak #127b) |
 | Carousel, Aksi cepat, Hari ini, kartu Muse, aktivitas, jam, Senyapkan 1 jam | `app/island_v3_desktop.go` |
 | Urutan aktivitas | `islandLive`: Muse, timer, sinkron/unggah, musik. Lingkaran kedua hanya untuk timer atau musik. Kabar tetap paling atas. |
 
@@ -56,3 +56,39 @@ Detail perilaku:
 - Takik di Y 0 tidak mengganggu bilah judul jendela yang dimaksimalkan: tombol tutup/maksimalkan dan seret bilah judul di bawah takik. Region jendela hanya selebar takik dan bahunya, jadi klik di luar itu tetap sampai ke jendela di bawahnya. Yang perlu dilihat: apakah takik diam (176×32) menutupi judul, dan apakah mengintip (15 DIP terlihat) masih terasa mengganggu.
 - Gerak pegas mata mengintip ↔ takik, dan bahu cekung di DPI 100/125/150%.
 - Aksi cepat membuka Space dan menjalankan aksinya; Batalkan Muse; musik dari Spotify/Chrome.
+
+## Perbaikan #127b: takik mulus dan tidak berkedip
+
+Masukan owner setelah mencoba di Windows: bahu cekung terlihat patah, seperti potongan terpisah dengan celah di sambungannya, dan takik kadang berkedip. Branch `fix/127b-takik-mulus`.
+
+**Kenapa bahu patah.** Badan takik adalah kotak MyGo dengan `Background` dan `Border(1, islandRing)` sendiri, sedangkan bahu adalah dua kotak lain yang masing-masing diisi `FillPath`. Akibatnya:
+- cincin 1 DIP badan tergambar tepat di sambungan dengan bahu, sehingga sambungan terlihat sebagai garis;
+- dua isian beranti-alias yang bertemu di satu tepi meninggalkan piksel setengah transparan di sana;
+- region jendela (`SetWindowRgn`) tidak beranti-alias dan dipotong pas di tepi gambar, termasuk bagian cekung bahu, sehingga tepi lembut terpotong jadi bergerigi;
+- saat mengintip (15 DIP terlihat), bahu 10 DIP ditambah sudut bawah 16 DIP lebih tinggi dari yang terlihat, sehingga kurvanya terlipat.
+
+**Yang dipilih: satu path, bahu tetap ada.**
+- `islandNotchBody` menggambar takik dan kedua bahunya sebagai satu path tertutup (`islandNotchOutline`), sekali `FillPath`, dengan cincin 1 DIP di dalam garis luarnya: tepi atas tidak dibatasi, dan cincin mengikuti bahu, sisi, dan bawah tanpa putus.
+- Kotak pil di atasnya kini bening; tugasnya hanya memotong isi dan menerima klik.
+- `islandNotchCut` membagi tinggi yang terlihat antara bahu dan sudut bawah bila keduanya tidak muat (mengintip, garis tipis), jadi kurvanya tidak pernah terlipat.
+- Region jendela (`islandRegionPieces`) kini menjangkau `islandRgnMargin` (2 piksel) melewati gambar. Di luar gambar jendelanya bening, jadi setiap piksel tepi lembut tetap tampil dan bisa diklik, sementara desktop tetap mendapat sisanya.
+
+Menghapus bahu tidak perlu. Begitu bentuknya satu path dan region tidak memotong gambar, tidak ada lagi tempat untuk sambungan.
+
+**Kenapa berkedip.** `islandWindowShape` memanggil `SetWindowRgn(..., bRedraw=TRUE)` setiap kali bentuk berubah walau sepersekian piksel, yaitu di setiap frame animasi: membuka/menutup, mengintip ↔ takik, geser posisi, Ace capek. Tiap panggilan membuat Windows meng-invalidate dan menghapus seluruh jendela lalu menyusunnya ulang di luar render MyGo. Region baru juga bisa tampil sebelum atau sesudah gambar frame-nya, sehingga tepi terpotong sesaat. Perbaikannya:
+- `SetWindowRgn` kini tanpa redraw (`bRedraw=FALSE`), karena MyGo menggambar frame berikutnya sendiri;
+- selama bergerak, region berupa satu persegi yang menutupi bentuk sekarang, frame sebelumnya, dan tujuan, dibulatkan keluar ke grid 8 DIP (`islandRegionFor`). Saat diam, region kembali ke bentuk takik persis;
+- region hanya dikirim ke Windows bila pikselnya berubah (`cut` membandingkan potongan piksel). Skala jendela dibaca tiap kali, jadi perubahan DPI ikut memotong ulang.
+
+Hasilnya, satu morf diam → terbuka dalam 24 frame kini mengubah region 2 kali, padahal dulu 24 kali dengan redraw.
+
+**Uji:**
+- `TestIslandNotchCutNeverFolds`;
+- `TestIslandNotchNoSeam`: baris di bawah tepi atas, dari kurva bahu kiri sampai kanan, semuanya warna takik, tanpa cincin atau desktop, di skala 1/1,25/1,5/2 untuk diam, terbuka, mengintip, garis, dan frame tengah morf;
+- `TestIslandRegionCoversNotch`: setiap piksel yang tergambar ada di region, dan region tidak lebih dari 5 piksel dari gambar;
+- `TestIslandRegionDuringMorph`.
+- Gambar di `docs/screenshots/127b-takik-mulus/`: `takik-<state>-<skala>.png`, dan `region-…` dengan bagian region di luar gambar berwarna kuning. Dibuat dengan `SPACE_UI_CAPTURE_DIR=… go test -run TestIslandNotchPictures ./app`.
+
+**Untuk owner (hanya bisa di Windows):**
+- Bahu dan takik menyatu di 100/125/150/200%, juga saat membuka/menutup dan mengintip.
+- Tidak ada kedipan saat hover membuka takik, saat mengintip, dan saat Ace capek.

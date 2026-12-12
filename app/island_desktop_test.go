@@ -255,11 +255,12 @@ func TestIslandNotchCut(t *testing.T) {
 		t.Errorf("rest %+v", c)
 	}
 	g, top := island.HiddenGeometry(island.HidePeek)
-	if c := islandNotchCut(islandShape(g, 0), 20, top); c.Shoulder != island.NotchShoulder || c.Square != 16 {
+	// Peeking, 15 DIP show: the shoulder and the corner share them.
+	if c := islandNotchCut(islandShape(g, 0), 20, top); math.Abs(c.Shoulder+c.Radius-15) > 1e-9 || c.Square != c.Radius || c.Shoulder <= 0 {
 		t.Errorf("peek %+v", c)
 	}
 	g, top = island.HiddenGeometry(island.HideLine)
-	if c := islandNotchCut(islandShape(g, 0), 20, top); c.Shoulder != 4 || c.Radius != 2 {
+	if c := islandNotchCut(islandShape(g, 0), 20, top); math.Abs(c.Shoulder+c.Radius-4) > 1e-9 || c.Shoulder <= c.Radius {
 		t.Errorf("line %+v", c)
 	}
 	if c := islandNotchCut(rest, 20, 6); c != (islandCut{Radius: 16}) {

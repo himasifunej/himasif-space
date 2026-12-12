@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -215,7 +216,8 @@ type islandPresenter struct {
 	eyes, eyesVelocity                [2]float64
 	last, changed, contentChanged     time.Time
 	idleSince, obstructedSince        time.Time
-	region                            [6]float64 // the shape and offset the window's region was cut to
+	region                            []islandRgnPiece // what the window's region was cut to, in pixels
+	regionLast                        islandOutlineAt  // the notch the last frame drew
 	// room is the width the "+N" adds to Ace at rest, springing with the
 	// shape toward roomTarget from roomFrom (islandOffset).
 	room, roomVelocity, roomFrom, roomTarget float64
@@ -469,7 +471,7 @@ func (p *islandPresenter) forget() {
 	p.contentChanged, p.last = time.Time{}, time.Time{}
 	p.eyeH = 0
 	p.drag = islandDrag{}
-	p.region = [6]float64{} // a new or hidden window is cut again
+	p.region, p.regionLast = nil, islandOutlineAt{} // a new or hidden window is cut again
 	p.room, p.roomVelocity, p.roomFrom, p.roomTarget = 0, 0, 0, 0
 	p.tired, p.pose = island.Tired{}, island.RestPose()
 	p.expander.Reset()
@@ -489,15 +491,30 @@ func (p *islandPresenter) show() {
 	islandLogf("shown at %d,%d %dx%d (anchor %.2f)", b.X, b.Y, b.Width, b.Height, p.anchor)
 }
 
-// cut fits the window's region to the shape where the island draws it.
+// cut fits the window's region to the shape where the island draws it
+// (islandRegionFor), at the window's scale now, so a change of DPI cuts it
+// again. Windows hears of it only when its pixels change.
 func (p *islandPresenter) cut() {
-	g, ox, oy := p.shape()
-	key := [6]float64{g[0], g[1], g[2], g[3], ox, oy}
-	if p.region == key {
+	s := islandWindowScale(p.win.NativeHandle(), islandEnvelope[0])
+	if s <= 0 {
 		return
 	}
-	islandWindowShape(p.win.NativeHandle(), g, ox, oy, islandEnvelope[0])
-	p.region = key
+	g, ox, oy := p.shape()
+	now := islandOutlineAt{G: g, OX: ox, OY: oy}
+	target := islandOutlineAt{G: p.target, OX: islandOffset(p.target, p.roomTarget, p.anchor), OY: p.liftTarget}
+	prev := p.regionLast
+	if prev == (islandOutlineAt{}) {
+		prev = now
+	}
+	p.regionLast = now
+	// At its target the springs have stopped: the frame before was less
+	// than islandRgnMargin away.
+	pieces := islandRegionFor(now, prev, target, now == target, s)
+	if slices.Equal(pieces, p.region) {
+		return
+	}
+	islandSetRegion(p.win.NativeHandle(), pieces)
+	p.region = pieces
 }
 
 // shape is the pill as drawn, and where it starts in the window (left,
@@ -619,7 +636,7 @@ func (p *islandPresenter) refreshPosition() {
 		return
 	}
 	p.position()
-	p.region = [6]float64{}
+	p.region = nil
 	p.cut()
 	p.win.Update(func() {})
 }
@@ -937,14 +954,17 @@ func (p *islandPresenter) view(c *ui.Context) {
 	// meets the edge with concave shoulders (islandNotchCut, as the
 	// window's region).
 	cut := islandNotchCut(drawn, dox, doy)
+	gr = float32(cut.Radius)
 	radii := []float32{gr}
 	if cut.Square > 0 {
 		radii = []float32{0, 0, gr, gr}
 	}
 	ink := tiredInk(islandInk, pose.Warm)
 	ui.Box(c).Fill().Children(func() {
-		islandShoulders(c, ox, gw, float32(cut.Shoulder), ink)
-		pill := ui.Box(c).Absolute().Left(ox).Top(oy).Size(gw, gh).Radius(radii...).Background(ink).Border(1, islandRing).Clip()
+		// The notch and its shoulders are one shape (islandNotchBody); the
+		// pill above it, clear, clips what is in it and takes the pointer.
+		islandNotchBody(c, ox, oy, gw, gh, cut, ink, islandRing)
+		pill := ui.Box(c).Absolute().Left(ox).Top(oy).Size(gw, gh).Radius(radii...).Clip()
 		_ = pill.Hovered() // enter/leave redraw without a timer
 		_, _, held := pill.Dragged()
 		dragged := p.dragFrame(held)

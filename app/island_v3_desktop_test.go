@@ -116,13 +116,14 @@ func v3Notch(c *ui.Context, s island.Scene, expanded bool, g [3]float64, lift fl
 	const ox = 16
 	w, h, r := float32(g[0]), float32(g[1]), float32(g[2])
 	cut := islandNotchCut(islandShape(g, 0), ox, lift)
+	r = float32(cut.Radius)
 	radii := []float32{r}
 	if cut.Square > 0 {
 		radii = []float32{0, 0, r, r}
 	}
 	ui.Box(c).Size(w+2*ox, float32(max(64, g[1]+lift+16))).Background(ui.RGB(96, 110, 140)).Children(func() {
-		islandShoulders(c, ox, w, float32(cut.Shoulder), islandInk)
-		ui.Box(c).Absolute().Left(ox).Top(float32(lift)).Size(w, h).Radius(radii...).Background(islandInk).Border(1, islandRing).TextColor(islandText).Clip().Children(func() {
+		islandNotchBody(c, ox, float32(lift), w, h, cut, islandInk, islandRing)
+		ui.Box(c).Absolute().Left(ox).Top(float32(lift)).Size(w, h).Radius(radii...).TextColor(islandText).Clip().Children(func() {
 			ex, ey := island.EyesAt(s, expanded, g[0], g[1])
 			eyeH := float32(island.EyeHeight)
 			switch {

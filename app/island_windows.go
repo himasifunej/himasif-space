@@ -3,7 +3,6 @@
 package main
 
 import (
-	"math"
 	"syscall"
 	"unsafe"
 )
@@ -245,65 +244,51 @@ func islandPrepareWindow(hwnd uintptr) {
 	procIslandSetWindowLongPtr.Call(hwnd, uintptr(islandGWLExStyle), style|0x08000000|0x00000080)
 }
 
-// islandWindowShape cuts the window, w DIP wide, to the notch (g: width,
-// height, radius of its bottom corners) ox DIP from its left and oy from
-// its top (up out of the window, peeking; down, Ace sagging when tired),
-// with its concave shoulders where it meets the top edge (islandNotchCut),
-// and the second activity's circle (g[3]) beside it. The region is all
-// Windows shows and hit-tests of the window: the rest of it, kept for the
-// largest shape, is the desktop's.
-func islandWindowShape(hwnd uintptr, g [4]float64, ox, oy float64, w int) {
+// islandWindowScale is the window's pixels per DIP, w DIP being its width
+// (0: unknown).
+func islandWindowScale(hwnd uintptr, w int) float64 {
 	var client islandRect
 	ok, _, _ := procIslandGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
-	if ok == 0 || w == 0 {
-		return
+	if ok == 0 || w == 0 || client.Right <= 0 {
+		return 0
 	}
-	s := float64(client.Right) / float64(w)
-	px := func(v float64) uintptr { return uintptr(int(math.Round(v * s))) }
-	cut := islandNotchCut(g, ox, oy)
-	radius := px(2 * cut.Radius)
-	region, _, _ := procIslandCreateRoundRectRgn.Call(px(ox), px(oy), px(ox+g[0])+1, px(oy+g[1])+1, radius, radius)
+	return float64(client.Right) / float64(w)
+}
+
+// islandSetRegion cuts the window to the pieces (islandRegionFor). The
+// region is all Windows shows and hit-tests of the window: the rest of it,
+// kept for the largest shape, is the desktop's. It is set without a redraw
+// of its own: MyGo draws the window's next frame anyway, and the redraw
+// SetWindowRgn would do, erasing the window on every change, flickered.
+func islandSetRegion(hwnd uintptr, pieces []islandRgnPiece) {
+	region, _, _ := procIslandCreateRectRgn.Call(0, 0, 0, 0)
 	if region == 0 {
 		return
 	}
-	or := func(part uintptr) {
-		if part != 0 {
-			procIslandCombineRgn.Call(region, region, part, 2) // RGN_OR
-			procIslandDeleteObject.Call(part)
+	i := func(v int) uintptr { return uintptr(int32(v)) }
+	for _, p := range pieces {
+		var part uintptr
+		switch {
+		case p.Ellipse:
+			part, _, _ = procIslandCreateEllipticRgn.Call(i(p.L), i(p.T), i(p.R), i(p.B))
+		case p.Round > 0:
+			part, _, _ = procIslandCreateRoundRectRgn.Call(i(p.L), i(p.T), i(p.R)+1, i(p.B)+1, i(p.Round), i(p.Round))
+		default:
+			part, _, _ = procIslandCreateRectRgn.Call(i(p.L), i(p.T), i(p.R), i(p.B))
 		}
-	}
-	if cut.Square > 0 {
-		// The top corners square, where the notch meets the edge.
-		top, _, _ := procIslandCreateRectRgn.Call(px(ox), px(oy), px(ox+g[0]), px(oy+cut.Square))
-		or(top)
-	}
-	if cut.Shoulder > 0 {
-		sh := cut.Shoulder
-		for _, x := range [2]float64{ox - sh, ox + g[0]} {
-			// A square at the edge beside the notch, less the circle
-			// whose quarter makes the shoulder concave.
-			sq, _, _ := procIslandCreateRectRgn.Call(px(x), 0, px(x+sh), px(sh))
-			if sq == 0 {
-				continue
-			}
-			// The circle's centre is the square's outer bottom corner.
-			cx := x
-			if x > ox {
-				cx = x + sh
-			}
-			if hole, _, _ := procIslandCreateEllipticRgn.Call(px(cx-sh), 0, px(cx+sh)+1, px(2*sh)+1); hole != 0 {
-				procIslandCombineRgn.Call(sq, sq, hole, 4) // RGN_DIFF
+		if part == 0 {
+			continue
+		}
+		if p.Hole != ([4]int{}) {
+			if hole, _, _ := procIslandCreateEllipticRgn.Call(i(p.Hole[0]), i(p.Hole[1]), i(p.Hole[2]), i(p.Hole[3])); hole != 0 {
+				procIslandCombineRgn.Call(part, part, hole, 4) // RGN_DIFF
 				procIslandDeleteObject.Call(hole)
 			}
-			or(sq)
 		}
+		procIslandCombineRgn.Call(region, region, part, 2) // RGN_OR
+		procIslandDeleteObject.Call(part)
 	}
-	if g[3] > .5 {
-		x := ox + g[0] + 8 // island.BubbleGap
-		dot, _, _ := procIslandCreateEllipticRgn.Call(px(x), 0, px(x+g[3])+1, px(g[3])+1)
-		or(dot)
-	}
-	ok, _, _ = procIslandSetWindowRgn.Call(hwnd, region, 1)
+	ok, _, _ := procIslandSetWindowRgn.Call(hwnd, region, 0)
 	if ok == 0 {
 		procIslandDeleteObject.Call(region)
 	} // OS owns successful regions.

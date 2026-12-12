@@ -1,0 +1,1 @@
+- **Takik pulau Ace mulus dan tidak berkedip** (#127b): bahu cekung di kiri-kanan takik kini menyatu dengan badannya sebagai satu bentuk, tanpa garis sambungan, di skala 100–200%, juga saat membuka dan menutup. Takik juga tidak lagi berkedip saat beranimasi, mengintip, atau saat Ace capek.
