@@ -763,7 +763,7 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 	}
 	always := true
 	scope("scope-read", "Membaca Pengingat-ku", "Selalu, untuk ringkasan harian", &always, true)
-	scope("scope-knowledge", "Membaca Pengetahuan HIMASIF", "Selalu; perbaikan hanya diusulkan, BPH atau kadiv yang memutuskan", &always, true)
+	scope("scope-knowledge", "Membaca Pengetahuan HIMASIF", "Selalu; perbaikan hanya diusulkan, BPH, kadiv, atau pendamping kadiv yang memutuskan", &always, true)
 	scope("scope-write", "Membuat dan mengubah Pengingat-ku", "Membuat, menggeser waktu, menandai selesai", &st.write, false)
 	scope("scope-tasks", "Membaca tugas yang kupegang", "Hanya baca; tugas tetap diurus kadiv dan 45", &st.tasks, false)
 	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. Tidak ada yang terjadi sebelum kamu menekan Setuju di Space", &st.drafts, false)

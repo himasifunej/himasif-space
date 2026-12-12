@@ -112,7 +112,9 @@ type MonitorSpaceSummary struct {
 	LastMeetingAt  *time.Time `json:"lastMeetingAt,omitempty"`
 	SOPFindings    int        `json:"sopFindings"`
 	SOPNeedsReview int        `json:"sopNeedsReview"`
-	// Kadiv are the kadiv of the space's divisions, whom a monitor may ping.
+	// Kadiv are who lead the space's divisions, the kadiv and any
+	// pendamping (PDM-06), whom a monitor may ping. The name is kept for
+	// released clients, which ping everyone listed.
 	Kadiv []PersonRef `json:"kadiv,omitempty"`
 	// Own says the caller is a member of this space, not monitoring it.
 	Own bool `json:"own,omitempty"`

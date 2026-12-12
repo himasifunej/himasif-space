@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 )
@@ -55,7 +56,8 @@ func (s *Server) currentKnowledge(ctx context.Context, q store.Querier) (api.Kno
 }
 
 // knowledgeEditor reports whether a person may edit the page and decide
-// proposals: a member of BPH, or a kadiv, in a period that is not closed.
+// proposals: a member of BPH, or a kadiv or pendamping (authz.LeadRoles,
+// PDM-06), in a period that is not closed.
 func (s *Server) knowledgeEditor(ctx context.Context, q store.Querier, p *principal) (bool, error) {
 	if p.admin() {
 		return false, nil
@@ -63,12 +65,12 @@ func (s *Server) knowledgeEditor(ctx context.Context, q store.Querier, p *princi
 	var ok bool
 	err := q.QueryRow(ctx, `select exists(select 1 from memberships m join periods p on p.id = m.period_id
 		join divisions d on d.id = m.division_id
-		where m.user_id = $1 and m.removed_at is null and p.status <> 'closed' and (m.role = 'kadiv' or d.slug = $2))`,
-		p.User.ID, api.DivisionSlugBPH).Scan(&ok)
+		where m.user_id = $1 and m.removed_at is null and p.status <> 'closed' and (m.role = any($3) or d.slug = $2))`,
+		p.User.ID, api.DivisionSlugBPH, authz.LeadRoles).Scan(&ok)
 	return ok, err
 }
 
-const knowledgeEditorsOnly = "Hanya BPH dan kadiv yang dapat menyunting Pengetahuan HIMASIF."
+const knowledgeEditorsOnly = "Hanya BPH, kadiv, dan pendamping kadiv yang dapat menyunting Pengetahuan HIMASIF."
 
 func (s *Server) getKnowledge(w http.ResponseWriter, r *http.Request, p *principal) error {
 	var k api.Knowledge
@@ -360,7 +362,7 @@ func (s *Server) decideKnowledgeProposal(accept bool) func(http.ResponseWriter, 
 				return err
 			}
 			if !ok {
-				return fail(http.StatusForbidden, api.CodeForbidden, "Hanya BPH dan kadiv yang dapat memutuskan usulan Pengetahuan.")
+				return fail(http.StatusForbidden, api.CodeForbidden, "Hanya BPH, kadiv, dan pendamping kadiv yang dapat memutuskan usulan Pengetahuan.")
 			}
 			if _, err := q.Exec(ctx, `lock table knowledge_versions in exclusive mode`); err != nil {
 				return err
@@ -453,7 +455,7 @@ func (s *Server) proposeKnowledge(r *http.Request, p *principal, c *aiCaller, se
 			return err
 		}
 		if pending >= 10 {
-			return badRequest("Sudah ada 10 usulan darimu yang menunggu keputusan BPH atau kadiv. Tunggu sebagian diputuskan dulu.")
+			return badRequest("Sudah ada 10 usulan darimu yang menunggu keputusan BPH, kadiv, atau pendamping kadiv. Tunggu sebagian diputuskan dulu.")
 		}
 		cur, err := s.currentKnowledge(ctx, q)
 		if err != nil {

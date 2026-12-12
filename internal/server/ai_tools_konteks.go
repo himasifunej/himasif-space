@@ -63,7 +63,7 @@ func init() {
 
 	registerMCPTool(ai.Tool{Name: "usulkan_pengetahuan", Title: "Usulkan perubahan Pengetahuan", Scope: api.ScopeKnowledgePropose, Annotations: ai.Write,
 		Description: ai.Desc(
-			"Mengusulkan isi baru untuk satu bagian Pengetahuan HIMASIF (mengganti bagian yang ada, atau menambah bagian baru). Tidak mengubah halaman: usulan menunggu BPH atau kadiv menerima atau menolaknya di Space.",
+			"Mengusulkan isi baru untuk satu bagian Pengetahuan HIMASIF (mengganti bagian yang ada, atau menambah bagian baru). Tidak mengubah halaman: usulan menunggu BPH, kadiv, atau pendamping kadiv menerima atau menolaknya di Space.",
 			"pengurus menyebut fakta HIMASIF atau aturan Space yang keliru, usang, atau belum tercatat, dan ingin halaman diperbaiki.",
 			"untuk catatan pribadi, notulen rapat, atau hal yang belum pasti; jangan menebak atau mengarang fakta.",
 			"baca bagian itu dulu (baca_pengetahuan), tunjukkan isi barunya, lalu katakan \"Usulan ini akan dibaca BPH dan para kadiv atas namamu, dan baru berlaku kalau mereka setuju. Kirim?\" Isi disetujui=true hanya setelah ia setuju."),
@@ -81,7 +81,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			msg := "Usulan untuk bagian \"" + out.Bagian + "\" terkirim dan menunggu keputusan BPH atau kadiv di Space."
+			msg := "Usulan untuk bagian \"" + out.Bagian + "\" terkirim dan menunggu keputusan BPH, kadiv, atau pendamping kadiv di Space."
 			if !out.Mengganti {
 				msg += " Bagian ini baru; bila diterima, ditambahkan di akhir halaman."
 			}
