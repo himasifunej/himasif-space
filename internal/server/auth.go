@@ -26,6 +26,8 @@ type principal struct {
 	// forwardTargets caches, by period, whether the caller manages tasks
 	// in a newer open period (managesNewerPeriod).
 	forwardTargets map[id.ID]bool
+	// viaCookie: the session came from the web's cookie, not a bearer.
+	viaCookie bool
 }
 
 // actor returns the principal as the actor of an audit event.
@@ -42,24 +44,35 @@ func (s *Server) authed(h func(http.ResponseWriter, *http.Request, *principal)) 
 			s.answerError(w, r, nil, err)
 			return
 		}
+		s.refreshWebSession(w, r, p)
 		h(w, r, p)
 	})
 }
 
-// principal returns who makes r, from its bearer session.
+// principal returns who makes r, from its bearer session or, without a
+// bearer, from the web's session cookie (#124): a web session only, and a
+// request that changes something must pass the cookie CSRF check.
 func (s *Server) principal(r *http.Request) (*principal, error) {
 	token, ok := bearer(r)
+	viaCookie := false
 	if !ok {
-		return nil, fail(http.StatusUnauthorized, api.CodeUnauthenticated, "Silakan masuk terlebih dahulu.")
+		token, ok = s.webSessionToken(r)
+		if !ok {
+			return nil, fail(http.StatusUnauthorized, api.CodeUnauthenticated, "Silakan masuk terlebih dahulu.")
+		}
+		if !s.cookieRequestAllowed(r) {
+			return nil, fail(http.StatusForbidden, api.CodeForbidden, "Permintaan ditolak: bukan dari aplikasi Space.")
+		}
+		viaCookie = true
 	}
 	sess, u, err := s.store.SessionUser(r.Context(), auth.HashToken(token), s.now())
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && viaCookie && sess.Client != "web") {
 		return nil, fail(http.StatusUnauthorized, api.CodeUnauthenticated, "Sesi berakhir. Silakan masuk lagi.")
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &principal{User: u, Session: sess, monitor: &monitorState{}}, nil
+	return &principal{User: u, Session: sess, monitor: &monitorState{}, viaCookie: viaCookie}, nil
 }
 
 // bearer returns the token of the Authorization header.
@@ -170,12 +183,34 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, api.CodeForbidden, "Akun ini dinonaktifkan. Hubungi admin organisasi.")
 		return
 	}
-	token, hash, err := auth.NewToken()
+	token, expires, u, err := s.startSession(r, u, email, req.Client, "")
 	if err != nil {
-		s.internal(w, r, err)
+		s.answerError(w, r, nil, err)
 		return
 	}
+	// A web app of this origin keeps its session in the cookie too, so a
+	// login in an older web build also survives a new tab (#124).
+	if req.Client == "web" && r.Header.Get("Origin") == s.origin() {
+		s.setWebSession(w, token, expires)
+	}
+	writeJSON(w, http.StatusOK, api.LoginResponse{Token: token, ExpiresAt: expires, User: u.API()})
+}
+
+// startSession opens a session of u, whose password was just verified for
+// email, after checking again under the account's lock that the email,
+// password and state did not change meanwhile. page is "" for the app's
+// login or the server page it came from ("/masuk"), kept in the audit.
+func (s *Server) startSession(r *http.Request, u store.User, email, client, page string) (string, time.Time, store.User, error) {
+	now := s.now()
+	token, hash, err := auth.NewToken()
+	if err != nil {
+		return "", time.Time{}, u, err
+	}
 	expires := now.Add(s.cfg.SessionTTL).UTC()
+	after := map[string]any{"client": client}
+	if page != "" {
+		after["page"] = page
+	}
 	err = s.store.Tx(r.Context(), func(q store.Querier) error {
 		// Serialize session creation with password reset, email handover and
 		// disable. Password verification above may have used an older row.
@@ -190,7 +225,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			return fail(http.StatusForbidden, api.CodeForbidden, "Akun ini dinonaktifkan. Hubungi admin organisasi.")
 		}
 		u = current
-		sess, err := s.store.CreateSession(r.Context(), q, u.ID, hash, req.Client, expires)
+		sess, err := s.store.CreateSession(r.Context(), q, u.ID, hash, client, expires)
 		if err != nil {
 			return err
 		}
@@ -198,14 +233,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return s.store.Audit(r.Context(), q, store.AuditEvent{
 			ActorUserID: &uid, ActorKind: u.Kind, Action: "auth.login", Source: "api",
 			TargetType: "session", TargetID: &sess.ID, RequestID: requestID(r.Context()),
-			After: map[string]any{"client": req.Client}, OccurredAt: now,
+			After: after, OccurredAt: now,
 		})
 	})
-	if err != nil {
-		s.answerError(w, r, nil, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, api.LoginResponse{Token: token, ExpiresAt: expires, User: u.API()})
+	return token, expires, u, err
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -224,6 +255,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, p *principal) {
 		s.internal(w, r, err)
 		return
 	}
+	s.clearWebSession(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 

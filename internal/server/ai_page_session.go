@@ -21,10 +21,12 @@ import (
 // Page sessions: who is looking at one of the server's own pages (the
 // OAuth Izinkan screen, later the AI draft confirmation). The app keeps
 // its session as a bearer token in its own storage, which a server page
-// never receives, so a page signs the member in one of two ways:
-//   - its small script finds the app's session token in localStorage of
-//     the same origin and trades it at POST /oauth/session (one tap when
-//     the member is already signed in to Space on the web), or
+// never receives, so a page signs the member in one of these ways:
+//   - the web app's session cookie (#124, web_session.go): a member signed
+//     in to Space on the web is signed in to pages at once
+//     (adoptWebSession);
+//   - a small script finds a session token an older web build kept in the
+//     tab and trades it at POST /oauth/session; or
 //   - the member types their email and password on the page itself.
 //
 // Either sets a short cookie signed with a key made when the process

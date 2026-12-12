@@ -109,16 +109,6 @@ input.t{width:100%;font:inherit;padding:12px 14px;border-radius:10px;border:1px 
 {{end}}
 </div>
 </main>
-{{if eq .View "login"}}<script nonce="{{.Nonce}}">
-(function(){
-  var t = null;
-  try { t = sessionStorage.getItem("space.session-token") || localStorage.getItem("space.session-token"); } catch (e) {}
-  if (!t || sessionStorage.getItem("space.oauth-tried")) return;
-  try { sessionStorage.setItem("space.oauth-tried", "1"); } catch (e) {}
-  fetch("/oauth/session", {method: "POST", headers: {"Authorization": "Bearer " + t}, credentials: "same-origin"})
-    .then(function (r) { if (r.status === 204) location.reload(); });
-})();
-</script>{{end}}
 {{if eq .View "consent"}}<script nonce="{{.Nonce}}">
 (function(){
   var b = document.getElementById("pilih");

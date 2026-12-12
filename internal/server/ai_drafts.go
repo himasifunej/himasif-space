@@ -472,6 +472,9 @@ func (s *Server) confirmPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	u, signed := s.pageUser(r)
+	if !signed && s.adoptWebSession(w, r) {
+		return
+	}
 	action := r.PostFormValue("action")
 	if r.Method == http.MethodPost && action == "masuk" {
 		if !s.checkPageCSRF(r) {
