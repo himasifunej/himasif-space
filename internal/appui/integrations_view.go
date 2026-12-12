@@ -110,7 +110,7 @@ type integrationsUIState struct {
 	confirmOpen bool
 	// drafts adds the scopes of AI drafts (Space 1.1): evidence, and for
 	// kadiv, 45 and BPH tasks, Ping, reviews and the monitoring summary,
-	// each confirmed by the member in Space before it runs.
+	// each run after the member's yes in the chat (#125).
 	drafts bool
 	// #114: refleksi (fill own; read for Kaderisasi, kadiv, BPH) and the
 	// division's list hari-H (notes:read and notes:write).
@@ -120,6 +120,13 @@ type integrationsUIState struct {
 	// whether the member changed a choice, which a late answer keeps.
 	fit     []api.AIScopeFit
 	touched bool
+
+	// The Riwayat of a connection (#125, ai_history.go): which, its list,
+	// and whether its switch is being changed.
+	historyOf   id.ID
+	historyOpen bool
+	history     aiActionsState
+	switching   bool
 }
 
 func (a *App) integrationsService() (IntegrationsAPI, bool) {
@@ -446,7 +453,7 @@ func (a *App) integrationsSettings(c *ui.Context) {
 			pageNotice(c, "check", "Selesai", st.notice)
 		}
 		blocked := st.busy || a.conn != connOnline
-		pageSection(c, "Sambungkan AI-mu", "", func() {
+		pageSection(c, "Hubungkan AI", "", func() {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(14).Children(func() {
 				ui.Row(c).Size(44, 44).Shrink(0).Radius(10).Center().Background(t.SurfaceHover).Border(1, t.Border).Children(func() {
 					ui.Icon(c, spaceIcon("spark")).Size(20, 20).TextColor(t.Text)
@@ -459,7 +466,8 @@ func (a *App) integrationsSettings(c *ui.Context) {
 						}
 					})
 				})
-				if primarySpaceButton(c.Key("connect-ai"), "Hubungkan AI", "plus").Disabled(blocked).Clicked() {
+				// Labeled apart from the page and the section of the same name.
+				if primarySpaceButton(c.Key("connect-ai"), "Hubungkan AI", "plus").Label("Hubungkan AI baru").Disabled(blocked).Clicked() {
 					a.startAIFlow()
 				}
 			})
@@ -490,6 +498,9 @@ func (a *App) integrationsSettings(c *ui.Context) {
 	if st.open {
 		a.aiFlowDialog(c)
 	}
+	if st.historyOpen {
+		a.aiHistoryDialog(c)
+	}
 	if st.confirmOpen {
 		if conn, ok := a.aiConnection(st.confirm); ok {
 			if confirmDialogView(c, &st.confirmOpen, confirmDialog{
@@ -518,9 +529,14 @@ func (a *App) aiConnectionRow(c *ui.Context, conn api.AIConnection, blocked bool
 	w, _ := viewSize(c)
 	narrow := isMobile(c) || w < 600
 	revoke := func() {
-		if spaceButton(c.Key("revoke"), "Putuskan", "close", false).Border(1, t.Border).TextColor(t.Danger).Disabled(blocked).Clicked() {
-			a.integrations.confirm, a.integrations.confirmOpen = conn.ID, true
-		}
+		ui.Row(c).Gap(8).Shrink(0).Children(func() {
+			if spaceButton(c.Key("history"), "Riwayat", "clock", false).Border(1, t.Border).Clicked() {
+				a.aiOpenHistory(conn.ID)
+			}
+			if spaceButton(c.Key("revoke"), "Putuskan", "close", false).Border(1, t.Border).TextColor(t.Danger).Disabled(blocked).Clicked() {
+				a.integrations.confirm, a.integrations.confirmOpen = conn.ID, true
+			}
+		})
 	}
 	ui.Column(c.Key(conn.ID.String())).FillWidth().Gap(10).Padding(12).Radius(10).Border(1, t.Border).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12).Children(func() {
@@ -537,6 +553,9 @@ func (a *App) aiConnectionRow(c *ui.Context, conn api.AIConnection, blocked bool
 					ui.Text(c, line).FontSize(13).TextColor(t.TextMuted).MaxLines(2).Shrink(1).MinWidth(0)
 				})
 				extra := "Izin: " + aiScopesText(conn.Scopes)
+				if conn.ConfirmInSpace {
+					extra += " · persetujuan di Space"
+				}
 				if conn.ExpiresAt != nil {
 					extra += " · berlaku hingga " + timeutil.ShortDate(*conn.ExpiresAt, homeLoc())
 				}
@@ -1005,7 +1024,7 @@ func (a *App) aiStepAllowView(c *ui.Context) {
 	scope("scope-knowledge", "Membaca Pengetahuan HIMASIF", "Selalu; perbaikan hanya diusulkan, BPH, kadiv, atau pendamping kadiv yang memutuskan", &always, true)
 	scope("scope-write", "Membuat dan mengubah Pengingat-ku", "Membuat, menggeser waktu, menandai selesai", &st.write, false)
 	scope("scope-tasks", "Membaca tugas yang kupegang", "Hanya baca; tugas tetap diurus kadiv dan 45", &st.tasks, false)
-	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. Tidak ada yang terjadi sebelum kamu menekan Setuju di Space", &st.drafts, false)
+	scope("scope-drafts", "Menyiapkan draf untuk kusetujui", "Setor bukti; sejauh hakmu juga tugas, Ping, ACC atau revisi, ringkasan BPH. AI-mu bertanya dulu di chat; setelah kamu bilang ya, aksinya jalan dan bisa dibatalkan di Space", &st.drafts, false)
 	scope("scope-refl-write", "Mengisi refleksiku", "Tidak anonim: dibaca Divisi Kaderisasi, kadiv divisimu, dan BPH", &st.reflWrite, false)
 	if why := aiFitReason(st.fit, api.ScopeReflectionsRead); why != "" {
 		off := false

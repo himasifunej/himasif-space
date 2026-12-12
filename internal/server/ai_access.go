@@ -80,6 +80,8 @@ func aiAudit(ctx context.Context, e *store.AuditEvent) {
 	}
 	after["via"] = c.conn.Name
 	e.After = after
+	// A draft run from the chat (jalankan_draf) also names the draft.
+	aiDraftAudit(ctx, e)
 }
 
 // aiReject is a refused AI request: the status, a reason code an AI can
@@ -287,6 +289,7 @@ func aiConnectionAPI(c store.AIConnection) api.AIConnection {
 		ID: c.ID, Kind: c.Kind, Name: c.Name, Scopes: c.Scopes, TokenHint: c.TokenHint,
 		CreatedAt: c.CreatedAt.UTC(), LastUsedAt: utcPtr(c.LastUsedAt), ExpiresAt: utcPtr(c.ExpiresAt),
 		Agent: c.Agent, LastRefusedAt: utcPtr(c.LastRefusedAt), LastRefusal: c.LastRefusedReason, LastRefusalDetail: c.LastRefusedDetail,
+		ConfirmInSpace: c.ConfirmInSpace,
 	}
 }
 

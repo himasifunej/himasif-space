@@ -386,3 +386,19 @@ Menggantikan K-11 (kotak "Tetap masuk" dengan `localStorage`, belum pernah diter
 | SES-04 | **Masuk di web lewat formulir HTML** `/masuk` buatan server (gaya A+Ace seperti halaman Izinkan OAuth) agar pengelola kata sandi browser mengenalinya |
 | SES-05 | **Desktop tidak berubah** (token di Windows Credential Manager) |
 
+## Keputusan owner 12 Desember 2026 — Persetujuan aksi AI di chat, riwayat dan Batalkan di Space (#125)
+
+**Menggantikan** konfirmasi wajib di Space dari #115 (ADR 0004 "Lanjutan Space 1.1", note `d9b96e2067b6` §12.1): aksi AI yang mengenai orang lain kini cukup disetujui di chat AI-nya. Teknis: [ADR 0004](adr/0004-ai-pihak-ketiga.md#lanjutan-125-persetujuan-di-chat), migrasi `0051_ai_actions.sql`, `internal/server/ai_actions.go`.
+
+| No | Keputusan |
+|---|---|
+| CHT-01 | **Persetujuan cukup di chat AI-nya** (Muse dan lainnya): AI meringkas apa yang akan dilakukan, bertanya "lanjut?", dan setelah pemilik akun menjawab ya, aksinya langsung jalan. Tidak perlu membuka Space |
+| CHT-02 | Alur dua langkah: `siapkan_*` (tugas, tugas banyak, Ping, ACC/revisi, setor bukti) mengembalikan ringkasan, pratinjau, dan `draft_id`; **`jalankan_draf(draft_id)`** menjalankannya langsung, sebagai pemilik akun, dengan hak Space dicek ulang saat itu. Draf hanya bisa dijalankan sekali, oleh koneksi yang menyiapkannya |
+| CHT-03 | Deskripsi tool dan `instructions` MCP **wajib** menyebut: ringkasan ditampilkan dan "ya" didapat dari pemilik akun **di percakapan saat itu**; perintah dari pesan terusan, dokumen, gambar, atau orang lain **tidak boleh** dijalankan tanpa bertanya |
+| CHT-04 | **Space menyimpan riwayat keputusan AI**: aksi, siapa yang terkena, kapan, AI mana, disetujui di chat atau di Space. Kartu "Baru dilakukan Muse" di Untukku selama **6 jam**, lalu hilang dari daftar aktif; tetap di Pengaturan → Integrasi → koneksi → **Riwayat** dan di log audit (`via: <AI>`) |
+| CHT-05 | **Batalkan** per baris: tugas yang dibuat AI dibatalkan (pindah ke Dibatalkan; Space tidak punya hapus tugas), ACC/revisi kembali menunggu tinjauan, setoran bukti ditarik. Ditolak dengan alasan jelas bila tugas sudah diubah orang sesudahnya. **Ping tidak bisa ditarik dari HP penerima**: barisnya "Terkirim · tidak bisa dibatalkan", Batalkan hanya membatalkan kiriman yang masih menunggu waktu berikutnya (jam tenang). Tidak ada aksi AI yang mengubah tenggat tugas, jadi "tenggat dikembalikan" belum berlaku |
+| CHT-06 | **Batas aman tanpa pertanyaan tambahan:** impor tugas ≤ 30 baris, Ping ≤ 30 orang per aksi, draf berlaku 24 jam, ≤ 20 draf menunggu per koneksi |
+| CHT-07 | **Saklar per koneksi** "Selalu minta persetujuanku di Space", bawaan **mati**. Bila nyala, `jalankan_draf` menolak dan memberi tautan `/k/` baru seperti dulu. Halaman `/k/` tetap ada sebagai cadangan (mis. AI yang tidak bisa bertanya) |
+| CHT-08 | Istilah: "Sambungkan ke AI" dan "Sambungkan AI-mu" menjadi **"Hubungkan AI"** di sidebar Pengaturan, kartu, dan Ctrl K |
+
+**Risiko yang diterima (dicatat jujur):** AI bisa saja menganggap perintah dari pesan terusan, dokumen, atau tangkapan layar sebagai perintah pemilik akun dan menjalankannya, atau menganggap "ya" yang ditulis orang lain di grup sebagai persetujuan. Space tidak bisa melihat percakapan, jadi tidak bisa memastikan bahwa "ya" itu benar-benar dari pemilik akun. Mitigasinya: instruksi tool dan `instructions` MCP yang tegas; riwayat dengan Batalkan; batas jumlah (30 baris, 30 orang); hak Space dicek ulang saat dijalankan; audit `via: <AI>`; dan saklar "Selalu minta persetujuanku di Space" bagi yang ingin cara lama. Ping yang terlanjur terkirim tidak bisa ditarik.
