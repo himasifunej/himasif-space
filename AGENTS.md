@@ -43,7 +43,7 @@ app/ (MyGo native UI)  ──┬─ Windows desktop (native, no WebView)
 | Path | What it is |
 |---|---|
 | `cmd/space-server` | The server binary: `serve`, `migrate`, `seed`, `version`, `quarantine-restore`, `activate-restore`, `mail-test` |
-| `internal/server` | HTTP API (`net/http` router), auth middleware, card links (`/t/…`, `/r/…`), `/unduh/windows`, serves the web build |
+| `internal/server` | HTTP API (`net/http` router), auth middleware, card links (`/t/…`, `/r/…`), `/unduh/windows`, serves the web build, and the public landing (`/` when signed out) and docs (`/docs`) from `site/` (see `docs/operations/situs.md`) |
 | `internal/store` | PostgreSQL via `pgx/v5`, hand-written SQL; numbered embedded migrations in `internal/store/migrations/NNNN_*.sql` |
 | `internal/api` | JSON messages shared by server and clients |
 | `internal/authz` | Pure permission logic per role (Kadiv, 45, Pendamping, Anggota, custom) |

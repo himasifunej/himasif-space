@@ -1,0 +1,423 @@
+package server
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/http"
+	"path"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// The public site of Space (#136, option A "Sarang" of canvas
+// 2abe0beb9f14 with "Pilih peranmu" from B and the Ctrl K palette from C):
+// the landing page at "/" for a browser that is not signed in, and the
+// docs at /docs. Both are pages of the server, like /developers: plain
+// HTML from embedded files, one small script, no wasm.
+//
+// "/" decides on the server, from the web's session cookie (#124): a
+// session in force gets the web app exactly as before, anything else the
+// landing. No hint cookie: the session cookie already says it, and a
+// signed-in member never sees the landing, not even for a frame.
+//
+// What the server cannot see is the URL's fragment. Links into the app
+// keep their page there ("/#/tugas/…" from /t/…, "/#/undangan?token=…"
+// from an invitation email), and some of them are for people not signed
+// in yet (invitations, password recovery). The landing's script, run in
+// <head> before anything is drawn, sends such a visit to /app, the same
+// web app at a path of its own, which carries on as "/" always did.
+
+//go:embed site
+var siteFiles embed.FS
+
+// siteDoc is one article of the docs, from site/docs/NN-slug.html: a
+// header between --- lines (title, summary, group, roles, keywords) and
+// the article's HTML.
+type siteDoc struct {
+	Slug, Title, Summary, Group, Keywords string
+	Roles                                 []string
+	Body                                  template.HTML
+	Heads                                 []siteHead
+	Prev, Next                            *siteDoc
+}
+
+type siteHead struct{ ID, Title string }
+
+// siteGroup is a heading of the docs' sidebar and its articles.
+type siteGroup struct {
+	Name string
+	Docs []*siteDoc
+}
+
+// siteGroups is the order of the sidebar.
+var siteGroupNames = []string{"Mulai", "Panduan per peran", "Fitur", "Hubungkan AI", "Bantuan"}
+
+var (
+	siteDocs    []*siteDoc
+	siteDocBy   = map[string]*siteDoc{}
+	siteGroups  []siteGroup
+	siteAssets  = map[string]siteAsset{}
+	siteTmpl    *template.Template
+	siteHeadsRe = regexp.MustCompile(`<h2 id="([^"]+)">(.*?)</h2>`)
+	siteTagRe   = regexp.MustCompile(`<[^>]+>`)
+)
+
+// siteModTime is when the site's files changed: when the server started.
+var siteModTime = time.Now()
+
+// siteAsset is a file served under /situs/: its bytes and a version of
+// its content for the address, so it can be kept by browsers for good.
+type siteAsset struct {
+	body    []byte
+	version string
+}
+
+func init() {
+	if err := loadSite(); err != nil {
+		panic("site: " + err.Error())
+	}
+}
+
+func loadSite() error {
+	assets, _ := fs.Sub(siteFiles, "site/situs")
+	err := fs.WalkDir(assets, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(assets, p)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(b)
+		siteAssets[p] = siteAsset{body: b, version: hex.EncodeToString(sum[:6])}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	entries, err := fs.ReadDir(siteFiles, "site/docs")
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		b, err := fs.ReadFile(siteFiles, "site/docs/"+e.Name())
+		if err != nil {
+			return err
+		}
+		d, err := parseSiteDoc(e.Name(), string(b))
+		if err != nil {
+			return fmt.Errorf("%s: %w", e.Name(), err)
+		}
+		siteDocs = append(siteDocs, d)
+		siteDocBy[d.Slug] = d
+	}
+	// Files are numbered in the order of the sidebar.
+	sort.SliceStable(siteDocs, func(i, j int) bool { return siteGroupIndex(siteDocs[i].Group) < siteGroupIndex(siteDocs[j].Group) })
+	for i, d := range siteDocs {
+		if i > 0 {
+			d.Prev = siteDocs[i-1]
+		}
+		if i+1 < len(siteDocs) {
+			d.Next = siteDocs[i+1]
+		}
+	}
+	for _, name := range siteGroupNames {
+		g := siteGroup{Name: name}
+		for _, d := range siteDocs {
+			if d.Group == name {
+				g.Docs = append(g.Docs, d)
+			}
+		}
+		siteGroups = append(siteGroups, g)
+	}
+	siteTmpl, err = template.New("site").Funcs(template.FuncMap{
+		"asset": siteAssetURL,
+		"lower": strings.ToLower,
+		"has": func(list []string, v string) bool {
+			for _, x := range list {
+				if x == v {
+					return true
+				}
+			}
+			return false
+		},
+	}).ParseFS(siteFiles, "site/*.tmpl")
+	return err
+}
+
+func siteGroupIndex(name string) int {
+	for i, g := range siteGroupNames {
+		if g == name {
+			return i
+		}
+	}
+	return len(siteGroupNames)
+}
+
+// parseSiteDoc reads one article file.
+func parseSiteDoc(file, src string) (*siteDoc, error) {
+	slug := strings.TrimSuffix(file, ".html")
+	if i := strings.IndexByte(slug, '-'); i > 0 {
+		if _, err := strconv.Atoi(slug[:i]); err == nil {
+			slug = slug[i+1:]
+		}
+	}
+	rest, ok := strings.CutPrefix(src, "---\n")
+	if !ok {
+		return nil, fmt.Errorf("no header")
+	}
+	head, body, ok := strings.Cut(rest, "\n---\n")
+	if !ok {
+		return nil, fmt.Errorf("header not closed")
+	}
+	d := &siteDoc{Slug: slug, Body: template.HTML(strings.TrimSpace(body))}
+	for _, line := range strings.Split(head, "\n") {
+		k, v, _ := strings.Cut(line, ":")
+		v = strings.TrimSpace(v)
+		switch strings.TrimSpace(k) {
+		case "title":
+			d.Title = v
+		case "summary":
+			d.Summary = v
+		case "group":
+			d.Group = v
+		case "roles":
+			d.Roles = strings.Fields(v)
+		case "keywords":
+			d.Keywords = v
+		}
+	}
+	if d.Title == "" || d.Summary == "" || siteGroupIndex(d.Group) == len(siteGroupNames) {
+		return nil, fmt.Errorf("title, summary and a known group are needed")
+	}
+	for _, m := range siteHeadsRe.FindAllStringSubmatch(body, -1) {
+		d.Heads = append(d.Heads, siteHead{ID: m[1], Title: strings.TrimSpace(siteTagRe.ReplaceAllString(m[2], ""))})
+	}
+	return d, nil
+}
+
+// siteAssetURL is the address of a file of the site, with its version.
+func siteAssetURL(name string) string {
+	a, ok := siteAssets[name]
+	if !ok {
+		panic("site: no asset " + name)
+	}
+	return "/situs/" + name + "?v=" + a.version
+}
+
+// siteView is what the site's templates are given.
+type siteView struct {
+	Origin    string
+	Path      string // of the page, for its canonical address
+	Title     string
+	Desc      string
+	Index     bool // may search engines index it
+	Page      string
+	Doc       *siteDoc
+	Docs      []*siteDoc
+	Groups    []siteGroup
+	Changes   []siteRelease
+	Roles     []siteRole
+	DocsIndex bool
+}
+
+type siteRelease struct {
+	Version, Date string
+	Notes         []string
+}
+
+type siteRole struct{ Slug, Name, Desc string }
+
+// siteChanges is "Yang baru" of the landing and the docs: the releases'
+// headlines, from CHANGELOG.md.
+var siteChanges = []siteRelease{
+	{"Segera", "Belum dirilis", []string{
+		"Hubungkan AI: pilih AI-mu lalu tekan Izinkan, tanpa key",
+		"Space web tidak minta masuk lagi tiap kali dibuka",
+		"Refleksi periode dan list hari-H",
+		"Pulau Ace v3 di Windows: takik di tepi atas layar",
+	}},
+	{"1.0.7", "10 Des 2026", []string{"Pintu masuk dan email bergaya Sarang", "Ace muncul dengan benar di aplikasi Windows", "Aksi di ujung baris rapi di seluruh aplikasi"}},
+	{"1.0.6", "10 Des 2026", []string{"Onboarding lebih jelas, satu checklist Siapkan divisi", "Jabatan BPH tampil di mana-mana", "Anggota di HP lebih mudah"}},
+	{"1.0.5", "9 Des 2026", []string{"Satu pola dialog, toast, dan pesan galat", "Istilah yang sama di seluruh aplikasi"}},
+}
+
+var siteRoles = []siteRole{
+	{"anggota", "Anggota", "Untukku, setor hasil, dan minta bantuan lewat !bantu."},
+	{"kadiv", "Kadiv dan Wakil kadiv (45)", "Siapkan divisi bersama Ace, bagi tugas, tinjau, dan Ping."},
+	{"pendamping", "Pendamping", "Delegasi, tenggat, Ping, tinjauan, dan Pengetahuan."},
+	{"bph", "BPH", "Pantau semua divisi dan baca ringkasan mingguan."},
+}
+
+// siteIndexable reports whether search engines may index this instance's
+// site (SPACE_SITE_INDEX; on by default in production only).
+func (s *Server) siteIndexable() bool { return s.cfg.SiteIndex }
+
+func (s *Server) siteView(path, title, desc string) siteView {
+	return siteView{Origin: s.origin(), Path: path, Title: title, Desc: desc, Index: s.siteIndexable(),
+		Docs: siteDocs, Groups: siteGroups, Changes: siteChanges, Roles: siteRoles}
+}
+
+// renderSite writes one of the site's pages.
+func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, name string, v siteView) {
+	var buf bytes.Buffer
+	if err := siteTmpl.ExecuteTemplate(&buf, name, v); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	if !v.Index {
+		h.Set("X-Robots-Tag", "noindex")
+	}
+	w.WriteHeader(status)
+	if r.Method != http.MethodHead {
+		w.Write(buf.Bytes())
+	}
+}
+
+// home answers "/": the web app for a browser signed in to it, as
+// always; the landing page for anyone else. ?akun= (the sign-in page's
+// "Lupa kata sandi?" and "Buka tautan dari email") is the app's too.
+func (s *Server) home(app http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Cookie")
+		if app != nil && (s.signedInWeb(r) || r.URL.Query().Has("akun")) {
+			w.Header().Set("X-Robots-Tag", "noindex")
+			app.ServeHTTP(w, r)
+			return
+		}
+		if _, ok := s.webSessionToken(r); ok {
+			s.clearWebSession(w) // revoked or expired: forget it
+		}
+		s.renderSite(w, r, http.StatusOK, "landing", s.siteView("/",
+			"Space — Ruang Kerja HIMASIF",
+			"Tugas, rapat, notulen, dan Pengingat semua divisi HIMASIF di satu tempat. Setiap tugas punya hasil yang diharapkan, satu PJ utama, dan tenggat. Untuk Windows, web, dan HP."))
+	}
+}
+
+// appPage answers /app: the web app at a path of its own, signed in or
+// not, for the links the landing's script hands on.
+func appPage(app http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex")
+		r = r.Clone(r.Context())
+		r.URL.Path = "/"
+		app.ServeHTTP(w, r)
+	}
+}
+
+// docsPage answers /docs and /docs/{slug}.
+func (s *Server) docsPage(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	if slug == "" {
+		v := s.siteView("/docs", "Docs · Space HIMASIF", "Panduan memakai Space: mulai, panduan per peran (anggota, kadiv, pendamping, BPH), fitur, Hubungkan AI, dan pertanyaan umum.")
+		v.DocsIndex = true
+		s.renderSite(w, r, http.StatusOK, "docs", v)
+		return
+	}
+	d, ok := siteDocBy[slug]
+	if !ok {
+		v := s.siteView(r.URL.Path, "Tidak ditemukan · Docs Space", "Halaman docs ini tidak ada.")
+		v.Index = false
+		v.DocsIndex = true
+		v.Page = "404"
+		s.renderSite(w, r, http.StatusNotFound, "docs", v)
+		return
+	}
+	v := s.siteView("/docs/"+d.Slug, d.Title+" · Docs Space HIMASIF", d.Summary)
+	v.Doc = d
+	s.renderSite(w, r, http.StatusOK, "docs", v)
+}
+
+// siteAsset answers /situs/{file...}: the site's CSS, script and images.
+func serveSiteAsset(w http.ResponseWriter, r *http.Request) {
+	name := path.Clean(r.PathValue("file"))
+	a, ok := siteAssets[name]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	if r.URL.Query().Get("v") == a.version {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "public, max-age=3600")
+	}
+	h.Set("ETag", `"`+a.version+`"`)
+	switch path.Ext(name) {
+	case ".css":
+		h.Set("Content-Type", "text/css; charset=utf-8")
+	case ".js":
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+	case ".webp":
+		h.Set("Content-Type", "image/webp")
+	case ".png":
+		h.Set("Content-Type", "image/png")
+	case ".svg":
+		h.Set("Content-Type", "image/svg+xml")
+	}
+	http.ServeContent(w, r, "", siteModTime, bytes.NewReader(a.body))
+}
+
+// robotsTxt lets search engines read the landing, the docs and the
+// developer pages, and nothing of the app.
+func (s *Server) robotsTxt(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	if !s.siteIndexable() {
+		fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
+		return
+	}
+	fmt.Fprintf(w, "User-agent: *\nAllow: /$\nAllow: /docs\nAllow: /developers\nAllow: /llms.txt\nAllow: /situs/\nAllow: /halaman/font/\nAllow: /unduh/windows\nDisallow: /\n\nSitemap: %s/sitemap.xml\n", s.origin())
+}
+
+// sitemapXML lists the pages robots.txt opens.
+func (s *Server) sitemapXML(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	if !s.siteIndexable() {
+		http.NotFound(w, r)
+		return
+	}
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, p := range append([]string{"/", "/docs", "/developers"}, docPaths()...) {
+		fmt.Fprintf(&b, "<url><loc>%s%s</loc></url>\n", template.HTMLEscapeString(s.origin()), p)
+	}
+	b.WriteString("</urlset>\n")
+	w.Write([]byte(b.String()))
+}
+
+func docPaths() []string {
+	out := make([]string, 0, len(siteDocs))
+	for _, d := range siteDocs {
+		out = append(out, "/docs/"+d.Slug)
+	}
+	return out
+}
+
+// siteRoutes registers the site; app is the web app, nil without one.
+func (s *Server) siteRoutes(mux *http.ServeMux, app http.Handler) {
+	mux.HandleFunc("GET /{$}", s.home(app))
+	if app != nil {
+		mux.HandleFunc("GET /app", appPage(app))
+	}
+	mux.HandleFunc("GET /docs", s.docsPage)
+	mux.HandleFunc("GET /docs/{$}", s.docsPage)
+	mux.HandleFunc("GET /docs/{slug}", s.docsPage)
+	mux.HandleFunc("GET /situs/{file...}", serveSiteAsset)
+	mux.HandleFunc("GET /robots.txt", s.robotsTxt)
+	mux.HandleFunc("GET /sitemap.xml", s.sitemapXML)
+}

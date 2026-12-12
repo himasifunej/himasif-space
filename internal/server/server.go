@@ -398,9 +398,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "Alamat API tidak dikenal.")
 	})
+	// The landing page and the docs (#136); "/" is still the web app for
+	// a browser signed in to it.
+	var app http.Handler
 	if s.cfg.WebDir != "" {
-		mux.Handle("/", webApp(s.cfg.WebDir))
+		app = webApp(s.cfg.WebDir)
+		mux.Handle("/", app)
 	}
+	s.siteRoutes(mux, app)
 	return s.middleware(s.runtimeHandler(mux))
 }
 
@@ -627,6 +632,10 @@ func webApp(dir string) http.Handler {
 		}
 		if err == nil {
 			w.Header().Set("ETag", webETag(st, ""))
+		}
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			// The app's page: never in search results (the landing is).
+			w.Header().Set("X-Robots-Tag", "noindex")
 		}
 		files.ServeHTTP(w, r)
 	})
