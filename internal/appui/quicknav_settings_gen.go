@@ -95,6 +95,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{"Perangkat", "Tampilkan pulau Ace", "Pulau Ace", "button", "desktop"},
 	{"Perangkat", "Selalu tampil", "Pulau Ace", "button", "desktop"},
 	{"Perangkat", "Saat disembunyikan", "Pulau Ace", "field", "desktop"},
+	{"Perangkat", "Ambil lirik", "Pulau Ace", "button", "desktop"},
 	{"Perangkat", "Gantikan toast Windows", "Pulau Ace", "button", "desktop"},
 	{"Perangkat", "Kurangi gerak", "Pulau Ace", "field", "desktop"},
 	{"Perangkat", "Gaya", "Pulau Ace", "field", "desktop"},

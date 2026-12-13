@@ -32,7 +32,7 @@ Tutup: klik di luar (dibaca dari `GetAsyncKeyState` saat kartu terbuka, tanpa ho
 
 ## Lirik
 
-Belum ada sumber lirik di Space. `islandLyricsSource` kosong (`islandNoLyrics`), jadi kartu lirik menulis "Lirik belum tersedia untuk lagu ini" dan strip musik menampilkan judul · artis. Pilihan sumber (berkas `.lrc` milik pengguna, atau LRCLIB dengan persetujuan pengguna) menunggu keputusan owner; tidak ada layanan luar yang dipanggil. Spike `--island-spike=ace-media-lyrics-open` memakai baris contoh milik spike sendiri.
+Sumber lirik: LRCLIB, dipilih owner 13 Des 2026 (#139, [docs/operations/lirik.md](../operations/lirik.md)). Diambil hanya saat mic ditekan; strip musik menampilkan judul · artis sampai liriknya ditemukan. Spike `--island-spike=ace-media-lyrics-open` memakai baris contoh milik spike sendiri.
 
 ## Uji
 
@@ -48,4 +48,4 @@ Belum ada sumber lirik di Space. `islandLyricsSource` kosong (`islandNoLyrics`),
 - [ ] Kabar masuk: satu baris; klik membuka detail; Buka/Tunda/Tutup bekerja.
 - [ ] Tepi takik tetap bersih tanpa garis atau kilatan hitam di 100/150/200%.
 - [ ] HP (web): ketuk Ace membuka kartu ringkas; Semua kabar membuka lembar kabar; kabar baru muncul satu baris di atas bilah.
-- [ ] Putuskan sumber lirik.
+- [x] Putuskan sumber lirik (LRCLIB, #139).
