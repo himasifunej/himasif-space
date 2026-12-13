@@ -304,6 +304,15 @@ func siteSearch(doc *siteDoc) string {
 	return string(b)
 }
 
+// siteCSP is the landing's and the docs' policy. Cloudflare Web Analytics
+// injects its beacon into these pages at the edge: the script comes from
+// static.cloudflareinsights.com and reports to cloudflareinsights.com (or
+// /cdn-cgi/rum on this origin, which 'self' covers). Those two hosts are
+// the only ones besides 'self' (owner's decision, 13 Dec 2026).
+const siteCSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
+	"script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; " +
+	"form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+
 // renderSite writes one of the site's pages.
 func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, name string, v siteView) {
 	var buf bytes.Buffer
@@ -314,7 +323,7 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
-	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", siteCSP)
 	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 	if !v.Index {
 		h.Set("X-Robots-Tag", "noindex")
