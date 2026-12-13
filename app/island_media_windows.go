@@ -47,6 +47,7 @@ const (
 	vtTryTogglePlayPause  = 20
 	vtPropTitle           = 6 // IGlobalSystemMediaTransportControlsSessionMediaProperties
 	vtPropArtist          = 9
+	vtPropAlbumTitle      = 10
 	vtPlaybackStatus      = 7  // IGlobalSystemMediaTransportControlsSessionPlaybackInfo
 	vtTimelineStart       = 6  // IGlobalSystemMediaTransportControlsSessionTimelineProperties
 	vtTimelineEnd         = 7  //
@@ -237,6 +238,7 @@ func (s *islandMediaSession) read() (islandMedia, bool) {
 		if props := islandAwait(o.ptr); props != 0 {
 			m.Title = islandHString(props, vtPropTitle)
 			m.Artist = islandHString(props, vtPropArtist)
+			m.Album = islandHString(props, vtPropAlbumTitle)
 			islandRelease(props)
 		}
 	}

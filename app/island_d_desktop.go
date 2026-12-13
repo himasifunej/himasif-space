@@ -63,29 +63,54 @@ type islandLyric struct {
 	Text string
 }
 
-// islandLyricsSource gives a song's synced lyrics, or none. Space has no
-// source yet: where lyrics come from (none, the user's own .lrc files, an
-// online service such as LRCLIB with the user's consent) is the owner's
-// decision, and no outside service is called without it. Until then the
-// lyrics card says that the song has none.
+// islandLyricsSource gives a song's synced lyrics, or none, as they are
+// known: it never asks anyone (the music strip reads it every frame).
 type islandLyricsSource interface {
 	Lyrics(m islandMedia) []islandLyric
 }
 
-// islandNoLyrics is the source while there is none.
+// islandLyricsAsker is a source that can look for a song's lyrics (#139):
+// the lyrics card asks it, so only the mic, the user's press, sends
+// anything. note is what the card says instead of lyrics ("" with them);
+// credit the source to name beside them.
+type islandLyricsAsker interface {
+	islandLyricsSource
+	Ask(m islandMedia) (lines []islandLyric, note, credit string)
+}
+
+// islandNoLyrics is the source before the device has one (tests, spikes).
 type islandNoLyrics struct{}
 
 func (islandNoLyrics) Lyrics(islandMedia) []islandLyric { return nil }
 
-// islandLyricsFrom is the source the island reads.
+// islandLyricsFrom is the source the island reads: LRCLIB once the device
+// is attached (islandLRCLIB).
 var islandLyricsFrom islandLyricsSource = islandNoLyrics{}
 
-// lyricsOf is the synced lyrics of m, or none.
+// islandLyricsNone is the card's line when a song has no lyrics.
+const islandLyricsNone = "Lirik tidak tersedia untuk lagu ini"
+
+// lyricsOf is the synced lyrics of m, as known, or none.
 func (p *islandPresenter) lyricsOf(m islandMedia) []islandLyric {
 	if m.Title == "" {
 		return nil
 	}
 	return islandLyricsFrom.Lyrics(m)
+}
+
+// askLyrics is the lyrics card's: m's lyrics, looked for when the source
+// can, with what to say instead and whom to credit.
+func (p *islandPresenter) askLyrics(m islandMedia) (lines []islandLyric, note, credit string) {
+	if m.Title == "" {
+		return nil, islandLyricsNone, ""
+	}
+	if a, ok := islandLyricsFrom.(islandLyricsAsker); ok {
+		return a.Ask(m)
+	}
+	if lines = islandLyricsFrom.Lyrics(m); len(lines) == 0 {
+		note = islandLyricsNone
+	}
+	return lines, note, ""
 }
 
 // islandLyricAt is the index of the line sung at position at, or -1 before
@@ -117,7 +142,7 @@ func islandMediaLine(m islandMedia, lines []islandLyric, now time.Time) string {
 // progress and controls, the mic on, at the left; the synced lyrics at the
 // right, the line sung bright and the next dimmer; an X back to the strip.
 func (p *islandPresenter) lyricsCard(c *ui.Context, m islandMedia, now time.Time, reduced bool) {
-	lines := p.lyricsOf(m)
+	lines, note, credit := p.askLyrics(m)
 	ui.Row(c).Fill().Gap(16).Children(func() {
 		ui.Column(c).Width(196).Shrink(0).FillHeight().Gap(6).Children(func() {
 			ui.Row(c).FillWidth().Height(18).Children(func() {
@@ -135,7 +160,12 @@ func (p *islandPresenter) lyricsCard(c *ui.Context, m islandMedia, now time.Time
 			})
 		})
 		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(2).Children(func() {
-			ui.Row(c).FillWidth().Height(18).Children(func() {
+			ui.Row(c).FillWidth().Height(18).AlignItems(ui.Center).Children(func() {
+				if credit != "" && len(lines) > 0 {
+					// The source, small: LRCLIB does not ask for it, but
+					// the words are its contributors'.
+					ui.Text(c, "Lirik dari "+credit).FontSize(11).MaxLines(1).TextColor(ui.RGBA(islandText.R, islandText.G, islandText.B, .4))
+				}
 				ui.Box(c).Grow(1)
 				if p.islandArrow(c, "Tutup lirik", islandIcons["close"]) {
 					p.expander.Reset()
@@ -144,7 +174,7 @@ func (p *islandPresenter) lyricsCard(c *ui.Context, m islandMedia, now time.Time
 			})
 			if len(lines) == 0 {
 				ui.Box(c).Grow(1).FillWidth().Center().Children(func() {
-					ui.Text(c, "Lirik belum tersedia untuk lagu ini").FontSize(13).MaxLines(2).TextColor(islandMuted)
+					ui.Text(c, note).FontSize(13).MaxLines(2).TextAlign(ui.Center).TextColor(islandMuted)
 				})
 				return
 			}

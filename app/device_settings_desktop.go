@@ -109,6 +109,7 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 			}
 		}
 		d.islandHideSettings(c)
+		d.lyricsSettings(c)
 		if appui.SettingSwitch(c, "Gantikan toast Windows", "Kabar cukup muncul di pulau Ace. Saat layar penuh, presentasi, atau Focus Assist, Windows tetap menampilkan toast.", &d.prefs.IslandReplaceToast) {
 			d.save()
 		}
@@ -414,4 +415,15 @@ func (d *desktopDevice) islandHideSettings(c *ui.Context) {
 			}
 		}
 	})
+}
+
+// lyricsSettings is Ambil lirik (#139): whether the mic of pulau Ace's
+// music looks for the song's lyrics at LRCLIB.
+func (d *desktopDevice) lyricsSettings(c *ui.Context) {
+	if appui.SettingSwitch(c, "Ambil lirik", "Saat kamu menekan mic di musik pulau Ace, judul, artis, album, dan durasi lagu dikirim ke LRCLIB (lrclib.net) untuk mencari liriknya. Lirik disimpan di perangkat ini. Tanpa ini, mic hanya menampilkan lagu.", &d.prefs.LyricsFetch) {
+		d.save()
+		if d.island != nil && d.island.win != nil {
+			d.island.win.Update(func() {})
+		}
+	}
 }

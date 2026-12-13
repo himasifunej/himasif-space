@@ -12,7 +12,10 @@ import (
 // it (SMTC): the island's media activity.
 type islandMedia struct {
 	Title, Artist, App string
-	Playing            bool
+	// Album is the album as the player reports it, "" when it does not;
+	// only the lyrics card's search reads it (#139).
+	Album   string
+	Playing bool
 	// Position at At, and Duration (0: unknown, as a stream).
 	Position, Duration time.Duration
 	At                 time.Time

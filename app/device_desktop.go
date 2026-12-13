@@ -25,6 +25,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/appui"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/island"
+	"github.com/himasifunej/himasif-space/internal/lyrics"
 	"github.com/himasifunej/himasif-space/internal/update"
 )
 
@@ -45,6 +46,10 @@ type devicePreferences struct {
 	// (the default), "garis" a thin line, "tidak" the notch at rest
 	// (island.ParseHide).
 	IslandHide string `json:"islandHide,omitempty"`
+	// LyricsFetch lets the lyrics card of pulau Ace look for a song's
+	// lyrics at LRCLIB when the mic is pressed (#139). Missing from older
+	// files, it takes the default: on.
+	LyricsFetch bool `json:"lyricsFetch"`
 	// IslandTheme is the island's style: "" Ikut tema (the default, and
 	// what those who never chose get), "hitam", "kaca" or "custom" with
 	// IslandColor ("#rrggbb") and IslandOpacity (.4 to 1). IslandStyle, the
@@ -125,7 +130,7 @@ var legacyDeviceKeys = []string{"aceMode", "aceName", "mascot", "X", "Y"}
 // reports keys of the removed mascot window, for the caller to write the
 // file again without them and drop the imported picture.
 func loadDevicePreferences(data []byte) (prefs devicePreferences, legacy bool) {
-	prefs = devicePreferences{Volume: .45, Sound: true, IslandEnabled: true, IslandStyle: "C", IslandReplaceToast: true, IslandAlwaysOn: true, IslandAnchor: .5, QuietFrom: 22, QuietTo: 6, AceTired: true, AceTiredRatio: island.RatioDefault, AceTiredTop: island.TopDefault, AceTiredHeavy: 2, AceTiredSleepy: 6}
+	prefs = devicePreferences{Volume: .45, Sound: true, IslandEnabled: true, IslandStyle: "C", IslandReplaceToast: true, IslandAlwaysOn: true, LyricsFetch: true, IslandAnchor: .5, QuietFrom: 22, QuietTo: 6, AceTired: true, AceTiredRatio: island.RatioDefault, AceTiredTop: island.TopDefault, AceTiredHeavy: 2, AceTiredSleepy: 6}
 	if len(data) == 0 {
 		return prefs, false
 	}
@@ -241,6 +246,7 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		_ = os.Remove(filepath.Join(d.root, "mascot"))
 	}
 	d.island = &islandPresenter{d: d}
+	islandLyricsFrom = newIslandLRCLIB(d, lyrics.BaseURL)
 	d.updater = newDesktopUpdater(d)
 	if data, err := os.ReadFile(filepath.Join(d.root, "delivery-journal.json")); err == nil {
 		_ = json.Unmarshal(data, &d.journal)

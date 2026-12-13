@@ -1,0 +1,10 @@
+Space (himasif-space)
+Copyright (c) 2026 HIMASIF. Licensed under the MIT License (LICENSE).
+
+Lyrics (pulau Ace, desktop)
+  Time-synced lyrics are fetched on the user's request from LRCLIB
+  (https://lrclib.net), a free and open lyrics database, and kept only in
+  the user's local cache. LRCLIB states no license for its lyrics data;
+  the lyrics remain the work of their writers and publishers. Space does
+  not ship, store server-side or redistribute any lyrics.
+  Details: docs/operations/lirik.md

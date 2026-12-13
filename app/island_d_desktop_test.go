@@ -104,7 +104,7 @@ func TestIslandOpensOnClickAsTheCanvas(t *testing.T) {
 	}
 }
 
-// The lyrics card says when a song has no lyrics (no source yet), keeps
+// The lyrics card says when a song has no lyrics, keeps
 // the mic on and the X; with lyrics, the line sung shows.
 func TestIslandLyricsCard(t *testing.T) {
 	p := v3Presenter(t)
@@ -120,7 +120,7 @@ func TestIslandLyricsCard(t *testing.T) {
 		return tt
 	}
 	tt := draw()
-	for _, want := range []string{"Pukul Tujuh (contoh)", "Lirik belum tersedia untuk lagu ini", "Matikan lirik", "Tutup lirik"} {
+	for _, want := range []string{"Pukul Tujuh (contoh)", islandLyricsNone, "Matikan lirik", "Tutup lirik"} {
 		if !tt.HasText(want) {
 			t.Fatalf("lyrics card without %q: %q", want, tt.Texts())
 		}
