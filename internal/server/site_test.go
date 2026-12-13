@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -93,28 +95,48 @@ func TestSiteLandingSignedOut(t *testing.T) {
 	h := siteServer(t, true)
 	rec := siteGet(h, "/")
 	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "Setiap tugas punya hasil, PJ, dan tenggat.") {
+	if rec.Code != 200 || !strings.Contains(body, "Semua dalam satu ruang bersama.") {
 		t.Fatalf("/ = %d %.200s", rec.Code, body)
 	}
 	hd := rec.Header()
 	if !strings.Contains(hd.Get("Vary"), "Cookie") || hd.Get("Cache-Control") != "no-cache" || hd.Get("X-Robots-Tag") != "" {
 		t.Errorf("/ headers: vary %q cache %q robots %q", hd.Get("Vary"), hd.Get("Cache-Control"), hd.Get("X-Robots-Tag"))
 	}
-	if csp := hd.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe-eval") {
+	if csp := hd.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "connect-src 'self'") || strings.Contains(csp, "unsafe-eval") {
 		t.Errorf("CSP %q", csp)
 	}
 	for _, want := range []string{
 		`<link rel="canonical" href="https://space.test/">`, `property="og:image" content="https://space.test/situs/og.png"`,
 		`<meta name="description"`, `href="/unduh/windows"`, `href="/masuk"`, `id="pasang-hp"`, `href="/docs/anggota"`, `href="/docs/bph"`,
+		// The owner's edits on canvas 463fe0064280 (#138).
+		"BPH dan kelima divisi HIMASIF", `<b data-count="5">5</b><span>divisi, dan BPH juga punya Space sendiri</span>`,
+		"Space dikembangkan oleh kepengurusan HIMASIF 2025/2026, Astra. Viva Viva Fortis!", "Lima divisi dan BPH, satu Space.",
+		`<b>Nanti</b><small>Dalam rencana</small>`, `<small>Hampir rilis</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
+		// Footer F1, the nav's Ace, Ctrl K.
+		"Space siap untuk divisimu.", "Versi 1.0.7 · 10 Des 2026", `id="ace-nav"`, `<div class="pal" id="pal" hidden data-items="[`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("landing lacks %s", want)
 		}
 	}
+	// The real logos of HIMASIF and its divisions are the site's own files.
+	for _, name := range []string{"himasif", "humas", "kaderisasi", "litbang", "mediatek", "psdm"} {
+		src := siteAssetURL("img/logo-" + name + ".webp")
+		if !strings.Contains(body, `src="`+src+`"`) {
+			t.Errorf("landing lacks the %s logo", name)
+		}
+		if rec := siteGet(h, src); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/webp" || rec.Body.Len() > 16<<10 {
+			t.Errorf("%s = %d %q, %d bytes", src, rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+		}
+	}
+	// The page stays light: no screenshots, the app is drawn in HTML.
+	if strings.Contains(body, "img/untukku") || len(body) > 96<<10 {
+		t.Errorf("landing is %d bytes", len(body))
+	}
 	// A cookie that holds no session gets the landing too, and is
 	// forgotten. (A real session is TestSiteHomeSignedIn's, with a DB.)
 	rec = siteGet(h, "/", &http.Cookie{Name: "__Host-space_session", Value: ""})
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Setiap tugas") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Semua dalam satu ruang") {
 		t.Errorf("/ with an empty cookie = %d", rec.Code)
 	}
 	// The sign-in page's "Lupa kata sandi?" and "Buka tautan dari email"
@@ -150,11 +172,26 @@ func TestSiteDocs(t *testing.T) {
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("%s = %d, want %q", path, rec.Code, want)
 		}
-		if !strings.Contains(rec.Body.String(), `<dialog class="pal" id="pal"`) {
+		if !strings.Contains(rec.Body.String(), `<div class="pal" id="pal"`) {
 			t.Errorf("%s has no palette", path)
 		}
 	}
 	ai := siteGet(h, "/docs/ai").Body.String()
+	// The page's parts lead Ctrl K, then every page of the docs.
+	m := regexp.MustCompile(`data-items="([^"]*)"`).FindStringSubmatch(ai)
+	var items []siteSearchItem
+	if m == nil || json.Unmarshal([]byte(html.UnescapeString(m[1])), &items) != nil || len(items) != len(siteDocBy["ai"].Heads)+len(siteDocs) ||
+		items[0].Href != "#apa" || items[len(items)-1].Href != "/docs/baru" {
+		t.Errorf("/docs/ai's Ctrl K items: %v", items)
+	}
+	// A page fetched by the script has what it swaps in: the article, the
+	// TOC, the side list; the skeleton stands in meanwhile.
+	for _, want := range []string{`<div class="dskel" id="dskel"`, `<div class="dcontent">`, `<aside class="dtoc`, `<div class="ddm mtoc"`, `<span class="dbar-t">Hubungkan AI</span>`,
+		`<span class="chip">Kadiv dan 45</span>`, `blob/dev/internal/server/site/docs/50-ai.html`, `id="dlg"`} {
+		if !strings.Contains(ai, want) {
+			t.Errorf("/docs/ai lacks %s", want)
+		}
+	}
 	for _, want := range []string{"Izinkan", "tanpa key", "AI-ku tidak mendukung Izinkan", "Jangan kirim key lewat chat", `href="/developers"`, `href="/llms.txt"`, `href="/developers/openapi.json"`, `aria-current="page">Hubungkan AI</a>`} {
 		if !strings.Contains(ai, want) {
 			t.Errorf("/docs/ai lacks %s", want)
@@ -247,7 +284,7 @@ func TestSiteHomeSignedIn(t *testing.T) {
 		Token string `json:"token"`
 	}
 	e.call("POST", "/api/auth/login", "", api.LoginRequest{Email: adminEmail, Password: adminPassword, Client: "desktop"}, &desk)
-	if _, _, body := raw(t, e.url, "GET", "/", desk.Token, nil, nil); !strings.Contains(string(body), "Setiap tugas punya hasil") {
+	if _, _, body := raw(t, e.url, "GET", "/", desk.Token, nil, nil); !strings.Contains(string(body), "Semua dalam satu ruang") {
 		t.Error("a desktop token opened the app at /")
 	}
 	// Signed out: the landing, and the cookie is forgotten.
@@ -255,13 +292,13 @@ func TestSiteHomeSignedIn(t *testing.T) {
 		t.Fatalf("logout = %d", c)
 	}
 	c, h, body = raw(t, e.url, "GET", "/", web.Token, nil, nil)
-	if c != 200 || !strings.Contains(string(body), "Setiap tugas punya hasil") {
+	if c != 200 || !strings.Contains(string(body), "Semua dalam satu ruang") {
 		t.Fatalf("signed out / = %d %.80s", c, body)
 	}
 	if k := cookieOf(h, "space_session"); k == nil || k.MaxAge >= 0 {
 		t.Errorf("revoked cookie kept: %v", k)
 	}
-	if c, _, body := raw(t, e.url, "GET", "/", "", nil, nil); c != 200 || !strings.Contains(string(body), "Setiap tugas punya hasil") {
+	if c, _, body := raw(t, e.url, "GET", "/", "", nil, nil); c != 200 || !strings.Contains(string(body), "Semua dalam satu ruang") {
 		t.Errorf("no cookie / = %d", c)
 	}
 }

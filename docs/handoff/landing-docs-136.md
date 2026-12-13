@@ -35,7 +35,7 @@ Tidak ada yang dipindah ke `/app` secara permanen. Aplikasi tetap tinggal di `/`
 
 ## Berkas
 
-- `internal/server/site.go`: rute, render, aset berversi, robots, sitemap, daftar rilis (`siteChanges`) dan peran (`siteRoles`).
+- `internal/server/site.go`: rute, render, aset berversi, robots, sitemap, daftar rilis (`siteChanges`). (Peran kini ada di `landing.tmpl`, lihat #138.)
 - `internal/server/site/*.tmpl`: `base` (head, nav, footer), `landing`, `docs`, `sprite` (ikon lucide).
 - `internal/server/site/docs/*.html`: 24 artikel. Isinya dari `internal/guides/content`, CHANGELOG, Pengetahuan seed, dan `internal/appui/ai_agents.go`.
 - `internal/server/site/situs/`: `space.css`, `space.js` (tema, siklus pesan Ace, palet, penerus `#/`), `og.png`, `img/*.webp`. Favicon memakai ikon Space bersama dari #134 (`/favicon.ico`, `/halaman/ikon/space.svg`, `/apple-touch-icon.png`).
@@ -45,6 +45,8 @@ Tidak ada yang dipindah ke `/app` secara permanen. Aplikasi tetap tinggal di `/`
 Tanpa framework dan tanpa build step. JS sekitar 4 KB tanpa minifikasi, CSP `script-src 'self'`, tanpa font atau skrip pihak ketiga (huruf Plex dari `/halaman/font`).
 
 ## Gambar aplikasi
+
+Sejak #138 ([landing-d-138.md](landing-d-138.md)) halaman depan tidak lagi memakai tangkapan layar: aplikasinya digambar dengan HTML dan CSS. `TestSiteDemo` tetap dipakai untuk uji Playwright dengan aplikasi sungguhan.
 
 Gambar di landing adalah tangkapan aplikasi web sungguhan dengan data contoh, bukan mockup. Cara membuatnya ulang:
 
