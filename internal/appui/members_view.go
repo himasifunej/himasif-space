@@ -334,13 +334,13 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 			ui.Text(c, "Kewenangan role").FontSize(13).Bold()
 			for _, r := range memberRoleSummary {
 				ui.Row(c.Key(r.role)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, r.role).FontSize(12).FontWeight(600).Width(84).Shrink(0)
+					ui.Text(c, r.role).FontSize(12).FontWeight(600).Width(96).Shrink(0)
 					ui.Text(c, r.text).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}
 			for _, r := range a.access.members.roles {
 				ui.Row(c.Key(r.ID)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(84).Shrink(0).MaxLines(2)
+					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(96).Shrink(0).MaxLines(2)
 					ui.Text(c, customRoleSummary(r)).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}

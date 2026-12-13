@@ -116,7 +116,9 @@ func sweepProblems(h *harness, w, hgt int) []string {
 			// A line of text cut by the window: nothing is meant to touch
 			// its edge but areas and panels, taller than a line.
 			out = append(out, fmt.Sprintf("%q cut at the right edge at %+v", s, r))
-		case utf8.RuneCountInString(s) >= 10 && r.W < 40 && r.H > 2*r.W && r.Y > 0 && !peek,
+		// A one-line tab cut by the left of a row scrolled sideways (the
+		// Space tabs scrolled to Anggota) is no taller than a line.
+		case utf8.RuneCountInString(s) >= 10 && r.W < 40 && r.H > 2*r.W && r.H > 48 && r.Y > 0 && !peek,
 			// A sentence in a column of a few letters ("Pilih perint-ah").
 			utf8.RuneCountInString(s) >= 30 && r.W < 90 && r.H > 60 && r.Y > 0 && !peek:
 			out = append(out, fmt.Sprintf("%q squeezed to %+v", s, r))
