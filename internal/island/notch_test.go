@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The canvas's option B, in DIP.
+// The canvas's option D (de3d2b867c70), in DIP.
 func TestNotchGeometryIsTheCanvas(t *testing.T) {
 	for _, c := range []struct {
 		s        Scene
@@ -15,14 +15,16 @@ func TestNotchGeometryIsTheCanvas(t *testing.T) {
 		want     [3]float64
 	}{
 		{SceneIdle, false, [3]float64{176, 32, 16}},
-		{SceneNotice, false, [3]float64{400, 60, 26}},
-		{SceneMuse, false, [3]float64{420, 60, 26}},
+		{SceneNotice, false, [3]float64{380, 38, 19}},
+		{SceneMuse, false, [3]float64{420, 38, 19}},
 		{SceneTimer, false, [3]float64{280, 38, 19}},
 		{SceneSync, false, [3]float64{280, 38, 19}},
 		{SceneUpload, false, [3]float64{320, 38, 19}},
-		{SceneMedia, false, [3]float64{380, 38, 19}},
-		{SceneIdle, true, [3]float64{560, 196, 30}},
-		{SceneNotice, true, [3]float64{560, 196, 30}},
+		{SceneMedia, false, [3]float64{440, 38, 19}},
+		{SceneIdle, true, [3]float64{440, 128, 26}},
+		{SceneNotice, true, [3]float64{440, 116, 26}},
+		{SceneTimer, true, [3]float64{380, 72, 24}},
+		{SceneMedia, true, [3]float64{440, 140, 26}},
 	} {
 		if got := NotchGeometry(c.s, c.expanded); got != c.want {
 			t.Errorf("scene %d expanded %v: %v, want %v", c.s, c.expanded, got, c.want)
@@ -95,11 +97,11 @@ func TestRevealFollowsThePointer(t *testing.T) {
 func TestCarousel(t *testing.T) {
 	var c Carousel
 	media, still := Pages(true), Pages(false)
-	if c.Page(media) != PageMusic || c.Page(still) != PageActions {
+	if c.Page(media) != PageMusic || c.Page(still) != PageToday {
 		t.Fatalf("opens on %v and %v", c.Page(media), c.Page(still))
 	}
 	c.Step(media, -1) // ‹ from Musik goes round to Hari ini
-	if c.Page(media) != PageToday || c.Index(media) != 2 {
+	if c.Page(media) != PageToday || c.Index(media) != 1 {
 		t.Errorf("‹ %v", c.Page(media))
 	}
 	c.Step(media, 1)
@@ -108,16 +110,46 @@ func TestCarousel(t *testing.T) {
 	}
 	// Hari ini chosen stays Hari ini when the music stops.
 	c.Go(PageToday)
-	if c.Page(still) != PageToday || c.Index(still) != 1 {
+	if c.Page(still) != PageToday || c.Index(still) != 0 {
 		t.Errorf("music stopped: %v", c.Page(still))
 	}
 	// Musik chosen, then the music stops: the first widget left.
 	c.Go(PageMusic)
-	if c.Page(still) != PageActions {
+	if c.Page(still) != PageToday {
 		t.Errorf("music gone: %v", c.Page(still))
 	}
 	c.Reset()
 	if c.Page(media) != PageMusic {
 		t.Error("reset does not open on Musik")
+	}
+}
+
+// Option D's opened shapes: A's cap of 440×148, but for the lyrics, 520×148;
+// the hover is one line, as B.
+func TestOpenGeometryKeepsToTheCap(t *testing.T) {
+	want := map[Open][3]float64{
+		OpenCard:    {440, 128, 26},
+		OpenMusic:   {440, 140, 26},
+		OpenLyrics:  {520, 148, 26},
+		OpenActions: {400, 80, 24},
+		OpenDetails: {440, 116, 26},
+		OpenTimer:   {380, 72, 24},
+	}
+	for o, g := range want {
+		got := OpenGeometry(o)
+		if got != g {
+			t.Errorf("open %d: %v, want %v", o, got, g)
+		}
+		if got[1] > 148 || (o != OpenLyrics && got[0] > 440) {
+			t.Errorf("open %d %v is past 440×148", o, got)
+		}
+	}
+	if g := HoverGeometry(); g != [3]float64{340, 36, 18} {
+		t.Errorf("hover %v", g)
+	}
+	for _, s := range []Scene{SceneIdle, SceneNotice, SceneTimer, SceneMedia, SceneMuse, SceneSync, SceneUpload} {
+		if g := NotchGeometry(s, false); g[1] > 38 {
+			t.Errorf("scene %d closed is %v: more than one line", s, g)
+		}
 	}
 }

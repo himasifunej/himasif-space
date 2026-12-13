@@ -168,50 +168,38 @@ func (g *Gaze) Step(now time.Time) bool {
 	return true
 }
 
-// Expander opens an activity's details as a notice's: after 300 ms under
-// the pointer or at a click, and closes them once the pointer has left for
-// 600 ms, or at a second click.
+// Expander opens Ace's card on a click, never on the pointer alone (option
+// D): a click opens or closes it, a click outside (Outside) closes it, and
+// so does the pointer staying away for OpenAway.
 type Expander struct {
-	Expanded               bool
-	hoverSince, leaveSince time.Time
-	held                   bool // closed by a click: not again until the pointer leaves
+	Expanded   bool
+	leaveSince time.Time
 }
 
+// Tick follows the pointer (hover) and a click on the notch.
 func (e *Expander) Tick(now time.Time, hover, click bool) {
 	if click {
 		e.Expanded = !e.Expanded
-		e.hoverSince, e.leaveSince = time.Time{}, time.Time{}
-		e.held = !e.Expanded
-		return
-	}
-	if hover {
 		e.leaveSince = time.Time{}
-		if e.held {
-			return
-		}
-		if e.hoverSince.IsZero() {
-			e.hoverSince = now
-		}
-		if now.Sub(e.hoverSince) >= 300*time.Millisecond {
-			e.Expanded = true
-		}
 		return
 	}
-	e.hoverSince, e.held = time.Time{}, false
-	if e.Expanded {
-		if e.leaveSince.IsZero() {
-			e.leaveSince = now
-		}
-		if now.Sub(e.leaveSince) >= 600*time.Millisecond {
-			e.Expanded = false
-			e.leaveSince = time.Time{}
-		}
+	if hover || !e.Expanded {
+		e.leaveSince = time.Time{}
+		return
+	}
+	if e.leaveSince.IsZero() {
+		e.leaveSince = now
+	}
+	if now.Sub(e.leaveSince) >= OpenAway {
+		e.Expanded, e.leaveSince = false, time.Time{}
 	}
 }
 
+// Outside closes the card, a click having landed outside the notch.
+func (e *Expander) Outside() { *e = Expander{} }
+
 // Open opens the details at once, as a choice made in other details
-// ("Hari ini" from Ace's inbox); they close as usual once the pointer
-// leaves.
+// ("Hari ini" from Ace's inbox); they close as usual.
 func (e *Expander) Open() { *e = Expander{Expanded: true} }
 
 // Reset closes the details, as the scene changes.

@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"net/url"
 	"runtime/debug"
@@ -61,9 +62,11 @@ func islandShape(g [3]float64, bubble float64) [4]float64 {
 // while the island expanded), and the pill's pixels moved with the
 // window's rounding.
 //
-// Since v3 (#127) the largest shape is the notch opened, 560×196, and the
-// shoulders, island.NotchShoulder each side, are inside the window too.
-var islandEnvelope = [2]int{560 + 2*island.NotchShoulder + 12, 212}
+// Since v3 (#127) the shoulders, island.NotchShoulder each side, are inside
+// the window too. Since option D (canvas de3d2b867c70) the largest shape is
+// the music with its lyrics, 520×148: the window is 552×164, smaller than
+// v3's 592×212.
+var islandEnvelope = [2]int{520 + 2*island.NotchShoulder + 12, 164}
 
 // islandGroupWidth is how wide a shape is: the pill, and the circle 8 DIP
 // right of it.
@@ -202,14 +205,15 @@ type islandPresenter struct {
 	environmentCheck func() bool
 	// spikeLive stands in for the app's timer and Windows' media in the
 	// spike, which has neither.
-	spikeLive func(time.Time) (appui.IslandTimer, bool, islandMedia, bool)
-	spikeOpen bool          // the spike holds the details open
-	spikeBlur bool          // the spike tries Windows' acrylic (ace-kaca-blur)
-	idleAfter time.Duration // 0: islandIdleDestroy; the spike shortens it
-	d         *desktopDevice
-	mu        sync.Mutex
-	m         island.Machine
-	win       *mygo.Window
+	spikeLive  func(time.Time) (appui.IslandTimer, bool, islandMedia, bool)
+	spikeOpen  bool          // the spike holds the details open
+	spikeStrip bool          // the spike holds the hover strip out
+	spikeBlur  bool          // the spike tries Windows' acrylic (ace-kaca-blur)
+	idleAfter  time.Duration // 0: islandIdleDestroy; the spike shortens it
+	d          *desktopDevice
+	mu         sync.Mutex
+	m          island.Machine
+	win        *mygo.Window
 	// The shape (islandShape) springs toward target, the eyes' centre
 	// toward eyesTarget, from start when it changed.
 	geometry, velocity, start, target [4]float64
@@ -269,10 +273,21 @@ type islandPresenter struct {
 	reveal                         island.Reveal
 	lift, liftVelocity, liftTarget float64
 	breath                         island.Breather
-	born                           time.Time
-	happyUntil                     time.Time
-	media                          *islandMediaWatcher
-	mediaActive                    bool
+	// Option D (canvas de3d2b867c70): strip holds the one-line hover of
+	// Ace at rest; actions is Aksi cepat, opened by the "+"; lyrics shows
+	// the music's synced lyrics, from the mic; pressed is whether a mouse
+	// button was down last frame, for a click outside; mode is the strip's
+	// line, read at modeAt.
+	strip       island.Reveal
+	actions     island.Expander
+	lyrics      bool
+	pressed     bool
+	mode        string
+	modeAt      time.Time
+	born        time.Time
+	happyUntil  time.Time
+	media       *islandMediaWatcher
+	mediaActive bool
 }
 
 // islandDrag is a press on the pill: where the pointer and the island were
@@ -703,6 +718,10 @@ type islandFrame struct {
 	// The carousel's Aksi cepat and Hari ini, read while it is open.
 	day   appui.IslandDay
 	quick []appui.IslandQuick
+	// open is what the opened notch shows (option D); strip, Ace at rest
+	// under the pointer, one line.
+	open  island.Open
+	strip bool
 }
 
 func (p *islandPresenter) view(c *ui.Context) {
@@ -777,6 +796,9 @@ func (p *islandPresenter) view(c *ui.Context) {
 	// A new scene, details opened or closed, another notice: the shape
 	// moves and the content fades in.
 	key := strconv.Itoa(int(f.scene)) + "/" + strconv.FormatBool(f.expanded)
+	if f.expanded {
+		key += "/" + strconv.Itoa(int(f.open))
+	}
 	if f.item != nil {
 		key += "/" + f.item.Tag
 	}
@@ -798,6 +820,9 @@ func (p *islandPresenter) view(c *ui.Context) {
 	// back once the inbox is empty; tired, it sags (island.Tired).
 	rest := f.scene == island.SceneIdle && !f.expanded && f.notice == nil
 	geometry, room := island.NotchGeometry(f.scene, f.expanded), 0.
+	if f.expanded {
+		geometry = island.OpenGeometry(f.open)
+	}
 	if rest && f.inbox > 0 {
 		geometry[0] += island.BadgeRoom
 		room = island.BadgeRoom
@@ -810,6 +835,13 @@ func (p *islandPresenter) view(c *ui.Context) {
 	near := pointerOK && p.reveal.Near(px-p.geometry[0]/2, py)
 	p.reveal.Tick(now, near || overPill || !canHide)
 	hidden := canHide && !p.reveal.Shown
+	// Under the pointer, Ace at rest is one line (option D): its eyes, the
+	// time, the mode and the "+" of Aksi cepat. It never opens a card.
+	strip := p.stripFor(now, rest, hidden, near || overPill)
+	f.strip = strip
+	if strip {
+		geometry, room = island.HoverGeometry(), 0
+	}
 	p.liftTarget = 0
 	if hidden {
 		geometry, p.liftTarget = island.HiddenGeometry(hide)
@@ -817,8 +849,8 @@ func (p *islandPresenter) view(c *ui.Context) {
 	if !p.shown {
 		p.lift, p.liftVelocity = p.liftTarget, 0
 	}
-	// Out at rest, the time beside the eyes.
-	clock := rest && f.inbox == 0 && !hidden
+	// Out at rest, the time beside the eyes; the strip says it itself.
+	clock := rest && f.inbox == 0 && !hidden && !strip
 	th := island.Thresholds(prefs.AceTiredRatio, prefs.AceTiredTop, prefs.AceTiredHeavy, prefs.AceTiredSleepy)
 	pose, badge := p.tired.Frame(now, f.inbox, th, prefs.AceTired, rest, p.awake, reduced)
 	p.pose = pose
@@ -829,7 +861,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 			// Appearing, the island takes its shape at once.
 			p.geometry, p.velocity = target, [4]float64{}
 			p.room, p.roomVelocity = room, 0
-			ex, ey := island.EyesAt(f.scene, f.expanded, target[0]-room, target[1])
+			ex, ey := islandEyesAt(f, target[0]-room, target[1])
 			p.eyes, p.eyesVelocity = [2]float64{ex, ey}, [2]float64{}
 		}
 		p.last = now
@@ -839,7 +871,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 	p.shown = true
 
 	// Ace's eyes: under the edge, peeking; left of the time.
-	ex, ey := island.EyesAt(f.scene, f.expanded, p.target[0]-p.roomTarget, p.target[1])
+	ex, ey := islandEyesAt(f, p.target[0]-p.roomTarget, p.target[1])
 	switch {
 	case hidden && p.liftTarget < 0:
 		ey = (p.target[1] - p.liftTarget) / 2
@@ -878,8 +910,11 @@ func (p *islandPresenter) view(c *ui.Context) {
 		}
 	}
 	eyeH := float64(island.EyeHeight)
-	if overPill || f.expanded || f.scene == island.SceneNotice {
+	if overPill || f.scene == island.SceneNotice {
 		eyeH = 16 // alert, wide, or under the pointer
+	}
+	if f.expanded {
+		eyeH = 12 // in the card's header line
 	}
 	if now.Before(p.happyUntil) {
 		eyeH, open = 6, 1 // happy arcs, after an action
@@ -966,10 +1001,8 @@ func (p *islandPresenter) view(c *ui.Context) {
 		_, _, held := pill.Dragged()
 		dragged := p.dragFrame(held)
 		dragging = p.drag.on
-		if pill.Clicked() && !dragged {
-			p.click(now, f)
-			c.After(0)
-		}
+		clicked := pill.Clicked() && !dragged
+		islandChildHit = false
 		pill.Children(func() {
 			// Kaca reads as glass without the system's blur: a soft light
 			// sheen over the top half, under a light edge (the ring).
@@ -997,7 +1030,7 @@ func (p *islandPresenter) view(c *ui.Context) {
 				}
 				tiredEye(c, cx, cy, w, h, float32(pose.Lid), float32(-side*pose.Angle))
 			}
-			if rest {
+			if rest && !strip {
 				tiredParticles(c, pose, float32(p.eyes[0]+eyeShift), gw, gh)
 			}
 			if clock {
@@ -1006,10 +1039,16 @@ func (p *islandPresenter) view(c *ui.Context) {
 				})
 			}
 			p.content(c, f, now, alpha, reduced)
-			if rest {
+			if rest && !strip {
 				inboxBadge(c, badge, gw, gh, pose)
 			}
 		})
+		// A button in the pill (the "+", the mic, an action) is not a
+		// click on the island.
+		if clicked && !islandChildHit {
+			p.click(now, f)
+			c.After(0)
+		}
 		if p.geometry[3] > 1 {
 			b := float32(p.geometry[3])
 			dot := ui.ButtonBase(c).Absolute().Left(ox+gw+island.BubbleGap).Top(0).Size(b, b).Radius(b / 2).Background(islandInk).Clip().Center() // no ring: the region cuts inside it
@@ -1021,6 +1060,14 @@ func (p *islandPresenter) view(c *ui.Context) {
 			dot.Children(func() { p.mini(c, f, now, float32(p.geometry[3]/island.BubbleSize), reduced) })
 		}
 	})
+
+	// A click anywhere outside the opened card closes it (option D).
+	pressedNow := islandMouseDown()
+	if pressedNow && !p.pressed && pointerOK && !overPill && f.expanded && !p.spikeOpen {
+		p.closeOutside(now)
+		c.After(0)
+	}
+	p.pressed = pressedNow
 
 	// Frames: none between motions. Fullscreen, the pointer's reach and
 	// what the app shows are checked every 500 ms; awake, Ace breathes at
@@ -1061,6 +1108,9 @@ func (p *islandPresenter) view(c *ui.Context) {
 		next = min(next, 150*time.Millisecond)
 	}
 	if t := p.reveal.HidesAt(); !t.IsZero() {
+		next = min(next, max(time.Millisecond, t.Sub(now)))
+	}
+	if t := p.strip.HidesAt(); !t.IsZero() {
 		next = min(next, max(time.Millisecond, t.Sub(now)))
 	}
 	switch {
@@ -1137,11 +1187,13 @@ func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePrefer
 			p.expander.Reset()
 		}
 		p.expander.Tick(now, overPill, false)
-		if !p.expander.Expanded {
+		if !p.expander.Expanded && !p.spikeOpen {
 			p.today = false
+			p.lyrics = false
 			p.pages.Reset()
 		}
-		f.expanded = p.expander.Expanded || p.spikeOpen
+		p.actions.Tick(now, overPill, false)
+		f.expanded = p.expander.Expanded || p.actions.Expanded || p.spikeOpen
 		// Unread first (owner's rc.2/rc.3 report: "+1" led to Hari ini).
 		// Ace at rest opens its details after 300 ms under the pointer,
 		// before a click can land, and those details were the day's,
@@ -1160,13 +1212,76 @@ func (p *islandPresenter) frame(c *ui.Context, now time.Time, prefs devicePrefer
 			p.mu.Unlock()
 		}
 	}
+	if f.notice != nil {
+		p.actions.Reset() // a notice takes the island
+	}
 	if f.expanded {
 		f.second = island.SceneIdle // the details take the island
-		if f.notice == nil && p.d.app != nil {
+		switch {
+		case f.notice == nil && p.d.app != nil:
 			f.day, f.quick = p.d.app.IslandDay(now), p.d.app.IslandQuickActions()
+		case f.notice == nil && p.spikeLive != nil:
+			f.day, f.quick = spikeDay(), spikeQuick()
 		}
+		f.open = p.openOf(f)
 	}
 	return f
+}
+
+// openOf is what the opened notch shows (option D): a notice's details,
+// Aksi cepat, the timer's, the music (with its lyrics) or Hari ini.
+func (p *islandPresenter) openOf(f islandFrame) island.Open {
+	switch {
+	case f.notice != nil:
+		return island.OpenDetails
+	case p.actions.Expanded:
+		return island.OpenActions
+	case f.scene == island.SceneTimer:
+		return island.OpenTimer
+	}
+	if p.pages.Page(island.Pages(f.hasMedia)) == island.PageMusic {
+		if p.lyrics {
+			return island.OpenLyrics
+		}
+		return island.OpenMusic
+	}
+	return island.OpenCard
+}
+
+// stripFor tells whether Ace at rest shows its hover strip (option D): out
+// under the pointer, unless dragged, and for island.RevealHold after it.
+func (p *islandPresenter) stripFor(now time.Time, rest, hidden, pointer bool) bool {
+	p.strip.Tick(now, rest && !p.drag.on && (pointer || p.spikeStrip))
+	return rest && !hidden && p.strip.Shown
+}
+
+// islandEyesAt is where Ace's eyes go in a w×h shape: in the header line
+// of an opened card, at the start of the hover strip, else as island.EyesAt.
+func islandEyesAt(f islandFrame, w, h float64) (float64, float64) {
+	switch {
+	case f.expanded:
+		return 16 + island.EyePair/2, 17
+	case f.strip:
+		return 14 + island.EyePair/2, h / 2
+	}
+	return island.EyesAt(f.scene, f.expanded, w, h)
+}
+
+// openActions opens Aksi cepat (the "+"), in place of the card.
+func (p *islandPresenter) openActions() {
+	p.expander.Reset()
+	p.lyrics = false
+	p.actions.Open()
+}
+
+// closeOutside closes what is opened, a click having landed outside it.
+func (p *islandPresenter) closeOutside(now time.Time) {
+	p.actions.Outside()
+	p.expander.Outside()
+	p.lyrics = false
+	p.mu.Lock()
+	p.m.Outside(now)
+	p.mu.Unlock()
 }
 
 // click opens or closes the details: a notice's through its machine.
@@ -1176,6 +1291,9 @@ func (p *islandPresenter) click(now time.Time, f islandFrame) {
 		p.m.Tick(now, true, true, false)
 		p.mu.Unlock()
 		return
+	}
+	if p.actions.Expanded {
+		return // Aksi cepat closes with its X or a click outside
 	}
 	// Ace at rest with notices kept: the newest opens, to page through;
 	// a click on Hari ini, chosen over them, closes it.
@@ -1389,8 +1507,14 @@ func (p *islandPresenter) content(c *ui.Context, f islandFrame, now time.Time, a
 	left := float32(island.ContentLeft(f.scene, f.expanded))
 	interactive := f.closing.IsZero() && alpha > .5
 	box := ui.Box(c).Absolute().Left(left).Top(0).Width(max(0, gw-left-16)).Height(gh).Opacity(alpha)
-	if f.expanded {
-		box = ui.Box(c).Absolute().Left(left).Top(24).Width(max(0, gw-left-28)).Height(max(0, gh-24)).Opacity(alpha)
+	switch {
+	case f.expanded:
+		// The card (option D): its header line starts after Ace's eyes.
+		box = ui.Box(c).Absolute().Left(14).Top(8).Width(max(0, gw-28)).Height(max(0, gh-16)).Opacity(alpha)
+	case f.strip:
+		box = ui.Box(c).Absolute().Left(52).Top(0).Width(max(0, gw-56)).Height(gh).Opacity(alpha)
+	case f.scene == island.SceneMedia:
+		box = ui.Box(c).Absolute().Left(left).Top(0).Width(max(0, gw-left-5)).Height(gh).Opacity(alpha)
 	}
 	// The content rises into place as it fades in. No blur: MyGo draws a
 	// blurred element into a bitmap of its own, sized in steps of 64 px as
@@ -1406,24 +1530,29 @@ func (p *islandPresenter) content(c *ui.Context, f islandFrame, now time.Time, a
 		switch {
 		case f.scene == island.SceneNotice && f.expanded:
 			p.noticeDetails(c, *f.notice, f.queued)
+		case f.expanded && f.open == island.OpenActions:
+			p.actionsWidget(c, f, now)
+		case f.expanded && f.open == island.OpenLyrics:
+			p.lyricsCard(c, f.media, now, reduced)
+		case f.strip:
+			p.stripLine(c, f, now)
 		case f.scene == island.SceneNotice && f.notice.n.Kind == appui.NoticeAce:
-			// Ace speaks: its line on two lines, nothing else.
+			// Ace speaks: its line, one line (option D); the click opens it.
 			ui.Row(c).Fill().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, f.notice.n.Body).FontSize(13).LineHeight(1.3).MaxLines(2).Grow(1).MinWidth(0)
+				ui.Text(c, f.notice.n.Body).FontSize(13).MaxLines(1).Grow(1).MinWidth(0)
 			})
 		case f.scene == island.SceneNotice:
-			ui.Row(c).Fill().AlignItems(ui.Center).Gap(10).Children(func() {
-				// The kind's icon, beside the eyes: a ping, a meeting, a task.
-				islandKindIcon(c, f.notice.n.Kind, 18)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, p.noticeTitle(*f.notice)).FontSize(14).FontWeight(600).MaxLines(1)
-					ui.Text(c, noticeBody(*f.notice)).FontSize(13).MaxLines(1).TextColor(islandMuted)
-				})
+			// Every notice is one line (option D): its kind, its title and
+			// body, the count waiting. A click opens the details.
+			ui.Row(c).Fill().AlignItems(ui.Center).Gap(8).Children(func() {
+				islandKindIcon(c, f.notice.n.Kind, 16)
+				ui.Text(c, p.noticeTitle(*f.notice)).FontSize(13).FontWeight(600).MaxLines(1).Shrink(0).MaxWidth(190)
+				ui.Text(c, "· "+noticeBody(*f.notice)).FontSize(13).MaxLines(1).Grow(1).MinWidth(0).TextColor(islandMuted)
 				switch {
 				case f.queued > 0:
-					ui.Text(c, fmtIslandQueue(f.queued)).FontSize(13).TextColor(islandMuted)
+					islandCount(c, f.queued)
 				case f.inbox > 1:
-					ui.Text(c, fmtIslandQueue(f.inbox-1)).FontSize(13).TextColor(islandMuted)
+					islandCount(c, f.inbox-1)
 				}
 			})
 		case f.scene == island.SceneTimer && f.expanded:
@@ -1440,9 +1569,16 @@ func (p *islandPresenter) content(c *ui.Context, f islandFrame, now time.Time, a
 		case f.scene == island.SceneMedia && f.expanded:
 			p.carousel(c, f, now, reduced)
 		case f.scene == island.SceneMedia:
-			ui.Row(c).Fill().AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, f.media.Title).FontSize(14).FontWeight(600).MaxLines(1).Grow(1).MinWidth(0)
+			// The music, one line: the lyric being sung (or the song), the
+			// wave, and the karaoke mic to the lyrics.
+			ui.Row(c).Fill().AlignItems(ui.Center).Gap(9).Children(func() {
+				ui.Text(c, islandMediaLine(f.media, p.lyricsOf(f.media), now)).FontSize(13).MaxLines(1).Grow(1).MinWidth(0)
 				islandWave(c, now, f.media.Playing && !reduced, 1)
+				if p.islandMic(c, false, 28) {
+					p.expander.Open()
+					p.pages.Go(island.PageMusic)
+					p.lyrics = true
+				}
 			})
 		case f.expanded:
 			p.carousel(c, f, now, reduced)
@@ -1489,7 +1625,7 @@ func islandWave(c *ui.Context, now time.Time, playing bool, scale float32) {
 
 // islandAction is a round button of the details; primary is white.
 func (p *islandPresenter) islandAction(c *ui.Context, label string, icon *ui.SVG, primary bool) bool {
-	b := ui.ButtonBase(c.Key("island-"+label)).Label(label).Height(32).Radius(16).Padding(0, 12).Gap(6)
+	b := ui.ButtonBase(c.Key("island-"+label)).Label(label).Height(26).Radius(13).Padding(0, 10).Gap(6)
 	bg, fg, ring := islandActionColors(primary, b.Hovered(), b.Pressed())
 	// The style's own shades, eased, and a ring of its text color for the
 	// keyboard: MyGo's ring is Space's accent, foreign on Hitam or Kaca.
@@ -1498,16 +1634,17 @@ func (p *islandPresenter) islandAction(c *ui.Context, label string, icon *ui.SVG
 		b.Border(2, ring)
 	}
 	if icon != nil {
-		b.MinWidth(32).Padding(0, 8)
+		b.MinWidth(26).Padding(0, 6)
 	}
 	b.Children(func() {
 		if icon != nil {
-			ui.Icon(c, icon).Size(16, 16).TextColor(fg)
+			ui.Icon(c, icon).Size(14, 14).TextColor(fg)
 		} else {
-			ui.Text(c, label).FontSize(13).TextColor(fg)
+			ui.Text(c, label).FontSize(12).TextColor(fg)
 		}
 	})
 	if b.Clicked() {
+		islandChildHit = true
 		p.happyUntil = time.Now().Add(420 * time.Millisecond)
 		return true
 	}
@@ -1551,49 +1688,43 @@ func islandLink(c *ui.Context, label string) bool {
 	if b.Pressed() {
 		b.Background(islandButtonPress)
 	}
-	b.Children(func() { ui.Text(c, label).FontSize(12).TextColor(fg).MaxLines(1) })
-	return b.Clicked()
+	b.Children(func() { ui.Text(c, label).FontSize(11.5).TextColor(fg).MaxLines(1) })
+	if b.Clicked() {
+		islandChildHit = true
+		return true
+	}
+	return false
 }
 
+// noticeDetails is a notice opened (option D, A's card, 440×116): a header
+// line after Ace's eyes (its kind, the count, the inbox's pager), the
+// title, the body in a line (Ace's own words in two), and the actions.
 func (p *islandPresenter) noticeDetails(c *ui.Context, x islandNotice, queued int) {
 	inbox := p.inboxShowing(x.n.Tag)
-	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			islandKindIcon(c, x.n.Kind, 16)
-			ui.Text(c, p.noticeTitle(x)).FontSize(15).FontWeight(600).MaxLines(1).Grow(1).MinWidth(0)
+	ace := x.n.Kind == appui.NoticeAce
+	ui.Column(c).Fill().Gap(4).Children(func() {
+		ui.Row(c).FillWidth().Height(18).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(island.EyePair + 10).Shrink(0)
+			islandKindIcon(c, x.n.Kind, 12)
+			ui.Text(c, islandKindLabel(x.n.Kind)).FontSize(12).FontWeight(500).MaxLines(1).Grow(1).MinWidth(0).TextColor(islandMuted)
 			if queued > 0 {
-				ui.Text(c, fmtIslandQueue(queued)).FontSize(13).TextColor(islandMuted)
+				islandCount(c, queued)
 			}
 			p.inboxPager(c, x)
-			// From the inbox, each notice can be marked read on its own,
-			// whatever its actions.
-			if inbox && p.islandAction(c, "Tandai dibaca", islandIcons["close"], false) {
+			// From the inbox, each notice can be marked read on its own.
+			if inbox && p.islandArrow(c, "Tandai dibaca", islandIcons["close"]) {
 				p.readInApp([]string{x.n.Tag})
 				p.dismiss()
 			}
 		})
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Space · "+islandKindLabel(x.n.Kind)).FontSize(13).TextColor(islandMuted).Grow(1).MinWidth(0)
-			// In the inbox: the day instead, or all read at once. With more
-			// queued, all of them can go: small, aside.
-			switch {
-			case inbox:
-				if islandLink(c, "Hari ini") {
-					p.showToday()
-				}
-				if islandLink(c, "Tandai semua dibaca") {
-					p.dismissAll()
-				}
-			case queued > 0:
-				if islandLink(c, "Tutup semua") {
-					p.dismissAll()
-				}
-			}
-		})
-		ui.Box(c).Height(8)
-		ui.Text(c, noticeBody(x)).FontSize(14).MaxLines(2)
-		ui.Box(c).Height(12)
-		ui.Row(c).Gap(8).Children(func() {
+		if !ace {
+			ui.Text(c, p.noticeTitle(x)).FontSize(14).FontWeight(600).MaxLines(1)
+			ui.Text(c, noticeBody(x)).FontSize(12.5).MaxLines(1).TextColor(islandMuted)
+		} else {
+			ui.Text(c, noticeBody(x)).FontSize(13).LineHeight(1.3).MaxLines(2)
+		}
+		ui.Box(c).Grow(1)
+		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 			open := x.n.OpenLabel
 			if open == "" {
 				open = "Buka"
@@ -1612,48 +1743,61 @@ func (p *islandPresenter) noticeDetails(c *ui.Context, x islandNotice, queued in
 				}
 			}
 			// Two actions already fill the row; the second (Nanti) closes too.
-			// In the inbox, "Tandai dibaca" beside the pager does it.
-			if !inbox && len(x.n.Actions) < 2 && p.islandAction(c, "Tutup", nil, false) {
+			if !inbox && len(x.n.Actions) < 2 && p.islandAction(c, "Tutup", islandIcons["close"], false) {
 				p.dismiss()
+			}
+			ui.Box(c).Grow(1)
+			// In the inbox: the day instead, or all read at once. With more
+			// queued, all of them can go: small, aside.
+			switch {
+			case inbox:
+				if islandLink(c, "Hari ini") {
+					p.showToday()
+				}
+				if islandLink(c, "Tandai semua dibaca") {
+					p.dismissAll()
+				}
+			case queued > 0:
+				if islandLink(c, "Tutup semua") {
+					p.dismissAll()
+				}
 			}
 		})
 	})
 }
 
 func (p *islandPresenter) timerDetails(c *ui.Context, t appui.IslandTimer) {
-	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		where := " · timer bersama"
-		if t.Meeting == id.Nil {
-			where = " · timer"
-		}
-		ui.Text(c, t.Title+where).FontSize(13).MaxLines(1).TextColor(islandMuted)
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, t.Clock).FontSize(32).FontWeight(600).FontFeatures("tnum").MaxLines(1).TextColor(islandTimerColor(t))
+	ui.Column(c).Fill().Gap(6).Children(func() {
+		ui.Row(c).FillWidth().Height(18).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(island.EyePair + 10).Shrink(0)
+			where := " · timer bersama"
+			if t.Meeting == id.Nil {
+				where = " · timer"
+			}
+			ui.Text(c, t.Title+where).FontSize(12).FontWeight(500).MaxLines(1).Grow(1).MinWidth(0).TextColor(islandMuted)
+		})
+		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, t.Clock).FontSize(22).FontWeight(600).FontFeatures("tnum").MaxLines(1).TextColor(islandTimerColor(t))
 			note := t.Agenda
 			if t.Paused {
 				note = "Dijeda"
 			}
-			if note != "" {
-				ui.Text(c, note).FontSize(13).MaxLines(2).Grow(1).MinWidth(0).TextColor(islandMuted)
-			}
-		})
-		ui.Box(c).Height(8)
-		ui.Row(c).Gap(8).Children(func() {
+			ui.Text(c, note).FontSize(12).MaxLines(1).Grow(1).MinWidth(0).TextColor(islandMuted)
 			if t.Control {
-				label, action := "Jeda", api.TimerPause
+				label, icon, action := "Jeda", islandIcons["pause"], api.TimerPause
 				if t.Paused {
-					label, action = "Lanjutkan", api.TimerResume
+					label, icon, action = "Lanjutkan", islandIcons["play"], api.TimerResume
 				}
-				if p.islandAction(c, label, nil, true) {
+				if p.islandAction(c, label, icon, false) {
 					p.d.app.IslandTimerAct(t.Meeting, action)
 				}
 			}
 			// Open goes where the timer runs: the meeting, or the note.
-			open := "Buka rapat"
+			open := "Notulen"
 			if t.Meeting == id.Nil {
-				open = "Buka catatan"
+				open = "Catatan"
 			}
-			if p.islandAction(c, open, nil, !t.Control) {
+			if p.islandAction(c, open, nil, true) {
 				p.d.win.Update(func() {
 					p.d.win.Show()
 					p.d.win.Focus()
@@ -1664,49 +1808,146 @@ func (p *islandPresenter) timerDetails(c *ui.Context, t appui.IslandTimer) {
 	})
 }
 
+// mediaDetails is the music's card under the carousel's header (option D,
+// 440×140): the song, its progress, and the controls with the karaoke mic,
+// which turns the lyrics on.
 func (p *islandPresenter) mediaDetails(c *ui.Context, m islandMedia, now time.Time, reduced bool) {
-	ui.Column(c).FillWidth().Gap(0).Children(func() {
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(44, 44).Radius(10).Background(ui.RGB(58, 58, 60)).Center().Children(func() {
-				ui.Icon(c, islandIcons["music"]).Size(18, 18).TextColor(islandText)
-			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, m.Title).FontSize(15).FontWeight(600).MaxLines(1)
-				by := m.Artist
-				if m.App != "" {
-					if by != "" {
-						by += " · "
-					}
-					by += m.App
-				}
-				ui.Text(c, by).FontSize(13).MaxLines(1).TextColor(islandMuted)
-			})
-			islandWave(c, now, m.Playing && !reduced, 1)
-		})
-		ui.Box(c).Height(14)
-		if q := m.Progress(now); q >= 0 {
-			ui.Box(c).FillWidth().Height(4).Radius(2).Background(ui.RGBA(255, 255, 255, .16)).Clip().Children(func() {
-				ui.Box(c).Width(float32(q) * float32(p.geometry[0]-64-28)).Height(4).Background(islandMusic)
-			})
-		}
-		ui.Box(c).Height(12)
-		ui.Row(c).FillWidth().Gap(8).Justify(ui.Center).Children(func() {
-			if p.islandAction(c, "Sebelumnya", islandIcons["previous"], false) {
-				p.media.Command(mediaPrevious)
+	ui.Column(c).FillWidth().Gap(5).Children(func() {
+		islandSong(c, m, 36)
+		islandProgress(c, m, now)
+		ui.Row(c).FillWidth().Height(26).Gap(14).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			if p.islandMic(c, false, 26) {
+				p.lyrics = true
 			}
-			icon, label := islandIcons["play"], "Putar"
-			if m.Playing {
-				icon, label = islandIcons["pause"], "Jeda"
-			}
-			if p.islandAction(c, label, icon, true) {
-				p.media.Command(mediaToggle)
-			}
-			if p.islandAction(c, "Berikutnya", islandIcons["next"], false) {
-				p.media.Command(mediaNext)
-			}
+			p.mediaControls(c, m)
+			ui.Box(c).Width(26) // the mic's room on the other side
 		})
 	})
 }
+
+// islandSong is the song: its cover (Windows gives none: the note), title
+// and who plays it.
+func islandSong(c *ui.Context, m islandMedia, size float32) {
+	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(size, size).Radius(8).Shrink(0).Background(ui.RGB(58, 58, 60)).Center().Children(func() {
+			ui.Icon(c, islandIcons["music"]).Size(size*.42, size*.42).TextColor(islandText)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Text(c, m.Title).FontSize(13).FontWeight(600).MaxLines(1)
+			by := m.Artist
+			if m.App != "" {
+				if by != "" {
+					by += " · "
+				}
+				by += m.App
+			}
+			ui.Text(c, by).FontSize(12).MaxLines(1).TextColor(islandMuted)
+		})
+	})
+}
+
+// islandProgress is the place in the song, with the time played and left.
+func islandProgress(c *ui.Context, m islandMedia, now time.Time) {
+	q := m.Progress(now)
+	if q < 0 {
+		return
+	}
+	at := m.positionAt(now)
+	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, islandMinutes(at)).FontSize(10.5).FontFeatures("tnum").TextColor(islandMuted)
+		ui.Box(c).Grow(1).Height(4).Radius(2).Clip().Background(ui.RGBA(255, 255, 255, .16)).Draw(func(pt *ui.Painter, r ui.Rect) {
+			var bar ui.Path
+			w := r.W * float32(q)
+			bar.MoveTo(r.X, r.Y).LineTo(r.X+w, r.Y).LineTo(r.X+w, r.Y+r.H).LineTo(r.X, r.Y+r.H).Close()
+			pt.FillPath(&bar, islandText)
+		})
+		ui.Text(c, "-"+islandMinutes(m.Duration-at)).FontSize(10.5).FontFeatures("tnum").TextColor(islandMuted)
+	})
+}
+
+// islandMinutes is a time in the song, "02:44".
+func islandMinutes(d time.Duration) string {
+	s := int(max(0, d.Seconds()))
+	return fmt.Sprintf("%02d:%02d", s/60, s%60)
+}
+
+// mediaControls are ⏮ ⏯ ⏭, through Windows' media controls.
+func (p *islandPresenter) mediaControls(c *ui.Context, m islandMedia) {
+	if p.islandAction(c, "Sebelumnya", islandIcons["previous"], false) {
+		p.media.Command(mediaPrevious)
+	}
+	icon, label := islandIcons["play"], "Putar"
+	if m.Playing {
+		icon, label = islandIcons["pause"], "Jeda"
+	}
+	if p.islandAction(c, label, icon, true) {
+		p.media.Command(mediaToggle)
+	}
+	if p.islandAction(c, "Berikutnya", islandIcons["next"], false) {
+		p.media.Command(mediaNext)
+	}
+}
+
+// islandMic is the karaoke mic (tabler microphone-2), on while the lyrics
+// show; it reports a click.
+func (p *islandPresenter) islandMic(c *ui.Context, on bool, size float32) bool {
+	label := "Lirik"
+	if on {
+		label = "Matikan lirik"
+	}
+	b := ui.ButtonBase(c.Key("island-mic")).Label(label).Tooltip(label).Size(size, size).Radius(size / 2).Center().Shrink(0).FocusRing(false)
+	bg, fg, ring := islandActionColors(false, b.Hovered(), b.Pressed())
+	if on {
+		bg, fg = islandCream, ui.RGB(20, 18, 14)
+	}
+	b.Background(bg)
+	if b.FocusVisible() {
+		b.Border(2, ring)
+	}
+	b.Children(func() { ui.Icon(c, islandIcons["mic"]).Size(size*.5, size*.5).TextColor(fg) })
+	if b.Clicked() {
+		islandChildHit = true
+		return true
+	}
+	return false
+}
+
+// islandPlus is the cream "+" of Aksi cepat, at the right end of whatever
+// Ace shows (option D): the hover strip and the card's header.
+func (p *islandPresenter) islandPlus(c *ui.Context, size float32) bool {
+	b := ui.ButtonBase(c.Key("island-plus")).Label("Aksi cepat").Tooltip("Aksi cepat").Size(size, size).Radius(size / 2).Center().Shrink(0).FocusRing(false)
+	bg := islandCream
+	if b.Pressed() {
+		bg = islandMix(islandCream, ui.RGB(0, 0, 0), .18)
+	} else if b.Hovered() {
+		bg = islandMix(islandCream, ui.RGB(255, 255, 255), .2)
+	}
+	b.Background(bg)
+	if b.FocusVisible() {
+		b.Border(2, islandText)
+	}
+	b.Children(func() { ui.Icon(c, islandIcons["plus"]).Size(size*.55, size*.55).TextColor(ui.RGB(20, 18, 14)) })
+	if b.Clicked() {
+		islandChildHit = true
+		return true
+	}
+	return false
+}
+
+// islandCount is "+N", a cream badge.
+func islandCount(c *ui.Context, n int) {
+	ui.Box(c).Height(18).Padding(0, 6).Radius(9).Center().Shrink(0).Background(islandCream).Children(func() {
+		ui.Text(c, fmtIslandQueue(n)).FontSize(11).FontWeight(600).FontFeatures("tnum").TextColor(ui.RGB(20, 18, 14))
+	})
+}
+
+// islandCream is Space's sand, the island's one accent (option D): the
+// "+", the mic on, the count.
+var islandCream = ui.RGB(215, 195, 160)
+
+// islandChildHit is set, on the island's UI thread, when a button in the
+// pill took the click of this frame: it is then not a click on the island.
+var islandChildHit bool
 
 // islandIcons are the island's own glyphs, beside appui's.
 var islandIcons = func() map[string]*ui.SVG {
@@ -1723,9 +1964,13 @@ var islandIcons = func() map[string]*ui.SVG {
 		"plus":     `<path d="M12 5v14M5 12h14"/>`,
 		"send":     `<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>`,
 		"bell":     `<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>`,
+		"moon":     `<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`,
 		"home":     `<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/>`,
 		"sync":     `<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>`,
 		"upload":   `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>`,
+		// tabler:microphone-2, the handheld karaoke mic: two strokes, clear
+		// at 14 px (lucide's mic-vocal has a cable that blurs small).
+		"mic": `<path d="M15 12.9a5 5 0 1 0 -3.902 -3.9"/><path d="M15 12.9l-3.902 -3.899l-7.513 8.584a2 2 0 1 0 2.827 2.83l8.588 -7.515"/>`,
 	}
 	icons := make(map[string]*ui.SVG, len(paths))
 	for name, path := range paths {

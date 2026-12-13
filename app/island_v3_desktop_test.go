@@ -154,54 +154,46 @@ func v3Notch(c *ui.Context, s island.Scene, expanded bool, g [3]float64, lift fl
 	})
 }
 
-// The carousel: Aksi cepat first without music, the arrows and dots page
-// through, Musik leads while something plays; Senyapkan 1 jam mutes.
+// The carousel (option D): Hari ini without music, its "+" to Aksi cepat;
+// Musik leads while something plays, with the mic to the lyrics, and the
+// dots page through.
 func TestIslandCarousel(t *testing.T) {
 	p := v3Presenter(t)
 	f := v3Frame()
 	now := time.Date(2026, 12, 12, 0, 55, 0, 0, time.UTC)
-	g := island.NotchGeometry(island.SceneIdle, true)
+	g := island.OpenGeometry(island.OpenCard)
 	tt := ui.NewTester(func(c *ui.Context) {
 		v3Notch(c, island.SceneIdle, true, g, 0, func() { p.carousel(c, f, now, true) })
 	}, 600, 240)
 	tt.Frame()
-	for _, want := range []string{"Aksi cepat", "Tugas baru", "Kirim ping", "Pengingat", "Untukku", "Senyapkan 1 jam"} {
-		if !tt.HasText(want) {
-			t.Fatalf("Aksi cepat without %q: %q", want, tt.Texts())
-		}
-	}
-	if err := tt.Click("Senyapkan 1 jam"); err != nil {
-		t.Fatal(err)
-	}
-	if on, _ := p.d.muted(now.Add(time.Minute)); !on {
-		t.Fatal("Senyapkan 1 jam did not mute")
-	}
-	p.d.islandMute.Store(0)
-	if err := tt.Click("Widget berikutnya"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	for _, want := range []string{"Hari ini", "Sab 12 Des · 3 hal hari ini", "Desain poster Dies Natalis", "lewat tenggat", "Buka Space"} {
+	for _, want := range []string{"Hari ini · 3 hal", "Desain poster Dies Natalis", "lewat tenggat", "Buka Untukku"} {
 		if !tt.HasText(want) {
 			t.Fatalf("Hari ini without %q: %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Widget berikutnya"); err != nil { // wraps around
+	if err := tt.Click("Aksi cepat"); err != nil { // the "+"
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if !tt.HasText("Tugas baru") {
-		t.Fatalf("› from Hari ini: %q", tt.Texts())
+	if !p.actions.Expanded {
+		t.Fatal(`the "+" did not open Aksi cepat`)
 	}
-	// Music playing: Musik is a widget too, and the dots say three.
+	// Music playing: Musik is a widget too, first, with the mic.
+	p.actions.Reset()
 	p.pages.Reset()
 	f.hasMedia, f.media = true, islandMedia{Title: "Lagu Uji", Artist: "Artis Dummy", App: "Spotify", Playing: true}
 	tt.Frame()
-	for _, want := range []string{"Musik", "Lagu Uji"} {
+	for _, want := range []string{"Musik", "Lagu Uji", "Lirik"} {
 		if !tt.HasText(want) {
 			t.Fatalf("Musik without %q: %q", want, tt.Texts())
 		}
 	}
+	if err := tt.Click("Lirik"); err != nil {
+		t.Fatal(err)
+	}
+	if !p.lyrics {
+		t.Fatal("the mic did not turn the lyrics on")
+	}
+	p.lyrics = false
 	if err := tt.Click("Hari ini"); err != nil { // its dot
 		t.Fatal(err)
 	}
@@ -214,6 +206,38 @@ func TestIslandCarousel(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Kirim notulen") {
 		t.Fatalf("music stopping moved the carousel: %q", tt.Texts())
+	}
+}
+
+// Aksi cepat (option D, C's row): the quick actions and Senyap, which
+// mutes; its X closes it.
+func TestIslandActionsRow(t *testing.T) {
+	p := v3Presenter(t)
+	f := v3Frame()
+	now := time.Date(2026, 12, 12, 0, 55, 0, 0, time.UTC)
+	p.openActions()
+	g := island.OpenGeometry(island.OpenActions)
+	tt := ui.NewTester(func(c *ui.Context) {
+		v3Notch(c, island.SceneIdle, true, g, 0, func() { p.actionsWidget(c, f, now) })
+	}, 460, 120)
+	tt.Frame()
+	for _, want := range []string{"Aksi cepat", "Tugas", "Ping", "Ingatkan", "Untukku", "Senyap"} {
+		if !tt.HasText(want) {
+			t.Fatalf("Aksi cepat without %q: %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("Senyap"); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := p.d.muted(now.Add(time.Minute)); !on {
+		t.Fatal("Senyap did not mute")
+	}
+	p.d.islandMute.Store(0)
+	if err := tt.Click("Tutup Aksi cepat"); err != nil {
+		t.Fatal(err)
+	}
+	if p.actions.Expanded {
+		t.Fatal("the X did not close Aksi cepat")
 	}
 }
 

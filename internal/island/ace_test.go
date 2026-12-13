@@ -86,41 +86,41 @@ func TestGazeFollowsThenRests(t *testing.T) {
 	}
 }
 
-func TestExpanderHoverClickLeave(t *testing.T) {
+func TestExpanderOpensOnClickOnly(t *testing.T) {
 	var e Expander
 	now := time.Unix(100, 0)
-	e.Tick(now, true, false)
-	e.Tick(now.Add(299*time.Millisecond), true, false)
-	if e.Expanded {
-		t.Fatal("opened before 300 ms")
+	// The pointer alone never opens it (option D: hover is a line).
+	for d := time.Duration(0); d <= 5*time.Second; d += 100 * time.Millisecond {
+		e.Tick(now.Add(d), true, false)
 	}
-	e.Tick(now.Add(300*time.Millisecond), true, false)
+	if e.Expanded {
+		t.Fatal("hover opened the card")
+	}
+	e.Tick(now.Add(6*time.Second), true, true)
 	if !e.Expanded {
-		t.Fatal("hover did not open")
+		t.Fatal("click did not open")
 	}
-	// A click under the pointer closes, and hover does not reopen.
-	now = now.Add(time.Second)
-	e.Tick(now, true, true)
-	e.Tick(now.Add(time.Second), true, false)
-	if e.Expanded {
-		t.Fatal("hover reopened what a click closed")
-	}
-	// Leave, come back: opens again; leave 600 ms: closes.
-	now = now.Add(2 * time.Second)
+	// Away, it stays for OpenAway, then closes.
+	now = now.Add(7 * time.Second)
 	e.Tick(now, false, false)
-	e.Tick(now.Add(10*time.Millisecond), true, false)
-	e.Tick(now.Add(310*time.Millisecond), true, false)
+	e.Tick(now.Add(OpenAway-time.Millisecond), false, false)
 	if !e.Expanded {
-		t.Fatal("did not reopen")
+		t.Fatal("closed before OpenAway")
 	}
-	e.Tick(now.Add(400*time.Millisecond), false, false)
-	e.Tick(now.Add(999*time.Millisecond), false, false)
-	if !e.Expanded {
-		t.Fatal("closed before 600 ms away")
-	}
-	e.Tick(now.Add(1000*time.Millisecond), false, false)
+	e.Tick(now.Add(OpenAway), false, false)
 	if e.Expanded {
-		t.Fatal("stayed open after the pointer left")
+		t.Fatal("stayed open after OpenAway")
+	}
+	// A click opens, a click closes, and a click outside closes.
+	e.Tick(now, true, true)
+	e.Tick(now, true, true)
+	if e.Expanded {
+		t.Fatal("second click did not close")
+	}
+	e.Tick(now, true, true)
+	e.Outside()
+	if e.Expanded {
+		t.Fatal("a click outside did not close")
 	}
 }
 

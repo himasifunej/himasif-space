@@ -67,12 +67,12 @@ func (fr *frames) title() string {
 	return fr.f.notice.n.Title
 }
 
-// The owner's rc.2/rc.3 report: Ace showed "+1", and under the pointer it
-// opened Hari ini with no way to the notice or to clear it. The details
-// opened at rest are the inbox while notices wait, newest first; Hari ini
-// is chosen from there and comes back to the inbox once the pointer left;
-// "Tandai dibaca" takes one out and the "+N" goes down to nothing, and
-// Hari ini is what opens then.
+// The owner's rc.2/rc.3 report: Ace showed "+1", and its details opened
+// Hari ini with no way to the notice or to clear it. The details opened at
+// rest are the inbox while notices wait, newest first; Hari ini is chosen
+// from there and a click outside folds it; "Tandai dibaca" takes one out
+// and the "+N" goes down to nothing, and Hari ini is what opens then. Since
+// option D the pointer alone opens nothing: a click does.
 func TestIslandInboxOpensBeforeToday(t *testing.T) {
 	p, account := inboxPresenter(t, 2)
 	fr := newFrames(p)
@@ -80,11 +80,17 @@ func TestIslandInboxOpensBeforeToday(t *testing.T) {
 	if fr.f.inbox != 2 || fr.f.notice != nil || fr.f.expanded {
 		t.Fatalf("at rest: %+v", fr.f)
 	}
-	// The pointer rests on Ace: the details open on the newest notice.
+	// The pointer rests on Ace: nothing opens (option D).
 	fr.over = true
-	fr.run(400 * time.Millisecond)
+	fr.run(2 * time.Second)
+	if fr.f.expanded || fr.f.notice != nil {
+		t.Fatalf("the pointer alone opened %q", fr.title())
+	}
+	// A click: the details open on the newest notice.
+	p.click(fr.tt.Now(), fr.f)
+	fr.run(50 * time.Millisecond)
 	if fr.title() != "Ping 1" || !fr.f.expanded || fr.f.scene != island.SceneNotice || !p.inboxShowing(fr.f.notice.n.Tag) {
-		t.Fatalf("hovered with notices waiting: %q expanded %v scene %v", fr.title(), fr.f.expanded, fr.f.scene)
+		t.Fatalf("clicked with notices waiting: %q expanded %v scene %v", fr.title(), fr.f.expanded, fr.f.scene)
 	}
 	// Hari ini: the notice goes back unread, the day's details open.
 	p.showToday()
@@ -92,16 +98,16 @@ func TestIslandInboxOpensBeforeToday(t *testing.T) {
 	if fr.f.notice != nil || !fr.f.expanded || fr.f.inbox != 2 {
 		t.Fatalf("Hari ini: %q expanded %v inbox %d", fr.title(), fr.f.expanded, fr.f.inbox)
 	}
-	// The pointer leaves, the details fold; back on Ace, the inbox again.
-	fr.over = false
-	fr.run(800 * time.Millisecond)
+	// A click outside folds it; a click on Ace, the inbox again.
+	p.closeOutside(fr.tt.Now())
+	fr.run(200 * time.Millisecond)
 	if fr.f.expanded || p.today {
-		t.Fatal("Hari ini stayed after the pointer left")
+		t.Fatal("Hari ini stayed after a click outside")
 	}
-	fr.over = true
-	fr.run(400 * time.Millisecond)
+	p.click(fr.tt.Now(), fr.f)
+	fr.run(50 * time.Millisecond)
 	if fr.title() != "Ping 1" {
-		t.Fatalf("hovered again: %q", fr.title())
+		t.Fatalf("clicked again: %q", fr.title())
 	}
 	// Tandai dibaca: out, the next follows, "+N" down.
 	p.dismiss()
@@ -117,7 +123,9 @@ func TestIslandInboxOpensBeforeToday(t *testing.T) {
 		t.Fatalf("all read: inbox %d, %q", fr.f.inbox, fr.title())
 	}
 	fr.over = true
-	fr.run(400 * time.Millisecond)
+	fr.run(50 * time.Millisecond)
+	p.click(fr.tt.Now(), fr.f)
+	fr.run(50 * time.Millisecond)
 	if fr.f.notice != nil || !fr.f.expanded {
 		t.Fatalf("empty inbox: Hari ini expected, got %q expanded %v", fr.title(), fr.f.expanded)
 	}
