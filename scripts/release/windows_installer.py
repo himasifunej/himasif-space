@@ -40,6 +40,15 @@ CLEANUP = r'''
 '''
 
 
+# The two messages of MyGo's CloseApp (installer and uninstaller each have
+# one): English in the SDK, Indonesian in Space's installer. The second
+# also shows under /S, so an update that cannot close Space says it too.
+MESSAGES = (
+    ('"Space is running. Close it to continue?"',
+     '"Space sedang berjalan. Tutup Space untuk melanjutkan?"'),
+    ('"Space is still running. Quit it, then try again."',
+     '"Space masih berjalan. Keluar dari Space, lalu coba lagi."'),
+)
 PAGES_ANCHOR = '!insertmacro MUI_PAGE_DIRECTORY\n!insertmacro MUI_PAGE_INSTFILES\n!insertmacro MUI_PAGE_FINISH\n'
 UNPAGES_ANCHOR = '!insertmacro MUI_UNPAGE_CONFIRM\n!insertmacro MUI_UNPAGE_INSTFILES\n'
 LANGUAGE_ANCHOR = ('!insertmacro MUI_LANGUAGE "English"\n'
@@ -149,6 +158,10 @@ def patch_installer(text, version=None):
         for name in ('sisi', 'kepala'):
             if not (IMAGES / ('%s-%d.bmp' % (name, scale))).is_file():
                 raise ValueError('missing installer image %s-%d.bmp; run scripts/release/installer/buat_gambar.mjs' % (name, scale))
+    for english, indonesian in MESSAGES:
+        if text.count(english) != 2:
+            raise ValueError('unexpected CloseApp messages in the Space installer template; review the SDK installer before releasing')
+        text = text.replace(english, indonesian)
     version = version or app_version()
     text = text.replace(ANCHOR, ANCHOR + CLEANUP, 1)
     text = text.replace(BRANDING_ANCHOR, 'BrandingText "Space ' + version + '"\n', 1)

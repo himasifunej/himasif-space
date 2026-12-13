@@ -12,6 +12,8 @@ class SpaceInstallerGuards(unittest.TestCase):
                 'WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\id.himasif.space" "DisplayName" "Space"\n'
                 'WriteRegStr HKCU "Software\\Classes\\himasif-space\\shell\\open\\command" "" "$INSTDIR\\Space.exe"\n'
                 'WriteRegStr HKCU "Software\\Classes\\space\\shell\\open\\command" "" "$INSTDIR\\Space.exe"\n'
+                + ''.join('Function %sCloseApp\n  MessageBox MB_OKCANCEL %s IDOK close\n  MessageBox MB_OK %s /SD IDOK\nFunctionEnd\n'
+                          % (prefix, installer.MESSAGES[0][0], installer.MESSAGES[1][0]) for prefix in ('', 'un.'))
                 + installer.ANCHOR + '  RMDir /r "$INSTDIR"\nSectionEnd\n')
 
     def patched(self):
@@ -41,6 +43,22 @@ class SpaceInstallerGuards(unittest.TestCase):
         # Per-user install stays as the SDK writes it.
         self.assertIn('RequestExecutionLevel user\n', patched)
         self.assertNotIn('HKLM', patched)
+
+    def test_messages_are_indonesian_in_installer_and_uninstaller(self):
+        # Owner's test on Windows (1.1.2): "Space is running. Close it to
+        # continue?" was still English. No English sentence is left in a
+        # MessageBox of either.
+        patched = self.patched()
+        self.assertEqual(patched.count('"Space sedang berjalan. Tutup Space untuk melanjutkan?"'), 2)
+        self.assertEqual(patched.count('"Space masih berjalan. Keluar dari Space, lalu coba lagi."'), 2)
+        for line in patched.splitlines():
+            if 'MessageBox' in line:
+                self.assertNotRegex(line, r'is running|still running|Close it|try again', line)
+
+    def test_unknown_close_messages_are_refused(self):
+        text = self.fixture().replace(installer.MESSAGES[0][0], '"Space is open. Close it?"')
+        with self.assertRaises(ValueError):
+            installer.patch_installer(text, version='1.2.3')
 
     def test_images_are_picked_only_while_the_window_opens(self):
         patched = self.patched()
