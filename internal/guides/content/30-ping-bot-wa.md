@@ -20,10 +20,14 @@ Space mengingatkan PJ sebelum tenggat tugas. Jadwalnya mengikuti pengaturan divi
 
 ## Perintah bot di grup divisi
 
-- `!tugas`: tugas aktif.
-- `!cek <ID>`: detail satu tugas.
+- `!tugas`: tugas aktif, dengan ID-nya.
+- `!hari`: tenggat hari ini.
+- `!pending`: bukti yang menunggu tinjauan.
 - `!jadwal`: rapat mendatang.
-- `!bantu <ID> [pesan]`: minta bantuan untuk satu tugas.
+- `!cek <ID>`: detail satu tugas. Pakai ID lengkap dari `!tugas`.
+- `!done <ID> <tautan>`: ajukan hasil untuk ditinjau.
+- `!bantu <ID> [pesan]`: tawarkan diri membantu satu tugas.
+- `!summary`: ringkasan jumlah tugas.
 - `!help`: semua perintah.
 
 ## Untuk kadiv dan 45
