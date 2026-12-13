@@ -12,10 +12,13 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/himasifunej/himasif-space/internal/changelog"
 )
 
 // The public site of Space: the landing page at "/" for a browser that is
@@ -116,7 +119,10 @@ func loadSite() error {
 		if err != nil {
 			return err
 		}
-		d, err := parseSiteDoc(e.Name(), string(b))
+		src := string(b)
+		// /docs/baru's releases are written from internal/changelog.
+		src = strings.Replace(src, "<!-- rilis -->", siteReleasesHTML(), 1)
+		d, err := parseSiteDoc(e.Name(), src)
 		if err != nil {
 			return fmt.Errorf("%s: %w", e.Name(), err)
 		}
@@ -242,25 +248,62 @@ type siteRelease struct {
 	Notes         []string
 }
 
-// siteChanges is "Yang baru" of the landing and the docs: the releases'
-// headlines, from CHANGELOG.md.
-// "Nanti" and "Segera" come first: what is planned, and what is about to
-// ship; then the releases.
-var siteChanges = []siteRelease{
+// siteUpcoming is "Nanti" and "Segera" of "Yang baru": what is planned,
+// and what is about to ship, written by hand. The releases after them
+// come from internal/changelog, so they follow every release by
+// themselves.
+var siteUpcoming = []siteRelease{
 	{"Nanti", "Dalam rencana", []string{
 		"Aplikasi HP untuk Android dan iPhone",
 		"Aplikasi untuk Mac dan Linux",
 		"Pembaruan untuk setiap Space divisi",
 	}},
 	{"Segera", "Hampir rilis", []string{
-		"Hubungkan AI: pilih AI-mu lalu tekan Izinkan, tanpa key",
-		"Space web tidak minta masuk lagi tiap kali dibuka",
-		"Refleksi periode dan list hari-H",
-		"Pulau Ace v3 di Windows: takik di tepi atas layar",
+		"Installer Windows baru bergaya Sarang",
 	}},
-	{"1.0.7", "10 Des 2026", []string{"Pintu masuk dan email bergaya Sarang", "Ace muncul dengan benar di aplikasi Windows", "Aksi di ujung baris rapi di seluruh aplikasi"}},
-	{"1.0.6", "10 Des 2026", []string{"Onboarding lebih jelas, satu checklist Siapkan divisi", "Jabatan BPH tampil di mana-mana", "Anggota di HP lebih mudah"}},
-	{"1.0.5", "9 Des 2026", []string{"Satu pola dialog, toast, dan pesan galat", "Istilah yang sama di seluruh aplikasi"}},
+}
+
+// siteReleasesShown is how many releases the landing lists after them.
+const siteReleasesShown = 3
+
+// siteReleases is every release of internal/changelog, newest first, as
+// the site writes it.
+var siteReleases = func() []siteRelease {
+	var out []siteRelease
+	for _, n := range changelog.All {
+		out = append(out, siteRelease{n.Version, n.ShortDate(), n.Notes})
+	}
+	return out
+}()
+
+// siteChanges is "Yang baru" of the landing: what is coming, then the
+// newest releases.
+var siteChanges = append(slices.Clone(siteUpcoming), siteReleases[:min(siteReleasesShown, len(siteReleases))]...)
+
+// siteReleasesHTML is the body of /docs/baru below its header: what is
+// coming, then every release since 1.0.0, from the same lists.
+func siteReleasesHTML() string {
+	var b strings.Builder
+	write := func(id, title, small string, notes []string) {
+		fmt.Fprintf(&b, "<h2 id=%q>%s <small style=\"font-weight:400;color:var(--mu)\">· %s</small></h2>\n<ul>\n",
+			id, template.HTMLEscapeString(title), template.HTMLEscapeString(small))
+		for _, n := range notes {
+			fmt.Fprintf(&b, "<li>%s</li>\n", template.HTMLEscapeString(n))
+		}
+		b.WriteString("</ul>\n")
+	}
+	for _, r := range siteUpcoming {
+		if r.Version == "Segera" {
+			write("segera", r.Version, r.Date, r.Notes)
+		}
+	}
+	for _, r := range siteReleases {
+		if r.Version < "1." {
+			continue // before 1.0.0, the pilot's versions
+		}
+		write("v"+strings.ReplaceAll(r.Version, ".", "-"), r.Version, r.Date, r.Notes)
+	}
+	return b.String()
 }
 
 // siteIndexable reports whether search engines may index this instance's
@@ -304,6 +347,15 @@ func siteSearch(doc *siteDoc) string {
 	return string(b)
 }
 
+// siteCSP is the landing's and the docs' policy. Cloudflare Web Analytics
+// injects its beacon into these pages at the edge: the script comes from
+// static.cloudflareinsights.com and reports to cloudflareinsights.com (or
+// /cdn-cgi/rum on this origin, which 'self' covers). Those two hosts are
+// the only ones besides 'self' (owner's decision, 13 Dec 2026).
+const siteCSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
+	"script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; " +
+	"form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+
 // renderSite writes one of the site's pages.
 func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, name string, v siteView) {
 	var buf bytes.Buffer
@@ -314,7 +366,7 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
-	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", siteCSP)
 	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 	if !v.Index {
 		h.Set("X-Robots-Tag", "noindex")

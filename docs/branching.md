@@ -17,7 +17,7 @@ Repo ini hanya punya dua branch tetap:
 ## Alur rilis dev → main
 
 1. `dev` hijau: `make check`, `make test-db`, CI lulus, dicoba di spacedev.himasif.id.
-2. Naikkan versi di `dev` (`app/mygo.json`, `app/main.go`, `CHANGELOG.md` "Belum dirilis" → bagian versi, `internal/appui/changelog.json`).
+2. Naikkan versi di `dev` (`app/mygo.json`, `app/main.go`, `CHANGELOG.md` "Belum dirilis" → bagian versi, `internal/changelog/changelog.json`).
 3. PR `dev` → `main` berjudul "Rilis X.Y.Z"; maintainer menggabungkannya setelah CI hijau.
 4. Maintainer membangun, memasang ke stabil (backup dulu, rilis sebelumnya disimpan untuk rollback) dan menerbitkan update desktop. Lihat `docs/operations/`.
 5. Bila ada perbaikan langsung di `main`, gabungkan `main` balik ke `dev`.

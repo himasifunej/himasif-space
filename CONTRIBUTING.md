@@ -96,7 +96,7 @@ Hal yang membuat PR ditolak atau ditahan:
 Rilis hanya dilakukan pemelihara, karena butuh kunci penanda tangan pembaruan. Gambaran besarnya:
 
 1. Fitur sudah ada di `dev` dan dicoba di pratinjau spacedev.himasif.id.
-2. Commit rilis menaikkan versi di `app/mygo.json` **dan** `app/main.go`, memindahkan "Belum dirilis" di `CHANGELOG.md` menjadi bagian versi, dan menambahkan 3–6 butir untuk pengguna di `internal/appui/changelog.json`.
+2. Commit rilis menaikkan versi di `app/mygo.json` **dan** `app/main.go`, memindahkan "Belum dirilis" di `CHANGELOG.md` menjadi bagian versi, dan menambahkan 3–6 butir untuk pengguna di `internal/changelog/changelog.json`.
 3. Installer dibangun (`scripts/release/build_release.py`), diuji kering, lalu diterbitkan ke kanal `rc` atau `stable` dengan `scripts/release/publish_update.py`.
 4. `dev` digabung ke `main` lewat PR "Rilis X.Y.Z". Server di-deploy hanya bila berubah; CHANGELOG mencatatnya.
 

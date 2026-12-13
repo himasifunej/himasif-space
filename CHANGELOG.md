@@ -7,6 +7,11 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+## 1.1.1 — 2026-12-13 · Hotfix server: CSP dan Yang baru di halaman depan dan docs
+
+- **Yang baru selalu terbaru**: bagian "Yang baru" di halaman depan dan halaman docs `/docs/baru` kini dibaca dari catatan rilis aplikasi (`internal/changelog/changelog.json`, dulu `internal/appui/changelog.json`) saat server dibangun, jadi ikut setiap rilis; "Nanti" dan "Segera" tetap ditulis tangan. "Segera" kini berisi installer Windows baru bergaya Sarang, bukan fitur 1.1 yang sudah rilis.
+- **Web Analytics Cloudflare di halaman depan dan docs**: CSP kini mengizinkan beacon Cloudflare (`static.cloudflareinsights.com` untuk skrip, `cloudflareinsights.com` untuk kiriman), sehingga konsol tidak lagi berisi galat CSP. Aturan lain tetap; halaman Masuk dan Izinkan tidak berubah.
+
 ## 1.1.0 — 2026-12-13 · Hubungkan AI, catatan proker dan Refleksi, pulau Ace baru, halaman depan dan docs
 
 - **Kewenangan role di Anggota**: nama peran "Pendamping" tidak lagi terpotong jadi dua baris di tabel Kewenangan role.

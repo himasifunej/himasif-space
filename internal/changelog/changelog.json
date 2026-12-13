@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-13",
+    "title": "Halaman depan dan docs lebih rapi",
+    "notes": [
+      "Yang baru di halaman depan dan docs kini selalu mengikuti rilis terbaru.",
+      "Halaman depan dan docs tidak lagi memunculkan galat di konsol browser saat statistik kunjungan dimuat."
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-13",
     "title": "Hubungkan AI, catatan proker, dan pulau Ace baru",

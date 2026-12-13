@@ -10,11 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/changelog"
 	"github.com/himasifunej/himasif-space/internal/config"
 )
 
@@ -89,6 +91,105 @@ func TestSiteContent(t *testing.T) {
 	}
 }
 
+// "Yang baru" follows internal/changelog by itself (the owner's 1.1.1
+// report: the landing still said "Segera" with 1.1's features, and 1.0.7
+// on top): after Nanti and Segera, the three newest releases with their
+// notes, and /docs/baru every release since 1.0.0.
+func TestSiteReleasesFollowChangelog(t *testing.T) {
+	h := siteServer(t, true)
+	body := siteGet(h, "/").Body.String()
+	_, rest, ok := strings.Cut(body, `id="baru"`)
+	if !ok {
+		t.Fatal("no Yang baru")
+	}
+	section, _, _ := strings.Cut(rest, "</section>")
+	got := regexp.MustCompile(`<div><b>([^<]+)</b><small>([^<]+)</small></div>`).FindAllStringSubmatch(section, -1)
+	var versions []string
+	for _, m := range got {
+		versions = append(versions, m[1]+" · "+m[2])
+	}
+	want := []string{"Nanti · Dalam rencana", "Segera · Hampir rilis"}
+	for _, n := range changelog.All[:3] {
+		want = append(want, n.Version+" · "+n.ShortDate())
+	}
+	if !slices.Equal(versions, want) {
+		t.Fatalf("Yang baru = %q, want %q", versions, want)
+	}
+	if strings.Contains(section, "Hubungkan AI: pilih AI-mu") {
+		t.Error("Segera still lists 1.1's features")
+	}
+	for _, n := range changelog.All[:3] {
+		for _, note := range n.Notes {
+			if !strings.Contains(section, html.EscapeString(note)) {
+				t.Errorf("Yang baru lacks %s: %q", n.Version, note)
+			}
+		}
+	}
+	if n, _ := changelog.For("1.1.0"); n.ShortDate() != "13 Des 2026" || !strings.Contains(section, "<b>1.1.0</b><small>13 Des 2026</small>") {
+		t.Errorf("1.1.0 = %+v", n)
+	}
+
+	docs := siteGet(h, "/docs/baru").Body.String()
+	for _, n := range changelog.All {
+		id := `id="v` + strings.ReplaceAll(n.Version, ".", "-") + `"`
+		if strings.HasPrefix(n.Version, "0.") {
+			if strings.Contains(docs, id) {
+				t.Errorf("/docs/baru lists the pilot's %s", n.Version)
+			}
+			continue
+		}
+		if !strings.Contains(docs, id) || !strings.Contains(docs, n.ShortDate()) {
+			t.Errorf("/docs/baru lacks %s", n.Version)
+		}
+	}
+	if !strings.Contains(docs, `id="segera"`) || strings.Contains(docs, "Belum dirilis") || strings.Contains(docs, "<!-- rilis -->") {
+		t.Error("/docs/baru: Segera from siteUpcoming, no Belum dirilis, no placeholder")
+	}
+}
+
+// The landing and the docs allow Cloudflare Web Analytics' beacon and
+// nothing else besides themselves: its script host in script-src, its
+// report host in connect-src, every other directive as strict as before.
+func TestSiteCSPAllowsCloudflareBeaconOnly(t *testing.T) {
+	h := siteServer(t, true)
+	want := map[string]string{
+		"default-src":     "'none'",
+		"img-src":         "'self' data:",
+		"style-src":       "'self' 'unsafe-inline'",
+		"font-src":        "'self'",
+		"script-src":      "'self' https://static.cloudflareinsights.com",
+		"connect-src":     "'self' https://cloudflareinsights.com",
+		"form-action":     "'none'",
+		"frame-ancestors": "'none'",
+		"base-uri":        "'none'",
+	}
+	for _, path := range []string{"/", "/docs", "/docs/ai", "/docs/anggota"} {
+		rec := siteGet(h, path)
+		if rec.Code != 200 {
+			t.Fatalf("%s = %d", path, rec.Code)
+		}
+		got := map[string]string{}
+		for _, d := range strings.Split(rec.Header().Get("Content-Security-Policy"), ";") {
+			name, value, _ := strings.Cut(strings.TrimSpace(d), " ")
+			if name != "" {
+				got[name] = value
+			}
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: directives %v, want %v", path, got, want)
+		}
+		for name, value := range want {
+			if got[name] != value {
+				t.Errorf("%s: %s = %q, want %q", path, name, got[name], value)
+			}
+		}
+	}
+	// The sign-in page keeps its own policy, with no third-party script.
+	if csp := siteGet(h, "/masuk").Header().Get("Content-Security-Policy"); strings.Contains(csp, "cloudflareinsights") {
+		t.Errorf("/masuk CSP %q", csp)
+	}
+}
+
 // "/" without a session is the landing page; the app's links and its
 // own pages are untouched.
 func TestSiteLandingSignedOut(t *testing.T) {
@@ -113,7 +214,7 @@ func TestSiteLandingSignedOut(t *testing.T) {
 		"Space dikembangkan oleh kepengurusan HIMASIF 2025/2026, Astra. Viva Viva Fortis!", "Lima divisi dan BPH, satu Space.",
 		`<b>Nanti</b><small>Dalam rencana</small>`, `<small>Hampir rilis</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
 		// Footer F1, the nav's Ace, Ctrl K.
-		"Space siap untuk divisimu.", "Versi 1.0.7 · 10 Des 2026", `id="ace-nav"`, `<div class="pal" id="pal" hidden data-items="[`,
+		"Space siap untuk divisimu.", "Versi " + changelog.All[0].Version + " · " + changelog.All[0].ShortDate(), `id="ace-nav"`, `<div class="pal" id="pal" hidden data-items="[`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("landing lacks %s", want)
