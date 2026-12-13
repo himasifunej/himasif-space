@@ -256,7 +256,7 @@ func TestMemberAccessDrawerRemoval(t *testing.T) {
 func TestMemberAccessSheetOnPhone(t *testing.T) {
 	h, _, _, _ := memberAccessHarness(t, 390, 844)
 	// On a phone the card's ⋯ opens a sheet from the bottom (rowActions).
-	h.click("Lainnya untuk Nara Tekno")
+	h.clickScrolled("Lainnya untuk Nara Tekno")
 	h.tt.Frame()
 	h.click("Ubah akses Nara Tekno")
 	h.tt.Frame()

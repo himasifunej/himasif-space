@@ -77,9 +77,9 @@ func TestSettingsTabsReachableAtDesktopWidths(t *testing.T) {
 				}
 				h.tt.Frame()
 			}
-			if err := h.tt.Click(tab.label); err != nil {
-				t.Fatalf("%dx%d: tab %s: %v", size[0], size[1], tab.name, err)
-			}
+			// The list of settings is taller than a narrow window: the
+			// last ones are reached by scrolling it.
+			h.clickScrolled(tab.label)
 			h.tt.Frame()
 			if h.app.chrome.settingsTab != tab.name || !h.tt.HasText(tab.heading) {
 				t.Fatalf("%dx%d: tab %s did not open %s", size[0], size[1], tab.name, tab.heading)

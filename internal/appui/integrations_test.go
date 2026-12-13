@@ -111,7 +111,7 @@ func TestIntegrationsIzinkanFlow(t *testing.T) {
 					t.Fatalf("the prompt says %q", gone)
 				}
 			}
-			h.click("Salin prompt")
+			h.clickScrolled("Salin prompt")
 			h.want("Tersalin")
 			if len(f.made) != 0 {
 				t.Fatal("Izinkan made a key")
@@ -182,7 +182,7 @@ func TestIntegrationsKeyFlow(t *testing.T) {
 			if !strings.Contains(prompt, "halaman connect") || !strings.Contains(prompt, "Jangan minta key lewat chat") || strings.Contains(prompt, "User-Agent") {
 				t.Fatalf("key prompt %q", prompt)
 			}
-			h.click("Salin prompt")
+			h.clickScrolled("Salin prompt")
 			h.click("Sudah kukirim")
 			h.settle()
 			if len(f.made) != 1 || f.made[0].Agent != api.AIAgentOther || f.made[0].Name != "AI lain" || f.made[0].Days != 90 {
@@ -220,7 +220,7 @@ func TestIntegrationsMuseKeyLink(t *testing.T) {
 	h, f := integrationsHarness(t, 390, 844)
 	h.click("Hubungkan AI baru")
 	h.click("Lanjut")
-	h.click("AI-ku tidak mendukung Izinkan: pakai API key")
+	h.clickScrolled("AI-ku tidak mendukung Izinkan: pakai API key")
 	h.want("Izin untuk Muse")
 	h.click("Lanjut: prompt")
 	h.want("Kirim prompt ke Muse dulu")
@@ -390,7 +390,7 @@ func openKeyScopes(h *harness) {
 	h.click("Hubungkan AI baru")
 	h.settle()
 	h.click("Lanjut")
-	h.click("AI-ku tidak mendukung Izinkan: pakai API key")
+	h.clickScrolled("AI-ku tidak mendukung Izinkan: pakai API key")
 }
 
 // makeKey goes from the scopes through the prompt to the key.
