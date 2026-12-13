@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Web Analytics Cloudflare di `/developers`**: CSP halaman pengembang kini juga mengizinkan beacon Cloudflare (domain sama dengan halaman depan), jadi konsolnya bersih. Halaman Masuk (juga `/app` sebelum masuk) tetap tanpa beacon.
+
 ## 1.1.1 — 2026-12-13 · Hotfix server: CSP dan Yang baru di halaman depan dan docs
 
 - **Yang baru selalu terbaru**: bagian "Yang baru" di halaman depan dan halaman docs `/docs/baru` kini dibaca dari catatan rilis aplikasi (`internal/changelog/changelog.json`, dulu `internal/appui/changelog.json`) saat server dibangun, jadi ikut setiap rilis; "Nanti" dan "Segera" tetap ditulis tangan. "Segera" kini berisi installer Windows baru bergaya Sarang, bukan fitur 1.1 yang sudah rilis.
