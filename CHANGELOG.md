@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Installer Windows berbahasa Indonesia dan bergaya Space** (#140, opsi A kanvas `f7630851126f`): installer kini dibuka dengan halaman **Selamat datang**, lalu Pilih lokasi, Memasang, dan **Space sudah terpasang** dengan centang **Buka Space**, semuanya dalam bahasa Indonesia, dengan gambar sisi dan kepala bergaya sarang Space yang tetap tajam di skala 100–200%. Uninstaller ikut berbahasa Indonesia ("Copot Space") dan menyebut bahwa akun, preferensi, dan draf tetap disimpan. Pemasangan tetap per pengguna tanpa admin, dan pembaruan otomatis tetap berjalan diam tanpa jendela. Tidak ada migrasi atau perubahan server.
+
 ## 1.1.0 — 2026-12-13 · Hubungkan AI, catatan proker dan Refleksi, pulau Ace baru, halaman depan dan docs
 
 - **Lirik di pulau Ace** (#139): tekan mic di musik pulau Ace, Space mencari lirik tersinkron lagu itu di LRCLIB (lrclib.net) dan menampilkannya baris demi baris mengikuti lagu, dengan keterangan kecil "Lirik dari LRCLIB". Yang dikirim hanya judul, artis, album, dan durasi lagu, dan hanya saat mic ditekan; liriknya disimpan di perangkat ini. Bila tidak ada, kartu menulis "Lirik tidak tersedia untuk lagu ini"; pulau tidak pernah menunggu. Bisa dimatikan di Pengaturan › Notifikasi dan pulau Ace › **Ambil lirik**. Hanya aplikasi Windows. Tidak ada migrasi atau perubahan server.

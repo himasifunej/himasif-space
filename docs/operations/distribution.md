@@ -68,6 +68,19 @@ Tag toast memakai hash seluruh UUID agar notifikasi yang dibuat bersamaan tidak 
 
 Builder memakai `scripts/release/windows_installer.py` untuk menambahkan pembersihan registrasi perangkat pada template NSIS MyGo tanpa mengubah SDK. Adapter menolak template yang tidak dikenali dan menghasilkan installer native amd64 sesuai aplikasi Windows amd64. Saat uninstall, Run/StartupApproved dan registrasi notifier hanya dihapus bila masih menunjuk instalasi tersebut; preferensi, akun, draf, dan berkas pending tetap disimpan. Build installer langsung lewat SDK tanpa builder tidak menyertakan adapter ini.
 
+### Halaman installer (opsi A, #140)
+
+Adapter yang sama mengganti halaman installer MyGo dengan halaman Space (opsi A kanvas `f7630851126f`), tetap dengan mesin NSIS bawaan:
+
+- Bahasa Indonesia (`MUI_LANGUAGE "Indonesian"`), judul jendela "Pemasangan Space" dan "Copot Space", tombol **Berikutnya**, **Pasang**, **Copot**, **Batal**, dan versi aplikasi di kaki jendela (dibaca dari `app/mygo.json`).
+- Urutan halaman: **Selamat datang** → **Pilih lokasi pemasangan** → **Memasang** → **Space sudah terpasang** dengan centang **Buka Space** dan **Buat pintasan di desktop** (keduanya tercentang seperti sebelumnya). Copot: konfirmasi (menyebut bahwa akun, preferensi, dan draf tetap disimpan) → **Mencopot** → **Selesai**.
+- Gambar sisi (Selamat datang dan Selesai, 164×314 pada 100%) dan kepala (150×57) bergaya Sarang ada di `scripts/release/installer/` dalam tiga ukuran: `-100`, `-150`, dan `-200`. MUI2 hanya menerima satu gambar, jadi installer membawa ketiganya dan saat jendela dibuka (`.onGUIInit`) memilih yang sesuai DPI layar: ≥ 168 DPI (175%) memakai 200%, ≥ 120 DPI (125%) memakai 150%, selain itu 100%. Pada 125% dan 175% gambar sedikit diperkecil, tidak diperbesar.
+- Gambar dibuat dari `scripts/release/installer/gambar.html`: `node scripts/release/installer/buat_gambar.mjs <jalur playwright/index.mjs>` menulis ulang keenam BMP 24-bit. Tes `test_windows_installer.py` memeriksa ukurannya.
+- Pemasangan diam (`/S /D=…`, dipakai helper pembaruan) tidak berubah: NSIS tidak menampilkan halaman dan tidak memanggil `.onGUIInit`, sehingga pemilih gambar dan halaman baru tidak berjalan. Tes memastikan pemanggilan `System::Call` dan gambar hanya ada di fungsi pemilih gambar itu.
+- Per pengguna di HKCU tanpa admin, `Uninstall.exe` di sebelah `Space.exe`, skema `space://` dan `himasif-space://`, serta pembersihan Run/StartupApproved/AUMID tetap dari template MyGo dan adapter di atas.
+
+Adapter menolak template MyGo yang halaman, bahasa, atau `BrandingText`-nya tidak lagi persis seperti yang dikenalnya, atau yang sudah punya halaman Selamat datang atau `.onGUIInit` sendiri; periksa template baru sebelum menaikkan versi MyGo.
+
 Tes registry Windows memakai key privat khusus tes. Bukti yang dijalankan lewat Wine di AWS adalah bukti emulasi API, bukan pengganti pengujian Explorer, toast WinRT, tray, autostart/login dan instalasi di Windows asli.
 
 Pemeriksaan lanjutan juga membedakan path induk yang berupa berkas dari direktori yang benar-benar belum dibuat. Preferensi/draf tidak diam-diam dianggap kosong pada kegagalan penyimpanan Windows tersebut.
