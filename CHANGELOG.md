@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Installer Windows berbahasa Indonesia dan bergaya Space** (#140, opsi A kanvas `f7630851126f`): installer kini dibuka dengan halaman **Selamat datang**, lalu Pilih lokasi, Memasang, dan **Space sudah terpasang** dengan centang **Buka Space**, semuanya dalam bahasa Indonesia, dengan gambar sisi dan kepala bergaya sarang Space yang tetap tajam di skala 100–200%. Uninstaller ikut berbahasa Indonesia ("Copot Space") dan menyebut bahwa akun, preferensi, dan draf tetap disimpan. Pemasangan tetap per pengguna tanpa admin, dan pembaruan otomatis tetap berjalan diam tanpa jendela. Tidak ada migrasi atau perubahan server.
+
 ## 1.1.1 — 2026-12-13 · Hotfix server: CSP dan Yang baru di halaman depan dan docs
 
 - **Yang baru selalu terbaru**: bagian "Yang baru" di halaman depan dan halaman docs `/docs/baru` kini dibaca dari catatan rilis aplikasi (`internal/changelog/changelog.json`, dulu `internal/appui/changelog.json`) saat server dibangun, jadi ikut setiap rilis; "Nanti" dan "Segera" tetap ditulis tangan. "Segera" kini berisi installer Windows baru bergaya Sarang, bukan fitur 1.1 yang sudah rilis.
