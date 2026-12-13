@@ -89,6 +89,49 @@ func TestSiteContent(t *testing.T) {
 	}
 }
 
+// The landing and the docs allow Cloudflare Web Analytics' beacon and
+// nothing else besides themselves: its script host in script-src, its
+// report host in connect-src, every other directive as strict as before.
+func TestSiteCSPAllowsCloudflareBeaconOnly(t *testing.T) {
+	h := siteServer(t, true)
+	want := map[string]string{
+		"default-src":     "'none'",
+		"img-src":         "'self' data:",
+		"style-src":       "'self' 'unsafe-inline'",
+		"font-src":        "'self'",
+		"script-src":      "'self' https://static.cloudflareinsights.com",
+		"connect-src":     "'self' https://cloudflareinsights.com",
+		"form-action":     "'none'",
+		"frame-ancestors": "'none'",
+		"base-uri":        "'none'",
+	}
+	for _, path := range []string{"/", "/docs", "/docs/ai", "/docs/anggota"} {
+		rec := siteGet(h, path)
+		if rec.Code != 200 {
+			t.Fatalf("%s = %d", path, rec.Code)
+		}
+		got := map[string]string{}
+		for _, d := range strings.Split(rec.Header().Get("Content-Security-Policy"), ";") {
+			name, value, _ := strings.Cut(strings.TrimSpace(d), " ")
+			if name != "" {
+				got[name] = value
+			}
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: directives %v, want %v", path, got, want)
+		}
+		for name, value := range want {
+			if got[name] != value {
+				t.Errorf("%s: %s = %q, want %q", path, name, got[name], value)
+			}
+		}
+	}
+	// The sign-in page keeps its own policy, with no third-party script.
+	if csp := siteGet(h, "/masuk").Header().Get("Content-Security-Policy"); strings.Contains(csp, "cloudflareinsights") {
+		t.Errorf("/masuk CSP %q", csp)
+	}
+}
+
 // "/" without a session is the landing page; the app's links and its
 // own pages are untouched.
 func TestSiteLandingSignedOut(t *testing.T) {
