@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+## 1.1.2 — 2026-12-13 · Installer bahasa Indonesia bergaya Sarang, token dev/stable terpisah, beacon /developers
+
 - **Pesan installer berbahasa Indonesia**: dialog "Space is running. Close it to continue?" dan "Space is still running…" di installer dan uninstaller kini "Space sedang berjalan. Tutup Space untuk melanjutkan?" dan "Space masih berjalan. Keluar dari Space, lalu coba lagi." Adapter menolak template MyGo yang pesannya berubah.
 - **Build dev tidak lagi mengeluarkan aplikasi stable**: token sesi desktop kini disimpan per server. Server stable (`space.himasif.id`) tetap memakai kunci lama, jadi token 1.1.0 tetap terbaca dan tidak perlu masuk lagi; build untuk server lain (spacedev, lokal) memakai kunci sendiri, sehingga 401 di sana tidak menghapus token stable.
 - **Web Analytics Cloudflare di `/developers`**: CSP halaman pengembang kini juga mengizinkan beacon Cloudflare (domain sama dengan halaman depan), jadi konsolnya bersih. Halaman Masuk (juga `/app` sebelum masuk) tetap tanpa beacon.
