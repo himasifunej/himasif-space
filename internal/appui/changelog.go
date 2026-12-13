@@ -1,49 +1,24 @@
 package appui
 
 import (
-	_ "embed"
-	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/himasifunej/himasif-space/internal/changelog"
 )
 
-// changelogJSON is every version's notes, newest first: the app shows
-// them offline (Pengaturan › Tentang), and publish_update.py signs the
-// version's into its update manifest, the one source of both.
-//
-//go:embed changelog.json
-var changelogJSON []byte
-
-// ReleaseNotes is what a version brought, in a few short lines.
-type ReleaseNotes struct {
-	Version string   `json:"version"`
-	Date    string   `json:"date"`
-	Title   string   `json:"title"`
-	Notes   []string `json:"notes"`
-}
+// ReleaseNotes is what a version brought, in a few short lines; the notes
+// live in internal/changelog, shared with publish_update.py and the site.
+type ReleaseNotes = changelog.Notes
 
 // Changelog is the notes of every version, newest first.
-var Changelog = func() []ReleaseNotes {
-	var out []ReleaseNotes
-	if err := json.Unmarshal(changelogJSON, &out); err != nil {
-		panic("appui: changelog.json: " + err.Error())
-	}
-	return out
-}()
+var Changelog = changelog.All
 
 // ChangelogFor returns the notes of version, a release candidate's being
 // its release's (0.4.5-rc2 is 0.4.5).
-func ChangelogFor(version string) (ReleaseNotes, bool) {
-	base, _, _ := strings.Cut(strings.TrimPrefix(version, "v"), "-")
-	for _, r := range Changelog {
-		if r.Version == base {
-			return r, true
-		}
-	}
-	return ReleaseNotes{}, false
-}
+func ChangelogFor(version string) (ReleaseNotes, bool) { return changelog.For(version) }
 
 // NoteLines splits a manifest's notes into its lines, dropping bullets:
 // "• a\n• b" (or "- a") is ["a", "b"]. A note of one sentence, as older
