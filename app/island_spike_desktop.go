@@ -93,6 +93,28 @@ func runIslandSpike() bool {
 				p.m.Until = time.Now().Add(time.Hour)
 			}
 			p.spikeOpen = strings.HasSuffix(mode, "-open")
+			// Option D: ace-strip holds the hover line; ace-actions opens
+			// Aksi cepat; ace-media-lyrics-open the lyrics, with example
+			// lines (the spike's own, not a source); -garis and -tidak are
+			// the hide settings.
+			p.spikeStrip = strings.Contains(mode, "strip")
+			if p.spikeOpen && strings.Contains(mode, "ping") {
+				p.m.Tick(time.Now(), true, true, false) // the notice's details
+			}
+			if strings.Contains(mode, "actions") {
+				p.actions.Open()
+			}
+			if strings.Contains(mode, "lyrics") {
+				p.lyrics = true
+				p.pages.Go(island.PageMusic)
+				islandLyricsFrom = spikeLyrics{}
+			}
+			for _, h := range []string{"garis", "tidak"} {
+				if strings.Contains(mode, "-"+h) {
+					d.prefs.IslandHide = h
+					d.notificationPrefs.Store(d.prefs)
+				}
+			}
 			// ace-kaca-blur: Kaca over Windows' acrylic, to see whether it
 			// stays inside the pill (no box) on this PC.
 			p.spikeBlur = strings.HasSuffix(mode, "-blur")
@@ -141,4 +163,36 @@ func runIslandSpike() bool {
 	})
 	_ = mygo.App.Run()
 	return true
+}
+
+// spikeLyrics are example lines, "(contoh)", for the spike's lyrics card:
+// no real song's words.
+type spikeLyrics struct{}
+
+func (spikeLyrics) Lyrics(islandMedia) []islandLyric {
+	lines := []string{"Pagi datang lewat jendela kos", "Kopi sachet tinggal setengah gelas", "Rapat jam sembilan, belum mandi", "Tenggat menunggu di ujung minggu", "Tapi lagu ini terus berputar", "Pelan-pelan, semua pasti kelar"}
+	var out []islandLyric
+	for i, l := range lines {
+		out = append(out, islandLyric{At: time.Duration(50+i*4) * time.Second, Text: l + " (contoh)"})
+	}
+	return out
+}
+
+// spikeDay and spikeQuick stand in for the app's day and quick actions in
+// the spike, which has no app: example data.
+func spikeDay() appui.IslandDay {
+	return appui.IslandDay{Date: "Sab 13 Des", Count: 3, Lines: []appui.IslandDayLine{
+		{Kind: "meeting", Title: "Rapat Divisi Mediatek (contoh)", When: "14.00"},
+		{Kind: "task", Title: "Poster open recruitment (contoh)", When: "tenggat 16.00"},
+		{Kind: "task", Title: "Laporan kas ke BPH (contoh)", When: "lewat tenggat", Late: true},
+	}}
+}
+
+func spikeQuick() []appui.IslandQuick {
+	return []appui.IslandQuick{
+		{Key: "task", Label: "Tugas baru", Icon: "plus", Enabled: true},
+		{Key: "ping", Label: "Kirim ping", Icon: "send", Enabled: true},
+		{Key: "reminder", Label: "Pengingat", Icon: "bell", Enabled: true},
+		{Key: "untukku", Label: "Untukku", Icon: "home", Enabled: true},
+	}
 }

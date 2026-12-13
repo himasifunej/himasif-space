@@ -90,6 +90,8 @@ const (
 // App is the app's state. Make it with New, set the exported fields, then
 // call Start once the window exists.
 type App struct {
+	// ace is Ace's card and new-notice line on the phone (ace_phone_d.go).
+	ace aceState
 	// ServerURL is shown on the login and settings pages.
 	ServerURL      string
 	PickFile       func(maxBytes int64, done func(SelectedFile, error))

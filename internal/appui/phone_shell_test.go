@@ -4,6 +4,9 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 // Otomatis switches to the phone layout below 768 and back from 800: in
@@ -141,7 +144,19 @@ func TestAceHoldsNotificationsOnPhone(t *testing.T) {
 	if pill.W < touchMin || pill.H < touchMin {
 		t.Fatalf("Ace is %+v, under a finger's 44", pill)
 	}
+	// Option D: a tap on Ace opens its card, the day and Aksi cepat, no
+	// higher than A's; all the news are a tap further.
 	h.click(label)
+	h.settle()
+	h.tt.Frame()
+	captureNativeUI(t, h, "hp-ace-card-0390")
+	for _, want := range []string{"Aksi cepat", "Tugas", "Ping", "Ingatkan", "Untukku", "Semua kabar · " + strconv.Itoa(unread)} {
+		h.want(want)
+	}
+	if card, ok := h.tt.Find("Ace"); !ok || card.H > 190 || card.W > 370 {
+		t.Fatalf("Ace's card is %+v, past 366×190", card)
+	}
+	h.click("Semua kabar · " + strconv.Itoa(unread))
 	h.settle()
 	h.tt.Frame()
 	captureNativeUI(t, h, "hp-ace-0390")
@@ -179,5 +194,29 @@ func TestSpaceSwitcherSheet(t *testing.T) {
 	h.tt.Frame()
 	if h.app.chrome.periodOpen || h.app.router.Path() != PathSpaces || h.app.selectedSpaceID() != first.ID {
 		t.Fatalf("card: sheet %v, on %s, space %v", h.app.chrome.periodOpen, h.app.router.Path(), h.app.selectedSpaceID())
+	}
+}
+
+// Option D on the phone: a new notice comes up as one line above the bar
+// for aceStripFor, not one already there when Space opened; a tap opens its
+// details, Tutup closes them.
+func TestAceNoticeLineOnPhone(t *testing.T) {
+	now := time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
+	a := &App{}
+	old := []bellItem{{key: "lama", title: "Lama", at: now.Add(-time.Hour), deliveries: []api.Delivery{{ID: id.New(), Channel: "device"}}}}
+	if _, ok := a.aceStrip(old, now); ok {
+		t.Fatal("a line for news there before")
+	}
+	fresh := append([]bellItem{{key: "baru", title: "Rapat Divisi", body: "10 menit lagi", at: now, deliveries: []api.Delivery{{ID: id.New(), Channel: "device"}}}}, old...)
+	it, ok := a.aceStrip(fresh, now)
+	if !ok || it.key != "baru" {
+		t.Fatalf("no line for a new notice: %+v %v", it, ok)
+	}
+	if _, ok := a.aceStrip(fresh, now.Add(aceStripFor)); ok {
+		t.Fatal("the line stayed past aceStripFor")
+	}
+	a.ace.stripOpen = true
+	if _, ok := a.aceStrip(fresh, now.Add(time.Minute)); !ok {
+		t.Fatal("the details closed by themselves")
 	}
 }

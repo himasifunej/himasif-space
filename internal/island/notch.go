@@ -18,20 +18,28 @@ import "time"
 const NotchShoulder = 10
 
 // NotchGeometry is the notch's width, height and radius (of its bottom
-// corners; the top ones are the shoulders), in DIP, as in the canvas's
-// option B: at rest 176×32, a notice 400×60, an activity (meeting timer,
-// sync) 280×38, an upload 320×38, the music pill 380×38, Muse's undo 420×60,
-// and opened, the carousel or a notice's details, 560×196.
+// corners; the top ones are the shoulders), in DIP, as in option D of the
+// canvas "Pulau Ace — terbuka compact" (de3d2b867c70, owner's choice of 13
+// Dec 2026). Closed, every scene is one line, as B: at rest 176×32, a
+// notice 380×38, Muse's undo 420×38, the meeting timer and a sync 280×38,
+// an upload 320×38, the music 440×38. Opened, the default card of the
+// scene (OpenGeometry): a notice's details, the timer's, else the card.
 func NotchGeometry(s Scene, expanded bool) [3]float64 {
 	switch {
+	case expanded && s == SceneNotice:
+		return OpenGeometry(OpenDetails)
+	case expanded && s == SceneTimer:
+		return OpenGeometry(OpenTimer)
+	case expanded && s == SceneMedia:
+		return OpenGeometry(OpenMusic)
 	case expanded:
-		return [3]float64{560, 196, 30}
+		return OpenGeometry(OpenCard)
 	case s == SceneNotice:
-		return [3]float64{400, 60, 26}
-	case s == SceneMuse:
-		return [3]float64{420, 60, 26}
-	case s == SceneMedia:
 		return [3]float64{380, 38, 19}
+	case s == SceneMuse:
+		return [3]float64{420, 38, 19}
+	case s == SceneMedia:
+		return [3]float64{440, 38, 19}
 	case s == SceneUpload:
 		return [3]float64{320, 38, 19}
 	case s == SceneTimer, s == SceneSync:
@@ -39,6 +47,52 @@ func NotchGeometry(s Scene, expanded bool) [3]float64 {
 	}
 	return [3]float64{176, 32, 16}
 }
+
+// HoverGeometry is Ace at rest under the pointer (option D): one line of
+// its eyes, the time, the mode and the "+" of Aksi cepat, as B. The hover
+// never opens a card; only a click does.
+func HoverGeometry() [3]float64 { return [3]float64{340, 36, 18} }
+
+// Open is what the opened notch shows.
+type Open uint8
+
+const (
+	// OpenCard: Hari ini (or Musik) in the carousel, A.
+	OpenCard Open = iota
+	// OpenMusic: the music's card, A, its mic to the lyrics.
+	OpenMusic
+	// OpenLyrics: the music with its synced lyrics, A + lirik.
+	OpenLyrics
+	// OpenActions: Aksi cepat, C's row, from the "+".
+	OpenActions
+	// OpenDetails: a notice's details, A.
+	OpenDetails
+	// OpenTimer: the meeting timer's details, A.
+	OpenTimer
+)
+
+// OpenGeometry is the opened notch, in DIP: never more than 440×148, A's
+// cap, but for the lyrics, 520×148, as a line of lyrics at 15 px needs
+// about 280 beside the cover and its controls.
+func OpenGeometry(o Open) [3]float64 {
+	switch o {
+	case OpenMusic:
+		return [3]float64{440, 140, 26}
+	case OpenLyrics:
+		return [3]float64{520, 148, 26}
+	case OpenActions:
+		return [3]float64{400, 80, 24}
+	case OpenDetails:
+		return [3]float64{440, 116, 26}
+	case OpenTimer:
+		return [3]float64{380, 72, 24}
+	}
+	return [3]float64{440, 128, 26}
+}
+
+// OpenAway is how long an opened notch stays once the pointer has left it,
+// when nobody clicks elsewhere: a click outside closes it at once.
+const OpenAway = 10 * time.Second
 
 // Hide is how the notch waits between notices, when Ace stays on screen.
 type Hide uint8
@@ -159,13 +213,13 @@ const (
 )
 
 // Pages are the carousel's widgets: Musik only while Windows says
-// something plays (there is no music on the web), then Aksi cepat and
-// Hari ini.
+// something plays (there is no music on the web), then Hari ini. Aksi
+// cepat is not a page since option D: the "+" opens it.
 func Pages(media bool) []Page {
 	if media {
-		return []Page{PageMusic, PageActions, PageToday}
+		return []Page{PageMusic, PageToday}
 	}
-	return []Page{PageActions, PageToday}
+	return []Page{PageToday}
 }
 
 // Carousel is which widget the opened notch shows. It keeps the widget,
@@ -174,7 +228,7 @@ func Pages(media bool) []Page {
 type Carousel struct {
 	At Page
 	// set: chosen with ‹ ›, a dot or the keys; else the carousel opens
-	// on Musik while something plays and on Aksi cepat otherwise.
+	// on Musik while something plays and on Hari ini otherwise.
 	set bool
 }
 

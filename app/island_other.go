@@ -15,3 +15,4 @@ func islandPosition(uintptr, uintptr, bool, int, int, float64) bool    { return 
 func islandPointer(uintptr, float64, float64) (float64, float64, bool) { return 0, 0, false }
 func islandTravel(uintptr, bool, float64) float64                      { return 0 }
 func islandCursorX() (float64, bool)                                   { return 0, false }
+func islandMouseDown() bool                                            { return false }

@@ -15,6 +15,7 @@ var islandQueryState = syscall.NewLazyDLL("shell32.dll").NewProc("SHQueryUserNot
 // of its motion.
 var (
 	procIslandGetForegroundWindow   = islandUser32.NewProc("GetForegroundWindow")
+	procIslandGetAsyncKeyState      = islandUser32.NewProc("GetAsyncKeyState")
 	procIslandGetClassName          = islandUser32.NewProc("GetClassNameW")
 	procIslandGetDesktopWindow      = islandUser32.NewProc("GetDesktopWindow")
 	procIslandGetShellWindow        = islandUser32.NewProc("GetShellWindow")
@@ -336,4 +337,17 @@ func islandSpikeAcrylic(hwnd uintptr) {
 		Size      uintptr
 	}{19, uintptr(unsafe.Pointer(&policy)), unsafe.Sizeof(policy)} // WCA_ACCENT_POLICY
 	procIslandSetCompositionAttr.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+}
+
+// islandMouseDown tells whether a mouse button (left, right or middle) is
+// down now, anywhere on the screen: the island, a window that never takes
+// focus and hooks nothing, reads it to close its opened card on a click
+// outside (option D).
+func islandMouseDown() bool {
+	for _, vk := range [3]uintptr{0x01, 0x02, 0x04} { // VK_LBUTTON, VK_RBUTTON, VK_MBUTTON
+		if r, _, _ := procIslandGetAsyncKeyState.Call(vk); r&0x8000 != 0 {
+			return true
+		}
+	}
+	return false
 }

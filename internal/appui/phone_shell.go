@@ -200,6 +200,9 @@ func (a *App) islandBar(c *ui.Context, bottom float32) {
 	active := a.mobileActiveTab()
 	unread := bellUnread(a.bell(c.Now()))
 	ui.Column(c.Key("island-area")).FillWidth().Shrink(0).Padding(4, islandBarGap, 8+bottom, islandBarGap).Gap(6).Background(t.Background).Children(func() {
+		// Option D: a new notice's line, or the card a tap on Ace opens,
+		// grows out of the bar.
+		a.aceAbove(c)
 		if msg := a.islandBusy(); msg != "" {
 			// A message grows out of the bar while Space loads.
 			ui.Row(c.Key("island-msg")).AlignSelf(ui.Center).Height(28).Padding(0, 14).Gap(8).Radius(14).AlignItems(ui.Center).Background(islandBlack).Border(1, islandBorder).
@@ -227,6 +230,7 @@ func (a *App) islandBar(c *ui.Context, bottom float32) {
 					ui.Text(c, tab.label).FontSize(10).MaxLines(1)
 				})
 				if b.Clicked() {
+					a.ace.card = false
 					a.openMobileTab(tab.key)
 				}
 			}
@@ -252,8 +256,9 @@ func (a *App) islandBusy() string {
 	return ""
 }
 
-// acePill is Ace in the middle of the bar: a tap opens the notifications
-// and the quick actions. The count of unread news sits on its corner.
+// acePill is Ace in the middle of the bar: a tap opens its card, the day
+// and the quick actions (option D), the news a tap further. The count of
+// unread news sits on its corner.
 func (a *App) acePill(c *ui.Context, unread int) {
 	t := c.Theme()
 	label := "Ace · notifikasi dan aksi cepat"
@@ -261,7 +266,7 @@ func (a *App) acePill(c *ui.Context, unread int) {
 		label = fmt.Sprintf("Ace · %d notifikasi belum dibaca", unread)
 	}
 	b := ui.ButtonBase(c.Key("ace-pill")).Label(label).Tooltip(label).Size(acePillW, acePillH).Shrink(0).Margin(0, 4).Radius(acePillH/2).Center().Background(ui.Hex("#1d1c17")).Border(1, islandBorder).Transition(motionState)
-	if b.Pressed() || a.chrome.notificationsOpen {
+	if b.Pressed() || a.chrome.notificationsOpen || a.ace.card {
 		b.Background(ui.Hex("#2b2821")).Border(1, t.Accent)
 	}
 	b.FocusRing(b.FocusVisible()).Children(func() {
@@ -291,19 +296,7 @@ func (a *App) acePill(c *ui.Context, unread int) {
 		}
 	})
 	if b.Clicked() {
-		a.toggleAce()
-	}
-}
-
-// toggleAce opens or closes Ace's sheet; opening loads the news.
-func (a *App) toggleAce() {
-	open := !a.chrome.notificationsOpen
-	a.chrome.membersOpen, a.chrome.searchOpen, a.chrome.profileOpen, a.chrome.periodOpen = false, false, false, false
-	a.chrome.notificationsOpen = open
-	if open {
-		a.chrome.bell.limit = bellPage
-		a.PollDeliveries()
-		a.loadTaskNotifications()
+		a.toggleAceCard()
 	}
 }
 
