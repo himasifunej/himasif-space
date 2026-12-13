@@ -239,10 +239,13 @@ var aiIntroExamples = map[string][]aiExample{
 		{"Ping anggota yang belum setor bukti minggu ini.", "Ping disiapkan", "bertanya dulu di chat"},
 		{"Jadikan tindak lanjut di notulen kemarin tugas.", "Draf tugas", "bertanya dulu di chat"},
 	},
+	// BPH through an AI reads only the monitor summary (ringkasan_divisi,
+	// monitor:read): figures per Space and workload, never the tasks of
+	// the divisions it monitors. The examples ask only for that.
 	"bph": {
-		{"Ringkas kemajuan divisi yang kupantau minggu ini.", "Ringkasan BPH", ""},
-		{"Divisi mana yang tugasnya terlambat lebih dari 3 hari?", "Membaca tugas", ""},
-		{"Konten Medhum apa yang masih menunggu ACC?", "Membaca Medhum", ""},
+		{"Ringkas kemajuan divisi yang kupantau.", "Ringkasan BPH", "angka per divisi"},
+		{"Divisi mana yang paling banyak tugas lewat tenggat?", "Ringkasan BPH", "angka per divisi"},
+		{"Siapa yang bebannya paling berat di divisi yang kupantau?", "Ringkasan BPH", "angka per divisi"},
 	},
 }
 

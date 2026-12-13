@@ -338,8 +338,10 @@ func (a *App) waSpaceName(sid id.ID) string {
 	return "Space"
 }
 
-// waCoreCommands are the bot's own commands, which follow task permissions.
-var waCoreCommands = []string{"!tugas", "!hari", "!pending", "!rekap", "!setsticker", "!setgif"}
+// waCoreCommands are the bot's own commands, which follow task permissions
+// (runWACommand). !rekap and !eval are left out: they answer only with an
+// active SOP policy.
+var waCoreCommands = []string{"!tugas", "!hari", "!pending", "!jadwal", "!cek", "!done", "!bantu", "!summary", "!delegasi", "!setsticker", "!setgif"}
 
 // waMediaLabel says a command's media in words.
 func waMediaLabel(kind string) string {

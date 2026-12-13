@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Docs, panduan, dan app selaras dengan perilaku 1.1.2** (#112-selaras): contoh BPH di Hubungkan AI kini hanya meminta ringkasan pemantauan (angka per divisi dan beban per orang), karena AI tidak membaca isi tugas divisi yang dipantau; docs BPH dan Hubungkan AI menjelaskan hal yang sama. Docs Pulau Ace ditulis ulang untuk pulau Ace 1.1 (diam, baris hover, kartu, tombol + Aksi cepat, lirik LRCLIB, Ambil lirik). Daftar perintah bot di docs, panduan, panel Bot WhatsApp, dan Perintah bot kini mengikuti bot: `!pending`, `!done`, dan `!summary` masuk; `!rekap` tidak lagi ditampilkan karena hanya menjawab dengan kebijakan SOP aktif; `!bantu` menawarkan bantuan, dan `!cek` memakai ID lengkap dari `!tugas`.
+
 ## 1.1.2 — 2026-12-13 · Installer bahasa Indonesia bergaya Sarang, token dev/stable terpisah, beacon /developers
 
 - **Pesan installer berbahasa Indonesia**: dialog "Space is running. Close it to continue?" dan "Space is still running…" di installer dan uninstaller kini "Space sedang berjalan. Tutup Space untuk melanjutkan?" dan "Space masih berjalan. Keluar dari Space, lalu coba lagi." Adapter menolak template MyGo yang pesannya berubah.
