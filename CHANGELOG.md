@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Pesan installer berbahasa Indonesia**: dialog "Space is running. Close it to continue?" dan "Space is still running…" di installer dan uninstaller kini "Space sedang berjalan. Tutup Space untuk melanjutkan?" dan "Space masih berjalan. Keluar dari Space, lalu coba lagi." Adapter menolak template MyGo yang pesannya berubah.
+- **Build dev tidak lagi mengeluarkan aplikasi stable**: token sesi desktop kini disimpan per server. Server stable (`space.himasif.id`) tetap memakai kunci lama, jadi token 1.1.0 tetap terbaca dan tidak perlu masuk lagi; build untuk server lain (spacedev, lokal) memakai kunci sendiri, sehingga 401 di sana tidak menghapus token stable.
 - **Web Analytics Cloudflare di `/developers`**: CSP halaman pengembang kini juga mengizinkan beacon Cloudflare (domain sama dengan halaman depan), jadi konsolnya bersih. Halaman Masuk (juga `/app` sebelum masuk) tetap tanpa beacon.
 - **Installer Windows berbahasa Indonesia dan bergaya Space** (#140, opsi A kanvas `f7630851126f`): installer kini dibuka dengan halaman **Selamat datang**, lalu Pilih lokasi, Memasang, dan **Space sudah terpasang** dengan centang **Buka Space**, semuanya dalam bahasa Indonesia, dengan gambar sisi dan kepala bergaya sarang Space yang tetap tajam di skala 100–200%. Uninstaller ikut berbahasa Indonesia ("Copot Space") dan menyebut bahwa akun, preferensi, dan draf tetap disimpan. Pemasangan tetap per pengguna tanpa admin, dan pembaruan otomatis tetap berjalan diam tanpa jendela. Tidak ada migrasi atau perubahan server.
 
