@@ -24,9 +24,6 @@ const signInPage = ""
 //	-ldflags "-X main.defaultAPIURL=https://staging.himasif.id"
 var defaultAPIURL = "https://db.tiyoouw.app"
 
-// secretKey is the key of the session token in the credential store.
-const secretKey = "session-token"
-
 // apiURL returns the URL of the API server.
 func apiURL() string {
 	if u := strings.TrimSpace(os.Getenv("SPACE_API_URL")); u != "" {
@@ -39,11 +36,12 @@ func apiURL() string {
 // memory where there is none, as on Linux without a Secret Service.
 type secretTokens struct {
 	mu          sync.Mutex
+	key         string // secretKeyFor the server
 	unsupported bool
 	mem         string
 }
 
-func newTokenStore() *secretTokens { return &secretTokens{} }
+func newTokenStore() *secretTokens { return &secretTokens{key: secretKeyFor(apiURL())} }
 
 // fallback reports whether err means there is no credential store, and
 // from then on keeps the token in memory.
@@ -61,7 +59,7 @@ func (s *secretTokens) Load() (string, error) {
 	if s.unsupported {
 		return s.mem, nil
 	}
-	b, err := mygo.Secrets.Get(secretKey)
+	b, err := mygo.Secrets.Get(s.key)
 	switch {
 	case err == nil:
 		return string(b), nil
@@ -80,7 +78,7 @@ func (s *secretTokens) Save(token string) error {
 	if s.unsupported {
 		return nil
 	}
-	if err := mygo.Secrets.Set(secretKey, []byte(token)); err != nil && !s.fallback(err) {
+	if err := mygo.Secrets.Set(s.key, []byte(token)); err != nil && !s.fallback(err) {
 		return err
 	}
 	return nil
@@ -93,7 +91,7 @@ func (s *secretTokens) Clear() error {
 	if s.unsupported {
 		return nil
 	}
-	if err := mygo.Secrets.Delete(secretKey); err != nil && !s.fallback(err) {
+	if err := mygo.Secrets.Delete(s.key); err != nil && !s.fallback(err) {
 		return err
 	}
 	return nil

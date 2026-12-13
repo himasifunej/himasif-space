@@ -5,6 +5,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -187,6 +188,38 @@ func TestSiteCSPAllowsCloudflareBeaconOnly(t *testing.T) {
 	// The sign-in page keeps its own policy, with no third-party script.
 	if csp := siteGet(h, "/masuk").Header().Get("Content-Security-Policy"); strings.Contains(csp, "cloudflareinsights") {
 		t.Errorf("/masuk CSP %q", csp)
+	}
+}
+
+// /developers allows the same beacon and nothing else: no script of its
+// own, no image or font from anywhere (owner, 13 Dec 2026). /masuk, which
+// /app shows before signing in, stays without it.
+func TestDevelopersCSPAllowsCloudflareBeaconOnly(t *testing.T) {
+	h := siteServer(t, true)
+	got := map[string]string{}
+	rec := siteGet(h, "/developers")
+	for _, d := range strings.Split(rec.Header().Get("Content-Security-Policy"), ";") {
+		name, value, _ := strings.Cut(strings.TrimSpace(d), " ")
+		if name != "" {
+			got[name] = value
+		}
+	}
+	want := map[string]string{
+		"default-src":     "'none'",
+		"style-src":       "'unsafe-inline'",
+		"script-src":      "https://static.cloudflareinsights.com",
+		"connect-src":     "'self' https://cloudflareinsights.com",
+		"base-uri":        "'none'",
+		"form-action":     "'none'",
+		"frame-ancestors": "'none'",
+	}
+	if rec.Code != 200 || !maps.Equal(got, want) {
+		t.Fatalf("/developers %d CSP %v, want %v", rec.Code, got, want)
+	}
+	for _, path := range []string{"/masuk", "/app"} {
+		if csp := siteGet(h, path).Header().Get("Content-Security-Policy"); strings.Contains(csp, "cloudflareinsights") {
+			t.Errorf("%s CSP %q", path, csp)
+		}
 	}
 }
 
