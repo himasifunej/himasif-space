@@ -7,6 +7,8 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+## 1.1.1 — 2026-12-13 · Hotfix server: CSP halaman depan dan docs
+
 - **Web Analytics Cloudflare di halaman depan dan docs**: CSP kini mengizinkan beacon Cloudflare (`static.cloudflareinsights.com` untuk skrip, `cloudflareinsights.com` untuk kiriman), sehingga konsol tidak lagi berisi galat CSP. Aturan lain tetap; halaman Masuk dan Izinkan tidak berubah.
 
 ## 1.1.0 — 2026-12-13 · Hubungkan AI, catatan proker dan Refleksi, pulau Ace baru, halaman depan dan docs
