@@ -22,3 +22,6 @@ func startupAccountLink() string {
 }
 
 func watchAccountLinks(func(string)) {}
+
+// startupAccountAction is a web thing (?akun= of the sign-in page's links).
+func startupAccountAction() string { return "" }

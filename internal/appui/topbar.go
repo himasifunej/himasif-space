@@ -15,7 +15,7 @@ import (
 // row or status bar.
 func (a *App) header(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	if a.chrome.preferences.SidebarCollapsed || viewportMode(c) == layoutTablet {
 		w -= 60
 	} else {
@@ -55,8 +55,11 @@ func (a *App) header(c *ui.Context) {
 			}
 			ui.Text(c, title).FontSize(20).FontWeight(600).MaxLines(1)
 		})
-		a.syncPill(c, narrow)
+		// The pill sits right of the spacer, so a longer or shorter title
+		// never moves it (the owner's 1.0.7 report: it jumped on every tab
+		// and Space).
 		ui.Box(c).Grow(1).MinWidth(0)
+		a.syncPill(c, narrow)
 		if narrow {
 			a.headerSearchButton(c)
 		} else {
@@ -128,7 +131,7 @@ func (a *App) headerSearch(c *ui.Context, width float32) {
 		shortcut := c.Shortcut(ui.Ctrl, ui.KeyK) || c.Shortcut(ui.Cmd, ui.KeyK)
 		anchor := ui.Row(c).FillWidth().Height(34).Padding(0, 10).Gap(8).AlignItems(ui.Center).Radius(8).Background(t.Surface).Border(1, t.Border).Children(func() {
 			ui.Icon(c, chromeIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-			input = ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
+			input = ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Search().Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0)
 			if shortcut && a.toggleSearch() {
 				input.Focus()
 			}
@@ -164,7 +167,7 @@ func (a *App) headerSearchButton(c *ui.Context) {
 	b.FocusRing(b.FocusVisible()).Children(func() { ui.Icon(c, chromeIcon("search")).Size(16, 16) })
 	focus := (shortcut || b.Clicked()) && a.toggleSearch()
 	popover(c, b, &a.chrome.searchOpen, 320, func() {
-		input := ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).FillWidth()
+		input := ui.TextInput(c.Key("global-search"), &a.chrome.search).Label("Cari di Space").Placeholder(searchPlaceholder).Search().FillWidth()
 		if focus {
 			input.Focus()
 		}
@@ -254,6 +257,11 @@ func (a *App) syncState(t *ui.Theme) syncState {
 	return s
 }
 
+// syncPillWidth is the pill's width beside the title: room for
+// "Tersinkron · 23.59" and "Menyinkronkan…", so the minute ticking or the
+// state changing never resizes it.
+const syncPillWidth = 148
+
 // syncPill shows the connection and sync state in the topbar. A click
 // syncs; with changes queued or in conflict it opens Pengaturan ›
 // Sinkronisasi too. compact keeps the dot and the time alone.
@@ -261,6 +269,9 @@ func (a *App) syncPill(c *ui.Context, compact bool) {
 	t := c.Theme()
 	s := a.syncState(t)
 	b := ui.ButtonBase(c.Key("sync-pill")).Label(s.label).Tooltip(s.tip).Row().AlignItems(ui.Center).Gap(6).Shrink(0).Padding(4, 10).Radius(999).Background(t.SurfaceHover).TextColor(t.TextMuted).Transition(motionState)
+	if !compact {
+		b.Width(syncPillWidth)
+	}
 	if b.Hovered() {
 		b.TextColor(t.Text)
 	}
@@ -277,7 +288,7 @@ func (a *App) syncPill(c *ui.Context, compact bool) {
 				text = text[i+len(" · "):]
 			}
 		}
-		ui.Text(c, text).FontSize(12).MaxLines(1)
+		ui.Text(c, text).FontSize(12).FontFeatures("tnum").MaxLines(1).MinWidth(0)
 	})
 	if b.Clicked() {
 		a.ping(c.Now())

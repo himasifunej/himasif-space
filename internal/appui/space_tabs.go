@@ -33,6 +33,7 @@ var spaceTabCatalog = []spaceTabDef{
 	{"board", "Board tugas", "board"},
 	{"agenda", "Agenda", "agenda"},
 	{"catatan", "Catatan", "catatan"},
+	{"proker", "Proker", "proker"},
 	{"rapat", "Rapat", "rapat"},
 	{"tinjauan", "Tinjauan", "tinjauan"},
 	{"ping", "Ping", "ping"},
@@ -58,6 +59,7 @@ var spaceTabIcons = func() map[string]*ui.SVG {
 		"tinjauan": `<path d="M9 11l3 3 8-8"/><circle cx="10" cy="12" r="8"/>`,
 		"anggota":  `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.3-4-5"/>`,
 		"ping":     `<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>`,
+		"proker":   `<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>`,
 		"konten":   `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>`,
 		"grip":     `<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>`,
 		"atur":     `<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/>`,
@@ -83,6 +85,10 @@ type spaceTabsUIState struct {
 	// compact: the tabs do not fit, so Atur tab shows its icon only and a
 	// chevron scrolls to the hidden tabs (QA rc.1 finding 7).
 	compact bool
+	// shown is the Space and tab last brought into view: a tab picked
+	// from elsewhere (quick navigation, a card, Beranda's links) scrolls
+	// into the row once, not past its right edge (the 1.0.7 report).
+	shown string
 	// reviewFilter is the Tinjauan page's filter: a task match status.
 	reviewFilter string
 	// rejecting is the evidence whose "Tidak cocok" reason is being typed
@@ -106,6 +112,9 @@ func spaceTabAllowed(sp *api.Space, key string) bool {
 	switch key {
 	case "konten":
 		return sp.Code == "medhum"
+	case "proker":
+		// Prokers are organised by a division (1.1): its Space has the tab.
+		return sp.Kind == api.SpaceDivision
 	case "tinjauan":
 		return !sp.ReadOnly && slices.Contains(sp.Capabilities, api.CapResultsReview)
 	case "ping":
@@ -335,6 +344,12 @@ func (a *App) spaceTabBar(c *ui.Context, sp *api.Space) {
 		})
 		a.spaceTabScrollbar(c, strip)
 		st := &a.spaceTabs
+		if mobile && st.scroll.MaxX > 0 && st.scroll.X < st.scroll.MaxX-1 {
+			// More tabs to the right: the row fades out at its edge.
+			sb := strip.Bounds()
+			ui.Box(c.Key("space-tabs-fade")).Absolute().Top(0).Left(sb.W-28).Width(28).Height(44).
+				Gradient(ui.RGBA(t.Background.R, t.Background.G, t.Background.B, 0), t.Background, 90).PassThrough()
+		}
 		if !mobile {
 			// Compact while the tabs overflow; back to the label only
 			// when they would fit beside it, so it does not flicker.
@@ -461,6 +476,16 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 		}
 	})
 	a.tourTarget("tab:"+tab.title, b)
+	if on {
+		if key := sp.ID.String() + "/" + tab.title; a.spaceTabs.shown != key {
+			if b.Bounds().W > 0 {
+				a.spaceTabs.shown = key
+			} else {
+				c.Invalidate()
+			}
+			b.ScrollIntoView()
+		}
+	}
 	if a.tourAsksFor(tab.title) {
 		// The tour asks to press this tab: bring it into view.
 		b.ScrollIntoView()

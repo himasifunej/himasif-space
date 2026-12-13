@@ -261,9 +261,17 @@ func (s *Store) People(ctx context.Context) ([]User, error) {
 }
 
 // RevokeUserSessions ends every session of an account but except, if not
-// nil, returning how many it ended.
+// nil, returning how many it ended. It also ends every AI connection of the
+// account (ADR 0004): a new password, a recovery or a disabled account
+// means the AI must be allowed again.
 func (s *Store) RevokeUserSessions(ctx context.Context, q Querier, uid id.ID, except *id.ID, now time.Time) (int64, error) {
 	tag, err := q.Exec(ctx, `update sessions set revoked_at = $2 where user_id = $1 and revoked_at is null
 		and ($3::uuid is null or id <> $3)`, uid, now, except)
-	return tag.RowsAffected(), err
+	if err != nil {
+		return 0, err
+	}
+	if _, err := s.RevokeUserAIConnections(ctx, q, uid, "credentials", now); err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

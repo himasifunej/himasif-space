@@ -24,7 +24,7 @@ import (
 
 // version is the app's version where the build does not stamp one, as in
 // a browser or under go run; keep it as mygo.json's.
-var version = "1.0.7"
+var version = "1.1.0"
 
 // appVersion returns the version of the app.
 func appVersion() string {
@@ -56,6 +56,7 @@ func main() {
 		log.Printf("fonts: %v", err)
 	}
 	api := client.New(apiURL())
+	api.CookieSession = signInPage != ""
 	configureOffline(api)
 	mygo.App.WhenReady(func() {
 		// The window's Update applies the results of network calls on the
@@ -64,6 +65,7 @@ func main() {
 		app := appui.New(api, newTokenStore(), func(fn func()) { win.Update(fn) })
 		app.ServerURL = api.BaseURL
 		app.ClientName = clientName
+		app.SignInPage = signInPage
 		app.Version = appVersion()
 		app.Splash = true
 		app.PreferencesStore = newPreferencesStore()
@@ -83,6 +85,7 @@ func main() {
 		// default tile on the taskbar instead of the embedded Space logo.
 		_ = win.SetIcon(applicationIcon)
 		app.PickFile = func(maxBytes int64, done func(appui.SelectedFile, error)) { pickFile(win, maxBytes, done) }
+		app.PickTime = pickTime
 		app.ExportFile = func(name, mediaType string, data []byte) (string, error) {
 			return exportFile(win, name, mediaType, data)
 		}
@@ -96,6 +99,8 @@ func main() {
 		app.Start()
 		if link := startupAccountLink(); link != "" {
 			_ = app.HandleAccountLink(link)
+		} else if action := startupAccountAction(); action != "" {
+			app.OpenAccountAction(action)
 		}
 		watchAccountLinks(func(raw string) {
 			win.Update(func() { _ = app.HandleAccountLink(raw) })

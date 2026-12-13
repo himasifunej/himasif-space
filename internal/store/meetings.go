@@ -13,12 +13,23 @@ const meetingColumns = `id,period_id,space_id,owner_division_id,organizer_id,tit
 
 // meetingRead adds the shared timer (stage T2), which is written only by
 // SetMeetingTimer.
-const meetingRead = meetingColumns + `,timer,timer_version`
+// The proker and notulen (1.1) are read here too and written by
+// SetMeetingProker.
+const meetingRead = meetingColumns + `,timer,timer_version,proker_id,(select pk.name from prokers pk where pk.id=proker_id),notetaker_id,(select nu.display_name from users nu where nu.id=notetaker_id)`
 
 func scanMeeting(row pgx.Row) (api.Meeting, error) {
 	var m api.Meeting
 	var timer []byte
-	err := row.Scan(&m.ID, &m.PeriodID, &m.SpaceID, &m.OwnerDivisionID, &m.OrganizerID, &m.Title, &m.Description, &m.Location, &m.JoinURL, &m.StartsAt, &m.EndsAt, &m.TimeZone, &m.NoteID, &m.Cancelled, &m.ReminderMinutes, &m.Version, &m.CreatedAt, &m.UpdatedAt, &m.Kind, &timer, &m.TimerVersion)
+	var prokerID, notetakerID *id.ID
+	var prokerName, notetakerName *string
+	err := row.Scan(&m.ID, &m.PeriodID, &m.SpaceID, &m.OwnerDivisionID, &m.OrganizerID, &m.Title, &m.Description, &m.Location, &m.JoinURL, &m.StartsAt, &m.EndsAt, &m.TimeZone, &m.NoteID, &m.Cancelled, &m.ReminderMinutes, &m.Version, &m.CreatedAt, &m.UpdatedAt, &m.Kind, &timer, &m.TimerVersion,
+		&prokerID, &prokerName, &notetakerID, &notetakerName)
+	if prokerID != nil && prokerName != nil {
+		m.Proker = &api.ProkerRef{ID: *prokerID, Name: *prokerName}
+	}
+	if notetakerID != nil && notetakerName != nil {
+		m.Notetaker = &api.PersonRef{ID: *notetakerID, DisplayName: *notetakerName}
+	}
 	if err == nil && len(timer) > 0 && string(timer) != "null" {
 		m.Timer = &api.MeetingTimer{}
 		err = json.Unmarshal(timer, m.Timer)

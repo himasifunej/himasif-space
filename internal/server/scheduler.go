@@ -32,6 +32,10 @@ func (s *Server) RunScheduler(ctx context.Context) {
 		if err := s.runMonitorDigests(c); err != nil && ctx.Err() == nil {
 			s.log.Error("scheduler: monitor digest", "err", err)
 		}
+		// So does the weekly digest of what AIs could not do (#112).
+		if err := s.runAINeedDigests(c); err != nil && ctx.Err() == nil {
+			s.log.Error("scheduler: ai need digest", "err", err)
+		}
 		cancel()
 		s.workerFinish("scheduler")
 		select {
@@ -151,7 +155,12 @@ func (s *Server) schedule(ctx context.Context) error {
 				}
 			}
 		}
-		return nil
+		// The notulen chain of meetings whose note is still empty (1.1).
+		if err := s.scheduleNotulen(ctx, q); err != nil {
+			return err
+		}
+		// Refleksi rounds (#114): opening and the day before the deadline.
+		return s.scheduleReflections(ctx, q, now)
 	})
 }
 
@@ -227,7 +236,7 @@ func (s *Server) scheduleSources(ctx context.Context, q store.Querier) ([]schedu
 	if err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `select r.id,r.title,r.time_zone,r.created_at,r.updated_at,coalesce(r.due_at,r.due_on::timestamp at time zone r.time_zone),r.due_kind='date',r.owner_id,r.notification_revision from reminders r where completed_at is null`)
+	rows, err = q.Query(ctx, `select r.id,r.title,r.time_zone,r.created_at,r.updated_at,coalesce(r.due_at,r.due_on::timestamp at time zone r.time_zone),r.due_kind='date',r.owner_id,r.notification_revision from reminders r where completed_at is null and due_kind<>'none'`)
 	if err != nil {
 		return nil, err
 	}

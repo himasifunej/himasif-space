@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/appui"
+	"github.com/himasifunej/himasif-space/internal/island"
 )
 
 // The desktop's Pengaturan › Perangkat ini, canvas A (cb14fa7a715d): the
@@ -107,6 +108,8 @@ func (d *desktopDevice) islandSettings(c *ui.Context) {
 				d.island.win.Update(func() {})
 			}
 		}
+		d.islandHideSettings(c)
+		d.lyricsSettings(c)
 		if appui.SettingSwitch(c, "Gantikan toast Windows", "Kabar cukup muncul di pulau Ace. Saat layar penuh, presentasi, atau Focus Assist, Windows tetap menampilkan toast.", &d.prefs.IslandReplaceToast) {
 			d.save()
 		}
@@ -389,4 +392,38 @@ func (d *desktopDevice) quietSettings(c *ui.Context) {
 			d.save()
 		}
 	})
+}
+
+// islandHideSettings is Saat disembunyikan (#127): how Ace waits at the top
+// edge between notices, while it stays on screen.
+func (d *desktopDevice) islandHideSettings(c *ui.Context) {
+	if !d.prefs.IslandAlwaysOn {
+		return
+	}
+	hide := int(island.ParseHide(d.prefs.IslandHide))
+	why := [3]string{
+		"Di antara kabar, Ace naik ke tepi atas layar dan hanya matanya yang mengintip. Arahkan kursor ke sana, Ace turun lagi.",
+		"Di antara kabar, pulau Ace masuk ke tepi atas layar dan tinggal garis tipis. Arahkan kursor ke garis, pulau turun lagi.",
+		"Pulau Ace tetap menempel di tepi atas layar dengan jam di sampingnya.",
+	}[hide]
+	appui.SettingRow(c, "Saat disembunyikan", why, func() {
+		if i := appui.Segmented(c, "Saat disembunyikan", island.HideChoices, hide); i >= 0 && i != hide {
+			d.prefs.IslandHide = island.Hide(i).String()
+			d.save()
+			if d.island.win != nil {
+				d.island.win.Update(func() {})
+			}
+		}
+	})
+}
+
+// lyricsSettings is Ambil lirik (#139): whether the mic of pulau Ace's
+// music looks for the song's lyrics at LRCLIB.
+func (d *desktopDevice) lyricsSettings(c *ui.Context) {
+	if appui.SettingSwitch(c, "Ambil lirik", "Saat kamu menekan mic di musik pulau Ace, judul, artis, album, dan durasi lagu dikirim ke LRCLIB (lrclib.net) untuk mencari liriknya. Lirik disimpan di perangkat ini. Tanpa ini, mic hanya menampilkan lagu.", &d.prefs.LyricsFetch) {
+		d.save()
+		if d.island != nil && d.island.win != nil {
+			d.island.win.Update(func() {})
+		}
+	}
 }

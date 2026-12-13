@@ -37,7 +37,7 @@ func newSpaceTabsHarness(t *testing.T, store *fakePreferences) (*harness, api.Sp
 
 func TestSpaceTabsFollowCanvasOrder(t *testing.T) {
 	h, sp := newSpaceTabsHarness(t, &fakePreferences{})
-	want := []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Rapat", "Tinjauan", "Ping", "Anggota", "Bot WhatsApp"}
+	want := []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Proker", "Rapat", "Tinjauan", "Ping", "Anggota", "Bot WhatsApp"}
 	if got := spaceTabTitles(h.app.spaceTabsVisible(&sp)); !slices.Equal(got, want) {
 		t.Fatalf("tabs %q, want %q", got, want)
 	}
@@ -49,7 +49,7 @@ func TestSpaceTabsFollowCanvasOrder(t *testing.T) {
 	limited := sp
 	limited.Capabilities = []string{api.CapSpaceRead, api.CapMembersRead}
 	limited.Roles = []api.Access{{DivisionID: sp.Divisions[0].ID, Capabilities: limited.Capabilities}}
-	if got := spaceTabTitles(h.app.spaceTabsVisible(&limited)); !slices.Equal(got, []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Rapat", "Anggota"}) {
+	if got := spaceTabTitles(h.app.spaceTabsVisible(&limited)); !slices.Equal(got, []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Proker", "Rapat", "Anggota"}) {
 		t.Fatalf("limited tabs %q", got)
 	}
 }
@@ -113,13 +113,13 @@ func TestSpaceTabDragReordersAndPersists(t *testing.T) {
 	if h.app.chrome.tab != "Beranda" {
 		t.Fatalf("drag switched the tab to %q", h.app.chrome.tab)
 	}
-	want := []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Tinjauan", "Rapat", "Ping", "Anggota", "Bot WhatsApp"}
+	want := []string{"Beranda", "Board tugas", "Agenda", "Catatan", "Proker", "Tinjauan", "Rapat", "Ping", "Anggota", "Bot WhatsApp"}
 	if got := spaceTabTitles(h.app.spaceTabsVisible(&sp)); !slices.Equal(got, want) {
 		t.Fatalf("tabs after drag %q, want %q", got, want)
 	}
 	h.want("Urutan tab disimpan")
 	saved := (*store.value.SpaceTabs)[h.app.user.ID.String()+"/"+sp.ID.String()]
-	if store.saves == 0 || saved.Order[5] != "rapat" {
+	if store.saves == 0 || saved.Order[6] != "rapat" {
 		t.Fatalf("order not saved: saves=%d %+v", store.saves, saved)
 	}
 

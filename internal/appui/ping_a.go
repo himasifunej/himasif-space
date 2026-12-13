@@ -575,7 +575,7 @@ func pingSearchField(c *ui.Context, key string, query *string, label, placeholde
 	var in ui.Element
 	ui.Row(c.Key(key+"-row")).FillWidth().MinWidth(0).Height(36).Padding(0, 10).Gap(8).AlignItems(ui.Center).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
 		ui.Icon(c, chromeIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-		in = ui.TextInput(c.Key(key), query).Label(label).Placeholder(placeholder).Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0).AutoFocus()
+		in = ui.TextInput(c.Key(key), query).Label(label).Placeholder(placeholder).Search().Grow(1).MinWidth(0).Background(ui.RGBA(0, 0, 0, 0)).BorderWidth(0).AutoFocus()
 	})
 	return in
 }

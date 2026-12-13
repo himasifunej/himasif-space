@@ -103,10 +103,16 @@ func jobdeskDue(t api.Task) string {
 // segmented is the canvas' segmented control (.seg): returns the option
 // clicked this frame, or -1.
 func segmented(c *ui.Context, label string, options []string, selected int) int {
-	t := c.Theme()
 	clicked := -1
-	// Wider than its place, the options wrap instead of spilling out.
-	ui.Row(c.Key("seg-"+label)).Label(label).Gap(2).Padding(3).Radius(9).Border(1, t.Border).Wrap().Children(func() {
+	// Wider than its place, the options scroll sideways on one line (the
+	// owner's 1.0.7 report: Panduan's roles wrapped onto two lines).
+	ui.ScrollHorizontal(c.Key("seg-scroll-" + label)).MinWidth(0).Shrink(1).Children(func() { segmentedRow(c, label, options, selected, &clicked) })
+	return clicked
+}
+
+func segmentedRow(c *ui.Context, label string, options []string, selected int, clicked *int) {
+	t := c.Theme()
+	ui.Row(c.Key("seg-"+label)).Label(label).Gap(2).Padding(3).Radius(9).Border(1, t.Border).Shrink(0).Children(func() {
 		for i, o := range options {
 			b := ui.ButtonBase(c.Key(i)).Label(o).Height(30).Padding(0, 12).Radius(7).Center().TextColor(t.TextMuted)
 			if isMobile(c) {
@@ -124,11 +130,10 @@ func segmented(c *ui.Context, label string, options []string, selected int) int 
 				}
 			})
 			if b.Clicked() {
-				clicked = i
+				*clicked = i
 			}
 		}
 	})
-	return clicked
 }
 
 // jobdeskSpaces are the Spaces the user's tasks are in, in sidebar order.
@@ -184,10 +189,11 @@ func (a *App) jobdeskView(c *ui.Context) {
 			})
 			a.taskFeedback(c)
 			if !a.tasks.loaded {
-				title, detail := "Memuat tugas…", "Mengambil pekerjaan dari server."
-				if a.tasks.err != "" {
-					title, detail = "Tugas belum dapat dimuat", a.tasks.err
+				if a.tasks.err == "" && a.tasks.scope != id.Nil {
+					skeletonRows(c, "jobdesk", "Memuat tugas", 4)
+					return
 				}
+				title, detail := "Tugas belum dapat dimuat", a.tasks.err
 				if a.tasks.scope == id.Nil {
 					title, detail = "Pilih periode", "Jobdesk ditampilkan setelah periode dipilih."
 				}

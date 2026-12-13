@@ -183,6 +183,27 @@ func (h *harness) click(s string) {
 	h.tt.Advance(300 * time.Millisecond)
 }
 
+// clickScrolled clicks s, first scrolling the content under the window's
+// middle until s can be clicked: on a phone a sheet or a page is taller
+// than the window and its last controls are reached by scrolling, as a
+// member does (the bottom bar and a toast can also cover them).
+func (h *harness) clickScrolled(s string) {
+	h.t.Helper()
+	b := h.tt.Image().Bounds()
+	w, hgt := b.Dx(), b.Dy()
+	var err error
+	for i := 0; i < 16; i++ {
+		h.tt.Advance(300 * time.Millisecond)
+		if err = h.tt.Click(s); err == nil {
+			h.tt.Advance(300 * time.Millisecond)
+			return
+		}
+		h.tt.Wheel(float32(w)/2, float32(hgt)/2, 0, 120)
+		h.tt.Frame()
+	}
+	h.t.Fatalf("%v; texts %q", err, h.tt.Texts())
+}
+
 func (h *harness) want(s string) {
 	h.t.Helper()
 	if !h.tt.HasText(s) {

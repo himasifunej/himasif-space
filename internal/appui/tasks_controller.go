@@ -48,9 +48,12 @@ type tasksUIState struct {
 	seq                             uint64
 	scope                           id.ID
 	personal, loaded, loading, busy bool
-	items                           []api.Task
-	err, notice                     string
-	draft                           *taskDraft
+	// stale: items are the cache's, from the last visit, while the
+	// server's are loading (loadCache).
+	stale       bool
+	items       []api.Task
+	err, notice string
+	draft       *taskDraft
 	// draftStart is the draft as opened, to tell whether closing loses
 	// anything.
 	draftStart                          taskDraft
@@ -88,7 +91,9 @@ type tasksUIState struct {
 	// cancelReason is then the optional note.
 	cancelChoice string
 	// Board toolbar and the detail modal's popovers and folded parts.
-	mineOnly, filterOpen                    bool
+	mineOnly, filterOpen bool
+	// lateOnly is the phone board's "Lewat tenggat" chip.
+	lateOnly                                bool
 	statusOpen, moreOpen, labelOpen, pjOpen bool
 	evidenceOpen, helpOpen, reminderOpen    bool
 	detailMoreOpen                          bool
@@ -115,6 +120,9 @@ type tasksUIState struct {
 }
 
 func (a *App) tasksContextChanged() {
+	if a.tasks.loaded && a.tasks.scope != id.Nil {
+		a.cache().tasks[taskCacheKey{a.tasks.scope, a.tasks.personal}] = a.tasks.items
+	}
 	seq := a.tasks.seq + 1
 	a.tasks = tasksUIState{seq: seq}
 	a.workspace = workspaceui.New()
@@ -135,8 +143,12 @@ func (a *App) ensureTasks(personal bool) {
 		a.tasksContextChanged()
 		a.tasks.scope = scope
 		a.tasks.personal = personal
+		// What this scope showed last time, refreshed behind it.
+		if items, ok := a.cache().tasks[taskCacheKey{scope, personal}]; ok && scope != id.Nil {
+			a.tasks.items, a.tasks.loaded, a.tasks.stale = items, true, true
+		}
 	}
-	if scope != id.Nil && !a.tasks.loaded && !a.tasks.loading && a.tasks.err == "" {
+	if scope != id.Nil && (!a.tasks.loaded || a.tasks.stale) && !a.tasks.loading && a.tasks.err == "" {
 		a.loadTasks()
 	}
 }
@@ -171,7 +183,8 @@ func (a *App) loadTasks() {
 			}
 			a.conn = connOnline
 			a.tasks.items = a.overlaySheetTasks(a.overlayPendingTasks(tasks))
-			a.tasks.loaded = true
+			a.tasks.loaded, a.tasks.stale = true, false
+			a.cache().tasks[taskCacheKey{scope, personal}] = a.tasks.items
 			a.projectTasks()
 			if a.tasks.pendingOpen != id.Nil {
 				a.workspace.Open(a.tasks.pendingOpen)
@@ -184,8 +197,9 @@ func (a *App) taskFailure(err error) string {
 	var e *client.Error
 	if errors.As(err, &e) {
 		if e.Status == http.StatusForbidden || e.Status == http.StatusNotFound {
+			delete(a.cache().tasks, taskCacheKey{a.tasks.scope, a.tasks.personal})
 			a.tasks.items = nil
-			a.tasks.loaded = false
+			a.tasks.loaded, a.tasks.stale = false, false
 			a.tasks.draft = nil
 			a.tasks.inspected = id.Nil
 			a.workspace = workspaceui.New()
@@ -273,6 +287,9 @@ func (a *App) projectTasks() {
 			continue
 		}
 		if a.tasks.mineOnly && !a.taskIsMine(t) {
+			continue
+		}
+		if a.tasks.lateOnly && !taskLate(t, now) {
 			continue
 		}
 		title := t.Title

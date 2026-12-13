@@ -90,12 +90,18 @@ const (
 // App is the app's state. Make it with New, set the exported fields, then
 // call Start once the window exists.
 type App struct {
+	// ace is Ace's card and new-notice line on the phone (ace_phone_d.go).
+	ace aceState
 	// ServerURL is shown on the login and settings pages.
 	ServerURL      string
 	PickFile       func(maxBytes int64, done func(SelectedFile, error))
 	ExportFile     func(name, mediaType string, data []byte) (string, error)
 	Notifications  NotificationSink
 	DeviceSettings func(*ui.Context)
+	// PickTime opens the platform's own time picker on current ("HH:MM"
+	// or empty) and calls done with the time chosen, "HH:MM"; nil where
+	// there is none (the desktop), which keeps the typed clock (#122).
+	PickTime func(current string, done func(clock string))
 	// Ace is this device's Ace for the onboarding; nil on the web.
 	Ace AceDevice
 	// Web is what only the browser has; nil in the desktop app.
@@ -110,9 +116,17 @@ type App struct {
 	// animation (the updater's first check waits for it).
 	FirstScreen func()
 	// Splash shows the opening animation at launch (splash.go); the
-	// desktop and web apps set it, tests leave it off.
+	// desktop app sets it, tests leave it off. The web leaves it off: its
+	// page shows the same animation before the WebAssembly runs, and keeps
+	// it until ContentShown (one loader, not two).
 	Splash         bool
 	firstScreenRun bool
+	// ContentShown is told once, from the UI thread, when a frame past
+	// "Menyambungkan" shows content: the login, or the shell with its
+	// period and divisions loaded and no skeleton standing in for a page.
+	// The web page's opening gives way to the app then.
+	ContentShown    func()
+	contentShownRun bool
 	// SystemScale is the scale factor of the window's monitor (1.5 for
 	// Windows' 150%), for the display scale; nil where unknown (the web).
 	SystemScale    func() float64
@@ -125,6 +139,13 @@ type App struct {
 	SeenWhatsNew func(version string)
 	// ClientName names the app to the server at login: "desktop" or "web".
 	ClientName string
+	// SignInPage is the server's sign-in page ("/masuk") on the web, whose
+	// session is the server's cookie (web_signin.go); "" on the desktop.
+	SignInPage string
+	// signInSent is the session generation the browser was sent to the
+	// sign-in page in; signInNext the route to come back to.
+	signInSent int
+	signInNext string
 	// Notifier is the device's notification layer (notifier.go); nil where
 	// the device has none.
 	Notifier Notifier
@@ -137,6 +158,8 @@ type App struct {
 	chrome            chromeState
 	undo              undoState
 	realtime          realtimeUIState
+	refleksi          refleksiUIState
+	harih             harihUIState
 	workspace         *workspaceui.State
 	access            workspaceAccessState
 	tasks             tasksUIState
@@ -164,20 +187,29 @@ type App struct {
 	pingUI                    pingUIState
 	card                      cardState
 	untuk                     untukState
-	uiPrefs                   uiPreferencesSync
-	taskNotification          taskNotificationState
-	organization              organizationUIState
-	monitorAdmin              monitorAdminUIState
-	monitoring                monitoringUIState
-	digest                    monitorDigestUIState
-	archives                  archiveAdminUIState
-	account                   accountFlowState
-	spaceTabs                 spaceTabsUIState
-	jobdesk                   jobdeskUIState
-	home                      homeUIState
-	onb                       onboardingState
-	setup                     setupState
-	guide                     guideState
+	// island is what the desktop's island has seen (island_v3.go).
+	island           islandState
+	uiPrefs          uiPreferencesSync
+	taskNotification taskNotificationState
+	organization     organizationUIState
+	monitorAdmin     monitorAdminUIState
+	monitoring       monitoringUIState
+	digest           monitorDigestUIState
+	integrations     integrationsUIState
+	aiPromo          aiPromoState
+	knowledge        knowledgeUIState
+	proker           prokerUIState
+	harihMode        harihModeState
+	harihNote        harihNoteState
+	archives         archiveAdminUIState
+	account          accountFlowState
+	spaceTabs        spaceTabsUIState
+	loads            loadCache
+	jobdesk          jobdeskUIState
+	home             homeUIState
+	onb              onboardingState
+	setup            setupState
+	guide            guideState
 
 	api    API
 	tokens TokenStore
@@ -282,16 +314,22 @@ func (a *App) Start() {
 	a.gen++
 	gen := a.gen
 	write := a.tokenWrite()
+	cookie := a.cookieSession()
+	route := a.router.Path()
 	a.async(func() func() {
-		token, err := a.tokens.Load()
-		if err != nil || token == "" {
-			return func() {
-				if gen == a.gen {
-					a.screen = screenLogin
+		if cookie {
+			a.startCookieSession()
+		} else {
+			token, err := a.tokens.Load()
+			if err != nil || token == "" {
+				return func() {
+					if gen == a.gen {
+						a.screen = screenLogin
+					}
 				}
 			}
+			a.api.SetToken(token)
 		}
-		a.api.SetToken(token)
 		user, err := a.api.Me(context.Background())
 		if client.IsUnauthenticated(err) {
 			a.api.SetToken("")
@@ -304,6 +342,11 @@ func (a *App) Start() {
 			switch {
 			case err == nil:
 				a.enterShell(user)
+			case client.IsUnauthenticated(err) && cookie:
+				// No cookie session (or no more): the sign-in page, back
+				// to this route after.
+				a.signInNext = route
+				a.screen = screenLogin
 			case client.IsUnauthenticated(err):
 				a.notice = "Sesi berakhir. Silakan masuk lagi."
 				a.screen = screenLogin
@@ -530,8 +573,16 @@ func (a *App) logout() {
 		for _, commit := range deletes {
 			_ = commit(ctx)
 		}
-		_ = a.api.Logout(ctx) // best effort: the token is forgotten anyway
+		err := a.api.Logout(ctx) // best effort: the token is forgotten anyway
 		cancel()
+		if a.cookieSession() && client.IsUnreachable(err) {
+			// The web's cookie can only be ended by the server: stay
+			// signed in rather than seem signed out.
+			return func() {
+				a.loggingOut = false
+				a.toastError("Keluar perlu koneksi ke server. Coba lagi saat terhubung.")
+			}
+		}
 		write("")
 		return func() {
 			if gen == a.gen {
@@ -624,15 +675,4 @@ func errorText(err error) string {
 		return e.Message
 	}
 	return "Terjadi kesalahan. Coba lagi."
-}
-
-// HoldTouchPan, set on the web, keeps the finger pressing an element that
-// it drags (a clock face, a resize edge) from scrolling the page instead.
-var HoldTouchPan func()
-
-// holdTouchPan keeps a touch on e a drag of e, not a scroll, while e is pressed.
-func holdTouchPan(e ui.Element) {
-	if HoldTouchPan != nil && e.Pressed() {
-		HoldTouchPan()
-	}
 }

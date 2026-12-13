@@ -64,6 +64,10 @@ type Meeting struct {
 	// CanRunTimer: the caller may start and steer the timer (the meeting's
 	// manager, or who may edit its note).
 	CanRunTimer bool `json:"canRunTimer"`
+	// Proker is the proker this meeting or eval belongs to, and Notetaker
+	// its notulen, chosen per meeting from anyone of the period (1.1).
+	Proker    *ProkerRef `json:"proker,omitempty"`
+	Notetaker *PersonRef `json:"notetaker,omitempty"`
 }
 
 type MeetingRequest struct {
@@ -81,6 +85,11 @@ type MeetingRequest struct {
 	// Kind: empty keeps the meeting's kind (its default on create).
 	Kind            string `json:"kind,omitempty"`
 	ExpectedVersion int64  `json:"expectedVersion"`
+	// ProkerID and NotetakerID (1.1). Nil keeps the meeting's (older
+	// clients send neither); the zero ID removes it. A meeting given a
+	// proker without a note gets one, linked to the proker.
+	ProkerID    *id.ID `json:"prokerId,omitempty"`
+	NotetakerID *id.ID `json:"notetakerId,omitempty"`
 }
 
 // AttendanceRequest records one participant. ArrivedAt is for present

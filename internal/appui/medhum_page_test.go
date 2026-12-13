@@ -38,8 +38,17 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.tt.SetSize(size[0], size[1])
 		h.app.medhum.tab = ""
 		h.tt.Frame()
-		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Konsep belum masuk", "Poster open recruitment", "Konten baru"} {
+		for _, label := range []string{"Daftar konten", "Kalender posting", "Broadcast masuk · 1", "Sumber dan sinkron", "Aturan jam", "Poster open recruitment", "Konten baru"} {
 			h.want(label)
+		}
+		// The counters: tiles on a desktop, one bar with the stages as
+		// chips on a phone (#108).
+		if size[0] < mobileMaxWidth {
+			h.want("Alur konten")
+			h.want("Bukti perlu tinjauan · 1") // the chip's label
+			h.want("Tinjauan bukti")
+		} else {
+			h.want("Konsep belum masuk")
 		}
 		// On phones the sub-tabs wrap; open them directly there.
 		open := func(label, tab string) {
@@ -56,10 +65,11 @@ func TestMedhumPageHasCanvasTabsAndStages(t *testing.T) {
 		h.want("Jam posting bawaan bila kosong")
 		h.click("Jam posting bawaan: Belum ditetapkan")
 		h.tt.Frame()
-		// One 24-hour clock: hours 00–23, no AM/PM (audit F26).
-		h.want("Jam, 24 jam")
-		h.click("Jam 16")
-		h.click("Menit 30")
+		// One 24-hour clock, typed or stepped, no AM/PM (audit F26, #122).
+		h.want("Jam (24 jam, WIB)")
+		h.app.medhum.postingClock = "16.25"
+		h.tt.Frame()
+		h.click("Majukan jam 5 menit")
 		h.dontWant("PM")
 		if got := h.app.medhum.postingClock; got != "16.30" {
 			t.Fatalf("posting clock %q", got)

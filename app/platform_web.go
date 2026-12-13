@@ -14,7 +14,12 @@ var errNoStorage = errors.New("sessionStorage tidak tersedia")
 // clientName names this app to the server at login.
 const clientName = "web"
 
-// tokenKey is the key of the session token in sessionStorage.
+// signInPage is the server's sign-in page: the web's session is the
+// server's HttpOnly cookie (#124), never a token kept by the page.
+const signInPage = "/masuk"
+
+// tokenKey is where builds before #124 kept the session token, in
+// sessionStorage: read once to move it to the cookie, then removed.
 const tokenKey = "space.session-token"
 
 // apiURL returns the URL of the API server: the page's origin, as the
@@ -23,8 +28,9 @@ func apiURL() string {
 	return strings.TrimRight(js.Global().Get("location").Get("origin").String(), "/")
 }
 
-// sessionTokens keeps the token in the tab's sessionStorage, which the
-// browser forgets as the tab closes.
+// sessionTokens no longer keeps a token: Load returns one an older build
+// left in the tab (appui trades it for the cookie), Save keeps nothing
+// and Clear removes the old one.
 type sessionTokens struct{}
 
 func newTokenStore() sessionTokens { return sessionTokens{} }
@@ -74,8 +80,8 @@ func (sessionTokens) Load() (string, error) {
 	return v.String(), nil
 }
 
-func (sessionTokens) Save(token string) error {
-	_, err := call("setItem", tokenKey, token)
+func (sessionTokens) Save(string) error {
+	_, err := call("removeItem", tokenKey)
 	return err
 }
 

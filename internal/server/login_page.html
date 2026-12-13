@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+{{template "space-head"}}
+<meta name="referrer" content="same-origin">
+<title>Masuk · Space HIMASIF</title>
+</head>
+<body>
+{{template "space-bg"}}
+<div class="island{{if .Message}} bad{{end}}" id="island" role="status"><span class="eyes" aria-hidden="true"><i></i><i></i></span><span class="msg">{{.Island}}</span></div>
+<main class="narrow">
+<div class="lockup"><span class="tile">{{template "space-cube"}}</span><span><b>Space</b><small>Ruang Kerja HIMASIF</small></span></div>
+<h1>Masuk ke Space</h1>
+<p class="lead">Pakai email dan kata sandi akun Space-mu. Kamu tetap masuk di peramban ini sampai menekan Keluar.</p>
+{{if .Notice}}<p class="banner ok" role="status"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>{{.Notice}}</span></p>{{end}}
+{{if .Message}}<p class="banner" role="alert">{{template "space-alert-icon"}}<span>{{.Message}}</span></p>{{end}}
+<form method="post" action="/masuk" id="masuk" class="stack">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="next" value="{{.Next}}">
+<div class="fld"><label for="email">Email</label><span class="inp"><input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="{{.Email}}"{{if not .Email}} autofocus{{end}}></span></div>
+<div class="fld"><label for="password">Kata sandi</label><span class="inp"><input id="password" name="password" type="password" autocomplete="current-password" required{{if .Email}} autofocus{{end}}>{{template "space-eye"}}</span></div>
+<button class="btn pri" type="submit" data-verb="Masuk" data-busy="Memeriksa…" data-island="Memeriksa akunmu…">Masuk</button>
+</form>
+<div class="links"><a href="/?akun=lupa">Lupa kata sandi?</a><a href="/?akun=tautan">Buka tautan dari email</a></div>
+<p class="fine c">Akun dibuat lewat undangan dari kadiv.</p>
+</main>
+{{template "space-toast"}}
+<script nonce="{{.Nonce}}">
+(function(){
+{{template "space-busy"}}
+var f = document.getElementById("masuk");
+if (f) busyForm(f);
+})();
+</script>
+</body>
+</html>

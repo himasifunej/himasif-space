@@ -51,6 +51,10 @@ func TestLainnyaHasPanduanAndReplays(t *testing.T) {
 	for _, s := range []string{"Panduan", "Ulangi tur", "Ulangi sambutan Ace"} {
 		h.want(s)
 	}
+	// The menu is longer than a phone (Refleksi, List hari-H): scroll to
+	// the profile part, as a member does.
+	h.tt.Scroll(195, 500, 0, 2000)
+	h.tt.Frame()
 	h.click("Ulangi tur")
 	h.settle()
 	if !h.app.onb.tour.open {

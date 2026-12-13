@@ -74,7 +74,7 @@ func (a *App) sheetContext() string {
 // given on a phone.
 func (a *App) taskSheetPanel(c *ui.Context, tid id.ID) {
 	th := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	phone := isMobile(c)
 	panel := ui.Column(c.Key("task-sheet-panel")).Label("Sheet detail tugas").FillHeight().Shrink(0).MinWidth(0).Background(th.Surface)
 	if phone {

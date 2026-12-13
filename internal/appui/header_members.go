@@ -13,8 +13,10 @@ import (
 type headerMembersState struct {
 	space           id.ID
 	loading, loaded bool
-	err             string
-	items           []api.PersonRef
+	// stale: items are the cache's while the server's load.
+	stale bool
+	err   string
+	items []api.PersonRef
 }
 
 // headerMembers is the canvas' member chip: up to three overlapping
@@ -27,9 +29,14 @@ func (a *App) headerMembers(c *ui.Context, showText bool) {
 	if a.chrome.members.space != sp.ID {
 		a.chrome.members = headerMembersState{space: sp.ID}
 		a.chrome.membersOpen = false
+		// The people this Space had last time, refreshed behind them.
+		if people, ok := a.cache().people[sp.ID]; ok {
+			a.chrome.members.items, a.chrome.members.loaded, a.chrome.members.stale = people, true, true
+		}
 	}
 	m := &a.chrome.members
-	if !m.loading && !m.loaded && m.err == "" {
+	if !m.loading && (!m.loaded || m.stale) && m.err == "" {
+		m.stale = false
 		a.loadHeaderMembers()
 	}
 	t := c.Theme()
@@ -51,17 +58,17 @@ func (a *App) headerMembers(c *ui.Context, showText bool) {
 			})
 		}
 		n, known := a.headerMemberCount(sp)
-		text := "Anggota"
 		switch {
+		case !known && m.err == "":
+			// Not loaded yet: a skeleton where the count goes, never 0
+			// and no word that changes the chip's width (1.0.7 report).
+			skeletonBar(c, "count", 0, float32(map[bool]int{true: 56, false: 14}[showText]), 10)
+		case !known && showText:
+			ui.Text(c, "Anggota").FontSize(12).TextColor(t.TextMuted).MaxLines(1)
 		case known && showText:
-			text = fmt.Sprintf("%d anggota", n)
+			ui.Text(c, fmt.Sprintf("%d anggota", n)).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
 		case known:
-			text = fmt.Sprint(n)
-		case !showText:
-			text = ""
-		}
-		if text != "" {
-			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+			ui.Text(c, fmt.Sprint(n)).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
 		}
 	})
 	if b.Clicked() {
@@ -144,13 +151,16 @@ func (a *App) loadHeaderMembers() {
 			m := &a.chrome.members
 			m.loading = false
 			if err != nil {
-				m.items = nil
-				m.err = a.failed(err)
+				if !m.loaded {
+					m.items = nil
+					m.err = a.failed(err)
+				}
 				return
 			}
 			m.loaded = true
 			m.err = ""
 			m.items = items
+			a.cache().people[sid] = items
 		}
 	})
 }

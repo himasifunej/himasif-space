@@ -141,7 +141,7 @@ func (a *App) meetingsPage(c *ui.Context) {
 		}
 		// The detail keeps room to read (the sidebar and the detail's own
 		// columns); the list gives way first.
-		w, _ := c.Size()
+		w, _ := viewSize(c)
 		listW = min(listW, meetingListMax(w))
 		narrow := listW < meetingListCompact
 		ui.Row(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
@@ -211,7 +211,6 @@ func meetingListMax(w float32) float32 {
 func (a *App) meetingListEdge(c *ui.Context, shown, window float32) {
 	edge := ui.Box(c.Key("meetings-list-resize")).Label("Ubah lebar daftar rapat").Tooltip("Tarik untuk mengubah lebar · panah kiri/kanan").
 		Absolute().Right(0).Top(0).Width(6).FillHeight().Cursor(ui.CursorResizeEW).Focusable()
-	holdTouchPan(edge)
 	set := func(w float32) {
 		a.chrome.preferences.MeetingListWidth = min(max(w, meetingListNarrow), meetingListMax(window))
 	}

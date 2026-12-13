@@ -86,8 +86,9 @@ func cardMenuPlace(anchor ui.Rect, vw, vh, want float32) (at, self ui.Anchor, ma
 // duplicates.
 func (s *State) moveMenu(c *ui.Context, anchor ui.Element, task Task) {
 	t := c.Theme()
-	vw, vh := c.Size()
-	if vw < 720 {
+	_, vh := c.Size()
+	vw, phone := viewport(c)
+	if phone {
 		ui.DialogBase(c, &s.menuOpen, func(backdrop, panel ui.Element) {
 			backdrop.Background(ui.RGBA(0, 0, 0, 0.45)).Justify(ui.End).AlignItems(ui.Stretch)
 			panel.FillWidth().Radius(16, 16, 0, 0).Background(t.Surface).Border(1, t.Border).Padding(8, 8, 16, 8).Label("Menu " + task.Title).FocusGroup(ui.Vertical)

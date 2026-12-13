@@ -52,10 +52,10 @@ func NewOfflineRepository(storage OfflineStorage) *OfflineRepository {
 }
 func offlineHash(s string) string { v := sha256.Sum256([]byte(s)); return hex.EncodeToString(v[:]) }
 func (c *Client) offlineNamespace() string {
-	if c.Offline == nil || c.token() == "" {
+	if c.Offline == nil || c.offlineKey() == "" {
 		return ""
 	}
-	key := "alias-" + offlineHash(c.BaseURL+":"+c.token())
+	key := "alias-" + offlineHash(c.BaseURL+":"+c.offlineKey())
 	c.Offline.mu.Lock()
 	cached := c.Offline.aliases[key]
 	c.Offline.mu.Unlock()
@@ -77,15 +77,35 @@ func (c *Client) offlineNamespace() string {
 	return ns
 }
 func (c *Client) offlineIdentify(user api.User) {
-	if c.Offline == nil || c.token() == "" || user.ID == id.Nil {
+	if c.Offline == nil || c.offlineKey() == "" || user.ID == id.Nil {
 		return
 	}
-	_ = c.Offline.storage.Write("alias-"+offlineHash(c.BaseURL+":"+c.token()), []byte(user.ID.String()))
+	key := "alias-" + offlineHash(c.BaseURL+":"+c.offlineKey())
+	ns := offlineHash(c.BaseURL) + "-" + user.ID.String()
+	c.Offline.mu.Lock()
+	c.Offline.aliases[key] = ns // the web's cookie key may change account
+	c.Offline.mu.Unlock()
+	_ = c.Offline.storage.Write(key, []byte(user.ID.String()))
 	data, err := json.Marshal(user)
 	if err == nil {
 		c.cacheOffline("/api/me", data)
 	}
 }
+
+// forgetOfflineSession forgets which account the session's key was, so
+// a signed-out browser shows no account's cache offline. The cache itself
+// stays for the account's next session.
+func (c *Client) forgetOfflineSession() {
+	if c.Offline == nil || c.offlineKey() == "" {
+		return
+	}
+	key := "alias-" + offlineHash(c.BaseURL+":"+c.offlineKey())
+	c.Offline.mu.Lock()
+	delete(c.Offline.aliases, key)
+	c.Offline.mu.Unlock()
+	_ = c.Offline.storage.Delete(key)
+}
+
 func offlineReadable(path string) bool {
 	if strings.Contains(path, "/lock") || strings.Contains(path, "/draft") || strings.Contains(path, "/history") || strings.Contains(path, "/invitations") || strings.Contains(path, "/users") {
 		return false
@@ -93,7 +113,8 @@ func offlineReadable(path string) bool {
 	if strings.Contains(path, "/whatsapp") || strings.Contains(path, "/wa-") || strings.Contains(path, "/sop") || strings.Contains(path, "/connectors") {
 		return false
 	}
-	return path == "/api/me" || path == "/api/deliveries" || path == "/api/periods" || path == "/api/divisions" || strings.HasPrefix(path, "/api/spaces/") || strings.HasPrefix(path, "/api/tasks/") || strings.HasPrefix(path, "/api/meetings/") || strings.Contains(path, "/spaces") || strings.Contains(path, "/tasks") || strings.HasPrefix(path, "/api/notes/") || strings.HasPrefix(path, "/api/reminders")
+	return path == "/api/me" || path == "/api/deliveries" || path == "/api/periods" || path == "/api/divisions" || strings.HasPrefix(path, "/api/spaces/") || strings.HasPrefix(path, "/api/tasks/") || strings.HasPrefix(path, "/api/meetings/") || strings.Contains(path, "/spaces") || strings.Contains(path, "/tasks") || strings.HasPrefix(path, "/api/notes/") || strings.HasPrefix(path, "/api/reminders") ||
+		strings.HasPrefix(path, "/api/harih/") || strings.HasSuffix(path, "/harih")
 }
 func (c *Client) offlineEpoch() uint64 {
 	ns := c.offlineNamespace()

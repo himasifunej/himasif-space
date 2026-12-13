@@ -103,7 +103,7 @@ func (a *App) spacePicker(c *ui.Context) {
 	a.ensureTasks(true)
 	a.ensureMyMeetings(now)
 	phone := isMobile(c)
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	wide := !phone && w >= pageAsideMin
 	ui.Scroll(c.Key("space-picker")).Fill().Children(func() {
 		ui.Column(c).FillWidth().MaxWidth(pageMaxWidth).Padding(phoneSize(phone, 16, 26)).Gap(14).Children(func() {
@@ -119,7 +119,7 @@ func (a *App) spacePicker(c *ui.Context) {
 				a.pickerPeriods(c)
 			})
 			list := func() {
-				ui.TextInput(c.Key("picker-search"), &a.access.pickerQuery).Label("Cari Space").Placeholder("Cari Space… (Ctrl K mencari di mana saja)").FillWidth()
+				ui.TextInput(c.Key("picker-search"), &a.access.pickerQuery).Label("Cari Space").Placeholder("Cari Space… (Ctrl K mencari di mana saja)").Search().FillWidth()
 				if a.access.notice != "" {
 					pageNotice(c, "lock", "Akses diperbarui", a.access.notice)
 				}

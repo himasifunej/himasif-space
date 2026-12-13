@@ -100,6 +100,12 @@ type NoteBlock struct {
 	Variant  string         `json:"variant,omitempty"`  // callout: info, decision
 	Minutes  int            `json:"minutes,omitempty"`  // heading: planned agenda minutes
 	Children []NoteBlock    `json:"children,omitempty"` // toggle: one level deep
+	// ID names a block for tools that change one block (1.1). Blocks an AI
+	// adds always have one; others get one when an AI first needs it.
+	ID string `json:"id,omitempty"`
+	// Source says the block was written by an AI, not by a person (1.1):
+	// it is shown "oleh <AI>". Empty for blocks people wrote.
+	Source *BlockSource `json:"source,omitempty"`
 	// Raw is a block of a type this build does not know, exactly as it was
 	// received; it is written back unchanged. Empty for known types.
 	Raw json.RawMessage `json:"-"`
@@ -171,6 +177,12 @@ type Note struct {
 	Lock            *NoteLock   `json:"lock,omitempty"`
 	// Tags are lowercase words the writers chose (C6).
 	Tags []string `json:"tags,omitempty"`
+	// Kind is the note's kind (NoteKind*, "" for none) and Visibility who
+	// may read it (NoteVisibility*). Proker is the proker it belongs to.
+	// Older servers leave them out (1.1).
+	Kind       string     `json:"kind,omitempty"`
+	Visibility string     `json:"visibility,omitempty"`
+	Proker     *ProkerRef `json:"proker,omitempty"`
 	// PublicLink is the live "Publik lewat tautan", if any. Its token is
 	// never sent again after it was made.
 	PublicLink  *NotePublicLink  `json:"publicLink,omitempty"`
@@ -211,6 +223,12 @@ type NoteCreateRequest struct {
 	// scheduled meeting (title, time, place, agenda from its description)
 	// and links the meeting to the note (C5).
 	MeetingID *id.ID `json:"meetingId,omitempty"`
+	// Kind, Visibility and ProkerID (1.1): empty means none, the Space's
+	// division and no proker. A proker's notes default to its main note's
+	// visibility.
+	Kind       string `json:"kind,omitempty"`
+	Visibility string `json:"visibility,omitempty"`
+	ProkerID   *id.ID `json:"prokerId,omitempty"`
 }
 
 // NoteWriteRequest replaces a note's title and content. ExpectedVersion

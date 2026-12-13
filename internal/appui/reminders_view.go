@@ -272,7 +272,7 @@ func (a *App) reminderListColumn(c *ui.Context) {
 	ui.Column(c.Key("rm-tools")).FillWidth().Padding(14, 16, 10, 16).Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Height(34).Gap(8).AlignItems(ui.Center).Padding(0, 10).Radius(8).Border(1, t.Border).Children(func() {
 			ui.Icon(c, spaceIcon("search")).Size(16, 16).TextColor(faint(t)).Shrink(0)
-			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari pengingat").Placeholder("Cari judul atau catatan…")
+			ui.TextInputBase(c.Key("reminder-filter"), &st.filter).Grow(1).MinWidth(0).FontSize(13).Label("Cari pengingat").Placeholder("Cari judul atau catatan…").Search()
 		})
 		if i := quietSeg(c, "Daftar pengingat", []string{"Aktif", "Selesai", "Dibagikan kepadaku"}, nil, st.tab); i >= 0 && i != st.tab {
 			st.tab, st.picked = i, nil
@@ -615,7 +615,7 @@ func (a *App) reminderHistory(c *ui.Context, r api.Reminder) {
 		for i, h := range st.history {
 			ui.Row(c.Key(i)).Gap(6).Children(func() {
 				ui.Text(c, timeutil.DateClock(h.OccurredAt, wib())).FontSize(12).TextColor(c.Theme().TextMuted)
-				muted(c, "· "+reminderAuditLabel(h.Action)).FontSize(12)
+				muted(c, "· "+reminderAuditText(h)).FontSize(12)
 			})
 		}
 	})
@@ -762,7 +762,7 @@ func reminderPill(c *ui.Context, key, label, icon, text, note string, on bool) u
 
 func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 	ws := a.when(reminderWhenKey)
-	ws.open, ws.clockTab, ws.minutes = true, clock, false
+	ws.open, ws.clockTab = true, clock
 	if day, err := time.Parse(time.DateOnly, d.date); err == nil {
 		ws.picker.month = day
 	}
@@ -772,7 +772,7 @@ func (a *App) openReminderWhen(d *reminderDraft, clock bool) {
 }
 
 // reminderWhenDialog is Space's date-and-time picker for the sentence:
-// the calendar and the analog clock, Tanpa jam, Selesai. Always WIB.
+// the calendar and the clock, Tanpa jam, Selesai. Always WIB.
 func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 	ws := a.when(reminderWhenKey)
 	a.whenDialog(c, reminderWhenKey, "Waktu pengingat", ws, func(wide bool) {
@@ -787,7 +787,7 @@ func (a *App) reminderWhenDialog(c *ui.Context, d *reminderDraft) {
 			if d.date != before && !wide {
 				ws.clockTab = true
 			}
-		}, func() { clockPicker(c, reminderWhenKey, &d.clock) })
+		}, func() { a.clockPicker(c, reminderWhenKey, &d.clock) })
 	}, func() {
 		if spaceButton(c, "Tanpa jam", "close", false).Clicked() {
 			d.clock = ""
@@ -925,7 +925,7 @@ func (a *App) reminderRecipientsView(c *ui.Context, blocked bool) {
 				}
 				return
 			}
-			ui.TextInput(c.Key("reminder-recipient-filter"), &st.recipientFilter).FillWidth().Label("Cari akun penerima").Placeholder("Cari nama…")
+			ui.TextInput(c.Key("reminder-recipient-filter"), &st.recipientFilter).FillWidth().Label("Cari akun penerima").Placeholder("Cari nama…").Search()
 			q := strings.ToLower(strings.TrimSpace(st.recipientFilter))
 			count := 0
 			for _, m := range st.candidates {
@@ -958,6 +958,15 @@ func (a *App) reminderRecipientsView(c *ui.Context, blocked bool) {
 			}
 		})
 	})
+}
+
+// reminderAuditText is one line of a reminder's history; a change an AI
+// made names it ("Pengingat dibuat lewat Muse", ADR 0004).
+func reminderAuditText(h api.ReminderAuditEntry) string {
+	if h.Via != "" {
+		return reminderAuditLabel(h.Action) + " lewat " + h.Via
+	}
+	return reminderAuditLabel(h.Action)
 }
 
 func reminderAuditLabel(action string) string {

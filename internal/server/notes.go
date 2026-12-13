@@ -29,26 +29,65 @@ const noteLockTTL = 5 * time.Minute
 // note's space; manage needs notes.manage on the owner division; comment
 // needs comments.write in the space. All writes require an open period.
 func (s *Server) noteAccess(ctx context.Context, q store.Querier, p *principal, period api.Period, n *store.NoteRow) error {
-	view, err := s.spaceView(ctx, q, p, n.SpaceID)
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(view.Capabilities, api.CapNotesRead) {
+	// Pribadi (1.1): only the note's writer reads it, whoever else may
+	// read the Space; the shared admin account included.
+	if n.Visibility == api.NoteVisibilityPrivate && n.CreatedBy.ID != p.User.ID {
 		return errForbidden
 	}
-	comment := slices.Contains(view.Capabilities, api.CapCommentsWrite)
-
-	// Management belongs to the note's owner division, even in a shared
-	// space: a Humas kadiv cannot edit a Mediatek note shared into Medhum.
-	rr := &http.Request{}
-	rr.SetPathValue("periodId", period.ID.String())
-	rr.SetPathValue("divisionId", n.OwnerDivisionID.String())
-	sc, err := s.loadScope(ctx, q, rr, p, store.LockNone)
-	if err != nil {
+	open := period.Status != api.PeriodClosed
+	// The notulen of the note's meeting and the chair of its proker may
+	// write it even from another division (1.1: notulen boleh siapa saja),
+	// while they are board members of the period.
+	notetaker, chair, err := s.store.NoteWriters(ctx, q, n.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	open := period.Status != api.PeriodClosed
-	manage := open && slices.Contains(sc.caps, api.CapNotesManage)
+	writer := !p.admin() && (notetaker != nil && *notetaker == p.User.ID || chair != nil && *chair == p.User.ID)
+
+	view, err := s.spaceView(ctx, q, p, n.SpaceID)
+	if err != nil && !errors.Is(err, errForbidden) && !errors.Is(err, errNotFound) {
+		return err
+	}
+	spaceRead := err == nil && slices.Contains(view.Capabilities, api.CapNotesRead)
+	var manage, comment, share bool
+	if spaceRead {
+		comment = slices.Contains(view.Capabilities, api.CapCommentsWrite)
+		// Management belongs to the note's owner division, even in a shared
+		// space: a Humas kadiv cannot edit a Mediatek note shared into Medhum.
+		rr := &http.Request{}
+		rr.SetPathValue("periodId", period.ID.String())
+		rr.SetPathValue("divisionId", n.OwnerDivisionID.String())
+		sc, err := s.loadScope(ctx, q, rr, p, store.LockNone)
+		if err != nil {
+			return err
+		}
+		manage = open && slices.Contains(sc.caps, api.CapNotesManage)
+		if !manage && writer && open {
+			manage = true
+		}
+		share = canShareNote(manage, sc, n, p.User.ID)
+	} else {
+		// Outside the Space: a "Semua pengurus" note is read by every board
+		// member of the period; its notulen and proker chair also write it.
+		if p.admin() || n.Visibility != api.NoteVisibilityPengurus && !writer {
+			return errForbidden
+		}
+		member, err := s.store.ActivePeriodMember(ctx, q, period.ID, p.User.ID)
+		if err != nil {
+			return err
+		}
+		if !member {
+			return errForbidden
+		}
+		manage = open && writer
+		comment = open && writer
+	}
+	if n.Visibility == api.NoteVisibilityPrivate && n.CreatedBy.ID != p.User.ID {
+		manage = false
+	}
+	if n.Visibility == "" {
+		n.Visibility = api.NoteVisibilityDivision
+	}
 
 	lease, held, err := s.store.NoteLock(ctx, q, n.ID)
 	if err != nil {
@@ -69,7 +108,7 @@ func (s *Server) noteAccess(ctx context.Context, q store.Querier, p *principal, 
 		canEdit = false
 	}
 	n.Permissions = api.NotePermissions{UploadFiles: manage && s.cfg.AttachmentDir != "", MaxAttachmentBytes: s.attachmentLimit(), Manage: manage, Comment: open && comment, CanEdit: canEdit,
-		Share: canShareNote(manage, sc, n, p.User.ID)}
+		Share: share}
 	return s.noteSharing(ctx, q, n)
 }
 
@@ -302,6 +341,9 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, p *principal
 		n := store.NoteRow{Note: api.Note{ID: id.New(), SpaceID: sid, PeriodID: period.ID, OwnerDivisionID: did,
 			Title: title, Content: content, TemplateKind: kind, Version: 1, CreatedBy: taskPerson(p),
 			CreatedAt: now, UpdatedAt: now}}
+		if err := s.fillNoteMeta(ctx, q, &n, req.Kind, req.Visibility, req.ProkerID, meeting != nil); err != nil {
+			return err
+		}
 		if meeting != nil {
 			n.MeetingID = &meeting.ID
 		}
@@ -386,7 +428,7 @@ func (s *Server) updateNote(w http.ResponseWriter, r *http.Request, p *principal
 			return conflict("Anda belum memegang kunci editor note ini, atau kunci sudah kedaluwarsa. Ambil kunci lalu coba lagi.")
 		}
 		before := n.Note
-		n.Title, n.Content = title, req.Content
+		n.Title, n.Content = title, keepBlockMeta(n.Content, req.Content)
 		n.Version++
 		n.UpdatedAt = now
 		if err := s.store.SaveNote(ctx, q, *n); err != nil {
@@ -415,7 +457,7 @@ func (s *Server) deleteNote(w http.ResponseWriter, r *http.Request, p *principal
 			return errForbidden
 		}
 		before := n.Note
-		if err := s.store.DeleteNote(r.Context(), q, n.ID, s.now().UTC().Truncate(time.Microsecond)); err != nil {
+		if err := s.store.DeleteNote(r.Context(), q, n.ID, s.now().UTC().Truncate(time.Microsecond), p.User.ID); err != nil {
 			return err
 		}
 		return s.noteEvent(r, q, p, n, "note.delete", "", before, nil)

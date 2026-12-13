@@ -49,20 +49,20 @@ func TestScheduleDialogTwentyFourHour(t *testing.T) {
 		h.click("Jadwal tugas")
 		h.tt.Frame()
 		h.click("Edit Tenggat")
-		if w < 600 {
-			h.click("Jam")
-			h.tt.Frame()
-		}
-		for _, s := range []string{"Jam, 24 jam", "Jam 23", "Menit 45"} {
-			h.want(s)
-		}
-		for _, s := range []string{"AM", "PM", "Ubah AM atau PM"} {
+		// One clock (#122): a typed field and its arrows; no grid of
+		// hours, no quarter hours, no slider, no AM/PM.
+		h.want("Jam")
+		for _, s := range []string{"Jam 23", "Menit 45", "Menit", "AM", "PM", "Ubah AM atau PM"} {
 			h.dontWant(s)
 		}
-		h.click("Jam 21")
-		h.click("Menit 15")
-		if got := h.app.tasks.draft.deadlineTime; got != "21.15" {
-			t.Fatalf("%d: deadline time %q", w, got)
+		h.click("Majukan jam 5 menit")
+		if got := h.app.tasks.draft.deadlineTime; got != "16.05" {
+			t.Fatalf("%d: deadline time after +5 %q", w, got)
+		}
+		h.click("Mundurkan jam 5 menit")
+		h.click("Mundurkan jam 5 menit")
+		if got := h.app.tasks.draft.deadlineTime; got != "15.55" {
+			t.Fatalf("%d: deadline time after -5 -5 %q", w, got)
 		}
 		h.want("Tenggat")
 		captureNativeUI(t, h, map[int]string{1440: "jadwal-jam-24-1440", 390: "jadwal-jam-24-390"}[w])

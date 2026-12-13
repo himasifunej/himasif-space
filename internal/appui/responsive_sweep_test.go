@@ -14,8 +14,11 @@ import (
 )
 
 // sweepWidths are the widths the owner checks the app at (1.0.1): two
-// phones, a tablet, a small and a usual laptop.
-var sweepWidths = [][2]int{{360, 740}, {390, 844}, {768, 1024}, {1024, 768}, {1440, 900}}
+// phones (and a big one), a tablet, a small and a usual laptop; the
+// medium widths of the 1.0.7 report (900, 1100), where the window is a
+// desktop's but narrow; and both sides of the phone layout's gap (#108:
+// phone below 768, desktop from 800).
+var sweepWidths = [][2]int{{360, 740}, {390, 844}, {430, 932}, {767, 1024}, {768, 1024}, {800, 1024}, {900, 800}, {1024, 768}, {1100, 800}, {1440, 900}}
 
 // sweepRoute is a page of the sweep: open puts the app on it.
 type sweepRoute struct {
@@ -45,6 +48,16 @@ func sweepRoutes() []sweepRoute {
 				{ID: id.New(), Title: "Desain Lesson Learned untuk unggahan Instagram minggu depan", Category: "Desain", Assignee: api.PersonRef{DisplayName: "Ani Wulandari"}, Progress: api.TaskDoing},
 				{ID: id.New(), Title: "Konsep Mingper 11", Category: "Konten", Assignee: api.PersonRef{DisplayName: "PJ Humas"}, Progress: api.TaskTodo},
 			}}
+			h.app.navigate(PathSpaces)
+		}},
+		{"beranda", func(h *harness) {
+			h.app.selectSpace(h.app.access.spaces[0].ID)
+			h.app.chrome.tab = "Beranda"
+			h.app.navigate(PathSpaces)
+		}},
+		{"anggota", func(h *harness) {
+			h.app.selectSpace(h.app.access.spaces[0].ID)
+			h.app.chrome.tab = "Anggota"
 			h.app.navigate(PathSpaces)
 		}},
 		{"space-saya", func(h *harness) {
@@ -103,7 +116,9 @@ func sweepProblems(h *harness, w, hgt int) []string {
 			// A line of text cut by the window: nothing is meant to touch
 			// its edge but areas and panels, taller than a line.
 			out = append(out, fmt.Sprintf("%q cut at the right edge at %+v", s, r))
-		case utf8.RuneCountInString(s) >= 10 && r.W < 40 && r.H > 2*r.W && r.Y > 0 && !peek,
+		// A one-line tab cut by the left of a row scrolled sideways (the
+		// Space tabs scrolled to Anggota) is no taller than a line.
+		case utf8.RuneCountInString(s) >= 10 && r.W < 40 && r.H > 2*r.W && r.H > 48 && r.Y > 0 && !peek,
 			// A sentence in a column of a few letters ("Pilih perint-ah").
 			utf8.RuneCountInString(s) >= 30 && r.W < 90 && r.H > 60 && r.Y > 0 && !peek:
 			out = append(out, fmt.Sprintf("%q squeezed to %+v", s, r))

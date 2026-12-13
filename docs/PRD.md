@@ -101,7 +101,7 @@ Baseline keterlambatan, rentang evaluasi keberhasilan, dan target numerik belum 
 |---|---|---|
 | Anggota | Melihat pekerjaan divisi, menjalankan tugas sendiri, menawarkan bantuan, membaca notes, menerima reminder | Divisi/periode dan ruang bersama yang diizinkan |
 | Kadiv asli | Mengelola divisi, PJ, deadline, tinjauan, role, undangan, arsip, bot dan role 45 | Divisi/periode yang dipimpinnya |
-| Pendamping Kadiv | Delegasi, deadline, ping, dan tinjauan kecocokan hasil | Tidak mengelola role/akses atau koneksi WA secara default |
+| Pendamping Kadiv | Setara kadiv untuk operasional: delegasi, deadline, ping, tinjauan kecocokan hasil, proker, dan pengingat notulen langkah kadiv (keputusan PDM-01, 12 Des 2026); bisa lebih dari satu per divisi | Tidak mengelola role/akses, undangan, 45, atau koneksi WA |
 | Pemegang 45 | Kewenangan operasional kadiv termasuk pengelolaan WA | Dilarang mengubah role atau akses; tidak dapat mencopot/mengangkat 45 |
 | Humas | Kalender, konsep/caption, follow-up dan publikasi | Space Humas dan pekerjaan Medhum |
 | Mediatek | Desain, tekno, video, delegasi internal | Space Mediatek dan pekerjaan Medhum |
@@ -120,6 +120,7 @@ Baseline keterlambatan, rentang evaluasi keberhasilan, dan target numerik belum 
 | Berkomentar dan mengajukan bantuan | Ya | Ya | Ya | Ya | Sesuai keanggotaan |
 | Mengatur delegasi, PJ dan deadline | Tidak | Ya | Ya | Ya | Sesuai kewenangan |
 | Meninjau kecocokan hasil | Tidak | Ya | Ya | Ya | Sesuai kewenangan |
+| Membuat dan mengelola proker | Tidak | Ya | Tidak | Ya | Tidak |
 | Mengirim ping organisasi | Tidak secara default | Ya | Ya | Ya | Sesuai kewenangan |
 | Mengelola konfigurasi/koneksi WA | Tidak | Tidak secara default | Ya | Ya | Pemulihan/administrasi |
 | Mengundang anggota / memberi akses arsip | Tidak | Tidak | Tidak | Ya | Ya |

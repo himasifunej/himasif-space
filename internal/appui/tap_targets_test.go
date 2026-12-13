@@ -228,6 +228,12 @@ func TestPhoneTapTargetsAreAtLeast44(t *testing.T) {
 			b.tt.Frame()
 			b.settle()
 		}
+	}, "Tugas ponsel 1")
+	// A phone shows one lane at a time (#108): the other lane's cards
+	// are a tap on its count away.
+	wb.visit("Space Board tugas, Dikerjakan", func() {
+		b.click("Dikerjakan · 1")
+		b.tt.Frame()
 	}, "Tugas ponsel 2")
 	if os.Getenv("SPACE_UI_CAPTURE_DIR") != "" {
 		// The same board on a laptop, light theme: the denser desktop

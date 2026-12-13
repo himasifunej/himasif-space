@@ -225,7 +225,7 @@ func (a *App) guideView(c *ui.Context) {
 					st.role = roles[i]
 				}
 			})
-			ui.TextInput(c.Key("guide-search"), &st.query).Label("Cari panduan").Placeholder("Cari: undang, WhatsApp, timer, periode…").FillWidth().MaxWidth(560)
+			ui.TextInput(c.Key("guide-search"), &st.query).Label("Cari panduan").Placeholder("Cari: undang, WhatsApp, timer, periode…").Search().FillWidth().MaxWidth(560)
 			list := a.guideMatches(role, st.query)
 			if len(list) == 0 {
 				pageEmpty(c, "search", "Tidak ada panduan yang cocok", "Coba kata lain, atau ganti role di atas.")
@@ -371,7 +371,7 @@ func (a *App) guidePanel(c *ui.Context) {
 func (a *App) guideSheet(c *ui.Context) {
 	a.ensureGuides()
 	t := c.Theme()
-	w, h := c.Size()
+	w, h := viewSize(c)
 	ui.DialogBase(c.Key("guide-sheet"), &a.guide.panel, func(backdrop, panel ui.Element) {
 		dialogMotion(backdrop, panel)
 		backdrop.Background(ui.RGBA(0, 0, 0, .45)).Justify(ui.End)

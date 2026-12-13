@@ -147,7 +147,7 @@ func (a *App) rowActionsMenu(c *ui.Context, spec rowActionsSpec, more []rowActio
 	}
 	if isMobile(c) {
 		if open {
-			w, h := c.Size()
+			w, h := viewSize(c)
 			ui.DialogBase(c.Key("row-sheet-"+spec.key), &open, func(backdrop, panel ui.Element) {
 				dialogMotion(backdrop, panel)
 				backdrop.Background(ui.RGBA(0, 0, 0, .45)).Justify(ui.End)
@@ -213,7 +213,7 @@ func listWidth(c *ui.Context, list ui.Element) float32 {
 	if w := list.Bounds().W; w > 0 {
 		return w
 	}
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	if !isMobile(c) {
 		w -= 320
 	}

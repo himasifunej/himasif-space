@@ -31,8 +31,12 @@ type Config struct {
 	Env                string // "development" or "production"
 	HTTPAddr           string
 	PublicURL          string // where people open Space, for links in emails
-	DatabaseURL        string
-	WebDir             string // the built web app to serve at /, "" for none
+	// SiteIndex lets search engines index the landing page and the docs
+	// (SPACE_SITE_INDEX=true|false; true in production by default). The
+	// web app itself is never indexed.
+	SiteIndex   bool
+	DatabaseURL string
+	WebDir      string // the built web app to serve at /, "" for none
 	// GuidesDir holds the in-app guide as Markdown files
 	// (SPACE_GUIDES_DIR); "" serves the guide built in.
 	GuidesDir string
@@ -117,6 +121,15 @@ func Load() (Config, error) {
 		},
 	}
 	var errs []error
+	switch v := get("SPACE_SITE_INDEX", ""); v {
+	case "":
+		c.SiteIndex = c.Env == "production"
+	case "true", "1":
+		c.SiteIndex = true
+	case "false", "0":
+	default:
+		errs = append(errs, fmt.Errorf("SPACE_SITE_INDEX must be true or false, not %q", v))
+	}
 	switch c.RunMode {
 	case RunLive:
 	case RunIsolatedRestore, RunMaintenance:

@@ -10,6 +10,10 @@ import (
 )
 
 type chromeState struct {
+	// phone is the layout of the last frame (decideLayout): kept so that
+	// Otomatis changes only past the gap between phoneBelow and
+	// desktopFrom.
+	phone bool
 	// notice is a message shown as a toast on the next frame.
 	notice      string
 	preferences Preferences
@@ -58,6 +62,9 @@ func (a *App) resetWorkspace() {
 	a.whatsapp = whatsappUIState{seq: a.whatsapp.seq + 1}
 	a.connectors = connectorUIState{seq: a.connectors.seq + 1}
 	a.medhum = medhumState{seq: a.medhum.seq + 1}
+	// Another account's AIs must not show, be told apart as new, nor
+	// count in the sidebar (#135).
+	a.integrations, a.aiPromo = integrationsUIState{}, aiPromoState{}
 	p, err := a.chrome.preferences, a.chrome.preferencesErr
 	a.chrome = chromeState{preferences: p, preferencesErr: err, tab: "Beranda", settingsTab: "Akun"}
 	a.workspace = workspaceui.New()
@@ -163,7 +170,7 @@ func popover(c *ui.Context, anchor ui.Element, open *bool, width float32, fn fun
 func labeledPopover(c *ui.Context, anchor ui.Element, open *bool, width float32, label string, fn func()) {
 	ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
 		t := c.Theme()
-		ww, wh := c.Size()
+		ww, wh := viewSize(c)
 		width = max(min(width, ww-24), 0)
 		popPanel(panel, 1).Margin(6, 0, 0, 0).Width(width).MaxHeight(min(420, wh-72)).Clip().Padding(12).Gap(6).Radius(12).Background(t.Surface).Border(1, t.Border).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .25))
 		if label != "" {
@@ -203,6 +210,8 @@ func (a *App) shell(c *ui.Context) {
 	a.tickOffline(c.Now())
 	a.TickEmergencySheet(c.Now())
 	a.tickRealtime(c)
+	a.tickIntegrations()
+	a.aiPromoTick(c)
 	a.tickNotes(c.Now())
 	a.tickDeliveries(c.Now())
 	c.After(15 * time.Second)
@@ -221,11 +230,16 @@ func (a *App) shell(c *ui.Context) {
 	} else {
 		c.After(next.Sub(c.Now()))
 	}
+	if a.harihModeRoot(c) {
+		a.toasts(c)
+		return
+	}
 	if isMobile(c) {
 		a.mobileShell(c)
 		a.meetingSheetRoot(c)
 		a.noteSheetRoot(c)
 		a.pingDialog(c)
+		a.aiFlowRoot(c)
 		a.onboardingOverlays(c)
 		a.updateCardView(c)
 		a.toasts(c)
@@ -270,6 +284,7 @@ func (a *App) shell(c *ui.Context) {
 	a.meetingSheetRoot(c)
 	a.noteSheetRoot(c)
 	a.pingDialog(c)
+	a.aiFlowRoot(c)
 	a.onboardingOverlays(c)
 	a.updateCardView(c)
 	a.toasts(c)
@@ -277,7 +292,7 @@ func (a *App) shell(c *ui.Context) {
 
 func (a *App) toasts(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	for _, q := range a.chrome.toastQueue {
 		c.AddToast(q)
 	}
@@ -292,14 +307,26 @@ func (a *App) toasts(c *ui.Context) {
 		if a.chrome.sheetShown {
 			bottom = 84
 		}
-		if w < mobileMaxWidth {
-			viewport.AlignItems(ui.Center).Padding(16, 16, max(bottom, 80), 16)
+		phone := isMobile(c)
+		if phone {
+			// Above Ace's bar, as if growing out of it (#108).
+			_, safe := a.safeArea(c)
+			viewport.AlignItems(ui.Center).Padding(16, 16, islandBarHeight+12+safe+8, 16)
+			if a.chrome.sheetShown {
+				viewport.Padding(16, 16, max(bottom, 80)+safe, 16)
+			}
 		} else {
 			viewport.AlignItems(ui.End).Padding(16, 24, bottom, 16)
 		}
 		for _, toast := range toasts {
 			parts := ui.ToastBase(c, toast)
-			parts.Root.Transition(motionToast).Width(min(float32(330), w-32)).Row().AlignItems(ui.Center).Padding(14).Gap(10).Radius(10).Background(t.Surface).Border(1, t.Border).Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, .2)).Children(func() {
+			parts.Root.Transition(motionToast).Width(min(float32(330), w-32)).Row().AlignItems(ui.Center).Padding(14).Gap(10).Radius(10).Background(t.Surface).Border(1, t.Border).Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, .2))
+			fg, sub := t.Text, t.TextMuted
+			if phone {
+				fg, sub = islandText, ui.RGBA(islandText.R, islandText.G, islandText.B, .7)
+				parts.Root.Width(w-2*islandBarGap).Radius(22).Padding(10, 10, 10, 16).Background(islandBlack).Border(1, islandBorder).TextColor(islandText)
+			}
+			parts.Root.Children(func() {
 				icon, color := "info", t.Accent
 				switch toast.Type {
 				case "success":
@@ -313,19 +340,19 @@ func (a *App) toasts(c *ui.Context) {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, toast.Title).Bold()
 					if toast.Description != "" {
-						muted(c, toast.Description)
+						ui.Text(c, toast.Description).FontSize(12).TextColor(sub)
 					}
 				})
 				if toast.Action != "" {
-					act := parts.ActionButton().Label(toast.Action).Height(phoneSize(w < mobileMaxWidth, 44, 32)).Padding(0, 10).Gap(6).Radius(8).Row().AlignItems(ui.Center).Shrink(0).Border(1, t.Border)
+					act := parts.ActionButton().Label(toast.Action).Height(phoneSize(isMobile(c), 44, 32)).Padding(0, 10).Gap(6).Radius(8).Row().AlignItems(ui.Center).Shrink(0).Border(1, t.Border)
 					if act.Hovered() {
 						act.Background(t.SurfaceHover)
 					}
 					act.FocusRing(act.FocusVisible()).Children(func() {
 						if toast.Type == toastUndo {
-							ui.Icon(c, spaceIcon("undo")).Size(15, 15).TextColor(t.Text)
+							ui.Icon(c, spaceIcon("undo")).Size(15, 15).TextColor(fg)
 						}
-						ui.Text(c, toast.Action).FontSize(13).FontWeight(600).TextColor(t.Text)
+						ui.Text(c, toast.Action).FontSize(13).FontWeight(600).TextColor(fg)
 					})
 				}
 				parts.CloseButton().Label("Tutup pesan").Size(26, 26).Center().Children(func() { ui.Icon(c, spaceIcon("close")).Size(14, 14) })
@@ -377,8 +404,8 @@ func (a *App) pingDialog(c *ui.Context) {
 	}
 	a.pingUI.boxOpen = false
 	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
+	w, h := viewSize(c)
+	phone := isMobile(c)
 	ui.DialogBase(c.Key("ping-dialog"), &a.chrome.pingOpen, func(backdrop, panel ui.Element) {
 		dialogMotion(backdrop, panel)
 		backdrop.Background(ui.RGBA(0, 0, 0, .45))

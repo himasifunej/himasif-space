@@ -23,13 +23,14 @@ type Reminder struct {
 	DueOn       *timeutil.Date
 	DueAt       *time.Time
 	TimeZone    string
+	List        string
 	Shared      bool
 	CompletedAt *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
-const reminderColumns = `id, owner_id, title, notes, due_kind, due_on, due_at, time_zone, shared, completed_at, created_at, updated_at`
+const reminderColumns = `id, owner_id, title, notes, due_kind, due_on, due_at, time_zone, list, shared, completed_at, created_at, updated_at`
 
 func scanReminder(row pgx.Row) (Reminder, error) {
 	var r Reminder
@@ -37,7 +38,7 @@ func scanReminder(row pgx.Row) (Reminder, error) {
 	var hasDue bool
 	// due_on is scanned into a nullable date through a pointer below.
 	err := row.Scan(&r.ID, &r.OwnerID, &r.Title, &r.Notes, &r.DueKind, &nullDate{&due, &hasDue}, &r.DueAt,
-		&r.TimeZone, &r.Shared, &r.CompletedAt, &r.CreatedAt, &r.UpdatedAt)
+		&r.TimeZone, &r.List, &r.Shared, &r.CompletedAt, &r.CreatedAt, &r.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Reminder{}, ErrNotFound
 	}
@@ -82,16 +83,26 @@ func collectReminders(rows pgx.Rows, err error) ([]Reminder, error) {
 // VisibleReminders orders all owned and explicitly received reminders together.
 // Date-only remains a date in the returned object; the ordering cast never
 // adds a persisted or displayed time. The database connection uses UTC.
-func (s *Store) VisibleReminders(ctx context.Context, q Querier, user id.ID) ([]Reminder, error) {
+// Reminders without a time are left out unless undated: clients before 1.1
+// cannot show them. They sort after the dated ones.
+func (s *Store) VisibleReminders(ctx context.Context, q Querier, user id.ID, undated bool) ([]Reminder, error) {
 	return collectReminders(q.Query(ctx, `select `+columnsPrefixed("r")+` from reminders r
- where r.owner_id=$1 or (r.shared and exists (
-  select 1 from reminder_shares sh where sh.reminder_id=r.id and sh.recipient_id=$1))
- order by r.completed_at is not null, coalesce(r.due_at,r.due_on::timestamptz),r.created_at,r.id`, user))
+ where (r.owner_id=$1 or (r.shared and exists (
+  select 1 from reminder_shares sh where sh.reminder_id=r.id and sh.recipient_id=$1)))
+  and ($2 or r.due_kind<>'none')
+ order by r.completed_at is not null, coalesce(r.due_at,r.due_on::timestamptz) nulls last,r.created_at,r.id`, user, undated))
+}
+
+// OwnedReminders returns the reminders user owns, undated ones included,
+// in the order of VisibleReminders: what an AI working for them may see.
+func (s *Store) OwnedReminders(ctx context.Context, q Querier, user id.ID) ([]Reminder, error) {
+	return collectReminders(q.Query(ctx, `select `+columnsPrefixed("r")+` from reminders r where r.owner_id=$1
+ order by r.completed_at is not null, coalesce(r.due_at,r.due_on::timestamptz) nulls last,r.created_at,r.id`, user))
 }
 
 func columnsPrefixed(alias string) string {
 	return alias + `.id, ` + alias + `.owner_id, ` + alias + `.title, ` + alias + `.notes, ` + alias + `.due_kind, ` +
-		alias + `.due_on, ` + alias + `.due_at, ` + alias + `.time_zone, ` + alias + `.shared, ` +
+		alias + `.due_on, ` + alias + `.due_at, ` + alias + `.time_zone, ` + alias + `.list, ` + alias + `.shared, ` +
 		alias + `.completed_at, ` + alias + `.created_at, ` + alias + `.updated_at`
 }
 
@@ -112,17 +123,17 @@ func (s *Store) ReminderVisibleTo(ctx context.Context, q Querier, rid, user id.I
 // CreateReminder inserts a reminder.
 func (s *Store) CreateReminder(ctx context.Context, q Querier, r Reminder) error {
 	_, err := q.Exec(ctx, `insert into reminders
-		(id, owner_id, title, notes, due_kind, due_on, due_at, time_zone, shared, completed_at, created_at, updated_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)`,
-		r.ID, r.OwnerID, r.Title, r.Notes, r.DueKind, r.DueOn, r.DueAt, r.TimeZone, r.Shared, r.CompletedAt, r.CreatedAt)
+		(id, owner_id, title, notes, due_kind, due_on, due_at, time_zone, list, shared, completed_at, created_at, updated_at)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
+		r.ID, r.OwnerID, r.Title, r.Notes, r.DueKind, r.DueOn, r.DueAt, r.TimeZone, r.List, r.Shared, r.CompletedAt, r.CreatedAt)
 	return err
 }
 
-// UpdateReminderContent changes a reminder's title, notes and due time.
+// UpdateReminderContent changes a reminder's title, notes, due time and list.
 func (s *Store) UpdateReminderContent(ctx context.Context, q Querier, r Reminder, now time.Time) error {
 	_, err := q.Exec(ctx, `update reminders set title = $2, notes = $3, due_kind = $4, due_on = $5, due_at = $6,
-		time_zone = $7, updated_at = $8 where id = $1`,
-		r.ID, r.Title, r.Notes, r.DueKind, r.DueOn, r.DueAt, r.TimeZone, now)
+		time_zone = $7, list = $9, updated_at = $8 where id = $1`,
+		r.ID, r.Title, r.Notes, r.DueKind, r.DueOn, r.DueAt, r.TimeZone, now, r.List)
 	return err
 }
 
@@ -208,7 +219,8 @@ func (s *Store) SetReminderDefaultShare(ctx context.Context, q Querier, user id.
 // ReminderAudit returns the recorded changes to a reminder, the latest
 // first, for its owner (AC-09).
 func (s *Store) ReminderAudit(ctx context.Context, q Querier, rid id.ID) ([]api.ReminderAuditEntry, error) {
-	rows, err := q.Query(ctx, `select action, actor_user_id, occurred_at, before, after from audit_events
+	rows, err := q.Query(ctx, `select action, actor_user_id, occurred_at, before, after,
+		case when source = 'ai' then coalesce(after->>'via', '') else '' end from audit_events
 		where target_type = 'reminder' and target_id = $1 order by occurred_at desc, id desc`, rid)
 	if err != nil {
 		return nil, err
@@ -216,7 +228,7 @@ func (s *Store) ReminderAudit(ctx context.Context, q Querier, rid id.ID) ([]api.
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.ReminderAuditEntry, error) {
 		var e api.ReminderAuditEntry
 		var before, after []byte
-		if err := r.Scan(&e.Action, &e.ActorUserID, &e.OccurredAt, &before, &after); err != nil {
+		if err := r.Scan(&e.Action, &e.ActorUserID, &e.OccurredAt, &before, &after, &e.Via); err != nil {
 			return e, err
 		}
 		e.Before = rawJSON(before)

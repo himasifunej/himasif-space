@@ -8,39 +8,42 @@ import (
 
 // Space's motion tokens (rc.4 feedback: popovers, rows and dialogs came and
 // went too snappily). Things appear in motionDuration along motionEase, a
-// relaxed ease-out; MyGo gives an element one curve for coming and going,
-// and on this one a leaving element covers most of the way in its first
-// third, so going reads quicker than coming without a curve of its own.
-// State changes (hover, pressed, read) take motionStateDuration. Nothing
-// bounces. MyGo moves nothing while the desktop asks for less motion
+// relaxed ease-out. They go quicker than they came, in motionExitDuration
+// along motionExitEase, which starts gently and leaves at speed (MyGo's
+// ExitDuration and ExitEase since v0.11). State changes (hover, pressed,
+// read) take motionStateDuration. Nothing bounces. MyGo moves nothing while the desktop asks for less motion
 // (Preferences.ReduceMotion): these fade in place, and colors still ease.
 const (
 	motionDuration      = 220 * time.Millisecond
 	motionStateDuration = 140 * time.Millisecond
+	motionExitDuration  = 160 * time.Millisecond
 )
 
 var (
 	// motionEase is an ease-out that settles gently.
 	motionEase = ui.CubicBezier(.2, .8, .2, 1)
+	// motionExitEase is an ease-in for what leaves: out of the way by the
+	// time the eye looks for it.
+	motionExitEase = ui.CubicBezier(.4, 0, 1, 1)
 
 	// motionPop is a popover's or a menu's panel: it fades in growing a
 	// little from its anchor's side, and fades out shrinking.
-	motionPop = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Colors: true,
+	motionPop = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, ExitDuration: motionExitDuration, ExitEase: motionExitEase, Colors: true,
 		Enter: &ui.Motion{Opacity: 0, Scale: .96, Y: -4},
 		Exit:  &ui.Motion{Opacity: 0, Scale: .97, Y: -2}}
 	// motionBackdrop is a dialog's dimmed window, and motionDialog its
 	// panel, which rises a little as it comes.
-	motionBackdrop = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Colors: true,
+	motionBackdrop = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, ExitDuration: motionExitDuration, ExitEase: motionExitEase, Colors: true,
 		Enter: &ui.Motion{Opacity: 0}, Exit: &ui.Motion{Opacity: 0}}
 	motionDialog = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Colors: true,
 		Enter: &ui.Motion{Opacity: 0, Scale: .97, Y: 8}}
 	// motionRow is a row of a list: it fades in from a little below, and
 	// slides out to the side, closing its gap, as it is dismissed.
-	motionRow = ui.ElementTransition{Duration: motionDuration, Ease: motionEase,
+	motionRow = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, ExitDuration: motionExitDuration, ExitEase: motionExitEase,
 		Enter: &ui.Motion{Opacity: 0, Y: 4},
 		Exit:  &ui.Motion{Opacity: 0, X: 24, Collapse: true}}
 	// motionToast comes up from below and fades away.
-	motionToast = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Colors: true,
+	motionToast = ui.ElementTransition{Duration: motionDuration, Ease: motionEase, ExitDuration: motionExitDuration, ExitEase: motionExitEase, Colors: true,
 		Enter: &ui.Motion{Opacity: 0, Y: 12, Scale: .98},
 		Exit:  &ui.Motion{Opacity: 0, Scale: .98}}
 	// motionState eases a control's background and border between rest,

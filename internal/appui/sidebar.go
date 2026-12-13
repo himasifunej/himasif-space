@@ -82,6 +82,10 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 		a.navigate(PathUntukku)
 	}
 
+	if !a.isAdmin() && navRow(c, "Refleksi", path == PathRefleksi, collapsed, iconLead(c, "note"), "", false, nil).Clicked() {
+		a.navigate(PathRefleksi)
+	}
+
 	if !collapsed {
 		sectionLabel(c, "Space")
 	}
@@ -122,6 +126,7 @@ func (a *App) sidebarSections(c *ui.Context, collapsed bool) {
 }
 
 func (a *App) sidebarFoot(c *ui.Context, collapsed bool) {
+	a.aiSidebarEntry(c, collapsed)
 	if navRow(c, "Panduan", a.router.Path() == PathPanduan, collapsed, iconLead(c, "book"), "", false, nil).Clicked() {
 		a.guide.open = ""
 		a.navigate(PathPanduan)

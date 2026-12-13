@@ -491,6 +491,7 @@ func (e *noteDocumentEditor) blockContent(c *ui.Context, index int, b api.NoteBl
 	t := c.Theme()
 	box := ui.Column(c.Key("block")).FillWidth().MinWidth(0).Gap(6)
 	box.Children(func() {
+		noteBlockSource(c, b)
 		switch b.Type {
 		case api.BlockHeading:
 			size := float32(28 - max(1, min(b.Level, 3))*4)

@@ -542,3 +542,12 @@ func TestReminderRecipientChoicesUseOnlyAuthorizedDirectories(t *testing.T) {
 		t.Fatal("explicit account grant failed or enabled sharing implicitly")
 	}
 }
+
+func TestReminderAuditTextNamesAI(t *testing.T) {
+	if got := reminderAuditText(api.ReminderAuditEntry{Action: "reminder.create", Via: "Muse"}); got != "Pengingat dibuat lewat Muse" {
+		t.Fatalf("AI change = %q", got)
+	}
+	if got := reminderAuditText(api.ReminderAuditEntry{Action: "reminder.create"}); got != "Pengingat dibuat" {
+		t.Fatalf("own change = %q", got)
+	}
+}

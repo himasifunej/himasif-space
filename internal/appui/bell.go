@@ -430,7 +430,7 @@ func (a *App) bellButton(c *ui.Context, key string, size, icon float32, unread i
 // semua dibaca, the rows by day in a region of their own that scrolls, and
 // Muat lagi after a page. Nothing shows outside it.
 func (a *App) bellPanel(c *ui.Context, anchor ui.Element, width float32) {
-	_, wh := c.Size()
+	_, wh := viewSize(c)
 	maxH := min(float32(560), wh-72)
 	ui.PopoverBase(c.Key("bell-panel"), anchor, &a.chrome.notificationsOpen, func(panel ui.Element) {
 		t := c.Theme()
@@ -552,17 +552,19 @@ func (a *App) bellRow(c *ui.Context, it bellItem) {
 				if it.body != "" {
 					muted(c, it.body).MaxLines(2)
 				}
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 					loc, _ := timeutil.LoadZone(it.zone)
 					if loc == nil {
 						loc = homeLoc()
 					}
-					ui.Text(c, it.at.In(loc).Format("15.04")).FontSize(11).FontFeatures("tnum").TextColor(faint(t))
+					// The time and the channel stay whole; a long status is
+					// the part that gives way (a phone's Ace sheet, #108).
+					ui.Text(c, it.at.In(loc).Format("15.04")).FontSize(11).FontFeatures("tnum").TextColor(faint(t)).Shrink(0).MaxLines(1)
 					if it.whatsApp() {
-						ui.Text(c, "· WhatsApp").FontSize(11).TextColor(faint(t))
+						ui.Text(c, "· WhatsApp").FontSize(11).TextColor(faint(t)).Shrink(0).MaxLines(1)
 					}
 					if s := it.status(); s != "" {
-						ui.Text(c, "· "+s).FontSize(11).TextColor(t.Danger).MaxLines(1).MinWidth(0)
+						ui.Text(c, "· "+s).FontSize(11).TextColor(t.Danger).MaxLines(1).MinWidth(0).Shrink(1)
 					}
 				})
 			})

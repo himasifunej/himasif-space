@@ -273,9 +273,20 @@ func (a *App) pauseAccountForLogin(notice string) {
 	a.account.password, a.account.confirm, a.password = "", "", ""
 	a.account.currentPassword, a.account.newPassword, a.account.confirmPassword = "", "", ""
 	a.account.handoverConfirm = false
+	cookie := a.cookieSession() && a.screen == screenShell
 	a.toLogin(notice)
 	write := a.tokenWrite()
-	a.async(func() func() { write(""); return nil })
+	a.async(func() func() {
+		if cookie {
+			// The web's previous account lives in the server's cookie:
+			// end it there, or a reload would bring it back.
+			ctx, cancel := context.WithTimeout(context.Background(), logoutTimeout)
+			_ = a.api.Logout(ctx)
+			cancel()
+		}
+		write("")
+		return nil
+	})
 }
 
 // resumeAccountFlow is called after enterShell. An invitation survives only the

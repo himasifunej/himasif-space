@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+{{template "space-head"}}
+<meta name="referrer" content="no-referrer">
+<title>{{if eq .View "consent"}}Izinkan {{.ClientName}}? · Space{{else if eq .View "login"}}Masuk untuk mengizinkan {{.ClientName}} · Space{{else if eq .View "back"}}Kembali ke {{.ClientName}} · Space{{else}}Tidak bisa melanjutkan · Space{{end}}</title>
+<style>
+.who{display:flex;align-items:center;gap:10px;margin:0;padding:6px 6px 6px 8px;border:1px solid var(--ln);border-radius:999px;align-self:center;max-width:100%;background:var(--sf)}
+.av{width:28px;height:28px;border-radius:50%;background:#3a5a46;color:#eef3ec;display:grid;place-items:center;font:600 11px var(--sans);flex:none}
+.who .n{font-size:13px;line-height:1.25;min-width:0}
+.who .n b{display:block;font-weight:500}
+.who .n small{display:block;color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who .lnk{margin-left:4px;padding:8px;white-space:nowrap;min-height:32px}
+.sum{list-style:none;margin:0;padding:0;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
+.sum li{display:flex;gap:12px;padding:14px 16px;align-items:flex-start}
+.sum li+li{border-top:1px solid var(--ln)}
+.sum li[hidden]{display:none}
+.sum .ico{width:32px;height:32px;border-radius:8px;background:var(--hv);display:grid;place-items:center;flex:none}
+.sum b{display:block;font-weight:600;font-size:14px}
+.sum p{margin:2px 0 0;color:var(--mu);font-size:13px;line-height:1.45}
+.never{display:flex;gap:8px;margin:-4px 0 0;font-size:12px;color:var(--mu);line-height:1.5}
+.never svg{margin-top:2px}
+details.perm>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 14px;border:1px solid var(--ln);border-radius:10px;cursor:pointer;font-size:15px;font-weight:500;list-style:none;user-select:none}
+details.perm>summary::-webkit-details-marker{display:none}
+details.perm>summary:hover{background:var(--hv)}
+details.perm .cnt{margin-left:auto;color:var(--mu);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums}
+details.perm .chev{color:var(--mu);transition:transform .25s cubic-bezier(.33,1,.68,1)}
+details.perm[open] .chev{transform:rotate(180deg)}
+.sheet{padding-top:12px}
+details.perm[open] .sheet{animation:open .3s cubic-bezier(.33,1,.68,1)}
+@keyframes open{from{opacity:0;transform:translateY(-4px)}}
+.sheet-h,.sheet-f{display:none}
+.hint{margin:0 0 10px;font-size:13px;color:var(--mu)}
+.grp{border:1px solid var(--ln);border-radius:12px;background:var(--sf);margin-bottom:10px;overflow:hidden}
+.grp-h{display:flex;align-items:center;gap:10px;padding:10px 14px;background:color-mix(in srgb,var(--hv) 45%,var(--sf));border-bottom:1px solid var(--ln)}
+.grp-h b{font-size:13px;font-weight:600}
+.grp-h small{color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums}
+.grp-h .sw{margin-left:auto}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:13px;line-height:1.4;cursor:pointer}
+.row+.row{border-top:1px solid var(--ln)}
+.row span{flex:1}
+.row em{display:block;font-style:normal;color:var(--mu);font-size:12px}
+.row.off{cursor:default;color:var(--mu)}
+.sw{appearance:none;-webkit-appearance:none;width:34px;height:20px;border-radius:10px;background:var(--ln);position:relative;flex:none;cursor:pointer;margin:0;transition:background .18s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.33,1,.68,1)}
+.sw:checked{background:var(--ok)}
+.sw:checked::after{transform:translateX(14px)}
+.sw:indeterminate{background:color-mix(in srgb,var(--ok) 55%,var(--ln))}
+.sw:indeterminate::after{transform:translateX(7px)}
+.sw:disabled{opacity:.4;cursor:default}
+.sw[hidden]{display:none}
+.dest{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--hv) 55%,transparent);font-size:13px;color:var(--mu);line-height:1.45;overflow-wrap:anywhere}
+.dest b{color:var(--tx);font-weight:500;font-family:var(--mono);font-size:12.5px}
+.dest svg{margin-top:2px}
+.ver{color:var(--ok);white-space:nowrap}
+.zero{font-size:13px;color:var(--bad);text-align:center;margin:-8px 0 0}
+.zero:empty{display:none}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:8px}
+.steps li{counter-increment:s;display:flex;gap:10px;font-size:14px;line-height:1.45}
+.steps li::before{content:counter(s);width:22px;height:22px;border-radius:50%;border:1px solid var(--ln);display:grid;place-items:center;font:500 11px var(--mono);color:var(--mu);flex:none}
+.devdl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--sf);font:12px/1.5 var(--mono)}
+.devdl dt{color:var(--mu)}
+.devdl dd{margin:0;overflow-wrap:anywhere}
+.devlinks{margin:10px 0 0;font-size:13px}
+@media (max-width:560px){
+.sum li{padding:12px 14px}
+.consent-acts{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--door) 28%)}
+/* Lihat semua izin as a bottom sheet (option C's), with the script only:
+   without it the list opens in place. */
+.js details.perm[open]::before{content:"";position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);animation:fade .25s both}
+.js details.perm[open] .sheet{position:fixed;z-index:31;left:0;right:0;bottom:0;max-height:84vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sf);border-radius:20px 20px 0 0;padding:0 16px;box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:sheetUp .34s cubic-bezier(.33,1,.68,1) both}
+.js details.perm[open] .sheet-h{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:1;background:var(--sf);padding:22px 0 10px}
+.js details.perm[open] .sheet-h::before{content:"";position:absolute;left:50%;top:8px;width:36px;height:4px;border-radius:2px;background:var(--ln);transform:translateX(-50%)}
+.js details.perm[open] .sheet-h b{font-size:16px;font-weight:600}
+.js details.perm[open] .sheet-h .eye{margin-left:auto}
+.js details.perm[open] .sheet-f{display:flex;position:sticky;bottom:0;background:var(--sf);padding:12px 0 calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);margin-top:4px}
+.js details.perm[open] .sheet-f .btn{flex:1}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+}
+</style>
+</head>
+<body>
+{{template "space-bg"}}
+<div class="island{{if .Mood}} {{.Mood}}{{end}}" id="island" role="status"><span class="eyes" aria-hidden="true"><i></i><i></i></span><span class="msg">{{.Island}}</span></div>
+{{if eq .View "back"}}
+<main>
+<svg class="okmark{{if .Denied}} no{{end}}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="32" r="28"/>{{if .Denied}}<path d="M24 24l16 16M40 24 24 40"/>{{else}}<path d="m21 33 8 8 15-17"/>{{end}}</svg>
+<h1>{{.Title}}</h1>
+<p class="lead">{{if .Denied}}Kamu menolak memberi izin. {{.ClientName}} tidak bisa memakai Space-mu.{{else}}Izin sudah diberikan. Kalau halaman {{.ClientName}} tidak terbuka sendiri dalam beberapa detik, tekan tombol di bawah.{{end}}</p>
+<div class="bar" aria-hidden="true"><i></i></div>
+<a class="btn pri" id="back" href="{{.BackURL}}">Lanjut ke {{.RedirectHost}}</a>
+<p class="fine c">Kalau tombol itu juga tidak membuka apa-apa, kembali ke {{.ClientName}} dan minta tautan izin baru.</p>
+</main>
+{{else if eq .View "error"}}
+<main>
+<div class="pair" aria-hidden="true"><span class="tile mono">?</span><span class="link broken"></span><span class="tile">{{template "space-cube"}}</span></div>
+<h1>{{.Title}}</h1>
+<p class="lead">{{.Message}}</p>
+<ol class="steps"><li>Kembali ke aplikasi AI-mu.</li><li>Sambungkan Space lagi dari awal di sana.</li><li>Masih gagal? Salin detail di bawah dan kirim ke pengurus Space.</li></ol>
+<details class="perm" id="dev"><summary>Detail untuk pengembang<svg class="i chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div class="sheet"><dl class="devdl" id="devdl"><dt>Galat</dt><dd>{{.Title}}</dd>{{if .Detail}}<dt>Detail</dt><dd>{{.Detail}}</dd>{{end}}{{if .RequestID}}<dt>Permintaan</dt><dd>{{.RequestID}}</dd>{{end}}<dt>Waktu</dt><dd>{{.When}}</dd></dl>
+<p class="devlinks"><a href="/developers#oauth">Panduan sambungan OAuth (/developers)</a></p></div></details>
+<div class="acts"><button class="btn" type="button" id="copy" hidden>Salin detail</button><a class="btn pri" href="/">Buka Space</a></div>
+</main>
+{{else if eq .View "login"}}
+<main class="narrow">
+<div class="pair" aria-hidden="true">{{template "ai-tile" .}}<span class="link"></span><span class="tile">{{template "space-cube"}}</span></div>
+<h1>Masuk ke Space dulu</h1>
+<p class="lead"><b>{{.ClientName}}</b> minta izin bekerja di Space atas namamu. Masuk dengan akun Space-mu di sini. Kata sandimu hanya dikirim ke Space, tidak pernah ke {{.ClientName}}.</p>
+{{if .Message}}<p class="banner" role="alert">{{template "space-alert-icon"}}<span>{{.Message}}</span></p>{{end}}
+<form method="post" action="/oauth/authorize" id="login" class="stack">
+{{template "hidden" .}}
+<input type="hidden" name="action" value="login">
+<div class="fld"><label for="email">Email</label><span class="inp"><input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="{{.Email}}"{{if not .Email}} autofocus{{end}}></span></div>
+<div class="fld"><label for="password">Kata sandi</label><span class="inp"><input id="password" name="password" type="password" autocomplete="current-password" required{{if .Email}} autofocus{{end}}>{{template "space-eye"}}</span></div>
+<button class="btn pri" type="submit" data-verb="Masuk" data-busy="Memeriksa…" data-island="Memeriksa akunmu…">Masuk</button>
+</form>
+<p class="fine c">Belum punya akun? Akun dibuat lewat undangan dari kadiv.</p>
+</main>
+{{else}}
+<main>
+<div class="pair" aria-hidden="true">{{template "ai-tile" .}}<span class="link"></span><span class="tile">{{template "space-cube"}}</span></div>
+<h1>Izinkan {{.ClientName}} mengakses Space-mu?</h1>
+<p class="lead">{{.ClientName}} akan bekerja atas nama <b>{{.UserName}}</b>, tidak pernah lebih dari hakmu di Space.</p>
+<form method="post" action="/oauth/authorize" class="who">
+{{template "hidden" .}}
+<span class="av" aria-hidden="true">{{.Initials}}</span><span class="n"><b>{{.UserName}}</b><small>Masuk sebagai {{.EmailOff}}{{.UserEmail}}{{.EmailOn}}</small></span>
+<button class="lnk" type="submit" name="action" value="logout">Bukan kamu?</button>
+</form>
+{{if .Message}}<p class="banner" role="alert">{{template "space-alert-icon"}}<span>{{.Message}}</span></p>{{end}}
+<form method="post" action="/oauth/authorize" id="consent" class="stack">
+{{template "hidden" .}}
+<ul class="sum" id="sum">{{range .Groups}}<li data-g="{{.Key}}"{{if not .Line}} hidden{{end}}><span class="ico">{{template "group-icon" .Key}}</span><span><b>{{.Title}}</b><p>{{.Line}}</p></span></li>{{end}}<li data-g="none"{{if .On}} hidden{{end}}><span class="ico"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span><span><b>Belum ada izin dipilih</b><p>Pilih paling tidak satu izin di bawah, atau tekan Tolak.</p></span></li></ul>
+<p class="never"><svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>{{.ClientName}} tidak pernah bisa menghapus apa pun, membuka Pengingat atau data pribadi anggota lain, atau bagian Space di luar izin ini.</span></p>
+<details class="perm" id="perm"><summary>Lihat semua izin<span class="cnt" id="cnt">{{.On}} dari {{.Fit}} dipilih</span><svg class="i chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div class="sheet" role="group" aria-label="Semua izin">
+<div class="sheet-h"><b>Atur izin</b><button type="button" class="eye" id="sheet-x" aria-label="Tutup"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<p class="hint">{{if .Asked}}{{.ClientName}} meminta {{.Asked}} izin dan sudah dipilih. Yang lain boleh kamu tambahkan.{{else}}{{.ClientName}} meminta semua izin yang sesuai peranmu. Matikan yang tidak perlu.{{end}}</p>
+{{range .Groups}}<div class="grp"><div class="grp-h"><b>{{.Title}}</b><small data-c="{{.Key}}">{{.On}} dari {{.Fit}}</small><input type="checkbox" class="sw" role="switch" data-all="{{.Key}}" aria-label="Semua: {{.Title}}" hidden></div>
+{{range .Scopes}}<label class="row{{if .Disabled}} off{{end}}" title="{{.Name}}"><span>{{.Label}}{{if .Disabled}}<em>{{.Reason}}</em>{{end}}</span><input type="checkbox" class="sw" role="switch" name="grant" value="{{.Name}}" data-g="{{.Group}}" data-n="{{.Noun}}"{{if .Checked}} checked{{end}}{{if .Disabled}} disabled{{end}}></label>
+{{end}}</div>
+{{end}}<p class="fine">Yang tidak dipilih tidak diberikan. Bisa diubah atau diputus kapan saja di Pengaturan → Integrasi.</p>
+<div class="sheet-f"><button type="button" class="btn pri" id="sheet-ok">Simpan pilihan</button></div>
+</div></details>
+<p class="dest"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7"/></svg><span>Setelah memilih, kamu kembali ke <b>{{.RedirectHost}}</b>{{if .Verified}} <span class="ver">(alamat terverifikasi milik {{.ClientHost}})</span>{{end}}. Lanjutkan hanya kalau ini memang AI yang kamu sambungkan.</span></p>
+<p class="zero" id="zero" role="alert"></p>
+<div class="acts consent-acts">
+<button class="btn" type="submit" name="action" value="deny" data-verb="Tolak" data-busy="Menolak…" data-island="Baik, tidak jadi.">Tolak</button>
+<button class="btn pri" type="submit" name="action" value="allow" data-verb="Izinkan" data-busy="Mengizinkan…" data-island="Menyambungkan {{.ClientName}}…">Izinkan</button>
+</div>
+</form>
+<p class="fine c">Putuskan {{.ClientName}} kapan saja di Pengaturan → Integrasi. Setiap perubahan yang dibuatnya tercatat “lewat {{.ClientName}}”.</p>
+</main>
+{{end}}
+{{template "space-toast"}}
+<script nonce="{{.Nonce}}">
+(function(){
+document.documentElement.classList.add("js");
+{{template "space-busy"}}
+{{if eq .View "back"}}
+var a = document.getElementById("back");
+if (a) setTimeout(function () { location.replace(a.href); }, 150);
+{{else if eq .View "error"}}
+var c = document.getElementById("copy"), dl = document.getElementById("devdl");
+if (c && navigator.clipboard) {
+  c.hidden = false;
+  c.addEventListener("click", function () {
+    navigator.clipboard.writeText(dl.innerText.replace(/\t/g, ": ")).then(function () { c.textContent = "Detail disalin"; }, function () { document.getElementById("dev").open = true; });
+  });
+}
+{{else if eq .View "login"}}
+var f = document.getElementById("login");
+if (f) busyForm(f);
+{{else}}
+var form = document.getElementById("consent"), perm = document.getElementById("perm"), zero = document.getElementById("zero");
+var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="grant"]:not([disabled])'));
+var client = {{.ClientName}}, prepared = {{if .ConfirmInSpace}}{{.PrepareSpace}}{{else}}{{.PrepareChat}}{{end}};
+function join(a) {
+  if (a.length < 2) return a.join("");
+  if (a.length > 3) return a.slice(0, 3).join(", ") + ", dan " + (a.length - 3) + " lainnya";
+  return a.slice(0, -1).join(", ") + " dan " + a[a.length - 1];
+}
+function line(g, nouns) {
+  if (!nouns.length) return "";
+  if (g === "read") return "Melihat " + join(nouns) + ".";
+  if (g === "prepare") return "Menyiapkan " + join(nouns) + ". " + prepared;
+  return "Mengubah " + join(nouns) + " atas namamu, tercatat “lewat " + client + "”.";
+}
+function sync() {
+  var total = 0;
+  ["read", "prepare", "write"].forEach(function (g) {
+    var mine = boxes.filter(function (b) { return b.dataset.g === g; }), on = mine.filter(function (b) { return b.checked; });
+    var nouns = []; on.forEach(function (b) { if (nouns.indexOf(b.dataset.n) < 0) nouns.push(b.dataset.n); });
+    total += on.length;
+    var li = form.querySelector('#sum li[data-g="' + g + '"]');
+    if (li) { var t = line(g, nouns); li.hidden = !t; li.querySelector("p").textContent = t; }
+    var all = form.querySelector('input[data-all="' + g + '"]');
+    if (all) { all.hidden = mine.length < 2; all.checked = mine.length > 0 && on.length === mine.length; all.indeterminate = on.length > 0 && on.length < mine.length; }
+    var c = form.querySelector('small[data-c="' + g + '"]'); if (c) c.textContent = on.length + " dari " + mine.length;
+  });
+  form.querySelector('#sum li[data-g="none"]').hidden = total > 0;
+  document.getElementById("cnt").textContent = total + " dari " + boxes.length + " dipilih";
+  if (total) zero.textContent = "";
+}
+boxes.forEach(function (b) { b.addEventListener("change", sync); });
+Array.prototype.forEach.call(form.querySelectorAll("input[data-all]"), function (all) {
+  all.addEventListener("change", function () { boxes.forEach(function (b) { if (b.dataset.g === all.dataset.all) b.checked = all.checked; }); sync(); });
+});
+function closeSheet() { perm.open = false; }
+document.getElementById("sheet-x").addEventListener("click", closeSheet);
+document.getElementById("sheet-ok").addEventListener("click", closeSheet);
+perm.addEventListener("click", function (e) { if (e.target === perm) closeSheet(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && perm.open) closeSheet(); });
+sync();
+busyForm(form, function (e, b) {
+  if (b && b.value === "deny") return true;
+  if (boxes.some(function (x) { return x.checked; })) return true;
+  zero.textContent = "Pilih paling tidak satu izin, atau tekan Tolak.";
+  say("Pilih paling tidak satu izin.", "bad");
+  return false;
+});
+{{end}}
+})();
+</script>
+</body>
+</html>
+{{define "hidden"}}<input type="hidden" name="csrf" value="{{.CSRF}}">
+{{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{$v}}">
+{{end}}{{end}}
+{{define "ai-tile"}}{{if .LogoURL}}<span class="tile ai"><img src="{{.LogoURL}}" alt=""></span>{{else}}<span class="tile mono">{{.Monogram}}</span>{{end}}{{end}}
+{{define "group-icon"}}<svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{if eq . "read"}}<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>{{else if eq . "prepare"}}<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>{{else}}<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>{{end}}</svg>{{end}}

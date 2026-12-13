@@ -78,6 +78,12 @@ type Server struct {
 	// waTestLimit bounds the test messages a division's bot sends to its
 	// group (Siapkan divisi).
 	waTestLimit *limiter
+	// The limits of AI connections (ai_access.go): calls and writes a
+	// minute, writes a day, and failed tokens of one address.
+	aiCallLimit, aiWriteLimit, aiDayLimit, aiAuthLimit *limiter
+	// OAuth (ai_oauth.go): client registrations and token requests of
+	// one address.
+	oauthRegLimit, oauthTokenLimit *limiter
 }
 
 // New returns a server.
@@ -101,6 +107,8 @@ func New(cfg config.Config, st *store.Store, mailer mail.Mailer, log *slog.Logge
 		waDMLimit:     newLimiter(5, 15*time.Minute),
 		waTestLimit:   newLimiter(3, 10*time.Minute),
 	}
+	result.aiCallLimit, result.aiWriteLimit, result.aiDayLimit, result.aiAuthLimit = aiLimits()
+	result.oauthRegLimit, result.oauthTokenLimit = newLimiter(10, time.Hour), newLimiter(60, time.Minute)
 	result.initWorkers()
 	result.configureRuntime()
 	return result
@@ -209,6 +217,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/mail/ses-events", s.sesEvents)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.Handle("POST /api/auth/logout", s.authed(s.logout))
+	mux.HandleFunc("POST /api/auth/web-session", s.webSessionFromBearer)
+	mux.HandleFunc("GET /masuk", s.loginPageGet)
+	mux.HandleFunc("POST /masuk", s.loginPagePost)
+	mux.HandleFunc("GET /halaman/font/{file}", pageFont)
+	mux.HandleFunc("GET /halaman/ikon/{file}", spaceIcon)
+	mux.HandleFunc("GET /favicon.ico", spaceIcon)
+	mux.HandleFunc("GET /apple-touch-icon.png", spaceIcon)
 	mux.Handle("GET /api/me", s.authed(s.me))
 	mux.Handle("GET /api/periods", s.authed(s.periods))
 	mux.Handle("GET /api/divisions", s.authed(s.divisions))
@@ -230,6 +245,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/periods", s.handle(s.createPeriod))
 	mux.Handle("POST /api/periods/{periodId}/activate", s.handle(s.activatePeriod))
 	mux.Handle("POST /api/periods/{periodId}/close", s.handle(s.closePeriod))
+	mux.Handle("PUT /api/periods/{periodId}/jargon", s.handle(s.setPeriodJargon))
 	mux.Handle("GET /api/periods/{periodId}/monitors", s.handle(s.listMonitorGrants))
 	mux.Handle("POST /api/periods/{periodId}/monitors", s.handle(s.grantMonitor))
 	mux.Handle("DELETE /api/periods/{periodId}/monitors/{grantId}", s.handle(s.revokeMonitor))
@@ -345,6 +361,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/notes/{noteId}/public-link", s.handle(s.createNotePublicLink))
 	mux.Handle("DELETE /api/notes/{noteId}/public-link", s.handle(s.revokeNotePublicLink))
 	mux.Handle("PUT /api/notes/{noteId}/tags", s.handle(s.setNoteTags))
+	// Catatan berjenis, proker, sampah and undo of AI changes (1.1, #113).
+	mux.Handle("PUT /api/notes/{noteId}/meta", s.handle(s.setNoteMeta))
+	mux.Handle("POST /api/notes/{noteId}/restore", s.handle(s.restoreNote))
+	mux.Handle("POST /api/notes/{noteId}/events/{eventId}/undo", s.handle(s.undoNoteEvent))
+	mux.Handle("GET /api/periods/{periodId}/notes", s.handle(s.listPeriodNotes))
+	mux.Handle("GET /api/periods/{periodId}/notes/trash", s.handle(s.listNoteTrash))
+	mux.Handle("GET /api/periods/{periodId}/prokers", s.handle(s.listProkers))
+	mux.Handle("POST /api/periods/{periodId}/prokers", s.handle(s.createProker))
+	mux.Handle("GET /api/prokers/{prokerId}", s.handle(s.getProker))
+	mux.Handle("PATCH /api/prokers/{prokerId}", s.handle(s.updateProker))
 	// Public links (C6): no sign-in, read-only, never indexed.
 	mux.HandleFunc("GET /api/public/notes/{token}", s.getPublicNoteJSON)
 	mux.HandleFunc("GET /n/{token}", s.getPublicNotePage)
@@ -358,12 +384,28 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/notes/{noteId}/links", s.handle(s.addNoteLink))
 	mux.Handle("DELETE /api/notes/{noteId}/links/{linkId}", s.handle(s.deleteNoteLink))
 
+	// AI agents working for a member (ADR 0004): /mcp, /api/ai/v1, the
+	// member's AI connections and the developer docs.
+	s.aiRoutes(mux)
+	s.aiDraftRoutes(mux)
+	s.aiActionRoutes(mux)
+	// Pengetahuan HIMASIF and the needs AIs record (#112).
+	s.knowledgeRoutes(mux)
+	// Refleksi periode and list hari-H (#114).
+	s.reflectionRoutes(mux)
+	s.harihRoutes(mux)
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, api.CodeNotFound, "Alamat API tidak dikenal.")
 	})
+	// The landing page and the docs (#136); "/" is still the web app for
+	// a browser signed in to it.
+	var app http.Handler
 	if s.cfg.WebDir != "" {
-		mux.Handle("/", webApp(s.cfg.WebDir))
+		app = webApp(s.cfg.WebDir)
+		mux.Handle("/", app)
 	}
+	s.siteRoutes(mux, app)
 	return s.middleware(s.runtimeHandler(mux))
 }
 
@@ -546,6 +588,10 @@ func webApp(dir string) http.Handler {
 		switch {
 		case p == "/" || p == "/index.html":
 			w.Header().Set("Cache-Control", "no-cache")
+		case strings.HasSuffix(p, ".webmanifest"):
+			// The PWA's manifest: revalidated as the page is.
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Content-Type", "application/manifest+json")
 		case strings.HasSuffix(p, ".wasm"):
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			w.Header().Set("Content-Type", "application/wasm")
@@ -586,6 +632,10 @@ func webApp(dir string) http.Handler {
 		}
 		if err == nil {
 			w.Header().Set("ETag", webETag(st, ""))
+		}
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			// The app's page: never in search results (the landing is).
+			w.Header().Set("X-Robots-Tag", "noindex")
 		}
 		files.ServeHTTP(w, r)
 	})

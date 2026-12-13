@@ -213,8 +213,8 @@ func (a *App) replayWelcome() {
 
 func (a *App) tourOverlay(c *ui.Context) {
 	st := &a.onb.tour
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
+	w, h := viewSize(c)
+	phone := isMobile(c)
 	st.phone = phone
 	steps := tourStepsFor(st.role, a.tourVisibleTab, phone)
 	st.step = max(0, min(st.step, len(steps)-1))

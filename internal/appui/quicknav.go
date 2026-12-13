@@ -43,6 +43,8 @@ var appPages = []appPage{
 	{PathOrganisasi, "Organisasi", "shield", "admin periode kadiv serah terima", true},
 	{PathPemantauan, "Pemantauan organisasi", "eye", "bph pemantauan monitor semua divisi", true},
 	{PathPanduan, "Panduan", "book", "bantuan tutorial", true},
+	{PathRefleksi, "Refleksi periode", "note", "refleksi kaderisasi mankep awal akhir periode", true},
+	{PathHariH, "List hari-H di Catatan", "check", "checklist acara proker persiapan beres-beres hari-h", true},
 	{PathPengaturan, "Pengaturan", "settings", "setelan", true},
 	{PathLainnya, "Lainnya", "more", "menu", false},
 	// A card's page, from a link: not one to open from the palette.
@@ -121,6 +123,21 @@ func (a *App) navIndex() []navItem {
 			}})
 		}
 	}
+	// Prokers of the period (1.1), opened on their page in the Proker tab
+	// of the organising division's Space.
+	for _, pk := range a.proker.items {
+		sp := a.prokerSpace(pk)
+		if sp == nil {
+			continue
+		}
+		sid, kid := sp.ID, pk.ID
+		out = append(out, navItem{key: "proker" + pk.ID.String(), title: pk.Name, trail: "Proker · " + pk.DivisionName, icon: "folder", group: "Proker", words: "proker program kerja", rank: rankNote, open: func(*ui.Context) {
+			a.selectSpace(sid)
+			a.navigate(PathSpaces)
+			a.chrome.tab = "Proker"
+			a.proker.selected, a.proker.chain = kid, id.Nil
+		}})
+	}
 	if admin {
 		for _, tab := range organizationTabs {
 			name := tab.name
@@ -163,6 +180,9 @@ func (a *App) navActions() []navItem {
 	}
 	if a.onboardingSpace() != nil {
 		out = append(out, action("tour", "Mulai tur Space", "compass", "tur panduan pengenalan onboarding", func(*ui.Context) { a.startTour() }))
+	}
+	if a.aiPromoAvailable() {
+		out = append(out, action("ai", "Hubungkan AI", "spark", "ai claude chatgpt gpt openai gemini muse integrasi mcp asisten", func(*ui.Context) { a.openAIIntro() }))
 	}
 	out = append(out, action("appearance", "Buka panel tampilan", "palette", "tema warna aksen kepadatan", func(*ui.Context) { a.chrome.appearance = true }))
 	for _, mode := range []struct{ key, title, icon string }{{"dark", "Tema gelap", "moon"}, {"light", "Tema terang", "sun"}, {"system", "Tema ikuti sistem", "monitor"}} {

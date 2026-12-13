@@ -50,14 +50,12 @@ func (s *Store) MemberPeriodIDs(ctx context.Context, uid id.ID) (map[id.ID]bool,
 }
 
 func (s *Store) Periods(ctx context.Context) ([]api.Period, error) {
-	rows, err := s.pool.Query(ctx, `select id, label, starts_on, ends_on, time_zone, status from periods order by starts_on desc`)
+	rows, err := s.pool.Query(ctx, `select `+periodColumns+` from periods order by starts_on desc`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.Period, error) {
-		var p api.Period
-		err := r.Scan(&p.ID, &p.Label, &p.StartsOn, &p.EndsOn, &p.TimeZone, &p.Status)
-		return p, err
+		return scanPeriod(r)
 	})
 }
 
@@ -68,13 +66,7 @@ func (s *Store) PeriodByLabel(ctx context.Context, label string) (api.Period, er
 
 // PeriodByLabelQ returns the period with a label, in q.
 func (s *Store) PeriodByLabelQ(ctx context.Context, q Querier, label string) (api.Period, error) {
-	var p api.Period
-	err := q.QueryRow(ctx, `select id, label, starts_on, ends_on, time_zone, status from periods where label = $1`, label).
-		Scan(&p.ID, &p.Label, &p.StartsOn, &p.EndsOn, &p.TimeZone, &p.Status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return p, ErrNotFound
-	}
-	return p, err
+	return scanPeriod(q.QueryRow(ctx, `select `+periodColumns+` from periods where label = $1`, label))
 }
 
 // CreatePeriod adds a period.

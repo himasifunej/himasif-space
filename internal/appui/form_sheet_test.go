@@ -145,8 +145,8 @@ func TestFormSheetOnPhone(t *testing.T) {
 	if save := chromeRect(t, h.tt, "Simpan rapat"); save.Y+save.H > 844 {
 		t.Fatalf("Simpan rapat below the screen: %+v", save)
 	}
-	step, reminders := chromeRect(t, h.tt, "+15"), chromeRect(t, h.tt, "Pengingat")
+	step, reminders := chromeRect(t, h.tt, "Majukan jam selesai 5 menit"), chromeRect(t, h.tt, "Pengingat")
 	if reminders.Y < step.Y+step.H {
-		t.Fatalf("Pengingat %+v runs into Jam selesai's steps %+v", reminders, step)
+		t.Fatalf("Pengingat %+v runs into Jam selesai's arrows %+v", reminders, step)
 	}
 }

@@ -13,13 +13,14 @@ import (
 // quietSeg is the canvas' .seg: the chosen option on the hover color, not
 // the accent, each with an optional count after it. Returns the option
 // clicked this frame, or -1.
+// A count below 0 is not known yet and shows as a skeleton.
 func quietSeg(c *ui.Context, label string, options []string, counts []int, selected int) int {
 	t := c.Theme()
 	clicked := -1
 	ui.Row(c.Key("qseg-"+label)).Label(label).Gap(2).Padding(2).Radius(8).Border(1, t.Border).Shrink(0).Children(func() {
 		for i, o := range options {
 			name := o
-			if i < len(counts) {
+			if i < len(counts) && counts[i] >= 0 {
 				name = fmt.Sprintf("%s, %d", o, counts[i])
 			}
 			b := touchTarget(c, ui.ButtonBase(c.Key(i)).Label(name).Row().Gap(6).AlignItems(ui.Center).Height(28).Padding(0, 12).Radius(6).TextColor(t.TextMuted))
@@ -34,7 +35,10 @@ func quietSeg(c *ui.Context, label string, options []string, counts []int, selec
 				if i == selected {
 					txt.FontWeight(500)
 				}
-				if i < len(counts) {
+				if i < len(counts) && counts[i] < 0 {
+					// A count not known yet (-1): a skeleton, never 0.
+					skeletonNumber(c, o, 11)
+				} else if i < len(counts) {
 					n := ui.Text(c, fmt.Sprint(counts[i])).Font(FontMono).FontSize(11).TextColor(faint(t))
 					if i == selected {
 						n.TextColor(t.TextMuted)

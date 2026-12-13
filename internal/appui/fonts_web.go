@@ -14,10 +14,12 @@ var fontFiles embed.FS
 
 // RegisterFonts adds the embedded Plex fonts to the page's fonts, one
 // FontFace per weight, and waits until the browser has read them, so that
-// the first frame measures text with Plex and not a fallback. MyGo's
-// ui.RegisterFont gives every face the normal weight, which would make
-// browsers draw bold text by thickening the regular face; hence the faces
-// are added here with their weights. Call it once, before the first window.
+// the first frame measures text with Plex and not a fallback. Since v0.11
+// MyGo's ui.RegisterFont gives a browser a face's weight, but only read
+// from a TTF or OTF and as one weight, not a range: the WOFF2s, a third the
+// size, would all be normal, and browsers would thicken the regular face
+// for bold. Hence the faces are added here with their weight ranges. Call
+// it once, before the first window.
 func RegisterFonts() error {
 	fonts := js.Global().Get("document").Get("fonts")
 	if fonts.IsUndefined() || js.Global().Get("FontFace").IsUndefined() {

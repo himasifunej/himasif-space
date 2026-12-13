@@ -3,7 +3,6 @@
 package main
 
 import (
-	"math"
 	"syscall"
 	"unsafe"
 )
@@ -16,6 +15,7 @@ var islandQueryState = syscall.NewLazyDLL("shell32.dll").NewProc("SHQueryUserNot
 // of its motion.
 var (
 	procIslandGetForegroundWindow   = islandUser32.NewProc("GetForegroundWindow")
+	procIslandGetAsyncKeyState      = islandUser32.NewProc("GetAsyncKeyState")
 	procIslandGetClassName          = islandUser32.NewProc("GetClassNameW")
 	procIslandGetDesktopWindow      = islandUser32.NewProc("GetDesktopWindow")
 	procIslandGetShellWindow        = islandUser32.NewProc("GetShellWindow")
@@ -35,6 +35,7 @@ var (
 	procIslandCreateRoundRectRgn    = islandGDI32.NewProc("CreateRoundRectRgn")
 	procIslandDeleteObject          = islandGDI32.NewProc("DeleteObject")
 	procIslandCreateEllipticRgn     = islandGDI32.NewProc("CreateEllipticRgn")
+	procIslandCreateRectRgn         = islandGDI32.NewProc("CreateRectRgn")
 	procIslandCombineRgn            = islandGDI32.NewProc("CombineRgn")
 	procIslandGetDpiForMonitor      = syscall.NewLazyDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	procIslandDwmSetWindowAttribute = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
@@ -244,32 +245,51 @@ func islandPrepareWindow(hwnd uintptr) {
 	procIslandSetWindowLongPtr.Call(hwnd, uintptr(islandGWLExStyle), style|0x08000000|0x00000080)
 }
 
-// islandWindowShape cuts the window, w DIP wide, to the pill (g: width,
-// height, radius) ox DIP from its left and oy from its top (Ace sagging
-// when tired), and the second activity's circle (g[3]) beside it. The
-// region is all Windows shows and hit-tests of the window: the rest of
-// it, kept for the largest shape, is the desktop's.
-func islandWindowShape(hwnd uintptr, g [4]float64, ox, oy float64, w int) {
+// islandWindowScale is the window's pixels per DIP, w DIP being its width
+// (0: unknown).
+func islandWindowScale(hwnd uintptr, w int) float64 {
 	var client islandRect
 	ok, _, _ := procIslandGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
-	if ok == 0 || w == 0 {
-		return
+	if ok == 0 || w == 0 || client.Right <= 0 {
+		return 0
 	}
-	s := float64(client.Right) / float64(w)
-	px := func(v float64) uintptr { return uintptr(int(v*s + .5)) }
-	radius := px(2 * math.Min(g[2], g[1]/2))
-	region, _, _ := procIslandCreateRoundRectRgn.Call(px(ox), px(oy), px(ox+g[0])+1, px(oy+g[1])+1, radius, radius)
+	return float64(client.Right) / float64(w)
+}
+
+// islandSetRegion cuts the window to the pieces (islandRegionFor). The
+// region is all Windows shows and hit-tests of the window: the rest of it,
+// kept for the largest shape, is the desktop's. It is set without a redraw
+// of its own: MyGo draws the window's next frame anyway, and the redraw
+// SetWindowRgn would do, erasing the window on every change, flickered.
+func islandSetRegion(hwnd uintptr, pieces []islandRgnPiece) {
+	region, _, _ := procIslandCreateRectRgn.Call(0, 0, 0, 0)
 	if region == 0 {
 		return
 	}
-	if g[3] > .5 {
-		x := ox + g[0] + 8 // island.BubbleGap
-		if dot, _, _ := procIslandCreateEllipticRgn.Call(px(x), 0, px(x+g[3])+1, px(g[3])+1); dot != 0 {
-			procIslandCombineRgn.Call(region, region, dot, 2) // RGN_OR
-			procIslandDeleteObject.Call(dot)
+	i := func(v int) uintptr { return uintptr(int32(v)) }
+	for _, p := range pieces {
+		var part uintptr
+		switch {
+		case p.Ellipse:
+			part, _, _ = procIslandCreateEllipticRgn.Call(i(p.L), i(p.T), i(p.R), i(p.B))
+		case p.Round > 0:
+			part, _, _ = procIslandCreateRoundRectRgn.Call(i(p.L), i(p.T), i(p.R)+1, i(p.B)+1, i(p.Round), i(p.Round))
+		default:
+			part, _, _ = procIslandCreateRectRgn.Call(i(p.L), i(p.T), i(p.R), i(p.B))
 		}
+		if part == 0 {
+			continue
+		}
+		if p.Hole != ([4]int{}) {
+			if hole, _, _ := procIslandCreateEllipticRgn.Call(i(p.Hole[0]), i(p.Hole[1]), i(p.Hole[2]), i(p.Hole[3])); hole != 0 {
+				procIslandCombineRgn.Call(part, part, hole, 4) // RGN_DIFF
+				procIslandDeleteObject.Call(hole)
+			}
+		}
+		procIslandCombineRgn.Call(region, region, part, 2) // RGN_OR
+		procIslandDeleteObject.Call(part)
 	}
-	ok, _, _ = procIslandSetWindowRgn.Call(hwnd, region, 1)
+	ok, _, _ := procIslandSetWindowRgn.Call(hwnd, region, 0)
 	if ok == 0 {
 		procIslandDeleteObject.Call(region)
 	} // OS owns successful regions.
@@ -317,4 +337,17 @@ func islandSpikeAcrylic(hwnd uintptr) {
 		Size      uintptr
 	}{19, uintptr(unsafe.Pointer(&policy)), unsafe.Sizeof(policy)} // WCA_ACCENT_POLICY
 	procIslandSetCompositionAttr.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+}
+
+// islandMouseDown tells whether a mouse button (left, right or middle) is
+// down now, anywhere on the screen: the island, a window that never takes
+// focus and hooks nothing, reads it to close its opened card on a click
+// outside (option D).
+func islandMouseDown() bool {
+	for _, vk := range [3]uintptr{0x01, 0x02, 0x04} { // VK_LBUTTON, VK_RBUTTON, VK_MBUTTON
+		if r, _, _ := procIslandGetAsyncKeyState.Call(vk); r&0x8000 != 0 {
+			return true
+		}
+	}
+	return false
 }

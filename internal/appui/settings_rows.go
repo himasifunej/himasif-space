@@ -67,7 +67,7 @@ const settingsJumpMin = 4
 // scrolls to one. nav names the sections for that row; status draws at the
 // right of the title, as the saved state; body draws the sections.
 func SettingsLayout(c *ui.Context, title, description string, nav []SettingsNavItem, status func(), body func()) {
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	// A phone gets the 16 px gutters of the HP design; under 1100 px wide
 	// controls go under their label, as on the other settings pages.
 	settingsPage.narrow = w < 1100
@@ -351,7 +351,7 @@ func SettingsNote(c *ui.Context, text string) {
 func SettingsBlock(c *ui.Context, fn func()) {
 	query, narrow := settingsPage.query, settingsPage.narrow
 	settingsPage.query = ""
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	settingsPage.narrow = w < 1100
 	if settingsPage.words == nil {
 		settingsPage.words = map[string][]string{}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -12,7 +13,21 @@ import (
 type realtimeHub struct {
 	mu    sync.Mutex
 	ready bool
-	subs  map[id.ID]map[chan struct{}]struct{}
+	subs  map[id.ID]map[*realtimeSub]struct{}
+}
+
+// realtimeSub is one stream: change wakes it for its period, ai for its
+// member's AI connections (#133).
+type realtimeSub struct {
+	user       id.ID
+	change, ai chan struct{}
+}
+
+func wake(ch chan struct{}) {
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
 }
 
 func (h *realtimeHub) publish(period id.ID) {
@@ -22,10 +37,21 @@ func (h *realtimeHub) publish(period id.ID) {
 		if period != id.Nil && pid != period {
 			continue
 		}
-		for ch := range subs {
-			select {
-			case ch <- struct{}{}:
-			default:
+		for sub := range subs {
+			wake(sub.change)
+		}
+	}
+}
+
+// publishAI wakes the streams of one member: an AI of theirs connected or
+// disconnected. Other members' streams hear nothing of it.
+func (h *realtimeHub) publishAI(user id.ID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, subs := range h.subs {
+		for sub := range subs {
+			if sub.user == user {
+				wake(sub.ai)
 			}
 		}
 	}
@@ -36,17 +62,17 @@ func (h *realtimeHub) setReady(ready bool) {
 	h.mu.Unlock()
 	h.publish(id.Nil)
 }
-func (h *realtimeHub) subscribe(period id.ID) (chan struct{}, func(), bool) {
+func (h *realtimeHub) subscribe(period, user id.ID) (*realtimeSub, func(), bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !h.ready {
 		return nil, nil, false
 	}
 	if h.subs == nil {
-		h.subs = map[id.ID]map[chan struct{}]struct{}{}
+		h.subs = map[id.ID]map[*realtimeSub]struct{}{}
 	}
 	if h.subs[period] == nil {
-		h.subs[period] = map[chan struct{}]struct{}{}
+		h.subs[period] = map[*realtimeSub]struct{}{}
 	}
 	// Bound memory and database authorization work, even with many abandoned tabs.
 	n := 0
@@ -56,11 +82,11 @@ func (h *realtimeHub) subscribe(period id.ID) (chan struct{}, func(), bool) {
 	if n >= 256 {
 		return nil, nil, false
 	}
-	ch := make(chan struct{}, 1)
-	h.subs[period][ch] = struct{}{}
-	return ch, func() {
+	sub := &realtimeSub{user: user, change: make(chan struct{}, 1), ai: make(chan struct{}, 1)}
+	h.subs[period][sub] = struct{}{}
+	return sub, func() {
 		h.mu.Lock()
-		delete(h.subs[period], ch)
+		delete(h.subs[period], sub)
 		if len(h.subs[period]) == 0 {
 			delete(h.subs, period)
 		}
@@ -72,6 +98,12 @@ func (s *Server) RunRealtime(ctx context.Context) {
 	defer s.realtime.setReady(false)
 	for ctx.Err() == nil {
 		_ = s.store.ListenChanges(ctx, func() { s.realtime.setReady(true) }, func(payload string) {
+			if user, ok := strings.CutPrefix(payload, "ai:"); ok {
+				if uid, err := id.Parse(user); err == nil {
+					s.realtime.publishAI(uid)
+				}
+				return
+			}
 			if period, err := id.Parse(payload); err == nil {
 				s.realtime.publish(period)
 			}
@@ -131,7 +163,7 @@ func (s *Server) streamChanges(w http.ResponseWriter, r *http.Request, p *princi
 	if err = s.realtimeAccess(r, pid, sid); err != nil {
 		return err
 	}
-	ch, unsubscribe, ok := s.realtime.subscribe(pid)
+	sub, unsubscribe, ok := s.realtime.subscribe(pid, p.User.ID)
 	if !ok {
 		return fail(http.StatusServiceUnavailable, "unavailable", "Pembaruan langsung sedang menyambungkan kembali.")
 	}
@@ -164,8 +196,12 @@ func (s *Server) streamChanges(w http.ResponseWriter, r *http.Request, p *princi
 		case <-r.Context().Done():
 			return nil
 		case <-heartbeat.C:
-		case <-ch:
+		case <-sub.change:
 			event = "change"
+		case <-sub.ai:
+			// An AI of this member connected or disconnected (#133); older
+			// clients ignore an event they do not know.
+			event = "ai"
 		}
 		s.realtime.mu.Lock()
 		ready := s.realtime.ready

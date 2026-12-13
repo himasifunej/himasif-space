@@ -28,7 +28,7 @@ func (a *App) settingsFinder(c *ui.Context) bool {
 	if a.chrome.settingsCursor >= len(results) {
 		a.chrome.settingsCursor = 0
 	}
-	in := ui.TextInput(c.Key("settings-find"), &a.chrome.settingsFind).Label("Cari pengaturan").Placeholder("Cari pengaturan…").FillWidth()
+	in := ui.TextInput(c.Key("settings-find"), &a.chrome.settingsFind).Label("Cari pengaturan").Placeholder("Cari pengaturan…").Search().FillWidth()
 	open := -1
 	switch {
 	case query != "" && in.Shortcut(0, ui.KeyEscape):

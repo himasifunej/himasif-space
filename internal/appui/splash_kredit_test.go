@@ -293,3 +293,64 @@ func TestSplashKreditFrames(t *testing.T) {
 		captureNativeUI(t, k, "kredit-"+theme+"-after-leave")
 	}
 }
+
+// The web's one loader gives way when a frame shows content: not on the
+// starting screen, not while the shell's periods load or a skeleton
+// stands in for the page, and only once.
+func TestContentShownWaitsForContent(t *testing.T) {
+	f := newFake(api.AccountPerson)
+	f.valid["tok"] = true
+	h := newHarness(t, f, "tok")
+	told := 0
+	h.app.ContentShown = func() { told++ }
+	h.app.Start()
+	h.tt.Frame()
+	if told != 0 {
+		t.Fatal("told on the starting screen")
+	}
+	// The session comes back: the shell, its periods not yet.
+	(<-h.queue)()
+	h.tt.Frame()
+	if h.app.screen != screenShell {
+		t.Fatalf("screen %d", h.app.screen)
+	}
+	if told != 0 {
+		t.Fatal("told while the periods load")
+	}
+	h.settle()
+	h.tt.Frame()
+	if told != 1 {
+		t.Fatalf("told %d times once the page loaded", told)
+	}
+	h.app.Start()
+	h.settle()
+	if told != 1 {
+		t.Fatalf("told again: %d", told)
+	}
+}
+
+// Without a session the login is the content.
+func TestContentShownAtLogin(t *testing.T) {
+	h := newHarness(t, newFake(api.AccountPerson), "")
+	told := 0
+	h.app.ContentShown = func() { told++ }
+	h.app.Start()
+	h.settle()
+	h.want("Masuk")
+	if told != 1 {
+		t.Fatalf("told %d times", told)
+	}
+}
+
+// A frame with a skeleton is not content yet.
+func TestContentShownNotWithSkeleton(t *testing.T) {
+	h := newHarness(t, newFake(api.AccountPerson), "")
+	h.app.Start()
+	h.settle()
+	before := skeletonsDrawn
+	tt := ui.NewTester(func(c *ui.Context) { skeletonBar(c, "x", 0, 10, 10) }, 100, 100)
+	tt.Frame()
+	if skeletonsDrawn == before {
+		t.Fatal("a skeleton is not counted")
+	}
+}

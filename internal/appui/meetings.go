@@ -31,6 +31,10 @@ type meetingDraft struct {
 	participants                                                                []id.ID
 	cancelled                                                                   bool
 	kind                                                                        string
+	// proker and notetaker (1.1); prokerSet/notetakerSet: chosen in the
+	// form, so the request carries them (nil keeps the meeting's).
+	proker, notetaker       id.ID
+	prokerSet, notetakerSet bool
 }
 type meetingsState struct {
 	space                 id.ID
@@ -176,6 +180,12 @@ func (a *App) beginMeeting(m *api.Meeting) {
 		if m.NoteID != nil {
 			d.note = m.NoteID.String()
 		}
+		if m.Proker != nil {
+			d.proker = m.Proker.ID
+		}
+		if m.Notetaker != nil {
+			d.notetaker = m.Notetaker.ID
+		}
 	}
 	a.meetings.draft = d
 	a.meetings.draftStart, a.meetings.who = *d, ""
@@ -237,6 +247,14 @@ func (a *App) saveMeeting() {
 			return
 		}
 		req.NoteID = &nid
+	}
+	if d.prokerSet {
+		pk := d.proker
+		req.ProkerID = &pk
+	}
+	if d.notetakerSet {
+		nt := d.notetaker
+		req.NotetakerID = &nt
 	}
 	sid, mid, gen := a.meetings.space, d.id, a.gen
 	a.meetings.busy = true
@@ -413,7 +431,7 @@ func (a *App) meetingForm(c *ui.Context) {
 	formSection(c, "Waktu", "Zona "+d.zone+". Jam selesai boleh kosong: rapat berlangsung sampai selesai.", func() {
 		a.whenField(c, "meeting-when", "Mulai rapat", &d.date, &d.start, true)
 		formPair(c, func() {
-			clockField(c, "meeting-end", "Jam selesai", &d.end, false)
+			a.clockField(c, "meeting-end", "Jam selesai", &d.end, false)
 		}, func() {
 			if d.end != "" {
 				a.dateField(c, "meeting-end-date", "Tanggal selesai (jika beda hari)", &d.endDate, false, false)
@@ -448,7 +466,7 @@ func (a *App) meetingForm(c *ui.Context) {
 	})
 	formSection(c, fmt.Sprintf("Peserta · %d dari %d", len(d.participants), len(a.meetings.members)), "Yang dipilih mendapat undangan dan menjawab Kehadiranmu.", func() {
 		if len(a.meetings.members) > 6 {
-			ui.TextInput(c.Key("meeting-who"), &a.meetings.who).Label("Cari peserta").Placeholder("Cari anggota…").FillWidth()
+			ui.TextInput(c.Key("meeting-who"), &a.meetings.who).Label("Cari peserta").Placeholder("Cari anggota…").Search().FillWidth()
 		}
 		ui.Column(c.Key("meeting-people")).FillWidth().Radius(8).Border(1, t.Border).Children(func() {
 			first := true
@@ -497,6 +515,7 @@ func (a *App) meetingForm(c *ui.Context) {
 			}
 		})
 	})
+	a.meetingProkerSection(c, d)
 	formSection(c, "Notulen", "Catatan rapat yang terhubung ke undangan.", func() {
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
 			if spaceButton(c, "Tanpa notulen terkait", "note", d.note == "").FillWidth().Clicked() {

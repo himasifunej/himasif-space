@@ -56,7 +56,7 @@ func (a *App) monitorSpaceActions(s api.MonitorSpaceSummary, name string, stacke
 	}
 	spec := rowActionsSpec{key: s.SpaceID.String(), title: name, primary: &open, stacked: stacked}
 	if !s.Own && len(s.Kadiv) > 0 {
-		ping := rowAction{key: "ping", text: "Ping kadiv", label: "Ping kadiv " + s.Name, icon: "send", hint: "Kirim ping ke kadiv " + s.Name, disabled: a.monitoring.pinging[s.SpaceID] || a.conn != connOnline, run: func() { a.pingMonitoredKadiv(s) }}
+		ping := rowAction{key: "ping", text: "Ping kadiv", label: "Ping kadiv " + s.Name, icon: "send", hint: "Kirim ping ke kadiv dan pendamping " + s.Name, disabled: a.monitoring.pinging[s.SpaceID] || a.conn != connOnline, run: func() { a.pingMonitoredKadiv(s) }}
 		if sent, ok := a.monitoring.pinged[s.SpaceID]; ok {
 			ping.hint = fmt.Sprintf("Kadiv di-ping %02d.%02d", sent.Hour(), sent.Minute())
 		}

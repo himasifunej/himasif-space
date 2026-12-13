@@ -76,3 +76,43 @@ fetched on 8 November 2026 from <https://github.com/IBM/plex>
 
 The desktop app embeds only the TTFs and the web app only the WOFF2s
 (`../fonts_desktop.go`, `../fonts_web.go`), about 300 KB in the WebAssembly.
+
+## AI marks (`ai/`, Integrasi › Hubungkan AI)
+
+Used only to name which AI a token is for; no endorsement by these companies
+is implied. Files are kept exactly as downloaded on 11 December 2026.
+
+- `claude.svg`: Claude mark from [Simple Icons](https://simpleicons.org/?q=claude)
+  16.40.0 (slug `claude`, brand hex `#D97757`, source claude.ai). Simple Icons
+  publishes its SVGs under CC0 1.0; the mark remains Anthropic's trademark.
+  Drawn as an icon tinted with the brand hex.
+- `gemini.png`: Google Gemini's 2025 four-point star, rendered unchanged at
+  128 × 128 by Chromium (Playwright's bundled build) on 12 December 2026 from
+  Google's own SVG, as kept on Wikimedia Commons:
+  <https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg>
+  ("Extracted from About Gemini (Inline SVG)", <https://gemini.google/about/>;
+  Commons lists it as public domain, the mark remains Google's trademark). A
+  PNG because the star's colors are blurred shapes (SVG filters), which
+  MyGo's SVG renderer does not draw; the server serves the SVG itself
+  (`internal/server/ai_logos/gemini.svg`). Replaces the purple Simple Icons
+  sparkle of 11 December 2026 (#134).
+- `openai-blossom-black.svg`, `openai-blossom-white.svg`: the OpenAI Blossom
+  from OpenAI's official logo pack, <https://cdn.openai.com/brand/openai-logos.zip>,
+  linked from <https://openai.com/brand> (files `OAI_OpenAI-Blossom_Black.svg`
+  and `OAI_OpenAI-Blossom_White.svg`, unchanged). OpenAI's brand guidelines
+  apply: the logo is used exactly as provided, black or white only, never
+  recolored. Simple Icons no longer carries OpenAI marks, so the official pack
+  is used. Shown for ChatGPT, white on dark themes and black on light ones.
+- `muse.svg`: Muse (Meta AI) mark, traced on 12 December 2026 from
+  `muse-source.png`, the 148 × 148 PNG the owner provided (kept unchanged as
+  the source; not embedded). One stroke with round caps, its centreline fitted
+  to the PNG (overlap 93 %, differences only on the 1 px edge), with the PNG's
+  blue gradient `#004BD6` → `#0086F8` from top left to bottom right. The mark
+  remains Meta's trademark. Drawn in its own colors on light themes and as an
+  icon tinted `#4C94FF` on dark ones, where the gradient's dark end is too
+  faint (2.5:1).
+- Lainnya (any other MCP client): Space's own spark icon.
+
+sha256 (first 16 hex): claude `2d6fda79eb18ddcc`, gemini `a6228d8846040401`,
+blossom black `75c1e9fffa5e8c43`, blossom white `01d158767c4eec0e`, muse
+`9ac4075cdd4c51b0`, muse-source.png `519718c1e8dd00e5`.

@@ -25,9 +25,7 @@ func (c *Client) UploadNoteAttachment(ctx context.Context, nid, aid id.ID, name 
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("Accept", "application/json")
-	if tok := pinned.token(); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
+	pinned.setRequestHeaders(req)
 	hc := pinned.HTTP
 	if hc == nil {
 		hc = &http.Client{Timeout: DefaultTimeout}

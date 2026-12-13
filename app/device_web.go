@@ -25,7 +25,15 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 	app.Notifications = notifications
 	app.Notifier = notifications
 	app.Web = webPlatform{}
-	appui.HoldTouchPan = func() { js.Global().Set("space_pan_hold", true) }
+	// One loader: the page's opening (scripts/release/patch_web_index.py)
+	// stays over the app until a frame shows content, instead of giving
+	// way to the app's own opening and then to skeletons.
+	app.Splash = false
+	app.ContentShown = func() {
+		if ready := js.Global().Get("space_ready"); ready.Type() == js.TypeFunction {
+			ready.Invoke()
+		}
+	}
 	app.SessionChanged = func(uid id.ID) {
 		notifications.mu.Lock()
 		notifications.active = uid
@@ -43,6 +51,21 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 	}
 	app.DeviceSettings = settings.View
 	watchBrowserNotificationPermission(win)
+	watchRefocus(win, app)
+}
+
+// watchRefocus tells the app when the tab comes back to the front, so
+// AIs connected meanwhile show in Integrasi (#133).
+func watchRefocus(win *mygo.Window, app *appui.App) {
+	defer func() { recover() }()
+	back := js.FuncOf(func(js.Value, []js.Value) any {
+		if js.Global().Get("document").Get("visibilityState").String() != "hidden" {
+			win.Update(app.Refocused)
+		}
+		return nil
+	})
+	js.Global().Call("addEventListener", "focus", back)
+	js.Global().Get("document").Call("addEventListener", "visibilitychange", back)
 }
 
 // browserNotificationPermission reads Notification.permission as it is now;

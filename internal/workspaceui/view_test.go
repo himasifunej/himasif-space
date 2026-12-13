@@ -1,6 +1,7 @@
 package workspaceui
 
 import (
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -216,6 +217,10 @@ func TestInspectorShrinksBoardAndReadOnlyDisablesMoves(t *testing.T) {
 }
 
 func TestCustomMoveMenuAndHorizontalEdgeScroll(t *testing.T) {
+	// The lanes side by side in a narrow window (a phone shows one lane
+	// at a time, without sideways scrolling).
+	Viewport = func(c *ui.Context) (float32, bool) { w, _ := c.Size(); return w, false }
+	defer func() { Viewport = nil }()
 	s := New()
 	tasks := fixtureTasks()
 	if err := s.SetTasks(tasks); err != nil {
@@ -337,5 +342,44 @@ func TestCardMenuOffersEditDuplicateAndCancel(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"edit", "duplicate", "cancel"}) {
 		t.Fatalf("actions = %v", got)
+	}
+}
+
+// A phone shows one lane, picked by its count; until one is picked the
+// first lane with cards.
+func TestPhoneBoardShowsOneLane(t *testing.T) {
+	s := New()
+	tasks := fixtureTasks()
+	if err := s.SetTasks(tasks); err != nil {
+		t.Fatal(err)
+	}
+	tt := boardTester(t, s, 390)
+	counts := map[Lane]int{}
+	for _, task := range tasks {
+		counts[task.Lane]++
+	}
+	first := Todo
+	for counts[first] == 0 {
+		first++
+	}
+	for _, task := range tasks {
+		if _, shown := tt.Find("Tugas " + task.Title); shown != (task.Lane == first) {
+			t.Fatalf("%q (lane %v) shown %v with lane %v picked", task.Title, task.Lane, shown, first)
+		}
+	}
+	for lane := Todo; lane <= Done; lane++ {
+		if lane == first || counts[lane] == 0 {
+			continue
+		}
+		if err := tt.Click(fmt.Sprintf("%s · %d", lane, counts[lane])); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		for _, task := range tasks {
+			if _, shown := tt.Find("Tugas " + task.Title); shown != (task.Lane == lane) {
+				t.Fatalf("after picking %v: %q shown %v", lane, task.Title, shown)
+			}
+		}
+		break
 	}
 }

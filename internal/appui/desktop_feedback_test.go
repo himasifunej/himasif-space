@@ -19,7 +19,7 @@ func TestSpaceCalendarAndOptionalClock(t *testing.T) {
 		c.SetTheme(spaceTheme(true, "sand", false))
 		ui.Column(c).Width(360).Padding(16).Gap(12).Children(func() {
 			a.dateField(c, "deadline", "Tenggat tugas", &date, true, true)
-			clockField(c, "deadline-time", "Jam tenggat", &clock, false)
+			a.clockField(c, "deadline-time", "Jam tenggat", &clock, false)
 		})
 	}, 400, 650)
 	if err := tt.Click("Tenggat tugas"); err != nil {
@@ -130,7 +130,7 @@ func TestFeedbackRangeSelectionKeepsPostingAndSkipKeepsDates(t *testing.T) {
 		c.SetTheme(spaceTheme(true, "sand", false))
 		ui.Column(c).Width(380).Padding(16).Children(func() { a.taskSchedule(c, d) })
 	}, 400, 750)
-	for _, label := range []string{"Pilih mulai pengerjaan", "Tanggal 2026-11-02", "Tanggal 2026-11-05", "+15 menit task-start-time", "Lewati Jam mulai"} {
+	for _, label := range []string{"Pilih mulai pengerjaan", "Tanggal 2026-11-02", "Tanggal 2026-11-05", "Majukan jam mulai 5 menit", "Lewati Jam mulai"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}

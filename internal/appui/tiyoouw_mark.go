@@ -332,14 +332,9 @@ func (m *tiyoouwMark) step(now time.Time) (f markFrame, alpha float64, whole, mo
 	return markFinal, 1, true, false
 }
 
-// markPolyPath adds the closed polygon pts to path, mapped by at; reverse
-// walks it the other way round.
-func markPolyPath(path *ui.Path, pts []markPt, at func(markPt) (float32, float32), reverse bool) {
-	for i := range pts {
-		p := pts[i]
-		if reverse {
-			p = pts[len(pts)-1-i]
-		}
+// markPolyPath adds the closed polygon pts to path, mapped by at.
+func markPolyPath(path *ui.Path, pts []markPt, at func(markPt) (float32, float32)) {
+	for i, p := range pts {
 		x, y := at(p)
 		if i == 0 {
 			path.MoveTo(x, y)
@@ -350,21 +345,13 @@ func markPolyPath(path *ui.Path, pts []markPt, at func(markPt) (float32, float32
 	path.Close()
 }
 
-// markArea is twice the signed area of a polygon.
-func markArea(pts []markPt) float64 {
-	s := 0.0
-	for i, p := range pts {
-		q := pts[(i+1)%len(pts)]
-		s += p[0]*q[1] - q[0]*p[1]
-	}
-	return s
-}
-
-// markPiecePath is a plane with its hole: MyGo fills by non-zero winding,
-// so the hole runs against the outline (the kit's SVG is even-odd).
-func markPiecePath(path *ui.Path, P markPiece, at func(markPt) (float32, float32)) {
-	markPolyPath(path, P.o, at, false)
-	markPolyPath(path, P.h, at, (markArea(P.o) > 0) == (markArea(P.h) > 0))
+// markPiecePath is a plane with its hole, filled even-odd as the kit's SVG
+// is, whichever way round each was drawn.
+func markPiecePath(P markPiece, at func(markPt) (float32, float32)) *ui.Path {
+	path := new(ui.Path)
+	markPolyPath(path, P.o, at)
+	markPolyPath(path, P.h, at)
+	return path.FillRule(ui.EvenOdd)
 }
 
 // drawMark paints frame f (or the settled mark, when whole) into r, whose
@@ -376,14 +363,16 @@ func drawMark(p *ui.Painter, r ui.Rect, f markFrame, whole bool, c ui.Color) {
 	at := func(q markPt) (float32, float32) {
 		return float32(ox + (q[0]-16)*s), float32(oy + (q[1]-16)*s)
 	}
-	path := new(ui.Path)
 	if whole {
-		markPolyPath(path, markPath, at, false)
-	} else {
-		markPiecePath(path, f.L, at)
-		markPiecePath(path, f.R, at)
+		path := new(ui.Path)
+		markPolyPath(path, markPath, at)
+		p.FillPath(path, c)
+		return
 	}
-	p.FillPath(path, c)
+	// Each plane on its own: where the two meet at the fold, or cross as
+	// they morph, even-odd over both would cut a hole.
+	p.FillPath(markPiecePath(f.L, at), c)
+	p.FillPath(markPiecePath(f.R, at), c)
 }
 
 // markView draws the mark size DIPs square, in the theme's ink. It plays

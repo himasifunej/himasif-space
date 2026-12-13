@@ -77,6 +77,8 @@ type noteDiskOrder struct {
 }
 
 type notesUIState struct {
+	// trash is the period's deleted notes and the AI undo in flight (1.1).
+	trash                                                                                noteTrashState
 	pendingFileErr                                                                       string
 	fileUpload                                                                           *noteFileUpload
 	fileDownload                                                                         *noteFileDownload
@@ -106,6 +108,7 @@ type notesUIState struct {
 	linksErr                                                                             string
 	createOpen                                                                           bool
 	share                                                                                noteSharingState
+	meta                                                                                 noteMetaState
 	newTitle                                                                             string
 	templateID                                                                           id.ID
 	templateKind                                                                         string
@@ -454,7 +457,7 @@ func (a *App) loadNoteDetail(preserve bool) {
 				if preserve && a.notes.editor != nil {
 					a.notes.editor.Replace(n.Content)
 				} else {
-					a.notes.editor = newNoteDocumentEditor(n.Content)
+					a.notes.editor = newNoteDocumentEditor(harihNoteBlocks(n))
 				}
 				a.notes.baseVersion, a.notes.conflict = n.Version, false
 				a.notes.baselineTitle = n.Title
@@ -502,6 +505,11 @@ func (a *App) createNote() {
 		return
 	}
 	title := strings.TrimSpace(a.notes.newTitle)
+	if a.notes.meta.newKind == api.NoteKindListHariH {
+		// The list makes its note (#121).
+		a.createHariHNote(title)
+		return
+	}
 	var meeting *api.Meeting
 	if a.notes.share.fromMeeting && a.notes.templateKind == api.TemplateMeeting && a.notes.templateID == id.Nil {
 		meeting = a.nextNoteMeeting(time.Now())
@@ -518,7 +526,8 @@ func (a *App) createNote() {
 		a.notes.err = "Isi judul catatan, maksimal 200 karakter."
 		return
 	}
-	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind}
+	req := api.NoteCreateRequest{Title: title, TemplateKind: a.notes.templateKind,
+		Kind: a.notes.meta.newKind, Visibility: a.notes.meta.newVisibility}
 	if meeting != nil {
 		mid := meeting.ID
 		req.MeetingID = &mid

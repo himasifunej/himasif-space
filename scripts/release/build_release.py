@@ -142,7 +142,10 @@ def go_test_summary(log):
             elif event.get('Action') == 'skip':
                 summary['skipped'].append({'package': event.get('Package'), 'test': event['Test']})
     require(summary['passed'] > 0 and summary['failed'] == 0, 'no successful Go test execution was recorded')
-    require(not any(item['package'].endswith('/internal/server') for item in summary['skipped']),
+    # The *Demo tests start a demo server for a person to look at and skip
+    # unless its address is set; they are not database tests.
+    require(not any(item['package'].endswith('/internal/server') and not item['test'].split('/')[0].endswith('Demo')
+                    for item in summary['skipped']),
             'server tests were skipped; database verification is required for a release candidate')
     return summary
 

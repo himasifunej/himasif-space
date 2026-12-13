@@ -35,6 +35,33 @@ func consumeAccountHash() (raw string) {
 
 func startupAccountLink() string { return consumeAccountHash() }
 
+// startupAccountAction is the account flow the /masuk page linked to
+// (?akun=lupa, ?akun=tautan), removed from the address once read.
+func startupAccountAction() (action string) {
+	defer func() {
+		if recover() != nil {
+			action = ""
+		}
+	}()
+	loc := js.Global().Get("location")
+	q := js.Global().Get("URLSearchParams").New(loc.Get("search"))
+	action = q.Call("get", "akun").String()
+	if q.Call("get", "akun").IsNull() {
+		return ""
+	}
+	q.Call("delete", "akun")
+	search := q.Call("toString").String()
+	if search != "" {
+		search = "?" + search
+	}
+	js.Global().Get("history").Call("replaceState", js.Null(), "", loc.Get("pathname").String()+search+loc.Get("hash").String())
+	switch action {
+	case "lupa", "tautan":
+		return action
+	}
+	return ""
+}
+
 func watchAccountLinks(handle func(string)) {
 	if accountHashListening {
 		js.Global().Call("removeEventListener", "hashchange", accountHashListener)

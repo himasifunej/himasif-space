@@ -334,6 +334,9 @@ func (s *Server) fillMeeting(r *http.Request, q store.Querier, p *principal, m *
 	if err := s.store.SaveMeeting(r.Context(), q, *m, participants, create); err != nil {
 		return err
 	}
+	if err := s.applyMeetingProker(r, q, p, m, req); err != nil {
+		return err
+	}
 	if !create {
 		if _, err := q.Exec(r.Context(), `update delivery_events set cancelled_at=$2 where source_kind='meeting' and source_id=$1 and cancelled_at is null`, m.ID, s.now()); err != nil {
 			return err

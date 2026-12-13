@@ -54,8 +54,8 @@ func (a *App) setupLinkDialog(c *ui.Context) {
 		}
 	}
 	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
+	w, h := viewSize(c)
+	phone := isMobile(c)
 	now := c.Now()
 	open := true
 	ui.DialogBase(c.Key("setup-link"), &open, func(backdrop, panel ui.Element) {

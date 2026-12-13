@@ -48,24 +48,25 @@ func TestHoverClickLeaveEscapeAndExpiry(t *testing.T) {
 	m := Machine{}
 	m.Push(Item{}, now)
 	m.Tick(now, true, false, false)
-	m.Tick(now.Add(299*time.Millisecond), true, false, false)
+	m.Tick(now.Add(3*time.Second), true, false, false)
 	if m.State != Banner {
-		t.Fatal("expanded before dwell")
+		t.Fatal("the pointer alone expanded the notice")
 	}
-	m.Tick(now.Add(300*time.Millisecond), true, false, false)
+	m.Tick(now.Add(3*time.Second), true, true, false)
 	if m.State != Expanded {
-		t.Fatal("did not expand")
+		t.Fatal("did not expand on click")
 	}
-	m.Tick(now.Add(time.Second), false, false, false)
-	m.Tick(now.Add(2499*time.Millisecond), false, false, false)
+	leave := now.Add(4 * time.Second)
+	m.Tick(leave, false, false, false)
+	m.Tick(leave.Add(OpenAway-time.Millisecond), false, false, false)
 	if !m.Closing.IsZero() {
-		t.Fatal("closed before leave grace")
+		t.Fatal("closed before OpenAway")
 	}
-	m.Tick(now.Add(2500*time.Millisecond), false, false, false)
+	m.Tick(leave.Add(OpenAway), false, false, false)
 	if m.Closing.IsZero() {
-		t.Fatal("did not close after leave")
+		t.Fatal("did not close after OpenAway")
 	}
-	m.Tick(now.Add(2620*time.Millisecond), false, false, false)
+	m.Tick(leave.Add(OpenAway+120*time.Millisecond), false, false, false)
 	if m.State != Hidden || m.Current != nil {
 		t.Fatal("did not hide after exit")
 	}
@@ -143,10 +144,8 @@ func TestDismissKeepsTheDetailsOpenThroughTheQueue(t *testing.T) {
 	if m.Current == nil || m.Current.Tag != "b" || m.State != Expanded {
 		t.Fatalf("after Tutup: %+v state %v", m.Current, m.State)
 	}
-	// The pointer leaves: b lapses, and the island folds to c's banner.
-	m.Tick(now, false, false, false)
-	now = now.Add(1600 * time.Millisecond)
-	m.Tick(now, false, false, false)
+	// A click outside: b lapses, and the island folds to c's banner.
+	m.Outside(now)
 	now = now.Add(150 * time.Millisecond)
 	m.Tick(now, false, false, false)
 	if m.Current == nil || m.Current.Tag != "c" || m.State != Banner {
@@ -203,5 +202,22 @@ func TestMachineLapsedAndShow(t *testing.T) {
 	m.Show(Item{Tag: "c"}, now)
 	if m.Current == nil || m.Current.Tag != "c" || m.State != Expanded {
 		t.Fatalf("show %+v", m)
+	}
+}
+
+// A click outside the opened details closes them at once, the notice going
+// to the inbox (Lapsed); outside a banner, it does nothing.
+func TestOutsideClosesOpenedDetails(t *testing.T) {
+	now := time.Unix(0, 0)
+	var m Machine
+	m.Push(Item{Tag: "a"}, now)
+	m.Outside(now)
+	if !m.Closing.IsZero() {
+		t.Fatal("a click outside closed a banner")
+	}
+	m.Tick(now, true, true, false)
+	m.Outside(now)
+	if m.Closing.IsZero() || len(m.Lapsed) != 1 {
+		t.Fatalf("outside: closing %v lapsed %d", m.Closing, len(m.Lapsed))
 	}
 }

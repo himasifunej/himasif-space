@@ -13,6 +13,8 @@ import (
 
 func (a *App) notesView(c *ui.Context) {
 	a.ensureNotes()
+	a.prokerOpenPending()
+	a.harihBeginPending()
 	phone := isMobile(c)
 	if phone && a.notes.selected != id.Nil {
 		// Phone: an open note fills the page; the bar has the way back.
@@ -25,13 +27,18 @@ func (a *App) notesView(c *ui.Context) {
 	ui.Column(c.Key(a.gen)).Grow(1).MinHeight(0).FillWidth().MinWidth(0).Gap(0).Children(func() {
 		ui.Row(c).FillWidth().MinWidth(0).Wrap().Padding(12, 18).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Catatan bersama").FontSize(15).Bold().Grow(1).MinWidth(0)
-			ui.TextInput(c.Key("notes-filter"), &a.notes.filter).Width(180).Label("Cari catatan").Placeholder("Cari judul atau pencatat…")
+			ui.TextInput(c.Key("notes-filter"), &a.notes.filter).Width(180).Label("Cari catatan").Placeholder("Cari judul atau pencatat…").Search()
 			if spaceIconButton(c, "Muat ulang catatan", "refresh").Disabled(a.notes.loading || a.notes.busy).Clicked() {
 				a.loadNotes()
 			}
 			b := spaceButton(c, "Buat catatan", "plus", true).Disabled(!a.notesCanCreate() || a.notesWriteBlocked())
 			if b.Clicked() {
 				a.beginNote()
+				// From the List hari-H filter, the new note is one (#121).
+				if a.notes.meta.kindFilter == api.NoteKindListHariH {
+					a.notes.meta.newKind, a.notes.meta.newVisibility = api.NoteKindListHariH, ""
+					a.harihNote.newProker, a.harihNote.copyFrom = "", id.Nil
+				}
 			}
 		})
 		a.notesFeedback(c)
@@ -83,9 +90,13 @@ func (a *App) notesList(c *ui.Context) {
 		return
 	}
 	q := strings.ToLower(strings.TrimSpace(a.notes.filter))
+	a.noteListFiltersB(c)
 	count := 0
 	for _, note := range a.notes.items {
 		if q != "" && !strings.Contains(strings.ToLower(note.Title+" "+note.CreatedBy.DisplayName), q) {
+			continue
+		}
+		if !a.noteListShown(note) {
 			continue
 		}
 		count++
@@ -95,7 +106,17 @@ func (a *App) notesList(c *ui.Context) {
 		}
 		b.FocusRing(b.FocusVisible()).Children(func() {
 			ui.Text(c, note.Title).Bold().FontSize(13).MaxLines(2).FillWidth().MinWidth(0)
-			muted(c, noteTemplateKindLabel(note.TemplateKind)).FontSize(10)
+			kind := noteTemplateKindLabel(note.TemplateKind)
+			if note.Kind != "" {
+				kind = api.NoteKindLabel(note.Kind)
+			}
+			if note.Proker != nil {
+				kind += " · " + note.Proker.Name
+			}
+			if note.Visibility == api.NoteVisibilityPrivate {
+				kind += " · Pribadi"
+			}
+			muted(c, kind).FontSize(10)
 			if note.CreatedBy.DisplayName != "" {
 				muted(c, note.CreatedBy.DisplayName).FontSize(10)
 			}
@@ -106,6 +127,17 @@ func (a *App) notesList(c *ui.Context) {
 		if b.Clicked() {
 			a.openNote(note.ID)
 		}
+	}
+	if count == 0 && q == "" && a.notes.meta.kindFilter == api.NoteKindListHariH {
+		// The old List hari-H page's place (#121): how to make one here.
+		pageEmpty(c, "check", "Belum ada list hari-H", "Checklist Persiapan dan Beres-beres pulang untuk satu acara, hanya untuk divisi ini.")
+		if a.notesCanCreate() && spaceButton(c.Key("harih-new"), "Buat list hari-H", "plus", true).FillWidth().Clicked() {
+			a.beginNote()
+			a.notes.meta.newKind, a.notes.meta.newVisibility = api.NoteKindListHariH, ""
+			a.harihNote.newProker, a.harihNote.copyFrom = "", id.Nil
+		}
+		a.noteTrashSection(c)
+		return
 	}
 	if count == 0 {
 		title, detail := "Belum ada catatan", "Mulai dari template rapat, jadwal, atau catatan bebas."
@@ -118,6 +150,7 @@ func (a *App) notesList(c *ui.Context) {
 		}
 		pageEmpty(c, "note", title, detail)
 	}
+	a.noteTrashSection(c)
 }
 
 // noteCreateSheet is Catatan baru in the one create/edit sheet (audit
@@ -155,6 +188,11 @@ func (a *App) noteCreateSheet(c *ui.Context) {
 				formHint(c, "Judul boleh kosong: diisi \"Notulen "+meeting.Title+"\" dan tanggalnya. Agenda diambil dari deskripsi rapat.")
 			}
 		})
+		if a.notes.meta.newKind == api.NoteKindListHariH {
+			a.noteCreateMeta(c)
+			a.harihCreateMeta(c)
+			return
+		}
 		formSection(c, "Template awal", "Isi template disalin saat dibuat. Perubahan template berikutnya tidak mengubah catatan ini.", func() {
 			ui.Column(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
 				for _, template := range a.notes.templates {
@@ -175,6 +213,7 @@ func (a *App) noteCreateSheet(c *ui.Context) {
 			})
 			a.noteMeetingChoice(c)
 		})
+		a.noteCreateMeta(c)
 	})
 }
 
@@ -392,6 +431,9 @@ func noteTemplateKindLabel(kind string) string {
 }
 
 func noteEventLabel(action string) string {
+	if label, ok := noteBLabel(action); ok {
+		return label
+	}
 	labels := map[string]string{"note.create": "Catatan dibuat", "note.update": "Isi resmi diperbarui", "note.lock.takeover": "Editor diambil alih", "note.comment": "Komentar ditambahkan", "note.comment.add": "Komentar ditambahkan", "note.attachment.add": "Lampiran ditambahkan", "note.attachment.upload": "Berkas lampiran diunggah", "note.attachment.remove": "Lampiran dihapus", "note.link.add": "Hubungan pekerjaan dicatat", "note.link.remove": "Hubungan pekerjaan dihapus", "note.wa_summary": "Ringkasan dikirim ke grup WhatsApp"}
 	if label, exists := labels[action]; exists {
 		return label

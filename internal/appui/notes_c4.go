@@ -362,7 +362,7 @@ func (e *noteDocumentEditor) pjPicker(c *ui.Context, anchor ui.Element, block, i
 	open := true
 	popover(c, anchor, &open, 260, func() {
 		ui.Text(c, "Penanggung jawab").FontSize(12).Bold()
-		ui.TextInput(c.Key("pj-query"), &e.pick.query).FillWidth().Label("Cari PJ").Placeholder("Cari anggota…")
+		ui.TextInput(c.Key("pj-query"), &e.pick.query).FillWidth().Label("Cari PJ").Placeholder("Cari anggota…").Search()
 		members := e.Members()
 		q := strings.ToLower(strings.TrimSpace(e.pick.query))
 		ui.Scroll(c).FillWidth().MaxHeight(220).Children(func() {

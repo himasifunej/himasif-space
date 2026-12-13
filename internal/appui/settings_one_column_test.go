@@ -14,7 +14,7 @@ import (
 // stacks its sections under its title, with no column of its own, from a
 // laptop to a phone.
 func TestSettingsPagesStackTheirSections(t *testing.T) {
-	tabs := []string{"Akun", "Perangkat", "Tampilan", "Sinkronisasi", "Space", "WhatsApp", "Pengingat", "Command", "Aktivitas", "Status layanan", "Darurat", "Tentang"}
+	tabs := []string{"Akun", "Integrasi", "Perangkat", "Tampilan", "Sinkronisasi", "Space", "WhatsApp", "Pengingat", "Command", "Aktivitas", "Status layanan", "Darurat", "Tentang"}
 	for _, size := range [][2]int{{1440, 900}, {1024, 768}, {390, 844}} {
 		for _, tab := range tabs {
 			name := fmt.Sprintf("%dx%d/%s", size[0], size[1], tab)

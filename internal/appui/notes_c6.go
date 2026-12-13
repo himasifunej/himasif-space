@@ -87,7 +87,7 @@ func (a *App) noteShareButton(c *ui.Context, phone bool) {
 		a.notes.share.open = !a.notes.share.open
 		a.notes.share.err, a.notes.share.copied = "", false
 	}
-	w, _ := c.Size()
+	w, _ := viewSize(c)
 	popover(c, b, &a.notes.share.open, min(float32(360), w-24), func() { a.noteSharePopover(c) })
 }
 

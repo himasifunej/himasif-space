@@ -47,6 +47,18 @@ MYGO_PAGE = '''<!doctype html>
 
 
 class PatchWebIndex(unittest.TestCase):
+    def test_installable_with_safe_areas(self):
+        page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
+        head = page[:page.index('</head>')]
+        self.assertIn('viewport-fit=cover', head)
+        self.assertIn('<link rel="manifest" href="manifest.webmanifest">', head)
+        self.assertIn('apple-mobile-web-app-capable', head)
+        self.assertIn('<link rel="apple-touch-icon" href="icon.png">', head)
+        self.assertIn('env(safe-area-inset-bottom)', page)
+        self.assertIn('beforeinstallprompt', page)
+        self.assertEqual(web.MANIFEST['display'], 'standalone')
+        self.assertEqual(web.MANIFEST['start_url'], './')
+
     def test_splash_replaces_the_spinner_at_first_paint(self):
         page = web.patch(MYGO_PAGE, 33384513, '0c949f4996f9')
         self.assertNotIn('class="spinner"', page)
@@ -91,8 +103,18 @@ class PatchWebIndex(unittest.TestCase):
         # the compiler, which keeps its compiled code only for that one.
         self.assertIn('localStorage.setItem("space.wasm", space_wasm)', page)
         self.assertIn('if (space_seen() || !res.body', page)
-        self.assertIn('body > .mygo-window', page)
-        self.assertIn('window.space_pan_hold', page)
+        # One loader: the splash stays until the app says a frame shows
+        # content, not as soon as its window appears.
+        self.assertIn('window.space_ready = leave', page)
+        self.assertIn('setTimeout(leave, 30000)', page)
+        self.assertNotIn('MutationObserver', page)
+        # The app draws under it meanwhile: the splash is opaque.
+        self.assertIn('#space-boot { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: #11110f;', page)
+        self.assertIn('.sb-light #space-boot { background: #f7f5ef; }', page)
+        # MyGo pans and flings what scrolls under a finger itself since
+        # v0.10/v0.11; the page's own touch-to-wheel shim is gone.
+        self.assertNotIn('space_pan_hold', page)
+        self.assertNotIn('new WheelEvent', page)
 
     def test_wasm_exec_is_versioned(self):
         self.assertIn('<script src="wasm_exec.js?v=0c949f4996f9"></script>', web.patch(MYGO_PAGE, 1, '0c949f4996f9'))

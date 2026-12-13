@@ -139,6 +139,7 @@ func (a *App) noteDocumentScroll(c *ui.Context, phone bool) {
 				if a.notes.compare != nil {
 					a.noteComparisonView(c)
 				}
+				a.noteHariHPanel(c, phone)
 				if e := a.notes.editor; e != nil {
 					e.SetEditable(a.noteEditing())
 					e.OnExtract = nil
@@ -495,7 +496,7 @@ func (a *App) notePanel(c *ui.Context, sheet bool) {
 // noteSheet is the panel as a bottom sheet over the phone's document.
 func (a *App) noteSheet(c *ui.Context) {
 	t := c.Theme()
-	w, h := c.Size()
+	w, h := viewSize(c)
 	ui.Overlay(c, func() {
 		scrim := ui.ButtonBase(c.Key("note-sheet-scrim")).Label("Latar lembar catatan").Absolute().Left(0).Top(0).Width(w).Height(h).Background(ui.RGBA(0, 0, 0, .28))
 		if scrim.Clicked() {
@@ -534,6 +535,7 @@ func (a *App) notePanelMeeting(c *ui.Context) {
 	n := a.notes.note
 	m, loading := a.noteMeeting()
 	a.noteTagsSection(c)
+	a.noteMetaSection(c)
 	notePanelSection(c, "sec-rapat", "Rapat", func() {
 		switch {
 		case m != nil:
@@ -756,6 +758,7 @@ func (a *App) notePanelHistory(c *ui.Context) {
 			if len(a.notes.history) == 0 {
 				muted(c, "Belum ada riwayat yang tersedia.").FontSize(12)
 			}
+			undone := noteUndoneEvents(a.notes.history)
 			for _, ev := range groupNoteHistory(a.notes.history) {
 				label := noteEventLabel(ev.Action)
 				when := noteRelative(ev.CreatedAt, c.Now(), a.noteViewZone())
@@ -769,6 +772,7 @@ func (a *App) notePanelHistory(c *ui.Context) {
 						ui.Text(c, label).FontSize(12).MaxLines(2)
 						ui.Text(c, ev.Actor.DisplayName+" · "+when).FontSize(11).TextColor(faint(t)).MaxLines(1)
 					})
+					a.noteUndoButton(c, ev.NoteEvent, undone)
 				})
 			}
 		})

@@ -168,8 +168,8 @@ func (a *App) aceSpeak(key string, line aceLine) {
 // aceWizard is the onboarding card, open while the welcome is due.
 func (a *App) aceWizard(c *ui.Context) {
 	t := c.Theme()
-	w, h := c.Size()
-	phone := w < mobileMaxWidth
+	w, h := viewSize(c)
+	phone := isMobile(c)
 	st := &a.onb.ace
 	steps := a.aceSteps()
 	st.step = min(max(st.step, 0), len(steps)-1)
@@ -715,7 +715,7 @@ func (a *App) aceUpdateDialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	w, h := c.Size()
+	w, h := viewSize(c)
 	st := &a.onb.ace
 	if !st.updateSaid {
 		st.updateSaid = true

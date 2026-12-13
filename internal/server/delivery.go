@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/authz"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/store"
 	"net/http"
@@ -39,6 +40,8 @@ func (s *Server) deliveryVisible(ctx context.Context, q store.Querier, p *princi
 		var participant bool
 		err = q.QueryRow(ctx, `select exists(select 1 from meeting_participants where meeting_id=$1 and user_id=$2)`, m.ID, p.User.ID).Scan(&participant)
 		return err == nil && participant
+	case "reflection":
+		return reflectionDeliveryVisible(ctx, q, s.now(), p.User.ID, d.SourceID)
 	case "ping":
 		if d.RelatedKind == "task" && d.RelatedID != nil {
 			t, err := s.store.Task(ctx, q, *d.RelatedID, store.LockNone)
@@ -47,6 +50,15 @@ func (s *Server) deliveryVisible(ctx context.Context, q store.Querier, p *princi
 			}
 			period, err := s.store.Period(ctx, q, t.PeriodID, store.LockNone)
 			return err == nil && s.taskAccess(ctx, q, p, period, &t) == nil
+		}
+		if d.RelatedKind == "meeting" && d.RelatedID != nil {
+			// The notulen chain (1.1) reaches the notulen and the ketua
+			// proker, who may be of another division than the meeting's.
+			var writer bool
+			err := q.QueryRow(ctx, `select exists(select 1 from meetings m left join prokers pk on pk.id=m.proker_id where m.id=$1 and (m.notetaker_id=$2 or pk.chair_id=$2))`, *d.RelatedID, p.User.ID).Scan(&writer)
+			if err == nil && writer {
+				return true
+			}
 		}
 		if d.SpaceID == nil {
 			return false
@@ -268,13 +280,15 @@ func (s *Server) sendPing(w http.ResponseWriter, r *http.Request, p *principal) 
 				return badRequest("Penerima tidak lagi menjadi anggota ruang ini.")
 			}
 			if view.Access == api.AccessMonitor {
-				// A monitor pings a kadiv, not the members (decision 5).
+				// A monitor pings who leads the division, the kadiv or a
+				// pendamping (authz.LeadRoles), not the members (decision 5,
+				// PDM-06).
 				var kadiv bool
-				if err := q.QueryRow(r.Context(), `select exists(select 1 from memberships m join space_divisions sd on sd.period_id=m.period_id and sd.division_id=m.division_id where sd.space_id=$1 and m.user_id=$2 and m.removed_at is null and m.role='kadiv')`, sid, uid).Scan(&kadiv); err != nil {
+				if err := q.QueryRow(r.Context(), `select exists(select 1 from memberships m join space_divisions sd on sd.period_id=m.period_id and sd.division_id=m.division_id where sd.space_id=$1 and m.user_id=$2 and m.removed_at is null and m.role=any($3))`, sid, uid, authz.LeadRoles).Scan(&kadiv); err != nil {
 					return err
 				}
 				if !kadiv {
-					return fail(http.StatusForbidden, api.CodeForbidden, "Pemantau hanya dapat mengirim ping ke kadiv.")
+					return fail(http.StatusForbidden, api.CodeForbidden, "Pemantau hanya dapat mengirim ping ke kadiv atau pendamping kadiv.")
 				}
 			}
 		}

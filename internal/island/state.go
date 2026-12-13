@@ -135,8 +135,9 @@ func (m *Machine) Show(n Item, now time.Time) {
 	m.Until = now.Add(n.hold())
 }
 
-// Tick pauses banner expiry under the pointer. Expansion needs 300 ms dwell,
-// and leaving expanded content allows 1.5 seconds to return to the actions.
+// Tick pauses banner expiry under the pointer. The pointer alone never opens
+// the details (option D): expand, a click, does. Opened, they stay while the
+// pointer is away for OpenAway, unless a click outside closes them (Outside).
 func (m *Machine) Tick(now time.Time, hover, expand, escape bool) {
 	if m.Current == nil {
 		return
@@ -156,7 +157,7 @@ func (m *Machine) Tick(now time.Time, hover, expand, escape bool) {
 		if m.hoverSince.IsZero() {
 			m.hoverSince = now
 		}
-		if expand || now.Sub(m.hoverSince) >= 300*time.Millisecond {
+		if expand {
 			m.State = Expanded
 		}
 		m.Until = now.Add(BannerDuration)
@@ -166,12 +167,20 @@ func (m *Machine) Tick(now time.Time, hover, expand, escape bool) {
 			if m.leaveSince.IsZero() {
 				m.leaveSince = now
 			}
-			if now.Sub(m.leaveSince) >= 1500*time.Millisecond {
+			if now.Sub(m.leaveSince) >= OpenAway {
 				m.lapse(now)
 			}
 		} else if !now.Before(m.Until) {
 			m.lapse(now)
 		}
+	}
+}
+
+// Outside closes the opened details, a click having landed outside the
+// notch: the notice lapses (to Ace's inbox), as if its time ran out.
+func (m *Machine) Outside(now time.Time) {
+	if m.Current != nil && m.State == Expanded && m.Closing.IsZero() {
+		m.lapse(now)
 	}
 }
 

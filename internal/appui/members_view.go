@@ -119,7 +119,9 @@ func (a *App) membersPage(c *ui.Context) {
 		}
 		body.Children(func() {
 			head := ui.Column(c).FillWidth().MinWidth(0).Gap(12)
-			wide := head.Bounds().W >= 640
+			// Not Bounds alone: on the first frame nothing has a size yet,
+			// and the narrow layout would show for a frame.
+			wide := a.memberPageWidth(c, head) >= 640
 			if wide {
 				head.Row().AlignItems(ui.Center)
 			}
@@ -187,7 +189,9 @@ func (a *App) membersPage(c *ui.Context) {
 				})
 			}
 			if m.loading && !m.loaded {
-				muted(c, "Memuat anggota dan kewenangan…")
+				// The table's shape while it loads (1.0.7 report).
+				skeletonBar(c, "member-search", 0, 0, 32)
+				skeletonRows(c, "members", "Memuat anggota dan kewenangan", 5)
 				return
 			}
 			// An invite's failure shows in its sheet, not behind it.
@@ -271,8 +275,11 @@ func (a *App) inviteActions(inv api.Invitation, busy bool, resend, revoke func()
 	}
 }
 
-// memberActionsWidth is the Anggota table's actions column: Ping and ⋯.
-const memberActionsWidth = 124
+// memberActionsWidth is the Anggota table's actions column: room for the
+// longest primary, "Lihat tugas" (alone when the viewer may not ping or
+// edit, as BPH monitoring another division), and the ⋯ slot. 124 cut it
+// to "Liha…" at 1440 (live check 1.0.7).
+const memberActionsWidth = rowActionsWidth
 
 func (a *App) memberActionsSpec(member api.Member, stacked bool) rowActionsSpec {
 	m := &a.access.members
@@ -300,7 +307,7 @@ func (a *App) memberActionsSpec(member api.Member, stacked bool) rowActionsSpec 
 var memberRoleSummary = []struct{ role, text string }{
 	{"Kadiv", "Semua, termasuk role, undangan, 45 dan bot."},
 	{"45", "Operasional kadiv dan bot, tanpa role dan akses."},
-	{"Pendamping", "Delegasi, tenggat, ping, tinjauan."},
+	{"Pendamping", "Setara kadiv untuk operasional: tugas, tenggat, ping, tinjauan, proker. Tanpa role, akses, dan bot."},
 	{"Anggota", "Tugas sendiri, komentar, ajukan bantuan."},
 }
 
@@ -311,7 +318,7 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 	t := c.Theme()
 	invites := a.memberCan(api.CapInvitationsManage)
 	row := ui.Column(c.Key("member-bottom")).FillWidth().MinWidth(0).Gap(12)
-	wide := row.Bounds().W >= 760
+	wide := a.memberPageWidth(c, row) >= 760
 	if wide {
 		row.Row().AlignItems(ui.Start)
 	}
@@ -327,13 +334,13 @@ func (a *App) memberBottomPanel(c *ui.Context) {
 			ui.Text(c, "Kewenangan role").FontSize(13).Bold()
 			for _, r := range memberRoleSummary {
 				ui.Row(c.Key(r.role)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, r.role).FontSize(12).FontWeight(600).Width(84).Shrink(0)
+					ui.Text(c, r.role).FontSize(12).FontWeight(600).Width(96).Shrink(0)
 					ui.Text(c, r.text).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}
 			for _, r := range a.access.members.roles {
 				ui.Row(c.Key(r.ID)).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(84).Shrink(0).MaxLines(2)
+					ui.Text(c, r.Name).FontSize(12).FontWeight(600).Width(96).Shrink(0).MaxLines(2)
 					ui.Text(c, customRoleSummary(r)).FontSize(12).TextColor(t.TextMuted).LineHeight(1.5).Grow(1).MinWidth(0)
 				})
 			}

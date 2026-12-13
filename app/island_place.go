@@ -9,7 +9,8 @@ type islandRect struct{ Left, Top, Right, Bottom int32 }
 
 // islandPlace is where the island's window, w×h DIP at scale, goes in a
 // monitor's work area: anchor 0 at the left edge, 1 at the right one,
-// islandTopGap below the top. The window always lands inside the work
+// islandTopGap from the sides, and at the very top: the notch hangs from
+// the edge (Pulau Ace v3, #127). The window always lands inside the work
 // area, whatever the saved anchor, a scale Windows did not report, or a
 // monitor narrower than the window; a window placed outside it would be
 // on no screen at all.
@@ -28,7 +29,8 @@ func islandPlace(work islandRect, scale float64, w, h int, anchor float64) (x, y
 	}
 	x = left + gap + int(anchor*float64(room)+.5)
 	x = max(left, min(x, left+width-pw))
-	y = top + max(0, min(gap, height-ph))
+	_ = height
+	y = top
 	return x, y, pw, ph
 }
 

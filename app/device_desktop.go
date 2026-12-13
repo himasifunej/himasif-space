@@ -25,6 +25,7 @@ import (
 	"github.com/himasifunej/himasif-space/internal/appui"
 	"github.com/himasifunej/himasif-space/internal/id"
 	"github.com/himasifunej/himasif-space/internal/island"
+	"github.com/himasifunej/himasif-space/internal/lyrics"
 	"github.com/himasifunej/himasif-space/internal/update"
 )
 
@@ -40,6 +41,15 @@ type devicePreferences struct {
 	// dragged there: 0 the left edge, .5 the middle (missing: the middle),
 	// 1 the right edge.
 	IslandAnchor float64 `json:"islandAnchor"`
+	// IslandHide is how Ace waits at the top edge between notices, when it
+	// stays on screen (Pulau Ace v3, #127): "" or "intip" its eyes peeking
+	// (the default), "garis" a thin line, "tidak" the notch at rest
+	// (island.ParseHide).
+	IslandHide string `json:"islandHide,omitempty"`
+	// LyricsFetch lets the lyrics card of pulau Ace look for a song's
+	// lyrics at LRCLIB when the mic is pressed (#139). Missing from older
+	// files, it takes the default: on.
+	LyricsFetch bool `json:"lyricsFetch"`
 	// IslandTheme is the island's style: "" Ikut tema (the default, and
 	// what those who never chose get), "hitam", "kaca" or "custom" with
 	// IslandColor ("#rrggbb") and IslandOpacity (.4 to 1). IslandStyle, the
@@ -120,7 +130,7 @@ var legacyDeviceKeys = []string{"aceMode", "aceName", "mascot", "X", "Y"}
 // reports keys of the removed mascot window, for the caller to write the
 // file again without them and drop the imported picture.
 func loadDevicePreferences(data []byte) (prefs devicePreferences, legacy bool) {
-	prefs = devicePreferences{Volume: .45, Sound: true, IslandEnabled: true, IslandStyle: "C", IslandReplaceToast: true, IslandAlwaysOn: true, IslandAnchor: .5, QuietFrom: 22, QuietTo: 6, AceTired: true, AceTiredRatio: island.RatioDefault, AceTiredTop: island.TopDefault, AceTiredHeavy: 2, AceTiredSleepy: 6}
+	prefs = devicePreferences{Volume: .45, Sound: true, IslandEnabled: true, IslandStyle: "C", IslandReplaceToast: true, IslandAlwaysOn: true, LyricsFetch: true, IslandAnchor: .5, QuietFrom: 22, QuietTo: 6, AceTired: true, AceTiredRatio: island.RatioDefault, AceTiredTop: island.TopDefault, AceTiredHeavy: 2, AceTiredSleepy: 6}
 	if len(data) == 0 {
 		return prefs, false
 	}
@@ -140,6 +150,9 @@ func loadDevicePreferences(data []byte) (prefs devicePreferences, legacy bool) {
 	if prefs.Volume < 0 || prefs.Volume > 1 {
 		prefs.Volume = .45
 	}
+	if island.ParseHide(prefs.IslandHide).String() != prefs.IslandHide {
+		prefs.IslandHide = ""
+	}
 	prefs.normalizeAceTired()
 	return prefs, legacy
 }
@@ -150,6 +163,9 @@ type desktopDevice struct {
 	mu                sync.Mutex
 	deliveryMu        sync.Mutex
 	notificationPrefs atomic.Value
+	// islandMute is when Aksi cepat's "Senyapkan 1 jam" ends, in Unix
+	// nanoseconds: until then device notices wait, as in the quiet hours.
+	islandMute atomic.Int64
 	// displayScale is the scale factor of the main window's monitor, as
 	// float64 bits, for the display scale (appui.App.SystemScale).
 	displayScale        atomic.Uint64
@@ -230,6 +246,7 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		_ = os.Remove(filepath.Join(d.root, "mascot"))
 	}
 	d.island = &islandPresenter{d: d}
+	islandLyricsFrom = newIslandLRCLIB(d, lyrics.BaseURL)
 	d.updater = newDesktopUpdater(d)
 	if data, err := os.ReadFile(filepath.Join(d.root, "delivery-journal.json")); err == nil {
 		_ = json.Unmarshal(data, &d.journal)
@@ -287,6 +304,8 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		d.island.refreshPosition()
 		d.readDisplayScale()
 	})
+	// Back to the front: AIs connected meanwhile show in Integrasi (#133).
+	win.OnFocus(func() { win.Update(app.Refocused) })
 	win.OnMove(func() {
 		if d.island.win != nil && d.island.win.IsVisible() {
 			d.island.refreshPosition()
