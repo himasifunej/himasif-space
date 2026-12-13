@@ -1,45 +1,43 @@
-{{/* The docs (#136): /docs, the index, and /docs/{slug}, an article. The
-sidebar is A's; Ctrl K opens C's palette. */}}
+{{/* The docs: /docs, the index, and /docs/{slug}, an article. Option D of
+canvas 463fe0064280 (#138): sidebar, the article, "Di halaman ini" with a
+cell that follows the reader, Ctrl K. A link to another page of the docs
+shows a skeleton while the page is fetched, then swaps .dcontent and the
+TOC (space.js); without the script the links are ordinary links. */}}
 {{define "docs"}}<!DOCTYPE html>
 <html lang="id">
 <head>
 {{template "head" .}}
 </head>
-<body>
+<body class="docs">
 {{template "sprite"}}
 {{template "nav" .}}
+<main class="layer" id="isi">
+<div class="dhead" id="top"><svg class="bighex bh-r" width="440" height="508" viewBox="0 0 440 508" aria-hidden="true"><polygon points="220.0,2.0 438.3,128.0 438.3,380.1 220.0,506.1 1.7,380.1 1.7,128.0" fill="none" stroke="#4a4335" stroke-width="1.5"/></svg><div class="pool pl-r" aria-hidden="true"></div></div>
+<div class="dbar only-m"><button type="button" class="dbtn" data-sheet aria-controls="dsheet" aria-expanded="false"><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-menu"/></svg><span class="dbar-t">{{if .Doc}}{{.Doc.Title}}{{else}}Semua topik{{end}}</span></button><span class="sp"></span><button type="button" class="iconbtn" data-palette aria-label="Cari dokumentasi"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-search"/></svg></button><div class="dd"><button type="button" class="dbtn" aria-expanded="false" aria-haspopup="true">Di halaman ini<svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-chevron-down"/></svg></button><div class="ddm mtoc" role="menu">{{template "mtoc" .}}</div></div><i class="dbar-p" aria-hidden="true"></i><nav class="sheet dsheet" id="dsheet" aria-label="Docs">{{template "dside" .}}</nav></div>
 <div class="wrap dgrid">
-<aside class="dside" aria-label="Daftar docs"><a class="search" href="/docs" data-pal><svg class="i s16"><use href="#i-search"/></svg>Cari di docs<kbd>Ctrl K</kbd></a>{{template "side" .}}</aside>
-<main id="isi">
-<details class="dmenu"><summary>{{if .Doc}}{{.Doc.Title}}{{else}}Semua topik{{end}}<svg class="i s18"><use href="#i-chevron-right"/></svg></summary>{{template "side" .}}</details>
-{{if .Doc}}{{with .Doc}}
-<nav class="crumb" aria-label="Jejak"><a href="/docs">Docs</a> › {{.Group}}</nav>
-<article class="prose">
-<h1>{{.Title}}</h1>
-<p class="lede">{{.Summary}}</p>
-{{.Body}}
-</article>
-<nav class="pn" aria-label="Artikel lain">{{if .Prev}}<a href="/docs/{{.Prev.Slug}}"><span>Sebelumnya</span>{{.Prev.Title}}</a>{{end}}{{if .Next}}<a class="nx" href="/docs/{{.Next.Slug}}"><span>Berikutnya</span>{{.Next.Title}}</a>{{end}}</nav>
-{{end}}{{else}}
-<div class="prose">
-{{if eq .Page "404"}}<h1>Halaman ini tidak ada</h1><p class="lede">Mungkin alamatnya berubah. Cari lewat Ctrl K, atau pilih salah satu topik di bawah.</p>
-{{else}}<h1>Docs Space</h1><p class="lede">Cara memakai Space, ruang kerja HIMASIF: mulai, panduan per peran, fitur, dan Hubungkan AI.</p>{{end}}
+<aside class="dside only-d" aria-label="Daftar docs"><button type="button" class="dsearch" data-palette><svg class="i" width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><span>Cari dokumentasi</span><kbd>Ctrl K</kbd></button><nav aria-label="Docs">{{template "dside" .}}</nav></aside>
+<article class="dmain"><div class="dskel" id="dskel" aria-hidden="true"><span class="sk sk-crumb"></span><span class="sk sk-h1"></span><span class="sk sk-lede" style="width:88%"></span><span class="sk sk-lede" style="width:64%"></span><div class="sk-chips"><span class="sk sk-chip"></span><span class="sk sk-chip" style="width:104px"></span><span class="sk sk-chip"></span><span class="sk sk-chip" style="width:56px"></span></div><span class="sk sk-h2"></span><span class="sk sk-line" style="width:96%"></span><span class="sk sk-line" style="width:92%"></span><span class="sk sk-line" style="width:70%"></span><span class="sk sk-box"></span></div><div class="dcontent">{{template "dcontent" .}}</div><p class="sr" id="dlive" aria-live="polite"></p></article>
+<aside class="dtoc only-d" aria-label="Di halaman ini">{{template "dtoc" .}}</aside>
 </div>
-{{range .Groups}}<h2 style="font-size:18px;margin:24px 0 12px">{{.Name}}</h2><div class="dcards">{{range .Docs}}<a href="/docs/{{.Slug}}"><b>{{.Title}}</b><span>{{.Summary}}</span></a>{{end}}</div>{{end}}
-<p class="crumb">Untuk pengembang: <a href="/developers">API dan MCP</a> · <a href="/llms.txt">llms.txt</a> · <a href="/developers/openapi.json">OpenAPI</a></p>
-{{end}}
 </main>
-{{if .Doc}}{{if .Doc.Heads}}<aside class="dtoc" aria-label="Di halaman ini"><b>Di halaman ini</b>{{range .Doc.Heads}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</aside>{{end}}{{end}}
-</div>
 {{template "footer" .}}
-<dialog class="pal" id="pal" aria-label="Cari di docs">
-<div class="pal-q"><svg class="i s18"><use href="#i-search"/></svg><input type="search" placeholder="Cari: Medhum, lupa kata sandi, Izinkan…" aria-label="Cari di docs" aria-controls="pal-list" autocomplete="off"><form method="dialog"><button class="iconbtn" aria-label="Tutup"><svg class="i s16"><use href="#i-x"/></svg></button></form></div>
-<ul class="pal-list" id="pal-list" role="listbox">{{range .Docs}}{{$d := .}}<li><a href="/docs/{{.Slug}}" role="option" data-k="{{lower (print .Title " " .Summary " " .Group " " .Keywords)}}">{{.Title}}<span>{{.Summary}}</span></a></li>{{range .Heads}}<li><a href="/docs/{{$d.Slug}}#{{.ID}}" role="option" data-k="{{lower (print $d.Title " " .Title " " $d.Keywords)}}">{{.Title}}<span>{{$d.Title}}</span></a></li>{{end}}{{end}}</ul>
-<p class="pal-empty" hidden>Tidak ada yang cocok. Coba kata lain, atau tanya kadivmu.</p>
-<div class="pal-f"><span><kbd>↑</kbd> <kbd>↓</kbd> pilih</span><span><kbd>Enter</kbd> buka</span><span><kbd>Esc</kbd> tutup</span></div>
-</dialog>
+{{template "palette" .}}
 </body>
 </html>{{end}}
 
-{{define "side"}}<nav class="side" aria-label="Docs">{{$cur := ""}}{{if .Doc}}{{$cur = .Doc.Slug}}{{end}}{{range .Groups}}<h2>{{.Name}}</h2>{{range .Docs}}<a href="/docs/{{.Slug}}"{{if eq .Slug $cur}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}{{end}}
-<div class="dev"><h2>Untuk pengembang</h2><a href="/developers">API dan MCP</a><a href="/llms.txt">llms.txt</a><a href="/developers/openapi.json">OpenAPI</a></div></nav>{{end}}
+{{define "dside"}}{{$cur := ""}}{{if .Doc}}{{$cur = .Doc.Slug}}{{end}}{{range .Groups}}<div class="dg"><h2>{{.Name}}</h2>{{range .Docs}}<a href="/docs/{{.Slug}}"{{if eq .Slug $cur}} class="on" aria-current="page"{{end}}>{{.Title}}</a>{{end}}</div>{{end}}<div class="dg"><h2>Untuk pengembang</h2><a href="/developers">API dan MCP</a><a href="/llms.txt">llms.txt</a><a href="/developers/openapi.json">OpenAPI</a></div>{{end}}
+
+{{define "dtoc"}}{{if .Doc}}{{if .Doc.Heads}}<h2>Di halaman ini</h2><nav class="toc" aria-label="Di halaman ini"><span class="toc-ind" aria-hidden="true"></span>{{range .Doc.Heads}}<a href="#{{.ID}}" data-to="{{.ID}}">{{.Title}}</a>{{end}}</nav>{{end}}<div class="toc-x"><a href="https://github.com/himasifunej/himasif-space/blob/dev/internal/server/site/docs/{{.Doc.File}}" rel="noopener"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-github"/></svg>Ubah di GitHub</a><a href="#top" data-to="top"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-arrow-right"/></svg>Ke atas</a></div>{{end}}{{end}}
+
+{{define "mtoc"}}{{if .Doc}}{{range .Doc.Heads}}<a href="#{{.ID}}" data-to="{{.ID}}">{{.Title}}</a>{{end}}{{end}}{{end}}
+
+{{define "dcontent"}}{{if .Doc}}{{with .Doc}}<nav class="crumb mono" aria-label="Remah roti"><a href="/docs">Dokumentasi</a><span>/</span>{{if ne .Group .Title}}<span>{{.Group}}</span><span>/</span>{{end}}<span>{{.Title}}</span></nav>
+<h1 class="dh1" data-r>{{.Title}}</h1>
+<p class="dsum" data-r style="--d:1">{{.Summary}}</p>
+{{if .Roles}}<div class="droles" data-r style="--d:2"><span class="mono">Untuk</span>{{range .Roles}}<span class="chip">{{roleName .}}</span>{{end}}</div>{{end}}
+<div class="prose">{{.Body}}</div>
+<div class="pn">{{if .Prev}}<a class="prev" href="/docs/{{.Prev.Slug}}"><small>Sebelumnya</small><b>{{.Prev.Title}}</b></a>{{else}}<span></span>{{end}}{{if .Next}}<a class="next" href="/docs/{{.Next.Slug}}"><small>Berikutnya</small><b>{{.Next.Title}}</b></a>{{end}}</div>
+<p class="edit mono"><a href="https://github.com/himasifunej/himasif-space/blob/dev/internal/server/site/docs/{{.File}}" rel="noopener"><svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-github"/></svg>Ubah halaman ini di GitHub</a></p>{{end}}{{else}}<nav class="crumb mono" aria-label="Remah roti"><a href="/docs">Dokumentasi</a></nav>
+{{if eq .Page "404"}}<h1 class="dh1" data-r>Halaman ini tidak ada</h1><p class="dsum" data-r style="--d:1">Mungkin alamatnya berubah. Cari lewat Ctrl K, atau pilih salah satu topik di bawah.</p>{{else}}<h1 class="dh1" data-r>Docs Space</h1><p class="dsum" data-r style="--d:1">Cara memakai Space, ruang kerja HIMASIF: mulai, panduan per peran, fitur, dan Hubungkan AI.</p>{{end}}
+{{range .Groups}}<section class="dsec"><h2>{{.Name}}</h2><div class="dcards">{{range .Docs}}<a href="/docs/{{.Slug}}"><b>{{.Title}}</b><span>{{.Summary}}</span></a>{{end}}</div></section>{{end}}
+<p class="edit mono">Untuk pengembang: <a href="/developers">API dan MCP</a> · <a href="/llms.txt">llms.txt</a> · <a href="/developers/openapi.json">OpenAPI</a></p>{{end}}{{end}}

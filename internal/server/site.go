@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -17,11 +18,13 @@ import (
 	"time"
 )
 
-// The public site of Space (#136, option A "Sarang" of canvas
-// 2abe0beb9f14 with "Pilih peranmu" from B and the Ctrl K palette from C):
-// the landing page at "/" for a browser that is not signed in, and the
-// docs at /docs. Both are pages of the server, like /developers: plain
-// HTML from embedded files, one small script, no wasm.
+// The public site of Space: the landing page at "/" for a browser that is
+// not signed in, and the docs at /docs (#136). Their look is option D of
+// canvas 463fe0064280 with the owner's edits (#138): the app drawn in
+// HTML and CSS with sample data, the floating nav with Ace in it, the
+// real logos, footer F1. Both are pages of the server, like /developers:
+// plain HTML from embedded files, one script, no wasm. In the docs the
+// script fetches another page behind a skeleton instead of reloading.
 //
 // "/" decides on the server, from the web's session cookie (#124): a
 // session in force gets the web app exactly as before, anything else the
@@ -43,6 +46,7 @@ var siteFiles embed.FS
 // the article's HTML.
 type siteDoc struct {
 	Slug, Title, Summary, Group, Keywords string
+	File                                  string // in site/docs, for "Ubah di GitHub"
 	Roles                                 []string
 	Body                                  template.HTML
 	Heads                                 []siteHead
@@ -139,8 +143,8 @@ func loadSite() error {
 		siteGroups = append(siteGroups, g)
 	}
 	siteTmpl, err = template.New("site").Funcs(template.FuncMap{
-		"asset": siteAssetURL,
-		"lower": strings.ToLower,
+		"asset":    siteAssetURL,
+		"roleName": func(slug string) string { return siteRoleNames[slug] },
 		"has": func(list []string, v string) bool {
 			for _, x := range list {
 				if x == v {
@@ -178,7 +182,7 @@ func parseSiteDoc(file, src string) (*siteDoc, error) {
 	if !ok {
 		return nil, fmt.Errorf("header not closed")
 	}
-	d := &siteDoc{Slug: slug, Body: template.HTML(strings.TrimSpace(body))}
+	d := &siteDoc{Slug: slug, File: file, Body: template.HTML(strings.TrimSpace(body))}
 	for _, line := range strings.Split(head, "\n") {
 		k, v, _ := strings.Cut(line, ":")
 		v = strings.TrimSpace(v)
@@ -225,21 +229,30 @@ type siteView struct {
 	Docs      []*siteDoc
 	Groups    []siteGroup
 	Changes   []siteRelease
-	Roles     []siteRole
+	Latest    siteRelease // the newest release out, for the footer
+	Search    string      // Ctrl K's items, JSON
 	DocsIndex bool
 }
+
+// siteRoleNames are the roles a doc is for, as its header names them.
+var siteRoleNames = map[string]string{"anggota": "Anggota", "kadiv": "Kadiv dan 45", "pendamping": "Pendamping", "bph": "BPH"}
 
 type siteRelease struct {
 	Version, Date string
 	Notes         []string
 }
 
-type siteRole struct{ Slug, Name, Desc string }
-
 // siteChanges is "Yang baru" of the landing and the docs: the releases'
 // headlines, from CHANGELOG.md.
+// "Nanti" and "Segera" come first: what is planned, and what is about to
+// ship; then the releases.
 var siteChanges = []siteRelease{
-	{"Segera", "Belum dirilis", []string{
+	{"Nanti", "Dalam rencana", []string{
+		"Aplikasi HP untuk Android dan iPhone",
+		"Aplikasi untuk Mac dan Linux",
+		"Pembaruan untuk setiap Space divisi",
+	}},
+	{"Segera", "Hampir rilis", []string{
 		"Hubungkan AI: pilih AI-mu lalu tekan Izinkan, tanpa key",
 		"Space web tidak minta masuk lagi tiap kali dibuka",
 		"Refleksi periode dan list hari-H",
@@ -250,20 +263,45 @@ var siteChanges = []siteRelease{
 	{"1.0.5", "9 Des 2026", []string{"Satu pola dialog, toast, dan pesan galat", "Istilah yang sama di seluruh aplikasi"}},
 }
 
-var siteRoles = []siteRole{
-	{"anggota", "Anggota", "Untukku, setor hasil, dan minta bantuan lewat !bantu."},
-	{"kadiv", "Kadiv dan Wakil kadiv (45)", "Siapkan divisi bersama Ace, bagi tugas, tinjau, dan Ping."},
-	{"pendamping", "Pendamping", "Delegasi, tenggat, Ping, tinjauan, dan Pengetahuan."},
-	{"bph", "BPH", "Pantau semua divisi dan baca ringkasan mingguan."},
-}
-
 // siteIndexable reports whether search engines may index this instance's
 // site (SPACE_SITE_INDEX; on by default in production only).
 func (s *Server) siteIndexable() bool { return s.cfg.SiteIndex }
 
-func (s *Server) siteView(path, title, desc string) siteView {
-	return siteView{Origin: s.origin(), Path: path, Title: title, Desc: desc, Index: s.siteIndexable(),
-		Docs: siteDocs, Groups: siteGroups, Changes: siteChanges, Roles: siteRoles}
+func (s *Server) siteView(path, title, desc string, doc *siteDoc) siteView {
+	v := siteView{Origin: s.origin(), Path: path, Title: title, Desc: desc, Index: s.siteIndexable(),
+		Doc: doc, Docs: siteDocs, Groups: siteGroups, Changes: siteChanges, Search: siteSearch(doc)}
+	for _, r := range siteChanges {
+		if r.Version != "" && r.Version[0] >= '0' && r.Version[0] <= '9' {
+			v.Latest = r
+			break
+		}
+	}
+	return v
+}
+
+// siteSearchItem is one line of Ctrl K: a page of the docs, or a part
+// of the page being read.
+type siteSearchItem struct {
+	Title string `json:"t"`
+	Group string `json:"g"`
+	Href  string `json:"h"`
+	Words string `json:"k,omitempty"`
+}
+
+// siteSearch is what Ctrl K searches on a page: the docs, and first the
+// parts of doc when there is one.
+func siteSearch(doc *siteDoc) string {
+	var items []siteSearchItem
+	if doc != nil {
+		for _, h := range doc.Heads {
+			items = append(items, siteSearchItem{h.Title, "Di halaman ini", "#" + h.ID, ""})
+		}
+	}
+	for _, d := range siteDocs {
+		items = append(items, siteSearchItem{d.Title, d.Group, "/docs/" + d.Slug, d.Keywords + " " + d.Summary})
+	}
+	b, _ := json.Marshal(items)
+	return string(b)
 }
 
 // renderSite writes one of the site's pages.
@@ -276,7 +314,7 @@ func (s *Server) renderSite(w http.ResponseWriter, r *http.Request, status int, 
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
-	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 	if !v.Index {
 		h.Set("X-Robots-Tag", "noindex")
@@ -301,9 +339,10 @@ func (s *Server) home(app http.Handler) http.HandlerFunc {
 		if _, ok := s.webSessionToken(r); ok {
 			s.clearWebSession(w) // revoked or expired: forget it
 		}
-		s.renderSite(w, r, http.StatusOK, "landing", s.siteView("/",
-			"Space — Ruang Kerja HIMASIF",
-			"Tugas, rapat, notulen, dan Pengingat semua divisi HIMASIF di satu tempat. Setiap tugas punya hasil yang diharapkan, satu PJ utama, dan tenggat. Untuk Windows, web, dan HP."))
+		v := s.siteView("/", "Space — Ruang Kerja HIMASIF",
+			"Tugas, rapat, notulen, dan Pengingat BPH dan semua divisi HIMASIF di satu tempat. Setiap tugas punya hasil yang diharapkan, satu PJ utama, dan tenggat. Untuk Windows, web, dan HP.", nil)
+		v.Page = "landing"
+		s.renderSite(w, r, http.StatusOK, "landing", v)
 	}
 }
 
@@ -322,22 +361,21 @@ func appPage(app http.Handler) http.HandlerFunc {
 func (s *Server) docsPage(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if slug == "" {
-		v := s.siteView("/docs", "Docs · Space HIMASIF", "Panduan memakai Space: mulai, panduan per peran (anggota, kadiv, pendamping, BPH), fitur, Hubungkan AI, dan pertanyaan umum.")
+		v := s.siteView("/docs", "Docs · Space HIMASIF", "Panduan memakai Space: mulai, panduan per peran (anggota, kadiv, pendamping, BPH), fitur, Hubungkan AI, dan pertanyaan umum.", nil)
 		v.DocsIndex = true
 		s.renderSite(w, r, http.StatusOK, "docs", v)
 		return
 	}
 	d, ok := siteDocBy[slug]
 	if !ok {
-		v := s.siteView(r.URL.Path, "Tidak ditemukan · Docs Space", "Halaman docs ini tidak ada.")
+		v := s.siteView(r.URL.Path, "Tidak ditemukan · Docs Space", "Halaman docs ini tidak ada.", nil)
 		v.Index = false
 		v.DocsIndex = true
 		v.Page = "404"
 		s.renderSite(w, r, http.StatusNotFound, "docs", v)
 		return
 	}
-	v := s.siteView("/docs/"+d.Slug, d.Title+" · Docs Space HIMASIF", d.Summary)
-	v.Doc = d
+	v := s.siteView("/docs/"+d.Slug, d.Title+" · Docs Space HIMASIF", d.Summary, d)
 	s.renderSite(w, r, http.StatusOK, "docs", v)
 }
 
