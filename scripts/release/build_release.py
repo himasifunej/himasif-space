@@ -13,6 +13,7 @@ import os
 import platform as host_platform
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -307,7 +308,21 @@ def main():
                     execute([brotli, '-k', '-q', '11', wasm], source, env, logs, 'web-brotli')
             report['checks']['serverBuilds'] = ['linux/amd64', 'linux/arm64']
             report['checks']['clientBuilds'] = platforms.split(',')
-            require(list((raw / 'clients/windows-amd64').glob('*setup*.exe')), 'Windows installer was not built')
+            windows = raw / 'clients/windows-amd64'
+            nsis = windows / ('space-setup-' + version + '-amd64.exe')
+            require(nsis.is_file(), 'Windows installer was not built')
+            # Installer C, the download (/unduh/windows): the NSIS installer
+            # above runs inside it, and stays the update file.
+            setup_payload = runpy.run_path(str(source / 'scripts/release/setup_payload.py'))
+            setup_payload['write_payload'](nsis, windows, version, source / 'tools/spacesetup/payload')
+            setup_log = logs / 'setup-build.log'
+            with setup_log.open('w', encoding='utf-8') as output:
+                bootstrapper = setup_payload['build'](source, version, work / 'setup-build',
+                                                      dict(env), go=args.go, output=output)
+            shutil.copyfile(bootstrapper, windows / bootstrapper.name)
+            report['installers'] = {name: {'sha256': sha256(path), 'bytes': path.stat().st_size, 'role': role}
+                                    for name, path, role in ((nsis.name, nsis, 'update manifest; runs inside installer C'),
+                                                             (bootstrapper.name, windows / bootstrapper.name, 'download (/unduh/windows)'))}
             source_export = work / 'source'
             source_export.mkdir()
             for relative in files:

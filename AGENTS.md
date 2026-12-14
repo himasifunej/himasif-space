@@ -58,8 +58,8 @@ app/ (MyGo native UI)  ──┬─ Windows desktop (native, no WebView)
 | `internal/integrations`, `broadcast`, `emergency`, `filestore`, `mail`, `guides`, `seed`, `config`, `id`, `timeutil` | Source adapters, Humas lists, emergency CSV, private blobs, email (SMTP/SES), in-app guides, seed data, env config, UUIDv7, time rules |
 | `app/` | Desktop/web entry point and platform glue (tray, notifications, updater, offline storage, deep links) |
 | `bridge/` | Separate WhatsApp transport service (Baileys): sessions, media, receipts. No business logic. |
-| `tools/` | `updatesign` (sign/verify manifests), `quicknavgen` (Ctrl K index generator), `genicon` |
-| `scripts/release` | `build_release.py`, `publish_update.py`, NSIS installer wrapper |
+| `tools/` | `updatesign` (sign/verify manifests), `quicknavgen` (Ctrl K index generator), `genicon`, `spacesetup` (installer C "Pasang Space": runs the embedded NSIS installer silently; flow and view in `internal/setup`) |
+| `scripts/release` | `build_release.py`, `publish_update.py`, NSIS installer wrapper, `setup_payload.py` (embeds NSIS into installer C) |
 | `scripts/ops` | Backup/restore, legacy comparison, ops checks |
 | `docs/` | PRD, ADRs, operations runbooks, per-stage handoff notes, screenshots |
 

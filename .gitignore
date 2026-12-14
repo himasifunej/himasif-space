@@ -20,3 +20,7 @@ space-data/
 # Python operational/release tooling caches
 __pycache__/
 *.pyc
+
+# The NSIS installer and its payload.json, put in by build_release.py
+tools/spacesetup/payload/*
+!tools/spacesetup/payload/README.md

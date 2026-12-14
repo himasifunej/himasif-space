@@ -1,0 +1,8 @@
+{
+  "name": "Pasang Space",
+  "identifier": "id.himasif.space.setup",
+  "version": "1.1.2",
+  "copyright": "© 2026 HIMASIF",
+  "out": "build",
+  "icon": "resources/icon.png"
+}
