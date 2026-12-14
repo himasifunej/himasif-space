@@ -59,7 +59,9 @@ const installerCacheFor = 10 * time.Minute
 
 // downloadWindows answers /unduh/windows: the installer of the newest
 // stable version, or of the release candidate while none is stable, from
-// the signed update feeds.
+// the signed update feeds. That is installer C (Pasang-Space-<version>.exe,
+// tools/spacesetup) where the release has it beside the NSIS installer the
+// feed names, else the NSIS installer itself, as releases before 1.2 have.
 func (s *Server) downloadWindows(w http.ResponseWriter, r *http.Request) {
 	c := &s.installer
 	c.mu.Lock()
@@ -96,8 +98,43 @@ func newestInstaller(ctx context.Context) string {
 		}
 		m, err := update.Open(data, update.PublicKeys(), ch)
 		if err == nil && m.Windows != nil && strings.HasPrefix(m.Windows.URL, "https://") {
-			return m.Windows.URL
+			return preferBootstrapper(ctx, client, m.Windows.URL, m.Version)
 		}
 	}
 	return ""
+}
+
+// bootstrapperURL is where installer C of version sits beside the NSIS
+// installer at nsis, in the same GitHub release (publish_update.py), or ""
+// when nsis is not named as a release names it.
+func bootstrapperURL(nsis, version string) string {
+	i := strings.LastIndexByte(nsis, '/')
+	if i < 0 || version == "" || nsis[i+1:] != "space-setup-"+version+"-amd64.exe" {
+		return ""
+	}
+	return nsis[:i+1] + "Pasang-Space-" + version + ".exe"
+}
+
+// preferBootstrapper is installer C when the release has it, else nsis.
+// The manifest has no field for it (old clients refuse unknown fields),
+// so the server looks for the file by name.
+func preferBootstrapper(ctx context.Context, client *http.Client, nsis, version string) string {
+	c := bootstrapperURL(nsis, version)
+	if c == "" {
+		return nsis
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, c, nil)
+	if err != nil {
+		return nsis
+	}
+	req.Header.Set("User-Agent", update.UserAgent("server"))
+	resp, err := client.Do(req)
+	if err != nil {
+		return nsis
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nsis
+	}
+	return c
 }

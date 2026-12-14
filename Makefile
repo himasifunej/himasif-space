@@ -36,7 +36,7 @@ fmt:
 
 vet:
 	$(GO) vet ./...
-	GOOS=windows $(GO) vet ./app ./internal/...
+	GOOS=windows $(GO) vet ./app ./internal/... ./tools/spacesetup
 	GOOS=js GOARCH=wasm $(GO) vet ./app ./internal/appui ./internal/client ./internal/api
 
 # Unit tests; the server's database tests skip without SPACE_TEST_DATABASE_URL.
