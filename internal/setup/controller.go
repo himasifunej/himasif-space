@@ -215,8 +215,8 @@ func (c *Controller) install(closing bool) *Failure {
 		select {
 		case r := <-exited:
 			return ExitFailure(r.code, r.err)
-		case <-ticks:
-			f, doing := progress.Step(stat, c.now())
+		case now := <-ticks:
+			f, doing := progress.Step(stat, now)
 			c.update(func() { c.Fraction, c.Doing = f, doing })
 		}
 	}

@@ -90,7 +90,8 @@ type harness struct {
 func newHarness(t *testing.T, sys *fakeSystem) *harness {
 	h := &harness{t: t, sys: sys, queue: make(chan func(), 64), ticks: make(chan time.Time), now: time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)}
 	h.ctl = NewController(testPayload, sys, func(fn func()) { h.queue <- fn }, func() { h.quit = true })
-	h.ctl.now = func() time.Time { return h.now }
+	started := h.now
+	h.ctl.now = func() time.Time { return started }
 	h.ctl.after = func(_ time.Duration, fn func()) { h.queue <- func() { h.later = append(h.later, fn) } }
 	h.ctl.tick = func(time.Duration) (<-chan time.Time, func()) { return h.ticks, func() {} }
 	return h
@@ -130,7 +131,7 @@ func TestInstallFirstTimeOpensSpace(t *testing.T) {
 	sys.mu.Lock()
 	sys.files["Space.exe"] = Stat{true, 500, h.now}
 	sys.mu.Unlock()
-	h.tick(Tick)
+	h.tick(time.Second)
 	h.until(func() bool { return h.ctl.Fraction > .4 })
 	close(sys.release)
 	h.until(func() bool { return h.ctl.State == Done })
@@ -288,10 +289,13 @@ func TestViewPages(t *testing.T) {
 	if closed != 0 {
 		t.Fatal("the window closed while NSIS runs")
 	}
+	// Wait for the initial file snapshot before simulating writes by NSIS.
+	h.ticks <- h.now
+	h.until(func() bool { return h.ctl.Doing == DoingClose })
 	sys.mu.Lock()
 	sys.files["Space.exe"] = Stat{true, 610, h.now}
 	sys.mu.Unlock()
-	h.tick(Tick)
+	h.tick(time.Second)
 	h.until(func() bool { return h.ctl.Fraction > .5 })
 	tt.Frame()
 	tt.Advance(time.Second)

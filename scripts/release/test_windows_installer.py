@@ -12,8 +12,10 @@ class SpaceInstallerGuards(unittest.TestCase):
                 'WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\id.himasif.space" "DisplayName" "Space"\n'
                 'WriteRegStr HKCU "Software\\Classes\\himasif-space\\shell\\open\\command" "" "$INSTDIR\\Space.exe"\n'
                 'WriteRegStr HKCU "Software\\Classes\\space\\shell\\open\\command" "" "$INSTDIR\\Space.exe"\n'
-                + ''.join('Function %sCloseApp\n  MessageBox MB_OKCANCEL %s IDOK close\n  MessageBox MB_OK %s /SD IDOK\nFunctionEnd\n'
+                + ''.join('Function %sCloseApp\n  MessageBox MB_OKCANCEL %s IDOK close\n  MessageBox MB_OK %s /SD IDOK\n'
+                          '  close:\n  nsExec::Exec \'close\'\nFunctionEnd\n'
                           % (prefix, installer.MESSAGES[0][0], installer.MESSAGES[1][0]) for prefix in ('', 'un.'))
+                + installer.INSTALL_ANCHOR + 'SectionEnd\n'
                 + installer.ANCHOR + '  RMDir /r "$INSTDIR"\nSectionEnd\n')
 
     def patched(self):
@@ -22,11 +24,22 @@ class SpaceInstallerGuards(unittest.TestCase):
     def test_cleanup_precedes_removal_and_checks_current_owner(self):
         patched = self.patched()
         self.assertTrue(patched.startswith('Target amd64-unicode\n'))
-        self.assertLess(patched.index(installer.MARKER), patched.index('RMDir /r'))
+        self.assertLess(patched.index(installer.MARKER), patched.index('RMDir /r "$INSTDIR"'))
         self.assertIn('StrCmp $0', patched)
         self.assertIn('space_keep_startup', patched)
         self.assertIn('space_keep_notifier', patched)
-        self.assertNotIn('himasif-space\\device', patched)
+        self.assertNotIn('RMDir /r "$APPDATA\\himasif-space\\device"', patched)
+
+    def test_installer_signals_before_close_and_uninstall_clears_updates(self):
+        patched = self.patched()
+        for close in ('CloseApp', 'un.CloseApp'):
+            section_start = patched.rindex('Section', 0, patched.index('  Call ' + close + '\n'))
+            section = patched[section_start:patched.index('SectionEnd', section_start)]
+            self.assertLess(section.index('CreateMutexW'), section.index('  Call ' + close))
+            function = patched.split('Function ' + close + '\n', 1)[1].split('FunctionEnd', 1)[0]
+            self.assertIn('  close:\n' + installer.DISCARD_READY + '  nsExec::Exec ', function)
+        un = patched.split('Section "Uninstall"\n', 1)[1]
+        self.assertLess(un.index('Call un.CloseApp'), un.index(f'RMDir /r "{installer.UPDATES}"'))
 
     def test_pages_are_indonesian_with_welcome_and_open_space(self):
         patched = self.patched()
@@ -69,7 +82,7 @@ class SpaceInstallerGuards(unittest.TestCase):
         self.assertIn('!define MUI_CUSTOMFUNCTION_GUIINIT space.PickImages', patched)
         self.assertIn('!define MUI_CUSTOMFUNCTION_UNGUIINIT un.space.PickImages', patched)
         outside = re.sub(r'Function (un\.)?space\.PickImages\n.*?FunctionEnd\n', '', patched, flags=re.S)
-        self.assertNotIn('System::Call', outside)
+        self.assertNotRegex(outside, r'GetDC|GetDeviceCaps|ReleaseDC')
         self.assertNotIn('modern-wizard.bmp', outside)
         un = re.search(r'Function un\.space\.PickImages\n.*?FunctionEnd\n', patched, re.S).group(0)
         self.assertNotIn('sisi-', un)  # the uninstaller has no welcome or finish page

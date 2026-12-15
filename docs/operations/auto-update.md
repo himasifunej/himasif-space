@@ -35,6 +35,8 @@ Space desktop (Windows) memeriksa versi baru sendiri dan memasangnya dengan seka
    5. Helper membuka Space lagi dan menulis `result.json`.
    
    Saat start, Space membaca laporan itu ("Space diperbarui ke X" atau pesan gagal) lalu membersihkan folder updates.
+
+   Jika jendela ditutup atas permintaan NSIS, Space menyimpan draf dan keluar tanpa memulai pembaruan tertunda. Sebelum mengirim permintaan tutup, NSIS membatalkan antrean unduhan yang sudah siap agar Space versi lama juga tidak menjalankannya. Copot Space membersihkan folder updates setelah proses Space berhenti. Preferensi, akun, dan draf tetap disimpan.
 7. **Batasan.** Pemasangan otomatis hanya berlaku untuk Space yang dipasang lewat installer (ada `Uninstall.exe` di sebelah `Space.exe`). Salinan portable dan build pengembangan hanya mendapat pemberitahuan. Tautan `himasif-space://update` dari luar Space diabaikan; aksi pembaruan hanya datang dari island Space sendiri.
 
 ## Mengapa GitHub Releases

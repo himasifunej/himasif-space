@@ -22,6 +22,8 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"runtime"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -81,6 +83,8 @@ func main() {
 			DisableResize:     true,
 			DisableMaximize:   true,
 			DisableFullScreen: true,
+			Hidden:            runtime.GOOS == "windows",
+			AlwaysOnTop:       runtime.GOOS == "windows",
 			Content:           ui.View(view.Draw),
 		})
 		view.Win = setup.Window{Minimize: win.Minimize, Close: quit}
@@ -92,6 +96,15 @@ func main() {
 				e.PreventDefault()
 			}
 		})
+		if runtime.GOOS == "windows" {
+			win.OnReadyToShow(func() {
+				win.Show()
+				// Let Windows grant foreground activation normally. Keep the
+				// window visible briefly if SmartScreen retained foreground.
+				win.Focus()
+				time.AfterFunc(800*time.Millisecond, func() { win.SetAlwaysOnTop(false) })
+			})
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

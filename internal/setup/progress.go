@@ -18,6 +18,7 @@ type Stat struct {
 const (
 	shareBefore = .05
 	shareAfter  = .08
+	progressCap = .95
 	// afterHalf is how long the part after the files takes to fill half
 	// of what is left of its share: it is never known when NSIS is done
 	// until it exits.
@@ -45,6 +46,7 @@ type Progress struct {
 	changed []bool
 	closing bool
 	started time.Time
+	last    time.Time
 	written time.Time // when every file had its size
 	shown   float64
 }
@@ -52,7 +54,7 @@ type Progress struct {
 // NewProgress starts following the files as stat finds them now. closing
 // tells that Space is running and the installer closes it first.
 func NewProgress(files []FileSize, stat func(name string) Stat, closing bool, now time.Time) *Progress {
-	p := &Progress{files: files, base: make([]Stat, len(files)), changed: make([]bool, len(files)), closing: closing, started: now}
+	p := &Progress{files: files, base: make([]Stat, len(files)), changed: make([]bool, len(files)), closing: closing, started: now, last: now}
 	for i, f := range files {
 		p.base[i] = stat(f.Name)
 	}
@@ -60,7 +62,7 @@ func NewProgress(files []FileSize, stat func(name string) Stat, closing bool, no
 }
 
 // Step reads the files again and returns how far the install is, from 0
-// to 1 (exclusive: Done says 1), and what the installer is doing.
+// to 95% (Done says 100%), and what the installer is doing.
 func (p *Progress) Step(stat func(name string) Stat, now time.Time) (float64, string) {
 	var total, done int64
 	for i, f := range p.files {
@@ -81,8 +83,6 @@ func (p *Progress) Step(stat func(name string) Stat, now time.Time) (float64, st
 	doing := DoingFiles
 	switch {
 	case done == 0:
-		// Before NSIS writes: it is starting, or closing Space.
-		f = shareBefore * (1 - math.Exp(-float64(now.Sub(p.started))/float64(2*time.Second)))
 		doing = DoingPrepare
 		if p.closing {
 			doing = DoingClose
@@ -100,9 +100,15 @@ func (p *Progress) Step(stat func(name string) Stat, now time.Time) (float64, st
 			doing = DoingShortcut
 		}
 	}
-	// Short of the end until NSIS exits.
-	f = min(f, .99)
-	p.shown = max(p.shown, f)
+	// NSIS can spend seconds closing Space or write a whole file between
+	// samples. Advance while waiting and ease large changes in file size.
+	elapsed := max(0, now.Sub(p.started).Seconds())
+	waiting := progressCap * (1 - math.Exp(-elapsed/7))
+	step := .9 * max(0, now.Sub(p.last).Seconds())
+	if now.After(p.last) {
+		p.last = now
+	}
+	p.shown = max(p.shown, min(progressCap, max(f, waiting), p.shown+step))
 	return p.shown, doing
 }
 

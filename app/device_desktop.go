@@ -284,6 +284,13 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 		d.err = "Tray tidak dapat dibuat: " + err.Error()
 	}
 	win.OnClose(func(e *mygo.CloseEvent) {
+		if !d.quitting && installerClosingSpace() {
+			e.PreventDefault()
+			// OnBeforeQuit saves drafts. The installer needs the process
+			// to exit, instead of hiding its window in the tray.
+			mygo.App.Quit()
+			return
+		}
 		if !d.quitting && d.tray != nil {
 			e.PreventDefault()
 			if app.FlushNoteDraft() == nil {
@@ -299,6 +306,9 @@ func attachDevice(win *mygo.Window, app *appui.App) {
 			return
 		}
 		d.quitting = true
+		if installerClosingSpace() && d.updater.cancel != nil {
+			d.updater.cancel()
+		}
 	})
 	mygo.Screen.OnDisplaysChanged(func() {
 		d.island.refreshPosition()
