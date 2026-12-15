@@ -288,6 +288,9 @@ func TestViewPages(t *testing.T) {
 	if closed != 0 {
 		t.Fatal("the window closed while NSIS runs")
 	}
+	// Wait for the initial file snapshot before simulating writes by NSIS.
+	h.ticks <- h.now
+	h.until(func() bool { return h.ctl.Doing == DoingClose })
 	sys.mu.Lock()
 	sys.files["Space.exe"] = Stat{true, 610, h.now}
 	sys.mu.Unlock()
