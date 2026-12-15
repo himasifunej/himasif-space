@@ -213,7 +213,10 @@ func (v *View) mark(c *ui.Context, size float32, title, sub string) {
 // progress is the Sarang's cells, the percentage and what is being done.
 func (v *View) progress(c *ui.Context, fraction float64, doing string) {
 	track := ui.Row(c.Key("cells")).Gap(4).Margin(28, 0, 0, 0)
-	fraction = float64(track.Animate("shown", float32(fraction), 250*time.Millisecond))
+	shown := float64(track.Animate("shown", float32(fraction), 250*time.Millisecond))
+	if v.C.State != Done {
+		fraction = shown
+	}
 	on := Cells(fraction, CellCount)
 	track.Label(fmt.Sprintf("Kemajuan %d%%", int(fraction*100))).Children(func() {
 		for i := range CellCount {

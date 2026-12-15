@@ -21,7 +21,8 @@ Owner memilih desain C dari canvas `f7630851126f` untuk Space 1.2: installer bua
 - **Jendela tidak bisa ditutup** selama NSIS berjalan (tombol ✕ nonaktif, Alt+F4 ditahan), supaya Space tidak terpasang setengah.
 - **Sudut persegi** digambar sendiri. Windows 11 membulatkan jendela (`CornerRadius`), sedangkan Windows 10 tidak; radius yang digambar sendiri akan memperlihatkan sudut jendela di Windows 10 dan wine.
 - **Posisi**: di tengah layar tempat kursor berada (yang baru saja mengklik installer), bukan selalu layar utama.
-- **Jendela di depan**: di Windows, pemasang ditampilkan di atas jendela lain selama 800 ms saat pertama dibuka. Aktivasi memakai permintaan fokus standar Windows, termasuk setelah SmartScreen.
+- **Jendela di depan dan fokus papan ketik**: pemasang tampil di atas jendela lain selama 800 ms. Saat terbuka, pemasang meminta aktivasi Windows sekali dan, bila perlu, menautkan antrean input jendela di depan sesaat untuk mengulang permintaan. Pemasang melepas tautan itu langsung. Bila Windows tetap menahan aktivasi, tombol Pasang Space berkedip tiga kali di taskbar.
+- **Status akhir**: angka 100% dan tulisan Selesai tampil bersamaan setelah NSIS selesai. Animasi pengisian sel boleh menyusul.
 - **Gerak dikurangi**: Ace tidak berkedip dan sel langsung terisi tanpa transisi (`Preferences.ReduceMotion`, dari setelan efek animasi Windows).
 - **Tidak dikerjakan**:
   - tautan "Ubah" lokasi dari canvas; satu klik dan folder bawaan ditetapkan owner;
@@ -65,3 +66,14 @@ Owner memilih desain C dari canvas `f7630851126f` untuk Space 1.2: installer bua
 - [ ] Setelan "Efek animasi" mati: Ace diam, sel langsung terisi.
 - [ ] Copot lewat Pengaturan › Aplikasi tetap bersih (Run, StartupApproved, AUMID).
 - [ ] Pembaruan otomatis dari versi yang dipasang installer C ke versi berikutnya tetap jalan (NSIS `/S`).
+
+### Uji ulang di laptop Windows pada skala 200%
+
+Build dev lama memakai API `spacedev` dan melaporkan versi `1.1.2`. Pilihan kanal Perangkat mengalahkan bawaan aplikasi. Tanpa pilihan, versi dengan `-rc` memakai Uji coba dan versi lain memakai Stabil. Feed berasal dari aset GitHub `update-feed`, terpisah dari API aplikasi. Stabil membaca `stable.json`. Uji coba membaca `stable.json` dan `rc.json`. Saat dicek, versi yang ditawarkan masing-masing adalah `1.1.2` dan `1.0.0-rc.2`. Keduanya tidak lebih baru dari build lama. Pembanding memakai versi aplikasi, mengabaikan metadata setelah `+`, dan mengurutkan `rc.902` di atas `rc.901` pada versi inti yang sama.
+
+Build uji `1.2.0-rc.901` dan `1.2.0-rc.902` memakai API `spacedev` serta feed Uji coba HTTPS di tailnet studio. Hanya build dengan tag `space_update_retest` yang menyertakan alamat, sertifikat TLS, dan kunci publik feed uji. Feed menawarkan `rc.902` sebagai NSIS bertanda tangan dan menolak pengalihan. Kunci tanda tangannya khusus untuk uji ini. Pakai tautan unduh yang dibagikan pemilik sesi selama masa aktif 24 jam.
+
+1. Sambungkan laptop ke Tailscale, pilih skala layar 200%, dan gunakan profil Windows uji bila Space stabil perlu dipertahankan di laptop yang sama. Pemasang memakai entri dan folder per pengguna Windows.
+2. Unduh dan jalankan **Pasang Space 1.2.0-rc.901** dari Chrome. Setelah klik **Tetap jalankan** pada SmartScreen, tekan **Tab** tanpa mengklik jendela pemasang. Cek bahwa fokus berpindah ke Pasang Space, atau tombol taskbar berkedip lalu satu klik memindahkan fokus jika Windows menahan aktivasi. Tekan **Pasang Space**. Cek progres dan pastikan **Selesai** pertama kali terlihat bersamaan dengan **100%**.
+3. Di Space `rc.901`, biarkan jendela utama terbuka. Buka **Pengaturan › Perangkat › Pembaruan aplikasi**, aktifkan **Pembaruan otomatis**, dan tekan **Periksa pembaruan**. Di kartu versi `rc.902`, tekan **Perbarui** bila unduhan belum berjalan. Tunggu **Siap dipasang** dan tetap biarkan jendela Space terbuka. Buka **Pengaturan Windows › Aplikasi › Aplikasi terinstal › Space › Copot pemasangan**. Konfirmasi penutupan bila ditanya. Space harus hilang dari daftar Aplikasi tanpa membuka kembali `rc.902`. Direktori `%APPDATA%\himasif-space\device\updates` juga harus bersih dari unduhan.
+4. Pasang ulang **Pasang Space 1.2.0-rc.901** dari tautan yang sama. Tunggu lagi sampai `rc.902` berstatus **Siap dipasang**, lalu tekan **Mulai ulang sekarang** pada kartu. Space harus tertutup dan terbuka lagi sebagai `1.2.0-rc.902` tanpa wizard NSIS. Cek versi di **Pengaturan › Perangkat**. Untuk memeriksa jalur otomatis, ulangi dari `rc.901` dan tutup jendela utama dengan tombol **×** setelah pembaruan siap. Space muncul kembali di tray sebagai `rc.902`.

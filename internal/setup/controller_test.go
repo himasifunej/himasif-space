@@ -322,14 +322,27 @@ func TestViewPages(t *testing.T) {
 	close(sys.release)
 	h.until(func() bool { return h.ctl.State == Done })
 	tt.Frame()
-	tt.Advance(time.Second)
-	tt.Frame()
-	if !tt.HasText("Siap! Membuka Space…") || !tt.HasText("100%") {
+	if !tt.HasText("Siap! Membuka Space…") || !tt.HasText("100%") || !tt.HasText(DoingDone) {
 		t.Fatalf("Done: %q", tt.Texts())
 	}
 	shot(t, tt, "selesai")
 	if err := tt.Click("Tutup jendela"); err != nil || closed != 1 {
 		t.Fatalf("close after: %v %d", err, closed)
+	}
+}
+
+func TestDoneLabelAndPercentageChangeTogether(t *testing.T) {
+	h := newHarness(t, newFake())
+	h.ctl.State, h.ctl.Fraction, h.ctl.Doing = Installing, .865, DoingShortcut
+	tt := newViewTester(t, &View{C: h.ctl}, false)
+	tt.Frame()
+	if !tt.HasText("86%") || tt.HasText(DoingDone) {
+		t.Fatalf("while NSIS runs: %q", tt.Texts())
+	}
+	h.ctl.State, h.ctl.Fraction, h.ctl.Doing = Done, 1, DoingDone
+	tt.Frame()
+	if !tt.HasText("100%") || !tt.HasText(DoingDone) {
+		t.Fatalf("on the first completed frame: %q", tt.Texts())
 	}
 }
 

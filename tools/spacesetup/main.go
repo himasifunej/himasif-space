@@ -99,9 +99,7 @@ func main() {
 		if runtime.GOOS == "windows" {
 			win.OnReadyToShow(func() {
 				win.Show()
-				// Let Windows grant foreground activation normally. Keep the
-				// window visible briefly if SmartScreen retained foreground.
-				win.Focus()
+				focusInstallerWindow(win.NativeHandle())
 				time.AfterFunc(800*time.Millisecond, func() { win.SetAlwaysOnTop(false) })
 			})
 		}
