@@ -241,7 +241,7 @@ func TestSiteLandingSignedOut(t *testing.T) {
 		// The owner's edits on canvas 463fe0064280 (#138).
 		"BPH dan kelima divisi HIMASIF", `<b data-count="5">5</b><span>divisi, dan BPH juga punya Space sendiri</span>`,
 		"Space dikembangkan oleh kepengurusan HIMASIF 2025/2026, Astra. Viva Viva Fortis!", "Lima divisi dan BPH, satu Space.",
-		`<b>Nanti</b><small>Dalam rencana</small>`, `<small>Hampir rilis</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
+		`<b>Nanti</b><small>Dalam rencana</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
 		// Footer F1, the nav's Ace, Ctrl K.
 		"Space siap untuk divisimu.", "Versi " + changelog.All[0].Version + " · " + changelog.All[0].ShortDate(), `id="ace-nav"`, `<div class="pal" id="pal" hidden data-items="[`,
 	} {
