@@ -112,7 +112,7 @@ func TestProgressFollowsTheFilesAndNeverGoesBack(t *testing.T) {
 	sizes := []FileSize{{"Space.exe", 1000}, {"icon.png", 10}, {".mygo-files", 0}}
 	p := NewProgress(sizes, dir.stat, false, t0)
 	f, doing := p.Step(dir.stat, t0.Add(500*time.Millisecond))
-	if f <= 0 || f >= shareBefore || doing != DoingPrepare {
+	if f <= 0 || f >= .15 || doing != DoingPrepare {
 		t.Fatalf("before any file: %v %q", f, doing)
 	}
 	dir["Space.exe"] = Stat{true, 500, t0}
@@ -132,7 +132,7 @@ func TestProgressFollowsTheFilesAndNeverGoesBack(t *testing.T) {
 		t.Fatalf("every file written: %v %q", f, doing)
 	}
 	f, doing = p.Step(dir.stat, t0.Add(10*time.Second))
-	if doing != DoingShortcut || f > .99 {
+	if doing != DoingShortcut || f > progressCap {
 		t.Fatalf("waiting for NSIS to exit: %v %q; the bar stays short of 100%% until it does", f, doing)
 	}
 }
@@ -142,16 +142,34 @@ func TestProgressOverAnEarlierVersionStartsFromNothing(t *testing.T) {
 	old := t0.Add(-48 * time.Hour)
 	dir := files{"Space.exe": {true, 1000, old}, "icon.png": {true, 10, old}}
 	p := NewProgress([]FileSize{{"Space.exe", 1000}, {"icon.png", 10}}, dir.stat, true, t0)
-	if f, doing := p.Step(dir.stat, t0.Add(time.Second)); f >= shareBefore || doing != DoingClose {
+	if f, doing := p.Step(dir.stat, t0.Add(time.Second)); f > .15 || doing != DoingClose {
 		t.Fatalf("the old files count as written: %v %q", f, doing)
 	}
 	dir["Space.exe"] = Stat{true, 0, t0}
-	if f, _ := p.Step(dir.stat, t0.Add(2*time.Second)); f >= shareBefore {
-		t.Fatalf("a truncated file: %v", f)
+	if f, doing := p.Step(dir.stat, t0.Add(2*time.Second)); f > .25 || doing != DoingClose {
+		t.Fatalf("a truncated file: %v %q", f, doing)
 	}
 	dir["Space.exe"] = Stat{true, 600, t0}
 	if f, doing := p.Step(dir.stat, t0.Add(3*time.Second)); doing != DoingFiles || f < .5 {
 		t.Fatalf("rewriting Space.exe: %v %q", f, doing)
+	}
+}
+
+func TestProgressKeepsMovingWhileNSISClosesSpace(t *testing.T) {
+	t0 := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
+	dir := files{}
+	p := NewProgress([]FileSize{{"Space.exe", 100}}, dir.stat, true, t0)
+	f, doing := p.Step(dir.stat, t0.Add(11*time.Second))
+	if doing != DoingClose || f < .6 || f >= progressCap {
+		t.Fatalf("waiting for Space: %v %q", f, doing)
+	}
+	dir["Space.exe"] = Stat{true, 100, t0}
+	next, doing := p.Step(dir.stat, t0.Add(11*time.Second+Tick))
+	if doing != DoingRegister || next <= f || next-f > .1 {
+		t.Fatalf("one sample wrote all bytes: %v after %v, %q", next, f, doing)
+	}
+	if last, _ := p.Step(dir.stat, t0.Add(time.Hour)); last != progressCap {
+		t.Fatalf("still waiting for NSIS to exit: %v", last)
 	}
 }
 

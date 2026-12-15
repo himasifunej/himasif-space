@@ -14,8 +14,21 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/himasifunej/himasif-space/internal/update"
 )
+
+// NSIS keeps this mutex alive while installing or uninstalling Space.
+func installerClosingSpace() bool {
+	name := windows.StringToUTF16Ptr(`Local\HIMASIF.Space.Installer`)
+	handle, err := windows.OpenMutex(windows.SYNCHRONIZE, false, name)
+	if err != nil {
+		return errors.Is(err, windows.ERROR_ACCESS_DENIED)
+	}
+	_ = windows.CloseHandle(handle)
+	return true
+}
 
 // installerUpdatesSupported reports whether Space runs from where its
 // installer put it, with its uninstaller beside it: a portable copy or a
@@ -55,6 +68,9 @@ func startUpdateHelper(job updateJob) error {
 	}
 	cmd := exec.Command(helper, updateHelperFlag, jobFile)
 	cmd.Dir = job.Dir
+	if installerClosingSpace() {
+		return errInstallerClosing
+	}
 	return cmd.Start()
 }
 
@@ -90,6 +106,9 @@ func runUpdateHelper() bool {
 		return true
 	}
 	err = applyUpdate(job)
+	if errors.Is(err, errInstallerClosing) {
+		return true
+	}
 	r := updateResult{Version: job.Version, OK: err == nil}
 	if err != nil {
 		r.Error = err.Error()
@@ -118,12 +137,21 @@ func applyUpdate(job updateJob) error {
 			// The installer closes it too (CloseApp under /S).
 		}
 	}
+	if installerClosingSpace() {
+		return errInstallerClosing
+	}
+	if _, err := os.Stat(filepath.Join(job.InstallDir, "Uninstall.exe")); errors.Is(err, os.ErrNotExist) {
+		return errInstallerClosing
+	}
 	if err := update.VerifyFile(job.Setup, job.Installer); err != nil {
 		return fmt.Errorf("installer tidak cocok dengan manifest, tidak dijalankan")
 	}
 	// NSIS takes /D= last and unquoted, spaces and all.
 	cmd := exec.Command(job.Setup)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + job.Setup + `" /S /D=` + job.InstallDir, HideWindow: true}
+	if installerClosingSpace() {
+		return errInstallerClosing
+	}
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("installer berhenti: %v", err)
 	}

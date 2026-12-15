@@ -8,6 +8,8 @@ import "errors"
 // announced, and installed by hand.
 func installerUpdatesSupported() bool { return false }
 
+func installerClosingSpace() bool { return false }
+
 func startUpdateHelper(updateJob) error {
 	return errors.New("pembaruan otomatis hanya untuk Windows")
 }

@@ -25,6 +25,14 @@ MARKER = '; Space desktop registration cleanup'
 # space:// (urlSchemes in app/mygo.json) as well as himasif-space://.
 SCHEMES = ('Software\\Classes\\himasif-space\\shell\\open\\command', 'Software\\Classes\\space\\shell\\open\\command')
 ANCHOR = 'Section "Uninstall"\n  Push "$INSTDIR"\n  Call un.CloseApp\n'
+INSTALL_ANCHOR = 'Section\n  Call OwnFolder\n  Push "$INSTDIR"\n  Call CloseApp\n'
+CLOSE_ANCHOR = "  close:\n  nsExec::Exec "
+UPDATES = r'$APPDATA\himasif-space\device\updates'
+# The handle lives until NSIS exits, including on cancel or failure.
+INSTALLER_ACTIVE = r"""  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\HIMASIF.Space.Installer") p .r0'""" + '\n'
+# Older Space versions ignore the mutex. Invalidate their queued download
+# before sending WM_CLOSE, so their own checksum check prevents a launch.
+DISCARD_READY = f'  Delete "{UPDATES}\\ready.json"\n  Delete "{UPDATES}\\space-setup-*.exe"\n  ClearErrors\n'
 CLEANUP = r'''
   ; Space desktop registration cleanup
   ; A portable/other installation may own the entry: compare before deleting.
@@ -143,6 +151,7 @@ def patch_installer(text, version=None):
     if MARKER in text:
         raise ValueError('Space cleanup is already present; refusing a second rewrite')
     if (not text.startswith('Unicode true\n') or text.count(ANCHOR) != 1 or
+            text.count(INSTALL_ANCHOR) != 1 or text.count(CLOSE_ANCHOR) != 2 or
             'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\id.himasif.space' not in text or
             'CreateShortCut "$SMPROGRAMS\\Space.lnk" "$INSTDIR\\Space.exe"' not in text):
         raise ValueError('unexpected Space installer template; review the SDK installer before releasing')
@@ -163,7 +172,10 @@ def patch_installer(text, version=None):
             raise ValueError('unexpected CloseApp messages in the Space installer template; review the SDK installer before releasing')
         text = text.replace(english, indonesian)
     version = version or app_version()
-    text = text.replace(ANCHOR, ANCHOR + CLEANUP, 1)
+    text = text.replace(INSTALL_ANCHOR, INSTALL_ANCHOR.replace('  Push', INSTALLER_ACTIVE + '  Push'), 1)
+    text = text.replace(ANCHOR, ANCHOR.replace('  Push', INSTALLER_ACTIVE + '  Push')
+                        + f'  RMDir /r "{UPDATES}"\n  ClearErrors\n' + CLEANUP, 1)
+    text = text.replace(CLOSE_ANCHOR, '  close:\n' + DISCARD_READY + '  nsExec::Exec ')
     text = text.replace(BRANDING_ANCHOR, 'BrandingText "Space ' + version + '"\n', 1)
     text = text.replace(PAGES_ANCHOR, pages(version), 1)
     text = text.replace(UNPAGES_ANCHOR, UNPAGES, 1)

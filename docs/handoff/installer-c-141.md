@@ -16,11 +16,12 @@ Owner memilih desain C dari canvas `f7630851126f` untuk Space 1.2: installer bua
 - **Space sedang berjalan.** Installer C mendeteksinya sendiri: ada proses yang programnya berada di folder Space. Lalu ia bertanya "Tutup Space dulu?" dengan pilihan **Batal** atau **Tutup Space dan pasang**. Yang menutup Space tetap `CloseApp` milik NSIS di bawah `/S`: minta tutup, tunggu 10 detik, lalu paksa. Bila tetap gagal, NSIS keluar dengan kode 2 dan jendela menampilkan "Space masih berjalan" dengan **Coba lagi**.
 - **Progres.** Progres dibaca dari ukuran berkas yang ditulis NSIS ke folder Space dibanding `payload.json`; `Space.exe` hampir seluruhnya.
   - Berkas versi lama baru dihitung setelah berubah (NSIS memotongnya lalu menulis ulang), jadi pemasangan di atas versi lama tetap mulai dari 0.
-  - Bar tidak pernah mundur dan berhenti di 99% sampai NSIS keluar.
+  - Bar bergerak selama menunggu Space tertutup atau NSIS mulai menulis. Lonjakan ukuran berkas dihaluskan, dan bar tidak pernah mundur atau melewati 95% sampai NSIS keluar.
   - Urutan teksnya: "Menyiapkan pemasangan" atau "Menutup Space", lalu "Mengekstrak berkas", "Mendaftarkan tautan space://", "Membuat pintasan", dan "Selesai".
 - **Jendela tidak bisa ditutup** selama NSIS berjalan (tombol ✕ nonaktif, Alt+F4 ditahan), supaya Space tidak terpasang setengah.
 - **Sudut persegi** digambar sendiri. Windows 11 membulatkan jendela (`CornerRadius`), sedangkan Windows 10 tidak; radius yang digambar sendiri akan memperlihatkan sudut jendela di Windows 10 dan wine.
 - **Posisi**: di tengah layar tempat kursor berada (yang baru saja mengklik installer), bukan selalu layar utama.
+- **Jendela di depan**: di Windows, pemasang ditampilkan di atas jendela lain selama 800 ms saat pertama dibuka. Aktivasi memakai permintaan fokus standar Windows, termasuk setelah SmartScreen.
 - **Gerak dikurangi**: Ace tidak berkedip dan sel langsung terisi tanpa transisi (`Preferences.ReduceMotion`, dari setelan efek animasi Windows).
 - **Tidak dikerjakan**:
   - tautan "Ubah" lokasi dari canvas; satu klik dan folder bawaan ditetapkan owner;
