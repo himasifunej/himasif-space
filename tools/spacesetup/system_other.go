@@ -67,6 +67,8 @@ func (s *previewSystem) OpenSpace(string) error { return nil }
 
 func runSilent(fs.FS) int { return 1 }
 
+func focusInstallerWindow(uintptr) {}
+
 // fallbackPayload stands in for the payload a developer build lacks.
 func fallbackPayload() (setup.Payload, bool) {
 	return setup.Payload{Version: "1.2.0", Files: []setup.FileSize{{Name: "Space.exe", Bytes: 24 << 20}}}, true

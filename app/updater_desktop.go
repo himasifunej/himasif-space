@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,6 +59,7 @@ const (
 type desktopUpdater struct {
 	d      *desktopDevice
 	client *http.Client
+	source desktopUpdateSource
 	state  string
 	offer  *update.Manifest
 	setup  string // the downloaded installer, checked
@@ -85,8 +87,15 @@ type desktopUpdater struct {
 	firstScreenOnce sync.Once
 }
 
+type desktopUpdateSource struct {
+	feedURL       func(string) string
+	keys          func() []ed25519.PublicKey
+	forcedChannel string
+}
+
 func newDesktopUpdater(d *desktopDevice) *desktopUpdater {
-	return &desktopUpdater{d: d, client: &http.Client{Timeout: 10 * time.Minute, Jar: nil}, firstScreen: make(chan struct{}), installerClosing: installerClosingSpace}
+	client := &http.Client{Timeout: 10 * time.Minute}
+	return &desktopUpdater{d: d, client: client, source: updateSource(client), firstScreen: make(chan struct{}), installerClosing: installerClosingSpace}
 }
 
 // screenShown is appui.App.FirstScreen: the first check may run.
@@ -99,6 +108,9 @@ func (u *desktopUpdater) dir() string { return filepath.Join(u.d.root, "updates"
 // channel is the device's choice, else rc on a release candidate, else
 // Stabil (updateChannel).
 func (u *desktopUpdater) channel() string {
+	if u.source.forcedChannel != "" {
+		return u.source.forcedChannel
+	}
 	return updateChannel(u.d.prefs.UpdateChannel, appVersion())
 }
 
@@ -183,7 +195,7 @@ func (u *desktopUpdater) restoreReady() map[string]bool {
 	if !slices.Contains(updateFeeds(u.channel()), r.Channel) || time.Now().Before(u.d.prefs.UpdateLaterUntil) {
 		return nil
 	}
-	m, err := update.Open(r.Envelope, updateKeys(), r.Channel)
+	m, err := update.Open(r.Envelope, u.source.keys(), r.Channel)
 	if err != nil || m.Windows == nil || !update.Offer(appVersion(), m) {
 		return nil
 	}
@@ -214,8 +226,8 @@ func (u *desktopUpdater) check(manual bool) {
 		var results []feedResult
 		for _, ch := range updateFeeds(channel) {
 			var r feedResult
-			if r.envelope, r.err = update.Fetch(ctx, u.client, update.FeedURL(ch), current); r.err == nil {
-				r.manifest, r.err = update.Open(r.envelope, updateKeys(), ch)
+			if r.envelope, r.err = update.Fetch(ctx, u.client, u.source.feedURL(ch), current); r.err == nil {
+				r.manifest, r.err = update.Open(r.envelope, u.source.keys(), ch)
 			}
 			results = append(results, r)
 		}
