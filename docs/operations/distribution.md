@@ -6,7 +6,7 @@ Candidate `0.3.0-pilot.10`, tanpa mobile. Pengguna meminta tidak menjalankan tes
 
 Builder `scripts/release/build_release.py` menyiapkan:
 
-- Windows amd64: aplikasi, resource dan installer per pengguna dalam ZIP versi tetap.
+- Windows amd64: aplikasi, resource, installer NSIS per pengguna (`space-setup-<versi>-amd64.exe`, berkas pembaruan) dan installer C (`Pasang-Space-<versi>.exe`, unduhan utama yang menjalankan installer NSIS itu diam-diam) dalam ZIP versi tetap. Lihat [Installer C](auto-update.md#installer-c).
 - Web: static MyGo/WebAssembly beserta gzip (dan brotli bila alat `brotli` ada di host build), memakai origin backend yang sama. `index.html` ditambal `patch_web_index.py` (layar muat Ace dengan progres unduhan, retry, `wasm_exec.js?v=`). Server mengirim WASM bernama hash dan `wasm_exec.js?v=` dengan `Cache-Control: public, max-age=31536000, immutable`, `index.html` dengan `no-cache`, semua berkas dengan `ETag`.
 - Server Linux amd64/arm64: binary API, bridge source + lockfile, `.env.example`, tooling dan panduan operasional. PostgreSQL, Node.js yang sesuai `bridge/package.json`, npm, ffmpeg, age dan alat PostgreSQL merupakan prasyarat host; paket tidak mengklaim membawa runtime/dependensi OS tersebut.
 - Source ZIP dari snapshot worktree aktual, manifest SHA-256 per file, laporan pemeriksaan dan checksum artefak.

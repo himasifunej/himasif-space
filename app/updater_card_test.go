@@ -17,6 +17,20 @@ import (
 	"github.com/himasifunej/himasif-space/internal/update"
 )
 
+func TestInstallerCloseSkipsPendingUpdate(t *testing.T) {
+	u := newDesktopUpdater(&desktopDevice{})
+	u.offer, u.state, u.setup = &update.Manifest{Version: "99.0.0"}, updReady, "not-to-be-launched.exe"
+	u.onClose = true
+	u.installerClosing = func() bool { return true }
+
+	u.autoInstall()
+	u.runInstaller()
+
+	if u.state != updReady || u.setup != "not-to-be-launched.exe" || u.background {
+		t.Fatalf("the pending update was acted on while the installer was closing Space: %+v", u)
+	}
+}
+
 // The card follows the updater: found, downloading, ready; nothing while
 // idle, checking or installing.
 func TestUpdaterCardStatus(t *testing.T) {

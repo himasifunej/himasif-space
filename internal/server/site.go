@@ -248,18 +248,13 @@ type siteRelease struct {
 	Notes         []string
 }
 
-// siteUpcoming is "Nanti" and "Segera" of "Yang baru": what is planned,
-// and what is about to ship, written by hand. The releases after them
-// come from internal/changelog, so they follow every release by
-// themselves.
+// siteUpcoming lists planned work ("Nanti") and, when there is something
+// about to ship, "Segera". Released features belong in internal/changelog.
 var siteUpcoming = []siteRelease{
 	{"Nanti", "Dalam rencana", []string{
 		"Aplikasi HP untuk Android dan iPhone",
 		"Aplikasi untuk Mac dan Linux",
 		"Pembaruan untuk setiap Space divisi",
-	}},
-	{"Segera", "Hampir rilis", []string{
-		"Installer Windows baru bergaya Sarang",
 	}},
 }
 

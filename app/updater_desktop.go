@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ const (
 
 // updateKeys are the keys manifests are checked with; tests swap them.
 var updateKeys = update.PublicKeys
+var errInstallerClosing = errors.New("pemasang sedang menutup Space")
 
 // Update states, as the settings row shows them.
 const (
@@ -57,19 +59,21 @@ const (
 type desktopUpdater struct {
 	d      *desktopDevice
 	client *http.Client
+	source desktopUpdateSource
 	state  string
 	offer  *update.Manifest
 	setup  string // the downloaded installer, checked
 	// envelope is the offer's signed manifest as the feed sent it, kept
 	// with the download for the next start (saveReady).
-	envelope []byte
-	done     int64
-	total    int64
-	err      string
-	checked  time.Time
-	notice   string // after an update: "Space diperbarui ke …"
-	notes    bool   // the notes of offer are open
-	cancel   context.CancelFunc
+	envelope         []byte
+	done             int64
+	total            int64
+	err              string
+	checked          time.Time
+	notice           string // after an update: "Space diperbarui ke …"
+	notes            bool   // the notes of offer are open
+	cancel           context.CancelFunc
+	installerClosing func() bool
 	// background: the install under way is automatic (autoInstall).
 	background bool
 	// onClose: Nanti on a downloaded version installs it once the window
@@ -83,8 +87,15 @@ type desktopUpdater struct {
 	firstScreenOnce sync.Once
 }
 
+type desktopUpdateSource struct {
+	feedURL       func(string) string
+	keys          func() []ed25519.PublicKey
+	forcedChannel string
+}
+
 func newDesktopUpdater(d *desktopDevice) *desktopUpdater {
-	return &desktopUpdater{d: d, client: &http.Client{Timeout: 10 * time.Minute, Jar: nil}, firstScreen: make(chan struct{})}
+	client := &http.Client{Timeout: 10 * time.Minute}
+	return &desktopUpdater{d: d, client: client, source: updateSource(client), firstScreen: make(chan struct{}), installerClosing: installerClosingSpace}
 }
 
 // screenShown is appui.App.FirstScreen: the first check may run.
@@ -97,6 +108,9 @@ func (u *desktopUpdater) dir() string { return filepath.Join(u.d.root, "updates"
 // channel is the device's choice, else rc on a release candidate, else
 // Stabil (updateChannel).
 func (u *desktopUpdater) channel() string {
+	if u.source.forcedChannel != "" {
+		return u.source.forcedChannel
+	}
 	return updateChannel(u.d.prefs.UpdateChannel, appVersion())
 }
 
@@ -181,7 +195,7 @@ func (u *desktopUpdater) restoreReady() map[string]bool {
 	if !slices.Contains(updateFeeds(u.channel()), r.Channel) || time.Now().Before(u.d.prefs.UpdateLaterUntil) {
 		return nil
 	}
-	m, err := update.Open(r.Envelope, updateKeys(), r.Channel)
+	m, err := update.Open(r.Envelope, u.source.keys(), r.Channel)
 	if err != nil || m.Windows == nil || !update.Offer(appVersion(), m) {
 		return nil
 	}
@@ -212,8 +226,8 @@ func (u *desktopUpdater) check(manual bool) {
 		var results []feedResult
 		for _, ch := range updateFeeds(channel) {
 			var r feedResult
-			if r.envelope, r.err = update.Fetch(ctx, u.client, update.FeedURL(ch), current); r.err == nil {
-				r.manifest, r.err = update.Open(r.envelope, updateKeys(), ch)
+			if r.envelope, r.err = update.Fetch(ctx, u.client, u.source.feedURL(ch), current); r.err == nil {
+				r.manifest, r.err = update.Open(r.envelope, u.source.keys(), ch)
 			}
 			results = append(results, r)
 		}
@@ -450,7 +464,7 @@ func (u *desktopUpdater) download(then bool) {
 // tray. Called when the download ends, when the window closes, and with
 // the deliveries' poll.
 func (u *desktopUpdater) autoInstall() {
-	if u.state != updReady || u.d.prefs.UpdateManual && !u.onClose || u.d.win.IsVisible() || u.d.quitting {
+	if u.state != updReady || u.d.quitting || u.installerClosing() || u.d.prefs.UpdateManual && !u.onClose || u.d.win.IsVisible() {
 		return
 	}
 	u.background = true
@@ -473,7 +487,7 @@ func safeVersion(v string) string {
 // again.
 func (u *desktopUpdater) runInstaller() {
 	m := u.offer
-	if m == nil || u.setup == "" {
+	if m == nil || u.setup == "" || u.installerClosing() {
 		return
 	}
 	if err := update.VerifyFile(u.setup, *m.Windows); err != nil {
@@ -485,13 +499,18 @@ func (u *desktopUpdater) runInstaller() {
 		u.err = "Simpan catatan yang sedang ditulis dulu, lalu perbarui lagi."
 		return
 	}
+	if u.installerClosing() {
+		return
+	}
 	u.state = updInstalling
 	// The signed notes go with the version, for its "Yang baru" once it runs.
 	u.d.prefs.UpdateNotes, u.d.prefs.UpdateNotesV = m.Notes, m.Version
 	u.d.save()
 	if err := startUpdateHelper(updateJob{Setup: u.setup, Installer: *m.Windows, Version: m.Version, Dir: u.dir(), Background: u.background}); err != nil {
 		u.state = updReady
-		u.err = "Pemasang tidak dapat dijalankan: " + err.Error()
+		if !errors.Is(err, errInstallerClosing) {
+			u.err = "Pemasang tidak dapat dijalankan: " + err.Error()
+		}
 		return
 	}
 	u.d.quitting = true

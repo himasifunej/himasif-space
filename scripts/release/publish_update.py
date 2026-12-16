@@ -2,7 +2,11 @@
 """Publish a Windows installer as an in-app update (docs/operations/auto-update.md).
 
 1. Uploads the installer to the GitHub release v<version> (made when
-   missing: a pre-release for the rc channel, never marked latest).
+   missing: a pre-release for the rc channel, never marked latest), and
+   beside it installer C (Pasang-Space-<version>.exe, built by
+   build_release.py next to the NSIS installer), which /unduh/windows
+   offers. The manifest keeps pointing at the NSIS installer: updates run
+   it silently, and the manifest's fields do not change.
 2. Signs the manifest of the channel with tools/updatesign; the private
    key comes from SPACE_UPDATE_SIGNING_KEY (from the vault:
    enowx creds use space-update-signing -- python3 ...) or --key-file.
@@ -93,6 +97,18 @@ def newer(a, b):
     return out.strip() == '1'
 
 
+def bootstrapper_name(version):
+    """Installer C's asset (scripts/release/setup_payload.py); the server
+    derives it from the NSIS installer's URL (internal/server/cards.go)."""
+    return 'Pasang-Space-' + version + '.exe'
+
+
+def embeds(bootstrapper, installer):
+    """Whether installer C carries this NSIS installer, byte for byte."""
+    needle = Path(installer).read_bytes()
+    return needle in Path(bootstrapper).read_bytes()
+
+
 # The app's limit (update.MaxNotes): longer notes are refused when signed.
 MAX_NOTES = 600
 
@@ -117,6 +133,10 @@ def main():
     parser.add_argument('--notes', help="short notes, at most 600 characters; by default the version's bullets "
                         'from internal/changelog/changelog.json')
     parser.add_argument('--target', default='HEAD', help='commit for a new release tag (must be pushed)')
+    parser.add_argument('--bootstrapper', help='installer C, Pasang-Space-<version>.exe; by default the one '
+                        'beside --installer')
+    parser.add_argument('--without-bootstrapper', action='store_true',
+                        help='publish the NSIS installer alone (/unduh/windows then offers it)')
     parser.add_argument('--key-file', help='private key file instead of SPACE_UPDATE_SIGNING_KEY')
     parser.add_argument('--out', default=str(ROOT / 'dist' / 'update'), help='where the envelope is written')
     parser.add_argument('--dry-run', action='store_true')
@@ -134,6 +154,16 @@ def main():
     if f'-{args.version}-' not in installer.name:
         raise PublishError(f'{installer.name} is not the installer of {args.version}: set app/mygo.json "version" '
                            f'to {args.version} and build again')
+    bootstrapper = None
+    if not args.without_bootstrapper:
+        bootstrapper = Path(args.bootstrapper or installer.with_name(bootstrapper_name(args.version))).resolve()
+        if not bootstrapper.is_file():
+            raise PublishError(f'no installer C at {bootstrapper}: build it with build_release.py, '
+                               'or pass --without-bootstrapper')
+        if bootstrapper.name != bootstrapper_name(args.version):
+            raise PublishError(f'{bootstrapper.name} is not installer C of {args.version}')
+        if not embeds(bootstrapper, installer):
+            raise PublishError(f'{bootstrapper.name} does not carry {installer.name}: build both from one run')
     if args.channel == 'stable' and '-' in args.version:
         raise PublishError('the stable channel takes releases only, not ' + args.version)
     tag = 'v' + args.version
@@ -155,7 +185,8 @@ def main():
     print(updatesign(*sign).strip())
     print(updatesign('verify', '-channel', args.channel, '-in', str(envelope), '-file', str(installer)).strip())
     if args.dry_run:
-        print(f'dry run: would upload {asset} to {tag} and {envelope.name} to {FEED_TAG}')
+        extra = f' and {bootstrapper.name}' if bootstrapper else ''
+        print(f'dry run: would upload {asset}{extra} to {tag} and {envelope.name} to {FEED_TAG}')
         return
 
     if not release_exists(tag):
@@ -168,6 +199,10 @@ def main():
         named = Path(tmp) / asset
         shutil.copy2(installer, named)
         run(['gh', 'release', 'upload', tag, str(named), '--repo', REPO])
+    # Installer C goes up before the feed moves: /unduh/windows looks for it
+    # beside the installer the feed names.
+    if bootstrapper:
+        run(['gh', 'release', 'upload', tag, str(bootstrapper), '--repo', REPO])
     if not release_exists(FEED_TAG):
         run(['gh', 'release', 'create', FEED_TAG, '--repo', REPO, '--prerelease', '--latest=false',
              '--title', 'Update feed (otomatis)',
@@ -187,6 +222,11 @@ def main():
         urllib.request.urlretrieve(url, back)
         if sha256(back) != sha256(installer):
             raise PublishError('the uploaded installer differs from the local one')
+        if bootstrapper:
+            back_c = Path(tmp) / bootstrapper.name
+            urllib.request.urlretrieve(url.rsplit('/', 1)[0] + '/' + bootstrapper.name, back_c)
+            if sha256(back_c) != sha256(bootstrapper):
+                raise PublishError('the uploaded installer C differs from the local one')
     print(f'published {args.channel} {args.version}: {FEED_BASE}{args.channel}.json -> {url}')
 
 

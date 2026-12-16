@@ -94,7 +94,7 @@ func TestSiteContent(t *testing.T) {
 
 // "Yang baru" follows internal/changelog by itself (the owner's 1.1.1
 // report: the landing still said "Segera" with 1.1's features, and 1.0.7
-// on top): after Nanti and Segera, the three newest releases with their
+// on top): after Nanti, the three newest releases with their
 // notes, and /docs/baru every release since 1.0.0.
 func TestSiteReleasesFollowChangelog(t *testing.T) {
 	h := siteServer(t, true)
@@ -109,15 +109,15 @@ func TestSiteReleasesFollowChangelog(t *testing.T) {
 	for _, m := range got {
 		versions = append(versions, m[1]+" · "+m[2])
 	}
-	want := []string{"Nanti · Dalam rencana", "Segera · Hampir rilis"}
+	want := []string{"Nanti · Dalam rencana"}
 	for _, n := range changelog.All[:3] {
 		want = append(want, n.Version+" · "+n.ShortDate())
 	}
 	if !slices.Equal(versions, want) {
 		t.Fatalf("Yang baru = %q, want %q", versions, want)
 	}
-	if strings.Contains(section, "Hubungkan AI: pilih AI-mu") {
-		t.Error("Segera still lists 1.1's features")
+	if strings.Contains(section, "Installer Windows baru bergaya Sarang") {
+		t.Error("landing still lists the released installer as upcoming")
 	}
 	for _, n := range changelog.All[:3] {
 		for _, note := range n.Notes {
@@ -126,10 +126,6 @@ func TestSiteReleasesFollowChangelog(t *testing.T) {
 			}
 		}
 	}
-	if n, _ := changelog.For("1.1.0"); n.ShortDate() != "13 Des 2026" || !strings.Contains(section, "<b>1.1.0</b><small>13 Des 2026</small>") {
-		t.Errorf("1.1.0 = %+v", n)
-	}
-
 	docs := siteGet(h, "/docs/baru").Body.String()
 	for _, n := range changelog.All {
 		id := `id="v` + strings.ReplaceAll(n.Version, ".", "-") + `"`
@@ -143,8 +139,8 @@ func TestSiteReleasesFollowChangelog(t *testing.T) {
 			t.Errorf("/docs/baru lacks %s", n.Version)
 		}
 	}
-	if !strings.Contains(docs, `id="segera"`) || strings.Contains(docs, "Belum dirilis") || strings.Contains(docs, "<!-- rilis -->") {
-		t.Error("/docs/baru: Segera from siteUpcoming, no Belum dirilis, no placeholder")
+	if strings.Contains(docs, `id="segera"`) || strings.Contains(docs, "Belum dirilis") || strings.Contains(docs, "<!-- rilis -->") {
+		t.Error("/docs/baru still contains an unreleased section or placeholder")
 	}
 }
 
@@ -245,7 +241,7 @@ func TestSiteLandingSignedOut(t *testing.T) {
 		// The owner's edits on canvas 463fe0064280 (#138).
 		"BPH dan kelima divisi HIMASIF", `<b data-count="5">5</b><span>divisi, dan BPH juga punya Space sendiri</span>`,
 		"Space dikembangkan oleh kepengurusan HIMASIF 2025/2026, Astra. Viva Viva Fortis!", "Lima divisi dan BPH, satu Space.",
-		`<b>Nanti</b><small>Dalam rencana</small>`, `<small>Hampir rilis</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
+		`<b>Nanti</b><small>Dalam rencana</small>`, `aria-label="Logo Space"`, `alt="Logo BPH HIMASIF"`,
 		// Footer F1, the nav's Ace, Ctrl K.
 		"Space siap untuk divisimu.", "Versi " + changelog.All[0].Version + " · " + changelog.All[0].ShortDate(), `id="ace-nav"`, `<div class="pal" id="pal" hidden data-items="[`,
 	} {

@@ -7,12 +7,21 @@ keywords: whatsapp bot perintah command
 ---
 <p>Bot divisi berbasis aturan, tanpa AI. Ia menjawab perintah bot di grup divisi dan mengirim pengingat terjadwal.</p>
 <h2 id="perintah">Perintah bot</h2>
+<p>Perintah dijalankan di grup divisi dan mengikuti hak akun Space-mu. <code>&lt;ID&gt;</code> adalah ID lengkap tugas yang ditampilkan <code>!tugas</code>.</p>
 <ul>
-<li><code>!tugas</code> tugas aktif</li>
+<li><code>!tugas</code> tugas aktif di Space grup ini, dengan ID-nya</li>
 <li><code>!hari</code> tenggat hari ini</li>
-<li><code>!cek &lt;ID&gt;</code> detail satu tugas</li>
+<li><code>!pending</code> bukti yang menunggu tinjauan</li>
 <li><code>!jadwal</code> rapat mendatang</li>
-<li><code>!done &lt;ID&gt; &lt;tautan&gt;</code> mengajukan hasil</li>
-<li><code>!bantu &lt;ID&gt; [pesan]</code> minta bantuan</li>
+<li><code>!cek &lt;ID&gt;</code> detail satu tugas</li>
+<li><code>!done &lt;ID&gt; &lt;tautan atau catatan&gt;</code> mengajukan hasil untuk ditinjau</li>
+<li><code>!bantu &lt;ID&gt; [pesan]</code> menawarkan diri membantu satu tugas; pengelola tugas yang memutuskan</li>
+<li><code>!summary</code> ringkasan jumlah tugas</li>
 <li><code>!help</code> semua perintah</li>
+</ul>
+<h2 id="pengelola">Untuk pengelola tugas</h2>
+<ul>
+<li><code>!delegasi &lt;ID&gt; &lt;ID akun&gt; &lt;alasan&gt;</code> mengganti PJ; alasan dan riwayatnya dicatat.</li>
+<li><code>!setsticker</code> dan <code>!setgif</code> menyimpan stiker atau GIF sebagai perintah khusus.</li>
+<li><code>!rekap</code> dan <code>!eval</code> hanya menjawab bila divisi punya kebijakan SOP aktif.</li>
 </ul>

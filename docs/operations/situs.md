@@ -36,6 +36,6 @@ Bila tidak diindeks, landing dan docs membawa `<meta name="robots" content="noin
 - Landing: `internal/server/site/landing.tmpl`. Docs: satu file per artikel di `internal/server/site/docs/NN-slug.html`, dengan front matter (`title`, `summary`, `group`, `roles`, `keywords`) di antara dua baris `---`. Urutan dari angka `NN`, slug dari sisanya. Heading `<h2 id="…">` menjadi daftar "Di halaman ini" dan entri palet Ctrl K.
 - Templat bersama ada di `base.tmpl` (head, navbar pil dengan Ace, footer F1, Ctrl K); ikon di `sprite.tmpl`. Ace mengambil kalimatnya dari `data-say` (kunci = id bagian).
 - Aplikasi di halaman depan digambar dengan HTML dan CSS (data contoh di `landing.tmpl`), bukan tangkapan layar. Logo di `situs/img/logo-*.webp` dibuat dari `internal/appui/assets/*.png` (232 px, webp).
-- "Yang baru" dan versi di footer berasal dari `siteChanges` di `site.go`: `Nanti`, `Segera`, lalu rilis; versi footer = rilis bernomor pertama.
+- "Yang baru" menampilkan daftar `Nanti`, bagian `Segera` bila ada fitur yang hampir rilis, lalu rilis dari `internal/changelog/changelog.json`. Versi di footer mengikuti rilis bernomor pertama.
 - `TestSiteContent` memeriksa setiap tautan internal dan jangkar; `TestSiteLandingSignedOut` memeriksa isi suntingan owner, logo, dan ukuran halaman (≤ 96 KB).
 - `TestSiteDemo` menjalankan aplikasi dengan data contoh (lihat `docs/handoff/landing-docs-136.md`) untuk uji Playwright.

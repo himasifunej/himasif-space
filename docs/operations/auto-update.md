@@ -35,6 +35,8 @@ Space desktop (Windows) memeriksa versi baru sendiri dan memasangnya dengan seka
    5. Helper membuka Space lagi dan menulis `result.json`.
    
    Saat start, Space membaca laporan itu ("Space diperbarui ke X" atau pesan gagal) lalu membersihkan folder updates.
+
+   Jika jendela ditutup atas permintaan NSIS, Space menyimpan draf dan keluar tanpa memulai pembaruan tertunda. Sebelum mengirim permintaan tutup, NSIS membatalkan antrean unduhan yang sudah siap agar Space versi lama juga tidak menjalankannya. Copot Space membersihkan folder updates setelah proses Space berhenti. Preferensi, akun, dan draf tetap disimpan.
 7. **Batasan.** Pemasangan otomatis hanya berlaku untuk Space yang dipasang lewat installer (ada `Uninstall.exe` di sebelah `Space.exe`). Salinan portable dan build pengembangan hanya mendapat pemberitahuan. Tautan `himasif-space://update` dari luar Space diabaikan; aksi pembaruan hanya datang dari island Space sendiri.
 
 ## Mengapa GitHub Releases
@@ -44,7 +46,7 @@ Manifest ada di aset rilis tetap `update-feed` repo publik `himasifunej/himasif-
 - `https://github.com/himasifunej/himasif-space/releases/download/update-feed/stable.json`
 - `https://github.com/himasifunej/himasif-space/releases/download/update-feed/rc.json`
 
-Installer ada di rilis `v<versi>`.
+Installer ada di rilis `v<versi>`: installer NSIS `space-setup-<versi>-amd64.exe`, yang ditunjuk manifest, dan sejak 1.2 juga installer C `Pasang-Space-<versi>.exe` (lihat [Installer C](#installer-c)).
 
 Alasannya:
 - Tidak perlu mengubah atau men-deploy tc-vps. RAM tc-vps 1,9 GB dan dipakai bersama aplikasi lain.
@@ -106,7 +108,24 @@ curl -sL https://github.com/himasifunej/himasif-space/releases/download/update-f
 go run ./tools/updatesign verify -channel rc -in rc.json
 ```
 
+## Installer C
+
+Sejak 1.2, unduhan utama (`/unduh/windows`) adalah installer C, `Pasang-Space-<versi>.exe` (`tools/spacesetup`, desain C di canvas `f7630851126f`): jendela gelap tanpa bingkai dengan Ace, sel Sarang sebagai progres, satu tombol, lalu Space terbuka sendiri. Ia tidak memasang apa pun sendiri. Di dalamnya tertanam installer NSIS versi yang sama, yang dijalankannya diam-diam dengan `/S /D=<folder>`:
+
+- Pemasangan tetap per pengguna di HKCU tanpa admin, di `%LOCALAPPDATA%\Programs\Space`, atau di folder yang sudah tercatat di entri Aplikasi (`InstallLocation`).
+- `Uninstall.exe` dan pembersihannya (Run, StartupApproved, AUMID, tautan) tetap milik NSIS.
+- **Pembaruan otomatis tidak berubah**: manifest tetap menunjuk installer NSIS dan helper pembaruan menjalankannya dengan `/S`. Field manifest tidak bertambah.
+- Dijalankan dengan argumen gaya NSIS (`/S`, `/D=…`), installer C tidak menampilkan apa pun dan meneruskan baris perintahnya ke NSIS, jadi skrip yang memanggil `setup.exe /S` tetap jalan.
+- Bila Space sedang berjalan, installer C bertanya dulu ("Tutup Space dulu?"). CloseApp milik NSIS yang menutupnya. Exit code NSIS 2 ("Space masih berjalan") dan 1 ditampilkan sebagai pesan dengan **Coba lagi**.
+
+Rilis: `build_release.py` membangun NSIS seperti biasa, lalu `setup_payload.py` menaruhnya beserta `payload.json` (SHA-256, ukuran, dan berkas yang ditulis NSIS untuk progres) di `tools/spacesetup/payload/` dan membangun installer C dengan `mygo build -skip-installer -max-size 26`. `verification.json` mencatat keduanya di `installers`. `publish_update.py` mengunggah installer C di samping installer NSIS ke rilis `v<versi>`, setelah memeriksa bahwa installer C membawa installer NSIS yang sama byte demi byte, lalu baru mengganti feed. `--without-bootstrapper` menerbitkan NSIS saja.
+
+`/unduh/windows` mengambil URL installer NSIS dari feed bertanda tangan, lalu memeriksa (HEAD) apakah `Pasang-Space-<versi>.exe` ada di rilis yang sama. Bila ada, itu yang diberikan; bila tidak (rilis sebelum 1.2, atau GitHub tidak menjawab), installer NSIS.
+
+Ukuran: sekitar 19,3 MB (program MyGo ±11,5 MB dan installer NSIS ±7,8 MB, yang sudah dikompresi LZMA). Pembaruan otomatis tetap mengunduh NSIS saja (±8 MB).
+
 ## Catatan
 
+- Installer C membongkar lalu menjalankan exe lain. Tanpa tanda tangan Authenticode, pola ini mirip *dropper*, jadi peluang salah deteksi antivirus lebih besar daripada installer NSIS biasa. Tandatangani keduanya sebelum rilis publik bila memungkinkan. SmartScreen tetap bertanya pada unduhan pertama selama exe belum bertanda tangan dan belum punya reputasi; docs `/docs/pasang` menjelaskan **Info selengkapnya › Tetap jalankan**.
 - Installer belum ditandatangani Authenticode. Unduhan lewat updater tidak diberi Mark-of-the-Web, jadi SmartScreen tidak bertanya. Pemasangan manual dari browser tetap memunculkan peringatan.
 - Versi pertama yang bisa memperbarui diri adalah versi pertama yang dirilis dari branch ini. Pengguna 0.4.5-rc ke bawah perlu memasangnya secara manual sekali.

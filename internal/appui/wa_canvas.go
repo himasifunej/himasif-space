@@ -862,7 +862,7 @@ func (a *App) waWhatPanel(c *ui.Context) {
 		for i, item := range []struct{ icon, title, text string }{
 			{"clock", "Mengingatkan tenggat tugas", "H-2, H-1 dan hari H pukul 06.00 ke grup dan ke PJ."},
 			{"send", "Meneruskan ping dari Space", "Ping yang kamu kirim dengan kanal WhatsApp."},
-			{"terminal", "Menjawab perintah di grup", "!tugas  !hari  !pending  !rekap"},
+			{"terminal", "Menjawab perintah di grup", "!tugas  !hari  !pending  !jadwal"},
 		} {
 			ui.Row(c.Key(i)).FillWidth().MinWidth(0).Gap(12).Padding(12, 20).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
 				ui.Box(c).Size(28, 28).Radius(8).Background(t.SurfaceHover).Center().Shrink(0).Children(func() {
