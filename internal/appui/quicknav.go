@@ -114,12 +114,23 @@ func (a *App) navIndex() []navItem {
 			a.selectSpace(sp.ID)
 			a.navigate(PathSpaces)
 		}})
+		if a.birthdayAllowed(&sp) {
+			out = append(out, navItem{key: "birthday" + sp.ID.String(), title: "Ulang Tahun", trail: sp.Name + " · Program Kerja", icon: "calendar", group: "Proker", words: "proker kalender", rank: rankTab, open: func(*ui.Context) {
+				a.selectSpace(sp.ID)
+				a.navigate(PathSpaces)
+				a.chrome.tab = "Proker"
+				a.openBirthdays()
+			}})
+		}
 		for _, tab := range a.spaceTabsAll(&sp) {
 			title := tab.title
-			out = append(out, navItem{key: "tab" + sp.ID.String() + tab.key, title: title, trail: "Space › " + sp.Name, icon: "board", group: "Tab", words: tab.key, rank: rankTab, open: func(*ui.Context) {
+			out = append(out, navItem{key: "tab" + sp.ID.String() + tab.key, title: a.spaceTabLabel(&sp, tab), trail: "Space › " + sp.Name, icon: "board", group: "Tab", words: tab.key, rank: rankTab, open: func(*ui.Context) {
 				a.selectSpace(sp.ID)
 				a.navigate(PathSpaces)
 				a.chrome.tab = title
+				if title == "Proker" {
+					a.resetBirthdays()
+				}
 			}})
 		}
 	}
@@ -135,6 +146,7 @@ func (a *App) navIndex() []navItem {
 			a.selectSpace(sid)
 			a.navigate(PathSpaces)
 			a.chrome.tab = "Proker"
+			a.resetBirthdays()
 			a.proker.selected, a.proker.chain = kid, id.Nil
 		}})
 	}

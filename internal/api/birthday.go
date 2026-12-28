@@ -24,15 +24,22 @@ type BirthdayPerson struct {
 	ConfirmedBy string `json:"confirmedBy,omitempty"`
 	ConfirmedAt string `json:"confirmedAt,omitempty"`
 }
+type BirthdayDelivery struct {
+	At       string `json:"at"`
+	Status   string `json:"status"`
+	FollowUp bool   `json:"followUp"`
+}
 type BirthdayDashboard struct {
-	Settings   BirthdaySettings `json:"settings"`
-	People     []BirthdayPerson `json:"people"`
-	Today      string           `json:"today"` // YYYY-MM-DD
-	CanEdit    bool             `json:"canEdit"`
-	CanManage  bool             `json:"canManage"`
-	CanConfirm bool             `json:"canConfirm"`
-	LastSync   string           `json:"lastSync"`
-	LastSend   string           `json:"lastSend"`
+	History        []BirthdayDelivery `json:"history,omitempty"`
+	SendingAllowed bool               `json:"sendingAllowed"`
+	Settings       BirthdaySettings   `json:"settings"`
+	People         []BirthdayPerson   `json:"people"`
+	Today          string             `json:"today"` // YYYY-MM-DD
+	CanEdit        bool               `json:"canEdit"`
+	CanManage      bool               `json:"canManage"`
+	CanConfirm     bool               `json:"canConfirm"`
+	LastSync       string             `json:"lastSync"`
+	LastSend       string             `json:"lastSend"`
 }
 type BirthdayAction struct {
 	Action   string            `json:"action"` // settings, managers, confirm, sync, promote, savePerson, deletePerson

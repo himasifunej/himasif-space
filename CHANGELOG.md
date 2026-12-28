@@ -5,6 +5,10 @@ Versi mengikuti aturan sebelum rilis publik:
 - **Minor** naik untuk pembaruan besar.
 - **1.0.0** untuk rilis publik.
 
+## Belum dirilis
+
+- **Kaderisasi** mendapat Ulang Tahun di Program Kerja, kalender, pengelolaan PJ, templat dan konfirmasi manual. Pemantau BPH melihat rekap tanpa kontak. Pengiriman otomatis dan susulan perlu diaktifkan terpisah. Lihat [panduan uji dan serah terima](docs/operations/birthday.md).
+
 ## 1.2.0 — 2026-12-15 · Pasang Space dan penyelarasan panduan
 
 - **Pemasang baru untuk Windows: Pasang Space** (#141): jendela gelap dengan Ace, progres sel Sarang, satu tombol, lalu Space terbuka sendiri. Bila Space sedang terbuka, pemasang bertanya dulu; bila gagal, ia menjelaskan sebabnya dan menawarkan Coba lagi. Mesinnya tetap NSIS dan pemasangan memakai folder Space yang sama. `/unduh/windows` memberikan Pasang Space untuk rilis yang memilikinya.

@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	phoneDigits = regexp.MustCompile("^62[0-9]{8,13}$")
+	phoneDigits = regexp.MustCompile("^62[1-9][0-9]{7,12}$")
 	opaqueKey   = regexp.MustCompile("^[a-f0-9]{32}$")
 	errShort    = errors.New("tautan ucapan belum tersedia")
 )

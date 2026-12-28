@@ -21,7 +21,7 @@ func TestPrivateLink(t *testing.T) {
 			}
 			return &http.Response{Header: http.Header{"Location": []string{"https://example.invalid"}}, StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"key":"0123456789abcdef0123456789abcdef"}`))}, nil
 		})
-		got, err := makeLink(context.Background(), rt, t.Name(), t.Name(), "620000000000", Defaults().Letter)
+		got, err := makeLink(context.Background(), rt, t.Name(), t.Name(), "628000000000", Defaults().Letter)
 		if calls != 1 || (status == 200) != (err == nil) || (status != 200 && got != "") || (status == 200 && !strings.HasPrefix(got, "https://himasif.id/u/")) {
 			t.Fatal(status)
 		}

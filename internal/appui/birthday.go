@@ -1,0 +1,213 @@
+package appui
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/client"
+	"github.com/himasifunej/himasif-space/internal/id"
+)
+
+type birthdayAPI interface {
+	Birthdays(context.Context, id.ID, id.ID) (api.BirthdayDashboard, error)
+	BirthdayAction(context.Context, id.ID, id.ID, api.BirthdayAction) (api.BirthdayDashboard, error)
+}
+
+// Registered by the settings and onboarding view.
+var birthdaySettingsRenderer func(*App, *ui.Context, api.BirthdayDashboard, func(api.BirthdayAction))
+
+type birthdayState struct {
+	period, space, division id.ID
+	monitor                 bool
+	busy, loaded            bool
+	tab, err                string
+	data                    api.BirthdayDashboard
+	month                   time.Month
+	members                 []api.Member
+	managers                []id.ID
+	draft                   *api.BirthdayPerson
+	ask                     string
+	query                   string
+}
+
+func (a *App) birthdayAllowed(sp *api.Space) bool {
+	if sp == nil || sp.PeriodID != a.periodID || a.periodID == id.Nil || sp.Kind != api.SpaceDivision || len(sp.Divisions) != 1 || sp.PeriodStatus == api.PeriodClosed {
+		return false
+	}
+	if p := a.period(); p != nil && p.Status == api.PeriodClosed {
+		return false
+	}
+	d := sp.Divisions[0]
+	if d.ID == id.Nil || (d.Slug != "kader" && d.Slug != "kaderisasi") {
+		return false
+	}
+	if sp.Access == api.AccessMonitor {
+		return a.isMonitor()
+	}
+	if sp.ReadOnly {
+		return false
+	}
+	return a.isAdmin() || slices.ContainsFunc(sp.Roles, func(r api.Access) bool { return r.DivisionID == d.ID && !r.ReadOnly })
+}
+
+func (s *birthdayState) current(a *App) bool {
+	sp := a.selectedSpace()
+	return a.birthday == s && a.birthdayAllowed(sp) && s.period == a.periodID && s.space == sp.ID && s.division == sp.Divisions[0].ID && s.monitor == (sp.Access == api.AccessMonitor)
+}
+
+func (a *App) resetBirthdays() {
+	a.birthday = nil
+	a.birthdaySettingsState = nil
+}
+
+func (a *App) openBirthdays() {
+	sp := a.selectedSpace()
+	if !a.birthdayAllowed(sp) {
+		return
+	}
+	a.resetBirthdays()
+	a.birthday = &birthdayState{period: a.periodID, space: sp.ID, division: sp.Divisions[0].ID, monitor: sp.Access == api.AccessMonitor, tab: "Ringkasan"}
+	a.birthdayRequest(api.BirthdayAction{})
+}
+
+func (s *birthdayState) permits(req api.BirthdayAction) bool {
+	if req.Action == "" {
+		return true
+	}
+	if !s.loaded || s.monitor {
+		return false
+	}
+	d := s.data
+	switch req.Action {
+	case "settings":
+		return d.CanEdit && req.Settings != nil
+	case "managers":
+		return d.CanManage && req.Settings != nil
+	case "sync", "promote":
+		return d.CanManage && d.Settings.Source == "sheets"
+	case "savePerson":
+		return d.CanManage && d.Settings.Source == "space" && req.Person != nil
+	case "deletePerson":
+		return d.CanManage && d.Settings.Source == "space" && req.PersonID != id.Nil
+	case "confirm":
+		return d.CanConfirm && req.Date == d.Today && len(req.Date) == 10 && slices.ContainsFunc(d.People, func(p api.BirthdayPerson) bool {
+			return p.ID == req.PersonID && !p.Officer && p.MonthDay == req.Date[5:] && p.ConfirmedAt == "" && p.ConfirmedBy == ""
+		})
+	}
+	return false
+}
+
+func (a *App) birthdayRequest(req api.BirthdayAction) {
+	s := a.birthday
+	if s == nil || !s.current(a) || s.busy || !s.permits(req) {
+		return
+	}
+	svc, ok := a.api.(birthdayAPI)
+	if live, yes := a.api.(*client.Client); yes {
+		svc = live.AccountSession()
+	}
+	if !ok {
+		s.err = "Layanan ulang tahun belum tersedia."
+		return
+	}
+	if req.Settings != nil {
+		settings := *req.Settings
+		settings.Managers = slices.Clone(settings.Managers)
+		req.Settings = &settings
+	}
+	if req.Person != nil {
+		p := *req.Person
+		req.Person = &p
+	}
+	s.busy, s.err = true, ""
+	pid, did := s.period, s.division
+	a.async(func() func() {
+		var d api.BirthdayDashboard
+		var err error
+		if req.Action == "" {
+			d, err = svc.Birthdays(context.Background(), pid, did)
+		} else {
+			d, err = svc.BirthdayAction(context.Background(), pid, did, req)
+		}
+		return func() {
+			if !s.current(a) {
+				return
+			}
+			s.busy = false
+			if err != nil {
+				s.err = a.accessFailure(err)
+				if req.Action == "" {
+					s.loaded = false
+					s.data = api.BirthdayDashboard{}
+					s.members = nil
+					s.draft = nil
+					a.birthdaySettingsState = nil
+				}
+				return
+			}
+			today, err := time.Parse(time.DateOnly, d.Today)
+			if err != nil {
+				s.err = "Tanggal server tidak valid."
+				return
+			}
+			if s.monitor {
+				d.CanConfirm, d.CanManage, d.CanEdit = false, false, false
+				d.Settings = api.BirthdaySettings{Source: d.Settings.Source, Enabled: d.Settings.Enabled}
+				d.People = slices.Clone(d.People)
+				for i, p := range d.People {
+					d.People[i] = api.BirthdayPerson{MonthDay: p.MonthDay, Officer: p.Officer, ConfirmedAt: p.ConfirmedAt}
+				}
+			}
+			if s.month == 0 {
+				s.month = today.Month()
+			}
+			s.data, s.loaded, s.ask, s.draft = d, true, "", nil
+			s.managers = slices.Clone(d.Settings.Managers)
+			if !d.CanEdit || req.Action == "" {
+				a.birthdaySettingsState = nil
+			}
+			if !d.CanManage {
+				s.members = nil
+			}
+			if req.Action != "" {
+				a.toast("Perubahan tersimpan", nil)
+			}
+		}
+	})
+}
+
+func (a *App) birthdayMembers() {
+	s := a.birthday
+	if s == nil || !s.current(a) || s.busy || !s.data.CanManage {
+		return
+	}
+	svc, ok := a.api.(interface {
+		Members(context.Context, id.ID, id.ID) ([]api.Member, error)
+	})
+	if live, yes := a.api.(*client.Client); yes {
+		svc = live.AccountSession()
+	}
+	if !ok {
+		s.err = "Daftar anggota belum tersedia."
+		return
+	}
+	s.busy, s.err = true, ""
+	pid, did := s.period, s.division
+	a.async(func() func() {
+		list, err := svc.Members(context.Background(), pid, did)
+		return func() {
+			if !s.current(a) {
+				return
+			}
+			s.busy = false
+			if err != nil {
+				s.err = a.accessFailure(err)
+				return
+			}
+			s.members = list
+		}
+	})
+}

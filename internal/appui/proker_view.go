@@ -275,6 +275,13 @@ func (a *App) prokerByID(pid id.ID) *api.Proker {
 
 // prokerPage is the Proker tab.
 func (a *App) prokerPage(c *ui.Context) {
+	if a.birthday != nil {
+		if a.birthday.current(a) {
+			a.birthdayPage(c)
+			return
+		}
+		a.resetBirthdays()
+	}
 	st := &a.proker
 	if st.period != a.periodID {
 		*st = prokerUIState{}
@@ -306,6 +313,9 @@ func (a *App) prokerPage(c *ui.Context) {
 			body.Padding(16).Gap(12)
 		}
 		body.Children(func() {
+			if a.birthdayAllowed(sp) && spaceButton(c.Key("birthday-open"), "Ulang Tahun", "calendar", false).Clicked() {
+				a.openBirthdays()
+			}
 			if st.err != "" {
 				pageNotice(c, "alert", "Belum berhasil", st.err)
 			}
