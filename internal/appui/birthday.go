@@ -41,7 +41,7 @@ func (a *App) birthdayAllowed(sp *api.Space) bool {
 		return false
 	}
 	d := sp.Divisions[0]
-	if d.ID == id.Nil || (d.Slug != "kader" && d.Slug != "kaderisasi") {
+	if d.ID == id.Nil || (d.Slug != "kader" && d.Slug != "kaderisasi" && d.Slug != "bph") {
 		return false
 	}
 	if sp.Access == api.AccessMonitor {
@@ -53,9 +53,13 @@ func (a *App) birthdayAllowed(sp *api.Space) bool {
 	return a.isAdmin() || slices.ContainsFunc(sp.Roles, func(r api.Access) bool { return r.DivisionID == d.ID && !r.ReadOnly })
 }
 
+func birthdayReadOnly(sp *api.Space) bool {
+	return sp.Access == api.AccessMonitor || sp.Divisions[0].Slug == "bph"
+}
+
 func (s *birthdayState) current(a *App) bool {
 	sp := a.selectedSpace()
-	return a.birthday == s && a.birthdayAllowed(sp) && s.period == a.periodID && s.space == sp.ID && s.division == sp.Divisions[0].ID && s.monitor == (sp.Access == api.AccessMonitor)
+	return a.birthday == s && a.birthdayAllowed(sp) && s.period == a.periodID && s.space == sp.ID && s.division == sp.Divisions[0].ID && s.monitor == birthdayReadOnly(sp)
 }
 
 func (a *App) resetBirthdays() {
@@ -69,7 +73,7 @@ func (a *App) openBirthdays() {
 		return
 	}
 	a.resetBirthdays()
-	a.birthday = &birthdayState{period: a.periodID, space: sp.ID, division: sp.Divisions[0].ID, monitor: sp.Access == api.AccessMonitor, tab: "Ringkasan"}
+	a.birthday = &birthdayState{period: a.periodID, space: sp.ID, division: sp.Divisions[0].ID, monitor: birthdayReadOnly(sp), tab: "Ringkasan"}
 	a.birthdayRequest(api.BirthdayAction{})
 }
 

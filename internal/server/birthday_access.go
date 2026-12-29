@@ -37,6 +37,15 @@ func (s *Server) birthdays(w http.ResponseWriter, r *http.Request, p *principal)
 		if err != nil {
 			return err
 		}
+		// BPH reads only this dashboard through its own Space. Never extend
+		// this permission to the rest of Kaderisasi or to mutation routes.
+		if sc.division.Slug == "bph" {
+			if write || sc.closed() || kader == nil || (sc.member == nil && !sc.admin && !sc.monitor) {
+				return errForbidden
+			}
+			did = kader.ID
+			sc = &scope{period: sc.period, division: *kader, monitor: true}
+		}
 		if kader == nil || kader.ID != did || (!sc.admin && sc.member == nil && !sc.monitor) {
 			return errForbidden
 		}

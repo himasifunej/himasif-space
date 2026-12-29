@@ -126,6 +126,23 @@ func TestBirthdayScope(t *testing.T) {
 	}
 }
 
+func TestBirthdayBPH(t *testing.T) {
+	h, _ := birthdayHarness(t)
+	a := h.app
+	a.selectedSpace().Divisions[0].Slug = "bph"
+	h.tt.Frame()
+	h.click("Ulang Tahun")
+	h.settle()
+	texts := strings.Join(h.tt.Texts(), " ")
+	if !strings.Contains(texts, "Hanya baca") || strings.Contains(texts, "Contoh A") || strings.Contains(texts, "Sudah diucapkan") || a.birthday.data.CanManage {
+		t.Fatal(texts)
+	}
+	a.selectedSpace().Roles = nil
+	if a.birthday.current(a) {
+		t.Fatal("revoked BPH member")
+	}
+}
+
 func TestBirthdayStaleResult(t *testing.T) {
 	h, _ := birthdayHarness(t)
 	a := h.app

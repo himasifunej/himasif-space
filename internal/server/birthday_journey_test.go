@@ -129,6 +129,16 @@ func TestBirthdayHTTPJourney(t *testing.T) {
 		t.Fatal("confirmation overwritten")
 	}
 	monitor, b := o.join(o.admin, o.period.ID, "bph", "monitor-bday@himasif.test", "Monitor Uji")
+	kaderPath := path
+	path = o.scope(o.period.ID, "bph") + "/birthdays"
+	call(monitor, nil, 200)
+	if len(d.People) == 0 || d.People[0].Phone != "" || d.People[0].Name != "" || d.People[0].ConfirmedBy != "" || d.CanManage || d.CanEdit || d.CanConfirm || d.Settings.Letter != "" {
+		t.Fatal("BPH summary exposed private data or controls")
+	}
+	call(monitor, confirm, 403)
+	call(o.med, nil, 403)
+	path = kaderPath
+	call(monitor, nil, 403)
 	if c := o.call("POST", "/api/periods/"+o.period.ID.String()+"/monitors", o.admin, api.MonitorGrantRequest{UserID: b.User.ID}, nil); c != 201 {
 		t.Fatal(c)
 	}

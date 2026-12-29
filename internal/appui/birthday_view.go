@@ -45,6 +45,9 @@ func (a *App) birthdayPage(c *ui.Context) {
 				return
 			}
 			ui.Text(c, "Ulang Tahun").FontSize(24).Bold()
+			if s.monitor {
+				muted(c, "Pemantauan Kaderisasi · Hanya baca")
+			}
 			if s.err != "" {
 				pageNotice(c, "alert", "Belum berhasil", s.err)
 			}
