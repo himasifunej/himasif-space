@@ -19,9 +19,17 @@ type birthdayAPI interface {
 // Registered by the settings and onboarding view.
 var birthdaySettingsRenderer func(*App, *ui.Context, api.BirthdayDashboard, func(api.BirthdayAction))
 
+type birthdayCounts struct {
+	day                   time.Time
+	today, done, tomorrow int
+}
+
 type birthdayState struct {
+	counts                  birthdayCounts
 	period, space, division id.ID
-	monitor                 bool
+	monitor, closed         bool
+	dialog                  string
+	recipient               id.ID
 	busy, loaded            bool
 	tab, err                string
 	data                    api.BirthdayDashboard
@@ -65,6 +73,14 @@ func (s *birthdayState) current(a *App) bool {
 func (a *App) resetBirthdays() {
 	a.birthday = nil
 	a.birthdaySettingsState = nil
+}
+
+func (a *App) closeBirthdayPanel() {
+	s := a.birthday
+	a.resetBirthdays()
+	if s.loaded && !s.busy {
+		a.birthday = &birthdayState{period: s.period, space: s.space, division: s.division, monitor: s.monitor, closed: true, counts: s.counts}
+	}
 }
 
 func (a *App) openBirthdays() {
@@ -155,6 +171,13 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 			today, err := time.Parse(time.DateOnly, d.Today)
 			if err != nil {
 				s.err = "Tanggal server tidak valid."
+				return
+			}
+			current, done := birthdayPeople(d, today.Format("01-02"))
+			next, _ := birthdayPeople(d, today.AddDate(0, 0, 1).Format("01-02"))
+			s.counts = birthdayCounts{day: today, today: len(current), done: done, tomorrow: len(next)}
+			if s.closed {
+				// Only the counts belong on the program list.
 				return
 			}
 			if s.monitor {

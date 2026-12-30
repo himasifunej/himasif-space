@@ -275,12 +275,13 @@ func (a *App) prokerByID(pid id.ID) *api.Proker {
 
 // prokerPage is the Proker tab.
 func (a *App) prokerPage(c *ui.Context) {
-	if a.birthday != nil {
-		if a.birthday.current(a) {
-			a.birthdayPage(c)
-			return
-		}
+	if a.birthday != nil && !a.birthday.current(a) {
 		a.resetBirthdays()
+	}
+	if a.birthday == nil && a.birthdayAllowed(a.selectedSpace()) {
+		// Load the counts on the program card before the panel opens.
+		a.openBirthdays()
+		a.birthday.closed = true
 	}
 	st := &a.proker
 	if st.period != a.periodID {
@@ -299,6 +300,10 @@ func (a *App) prokerPage(c *ui.Context) {
 		divisions = sp.Divisions
 	}
 	own, others := prokerSplit(st.items, divisions)
+	if s := a.birthday; s != nil && !s.closed {
+		a.birthdayPanel(c, own)
+		return
+	}
 	if st.selected == id.Nil && len(own) > 0 {
 		st.selected = own[0].ID
 	}
@@ -313,8 +318,8 @@ func (a *App) prokerPage(c *ui.Context) {
 			body.Padding(16).Gap(12)
 		}
 		body.Children(func() {
-			if a.birthdayAllowed(sp) && spaceButton(c.Key("birthday-open"), "Ulang Tahun", "calendar", false).Clicked() {
-				a.openBirthdays()
+			if a.birthday != nil {
+				a.birthdayCard(c)
 			}
 			if st.err != "" {
 				pageNotice(c, "alert", "Belum berhasil", st.err)

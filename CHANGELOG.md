@@ -7,7 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
-- **Kaderisasi** mendapat Ulang Tahun di Program Kerja, kalender, pengelolaan PJ, templat dan konfirmasi manual. Pemantau BPH melihat rekap tanpa kontak. Pengiriman otomatis dan susulan perlu diaktifkan terpisah. Lihat [panduan uji dan serah terima](docs/operations/birthday.md).
+- **Kaderisasi** mendapat panel Ulang Tahun di Program Kerja dengan pratinjau ucapan, kalender, pengelolaan PJ, templat dan konfirmasi manual. Pemantau BPH melihat rekap tanpa kontak. Pengiriman otomatis dan susulan perlu diaktifkan terpisah. Lihat [panduan uji dan serah terima](docs/operations/birthday.md).
 
 ## 1.2.0 — 2026-12-15 · Pasang Space dan penyelarasan panduan
 

@@ -6,7 +6,7 @@ Modul bisa diuji dari Program Kerja di Space Kaderisasi. Tanpa SPACE_BIRTHDAY_SE
 ## Menyiapkan periode
 1. Admin menyiapkan akses baca sesuai [panduan Sheets](birthday-sheets.md). Pastikan hanya tab yang disetujui Kaderisasi yang dipakai. Buka Data, sinkronkan, lalu cocokkan jumlah dan kalender. Baris yang gagal validasi tidak masuk. Nomor ganda membatalkan sinkronisasi. Pengurus tetap ditandai agar tidak masuk daftar ucapan Kaderisasi.
 2. Kadiv menetapkan satu atau beberapa PJ. Lihat [izin](birthday-06.md) dan [panduan layar](birthday-08.md). Aktifkan pemantauan BPH hanya untuk akun berizin. PJ mengatur pesan dan jam, sedangkan admin atau kadiv mengelola daftar dan peralihan sumber.
-3. [Periksa templat](birthday-09.md). Contoh memakai nama fiktif. Ucapan personal memerlukan tindakan pengurus. Membuka WhatsApp tidak otomatis menandai ucapan. Tekan **Sudah diucapkan** pada hari ulang tahun setelah mengirim. Pengingat susulan hanya untuk hari ini dan hanya jika belum dikonfirmasi.
+3. [Periksa templat](birthday-09.md). Contoh memakai nama fiktif. Ucapan personal memerlukan tindakan pengurus. Membuka WhatsApp tidak otomatis menandai ucapan. Tekan **Sudah diucapkan** lalu **Ya, catat ucapan** pada hari ulang tahun setelah mengirim. Pengingat susulan hanya untuk hari ini dan hanya jika belum dikonfirmasi.
 4. Selama tujuh hari operasional, bandingkan jumlah H-0 dan H-1 dari kalender dengan pesan Reo. Catat perbedaan tanpa menyalin nomor. Periksa koneksi grup dan riwayat. Simulasi otomatis di pengujian kode tidak menggantikan pengamatan ini.
 
 ## Integrasi dan pengalihan

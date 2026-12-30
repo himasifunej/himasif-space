@@ -42,7 +42,7 @@ func birthdayHarness(t *testing.T) (*harness, *birthdayFake) {
 	h := newHarness(t, &fakeAPI{}, "")
 	f := &birthdayFake{fakeAPI: h.api, dashboard: api.BirthdayDashboard{
 		Today: "2026-12-31", CanConfirm: true, CanManage: true, CanEdit: true,
-		Settings: api.BirthdaySettings{Source: "sheets", Letter: "Contoh"},
+		Settings: api.BirthdaySettings{Source: "sheets", Letter: "Halo {nama}"},
 		People: []api.BirthdayPerson{
 			{ID: id.New(), Name: "Contoh A", MonthDay: "12-31", Phone: "62000"},
 			{ID: id.New(), Name: "Contoh B", MonthDay: "01-01"},
@@ -69,7 +69,18 @@ func TestBirthdayDashboard(t *testing.T) {
 	if !strings.Contains(texts, "Contoh A") || !strings.Contains(texts, "Contoh B") || strings.Contains(texts, "Contoh C") || !strings.Contains(texts, "1 Januari 2027") {
 		t.Fatal(texts)
 	}
+	h.click("Siapkan ucapan")
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Halo Contoh A") {
+		t.Fatal(h.tt.Texts())
+	}
+	h.click("Batal")
 	h.click("Sudah diucapkan")
+	h.click("Batal")
+	if len(f.actions) != 0 {
+		t.Fatal("cancelled greeting recorded")
+	}
+	h.click("Sudah diucapkan")
+	h.click("Ya, catat ucapan")
 	h.settle()
 	if len(f.actions) != 1 || f.actions[0].Action != "confirm" || f.actions[0].Date != f.dashboard.Today || f.actions[0].PersonID != f.dashboard.People[0].ID {
 		t.Fatal(f.actions)
@@ -196,6 +207,7 @@ func TestBirthdayManagement(t *testing.T) {
 	f.member = api.Member{UserID: id.New(), DisplayName: "Anggota contoh"}
 	h.app.openBirthdays()
 	h.settle()
+	h.clickScrolled("Kelola program")
 	h.click("PJ")
 	h.settle()
 	h.click("Anggota contoh")
@@ -223,5 +235,27 @@ func TestBirthdayManagement(t *testing.T) {
 	h.settle()
 	if len(f.actions) != 4 || f.actions[3].Action != "savePerson" || h.app.birthday.draft != nil {
 		t.Fatal("save")
+	}
+}
+
+func TestBirthdayPanelDesktop(t *testing.T) {
+	h, f := birthdayHarness(t)
+	f.dashboard.CanEdit, f.dashboard.CanManage = false, false
+	h.tt = ui.NewTester(h.app.prokerPage, 1440, 900)
+	h.tt.Frame()
+	h.settle()
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "1 hari ini · 1 besok") {
+		t.Fatal(h.tt.Texts())
+	}
+	h.click("Ulang Tahun")
+	h.settle()
+	texts := strings.Join(h.tt.Texts(), " ")
+	if !strings.Contains(texts, "Program Kerja") || !strings.Contains(texts, "Siapkan ucapan") || strings.Contains(texts, "Kelola program") {
+		t.Fatal(texts)
+	}
+	h.click("Tutup")
+	h.settle()
+	if len(h.app.birthday.data.People) != 0 || strings.Contains(strings.Join(h.tt.Texts(), " "), "Contoh A") {
+		t.Fatal("panel still open")
 	}
 }

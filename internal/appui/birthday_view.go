@@ -2,7 +2,6 @@ package appui
 
 import (
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -26,109 +25,125 @@ func birthdayTime(value string) string {
 
 func (a *App) birthdayPage(c *ui.Context) {
 	s := a.birthday
+	t := c.Theme()
+	panel := ui.Column(c.Key("panel")).Grow(1).MinWidth(0).MinHeight(0).Radius(16).Background(t.Surface).Border(1, t.Border)
 	pad := float32(24)
-	if isMobile(c) {
-		pad = 14
+	compact := viewportMode(c) != layoutDesktop
+	if compact {
+		pad = 16
+		panel.FillWidth().Transition(ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Enter: &ui.Motion{Opacity: 0, Y: 48}})
+	} else {
+		panel.FillHeight()
 	}
-	ui.Scroll(c.Key("birthday-" + s.tab)).Fill().Children(func() {
-		ui.Column(c).FillWidth().MinWidth(0).MaxWidth(pageMaxWidth).Padding(pad).Gap(14).Children(func() {
-			ui.Row(c).Wrap().Gap(8).Children(func() {
-				if spaceButton(c.Key("back"), "Semua proker", "left", false).Clicked() {
-					a.resetBirthdays()
-					return
-				}
-				if spaceButton(c.Key("reload"), "Muat ulang", "", false).Disabled(s.busy || s.draft != nil).Clicked() {
-					a.birthdayRequest(api.BirthdayAction{})
-				}
+	panel.Children(func() {
+		if compact {
+			ui.Box(c).FillWidth().Height(14).Center().Children(func() {
+				ui.Box(c).Size(40, 4).Radius(2).Background(t.Border)
 			})
-			if a.birthday != s {
-				return
-			}
-			ui.Text(c, "Ulang Tahun").FontSize(24).Bold()
-			if s.monitor {
-				muted(c, "Pemantauan Kaderisasi · Hanya baca")
-			}
-			if s.err != "" {
-				pageNotice(c, "alert", "Belum berhasil", s.err)
-			}
-			if s.busy {
-				muted(c, "Memproses…")
-				return
-			}
-			if !s.loaded {
-				return
-			}
-			d := s.data
-			tabs := []string{"Ringkasan", "Kalender", "Riwayat"}
-			if d.CanEdit || d.CanManage {
-				tabs = append(tabs, "Data")
-			}
-			if d.CanManage {
-				tabs = append(tabs, "PJ")
-			}
-			if d.CanEdit && birthdaySettingsRenderer != nil {
-				tabs = append(tabs, "Pengaturan")
-			}
-			if !slices.Contains(tabs, s.tab) {
-				s.tab = tabs[0]
-			}
-			ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
-				for _, tab := range tabs {
-					if prokerChip(c, tab, tab, s.tab == tab) {
-						s.tab, s.err, s.ask = tab, "", ""
-						if tab == "PJ" && s.members == nil {
-							a.birthdayMembers()
-						}
-					}
-				}
-			})
-			switch s.tab {
-			case "Riwayat":
-				ui.Text(c, "Riwayat pengiriman").Bold()
-				muted(c, "Maksimal 30 pengingat terakhir. Waktu mengikuti pembaruan status WhatsApp.")
-				if len(d.History) == 0 {
-					muted(c, "Belum ada pengiriman dari Space.")
-				}
-				for _, item := range d.History {
-					kind := "Pengingat harian"
-					if item.FollowUp {
-						kind = "Pengingat susulan"
-					}
-					label := map[string]string{"queued": "Dalam antrean", "sending": "Sedang dikirim", "accepted": "Diterima bot", "delivered": "Terkirim", "read": "Dibaca", "failed": "Gagal", "cancelled": "Dibatalkan"}[item.Status]
-					if label == "" {
-						label = "Belum diketahui"
-					}
-					ui.Text(c, kind+" · "+label).Bold()
-					muted(c, birthdayTime(item.At))
-				}
-			case "Pengaturan":
-				birthdaySettingsRenderer(a, c, d, a.birthdayRequest)
-			case "PJ":
-				a.birthdayPJ(c)
-			case "Data":
-				a.birthdayData(c)
-			case "Kalender":
-				a.birthdayCalendar(c)
-			default:
-				status := "Pengingat nonaktif"
-				if d.Settings.Enabled {
-					status = "Jadwal diaktifkan"
-				}
-				if !d.SendingAllowed {
-					status = "Uji coba · pengiriman Space dimatikan di server"
-				}
-				muted(c, status+" · Sumber "+birthdaySource(d.Settings.Source))
-				muted(c, "Sinkronisasi terakhir · "+birthdayTime(d.LastSync))
-				muted(c, "Pengiriman terakhir · "+birthdayTime(d.LastSend))
-				today, _ := time.Parse(time.DateOnly, d.Today)
-				for i, label := range []string{"Hari ini", "Besok"} {
-					day := today.AddDate(0, 0, i)
-					ui.Text(c.Key(label), fmt.Sprintf("%s · %d %s %d", label, day.Day(), monthName(day.Month()), day.Year())).FontSize(17).Bold()
-					a.birthdayList(c, day.Format("01-02"), i == 0)
-				}
+		}
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Padding(10, pad).Children(func() {
+			ui.Text(c, "ULANG TAHUN").FontSize(13).Bold().TextColor(t.Accent).Grow(1)
+			if spaceButton(c.Key("back"), "Tutup", "close", false).Clicked() {
+				a.closeBirthdayPanel()
 			}
 		})
+		if a.birthday != s {
+			return
+		}
+		ui.Scroll(c.Key("birthday-" + s.tab)).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).FillWidth().MinWidth(0).Padding(4, pad, 20, pad).Gap(12).Children(func() {
+				if s.monitor {
+					muted(c, "Pemantauan Kaderisasi · Hanya baca")
+				}
+				if s.err != "" {
+					pageNotice(c, "alert", "Belum berhasil", s.err)
+				}
+				if s.busy {
+					muted(c, "Memproses…")
+					return
+				}
+				if !s.loaded || s.tab != "Ringkasan" {
+					a.birthdayReload(c)
+				}
+				if !s.loaded {
+					return
+				}
+				d := s.data
+				tabs := []string{"Ringkasan", "Kalender", "Riwayat"}
+				if d.CanEdit || d.CanManage {
+					tabs = append(tabs, "Data")
+				}
+				if d.CanManage {
+					tabs = append(tabs, "PJ")
+				}
+				if d.CanEdit && birthdaySettingsRenderer != nil {
+					tabs = append(tabs, "Pengaturan")
+				}
+				if !slices.Contains(tabs, s.tab) {
+					s.tab = tabs[0]
+				}
+				if s.tab != "Ringkasan" {
+					ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
+						for _, tab := range tabs {
+							if prokerChip(c, tab, tab, s.tab == tab) {
+								s.tab, s.err, s.ask = tab, "", ""
+								if tab == "PJ" && s.members == nil {
+									a.birthdayMembers()
+								}
+							}
+						}
+					})
+				}
+				switch s.tab {
+				case "Riwayat":
+					ui.Text(c, "Riwayat pengiriman").Bold()
+					muted(c, "Maksimal 30 pengingat terakhir. Waktu mengikuti pembaruan status WhatsApp.")
+					if len(d.History) == 0 {
+						muted(c, "Belum ada pengiriman dari Space.")
+					}
+					for _, item := range d.History {
+						kind := "Pengingat harian"
+						if item.FollowUp {
+							kind = "Pengingat susulan"
+						}
+						label := map[string]string{"queued": "Dalam antrean", "sending": "Sedang dikirim", "accepted": "Diterima bot", "delivered": "Terkirim", "read": "Dibaca", "failed": "Gagal", "cancelled": "Dibatalkan"}[item.Status]
+						if label == "" {
+							label = "Belum diketahui"
+						}
+						ui.Text(c, kind+" · "+label).Bold()
+						muted(c, birthdayTime(item.At))
+					}
+				case "Pengaturan":
+					birthdaySettingsRenderer(a, c, d, a.birthdayRequest)
+				case "PJ":
+					a.birthdayPJ(c)
+				case "Data":
+					a.birthdayData(c)
+				case "Kalender":
+					a.birthdayCalendar(c)
+				default:
+					a.birthdaySummary(c)
+					status := "Pengingat nonaktif"
+					if d.Settings.Enabled {
+						status = "Jadwal diaktifkan"
+					}
+					if !d.SendingAllowed {
+						status = "Uji coba · pengiriman Space dimatikan di server"
+					}
+					muted(c, status+" · Sumber "+birthdaySource(d.Settings.Source))
+					muted(c, "Sinkronisasi terakhir · "+birthdayTime(d.LastSync))
+					muted(c, "Pengiriman terakhir · "+birthdayTime(d.LastSend))
+					a.birthdayReload(c)
+				}
+			})
+		})
 	})
+}
+
+func (a *App) birthdayReload(c *ui.Context) {
+	if spaceButton(c.Key("reload"), "Muat ulang", "", false).Disabled(a.birthday.draft != nil).Clicked() {
+		a.birthdayRequest(api.BirthdayAction{})
+	}
 }
 
 func birthdaySource(source string) string {
@@ -141,11 +156,10 @@ func birthdaySource(source string) string {
 	return "belum tersedia"
 }
 
-func (a *App) birthdayList(c *ui.Context, prefix string, today bool) {
-	s := a.birthday
+func birthdayPeople(d api.BirthdayDashboard, prefix string) ([]api.BirthdayPerson, int) {
 	var people []api.BirthdayPerson
 	confirmed := 0
-	for _, p := range s.data.People {
+	for _, p := range d.People {
 		if p.Officer || !strings.HasPrefix(p.MonthDay, prefix) {
 			continue
 		}
@@ -154,13 +168,17 @@ func (a *App) birthdayList(c *ui.Context, prefix string, today bool) {
 			confirmed++
 		}
 	}
+	return people, confirmed
+}
+
+func (a *App) birthdayList(c *ui.Context, prefix string) {
+	s := a.birthday
+	people, confirmed := birthdayPeople(s.data, prefix)
 	if len(people) == 0 {
 		muted(c, "Tidak ada ulang tahun.")
 		return
 	}
-	if today || len(prefix) == 3 {
-		muted(c, fmt.Sprintf("%d dari %d ucapan dikonfirmasi", confirmed, len(people)))
-	}
+	muted(c, fmt.Sprintf("%d dari %d ucapan dikonfirmasi", confirmed, len(people)))
 	slices.SortStableFunc(people, func(a, b api.BirthdayPerson) int { return strings.Compare(a.MonthDay, b.MonthDay) })
 	if s.monitor {
 		for len(people) > 0 {
@@ -178,29 +196,6 @@ func (a *App) birthdayList(c *ui.Context, prefix string, today bool) {
 		ui.Column(c.Key(p.ID.String())).FillWidth().MinWidth(0).Gap(6).Padding(14).Radius(10).Background(c.Theme().Surface).Border(1, c.Theme().Border).Children(func() {
 			ui.Text(c, p.Name).Bold()
 			muted(c, birthdayDate(p.MonthDay)+" · "+p.Cohort)
-			if s.data.CanConfirm && p.Phone != "" && len(prefix) == 5 {
-				text := strings.ReplaceAll(s.data.Settings.Letter, "{nama}", p.Name)
-				ui.Row(c.Key("actions")).Gap(6).Children(func() {
-					if spaceButton(c.Key("wa"), "WhatsApp", "", false).Clicked() {
-						c.OpenURL("https://wa.me/" + p.Phone + "?text=" + url.QueryEscape(text))
-					}
-					if spaceButton(c.Key("copy"), "Salin ucapan", "", false).Clicked() {
-						c.WriteClipboard(text)
-					}
-				})
-			}
-			if !today {
-				return
-			}
-			if p.ConfirmedAt != "" || p.ConfirmedBy != "" {
-				muted(c, "Sudah diucapkan · "+p.ConfirmedBy+" · "+birthdayTime(p.ConfirmedAt))
-			} else if s.data.CanConfirm {
-				if primarySpaceButton(c.Key("confirm-"+p.ID.String()), "Sudah diucapkan", "check").Disabled(s.busy).Clicked() {
-					a.birthdayRequest(api.BirthdayAction{Action: "confirm", PersonID: p.ID, Date: s.data.Today})
-				}
-			} else {
-				muted(c, "Belum dikonfirmasi")
-			}
 		})
 	}
 }
@@ -224,7 +219,7 @@ func (a *App) birthdayCalendar(c *ui.Context) {
 		}
 	})
 	ui.Text(c, monthName(s.month)).FontSize(18).Bold()
-	a.birthdayList(c, fmt.Sprintf("%02d-", s.month), false)
+	a.birthdayList(c, fmt.Sprintf("%02d-", s.month))
 }
 
 func (a *App) birthdayPJ(c *ui.Context) {
