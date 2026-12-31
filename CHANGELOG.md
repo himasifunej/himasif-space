@@ -5,6 +5,10 @@ Versi mengikuti aturan sebelum rilis publik:
 - **Minor** naik untuk pembaruan besar.
 - **1.0.0** untuk rilis publik.
 
+## Belum dirilis
+
+- **Bot WhatsApp tidak lagi putus tiap ~50 menit**: bridge WA naik ke Baileys 7.3.1 (memperbaiki ack stanza `<status>`/pesan yang belum diakui) dan hanya meminta pemindaian ulang QR untuk sungguhan keluar/diblokir/digantikan/perangkat tidak cocok (401/403/440/411); galat stream dicoba ulang dengan backoff. Jurnal bridge kini aktif di tingkat `warn` dengan redaksi rahasia.
+
 ## 1.2.0 — 2026-12-15 · Pasang Space dan penyelarasan panduan
 
 - **Pemasang baru untuk Windows: Pasang Space** (#141): jendela gelap dengan Ace, progres sel Sarang, satu tombol, lalu Space terbuka sendiri. Bila Space sedang terbuka, pemasang bertanya dulu; bila gagal, ia menjelaskan sebabnya dan menawarkan Coba lagi. Mesinnya tetap NSIS dan pemasangan memakai folder Space yang sama. `/unduh/windows` memberikan Pasang Space untuk rilis yang memilikinya.
