@@ -26,15 +26,21 @@ type birthdayTarget struct {
 	Settings                            api.BirthdaySettings
 }
 
+// birthdayTargets joins a birthday setting to exactly the Kaderisasi connection
+// and its division-space group in the same period. Queueing also requires the
+// connection to be enabled and connected; dispatch checks the same target
+// without connectivity so a transient disconnect retries instead of cancelling.
 const birthdayTargets = `select b.period_id,b.division_id,c.id,g.id,g.jid,b.settings
  from birthday_settings b
  join periods p on p.id=b.period_id and p.status='active'
  join divisions d on d.id=b.division_id and d.id=coalesce((select kaderisasi_division_id from reflection_settings where id),(select id from divisions where slug in ('kader','kaderisasi') order by slug='kader' desc limit 1))
- join wa_connections c on c.period_id=b.period_id and c.division_id=b.division_id and c.enabled and c.status='connected'
+ join wa_connections c on c.period_id=b.period_id and c.division_id=b.division_id and c.enabled
  join wa_groups g on g.connection_id=c.id and g.period_id=b.period_id
  join spaces sp on sp.id=g.space_id and sp.kind='division' and sp.period_id=b.period_id
  join space_divisions sd on sd.space_id=sp.id and sd.division_id=b.division_id and sd.period_id=b.period_id
  where b.settings @> '{"enabled":true}'`
+
+const birthdayTargetsConnected = birthdayTargets + ` and c.status='connected'`
 
 // Catch up only the most recent slot today. Changing the clock or group
 // never creates a second identity for a slot.
@@ -93,7 +99,7 @@ func (s *Server) runBirthdayReminders(ctx context.Context) error {
 		return nil
 	}
 	q := s.store.DB()
-	rows, err := q.Query(ctx, birthdayTargets)
+	rows, err := q.Query(ctx, birthdayTargetsConnected)
 	if err != nil {
 		return err
 	}
@@ -107,54 +113,63 @@ func (s *Server) runBirthdayReminders(ctx context.Context) error {
 		if key == "" {
 			continue
 		}
-		var queued bool
-		if err = q.QueryRow(ctx, `select exists(select 1 from wa_outbox where event_key=$1)`, key).Scan(&queued); err != nil {
-			return err
-		}
-		if queued {
-			continue
-		}
-		// A Sheets outage must never trigger an empty or stale birthday notice.
-		if b.Settings.Source == "sheets" {
-			err = s.store.Tx(ctx, func(tx store.Querier) error {
-				var fresh bool
-				if err := tx.QueryRow(ctx, `select coalesce((last_sync at time zone 'Asia/Jakarta')::date=$3::date,false) from birthday_settings where period_id=$1 and division_id=$2 and settings->>'source'='sheets' for update`, b.Period, b.Division, now.Format(time.DateOnly)).Scan(&fresh); err != nil {
-					return err
-				}
-				if fresh {
-					return nil
-				}
-				return birthdayDataAction(ctx, tx, b.Period, b.Division, api.BirthdayAction{Action: "sync"})
-			})
-			if err != nil {
-				return err
-			}
-		} else if b.Settings.Source != "space" {
-			continue
-		}
-		people, err := b.people(ctx, q, now, follow)
-		if err != nil {
-			return err
-		}
-		body, err := birthday.Message(ctx, BirthdayShortLink, b.Settings, now, follow, people)
-		if err != nil {
-			return err
-		}
-		if body == "" {
-			continue
-		}
-		oid := id.New()
-		payload, err := json.Marshal(birthdayPayload{whatsapp.SendRequest{ID: oid, GroupJID: b.JID, Text: body, Mentions: []string{}}, b.snapshot(key, people)})
-		if err != nil {
-			return err
-		}
-		_, err = q.Exec(ctx, `insert into wa_outbox(id,event_key,connection_id,group_id,source_kind,payload,available_at,created_at,updated_at)
- values($1,$2,$3,$4,'birthday',$5,$6,$6,$6) on conflict(event_key) do nothing`, oid, key, b.Connection, b.Group, payload, now)
+		// Two instances must not both issue private links for the same slot.
+		// The unique event key still keeps at most one outbox row.
+		_, err = s.store.WithSessionLock(ctx, "birthday-queue:"+key, func() error {
+			return s.queueBirthdayReminder(ctx, q, b, key, follow, now)
+		})
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *Server) queueBirthdayReminder(ctx context.Context, q store.Querier, b birthdayTarget, key string, follow bool, now time.Time) error {
+	var queued bool
+	if err := q.QueryRow(ctx, `select exists(select 1 from wa_outbox where event_key=$1)`, key).Scan(&queued); err != nil {
+		return err
+	}
+	if queued {
+		return nil
+	}
+	// A Sheets outage must never trigger an empty or stale birthday notice.
+	if b.Settings.Source == "sheets" {
+		err := s.store.Tx(ctx, func(tx store.Querier) error {
+			var fresh bool
+			if err := tx.QueryRow(ctx, `select coalesce((last_sync at time zone 'Asia/Jakarta')::date=$3::date,false) from birthday_settings where period_id=$1 and division_id=$2 and settings->>'source'='sheets' for update`, b.Period, b.Division, now.Format(time.DateOnly)).Scan(&fresh); err != nil {
+				return err
+			}
+			if fresh {
+				return nil
+			}
+			return birthdayDataAction(ctx, tx, b.Period, b.Division, api.BirthdayAction{Action: "sync"})
+		})
+		if err != nil {
+			return err
+		}
+	} else if b.Settings.Source != "space" {
+		return nil
+	}
+	people, err := b.people(ctx, q, now, follow)
+	if err != nil {
+		return err
+	}
+	body, err := birthday.Message(ctx, BirthdayShortLink, b.Settings, now, follow, people)
+	if err != nil {
+		return err
+	}
+	if body == "" {
+		return nil
+	}
+	oid := id.New()
+	payload, err := json.Marshal(birthdayPayload{whatsapp.SendRequest{ID: oid, GroupJID: b.JID, Text: body, Mentions: []string{}}, b.snapshot(key, people)})
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `insert into wa_outbox(id,event_key,connection_id,group_id,source_kind,payload,available_at,created_at,updated_at)
+ values($1,$2,$3,$4,'birthday',$5,$6,$6,$6) on conflict(event_key) do nothing`, oid, key, b.Connection, b.Group, payload, now)
+	return err
 }
 
 func (s *Server) birthdayStillDue(ctx context.Context, q store.Querier, oid id.ID, payload []byte) (bool, error) {
