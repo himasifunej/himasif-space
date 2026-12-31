@@ -16,6 +16,15 @@ const MOVE = /^!?pindah$/i;
 // How long after a code arrives Space may reply to that chat.
 const DM_REPLY_WINDOW = 60 * 60_000;
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// A real session failure needs a person (logged out, forbidden, replaced, or a
+// device mismatch: 401/403/440/411), as does a QR that expired before pairing.
+// Baileys reports stream errors such as 500 "Stream Errored (ack)" as
+// badSession, which is misleading: the credentials usually still work, so
+// those reconnect with backoff instead of parking the bot in needs_pairing.
+export function needsPairingAfterClose(code, hasMe) {
+  if (code === DisconnectReason.timedOut && !hasMe) return true;
+  return [DisconnectReason.loggedOut, DisconnectReason.forbidden, DisconnectReason.connectionReplaced, DisconnectReason.multideviceMismatch].includes(code);
+}
 const messageText = (message) => {
   const content = normalizeMessageContent(message) ?? {};
   return content.conversation ?? content.extendedTextMessage?.text ?? content.imageMessage?.caption ?? content.videoMessage?.caption ?? '';
@@ -92,13 +101,15 @@ export class Connections {
         if (update.connection === 'close') {
           c.socket = null; c.qr = ''; c.qrExpiresAt = null;
           const code = update.lastDisconnect?.error?.output?.statusCode;
+          const detail = String(update.lastDisconnect?.error?.message ?? 'unknown').slice(0, 120);
           // Say why, so "reconnecting" is never a mystery in Status layanan.
-          c.lastError = `WhatsApp closed the connection (${code ?? 'no code'}: ${String(update.lastDisconnect?.error?.message ?? 'unknown').slice(0, 120)}).`;
+          c.lastError = `WhatsApp closed the connection (${code ?? 'no code'}: ${detail}).`;
           if (code === 405) { this.webVersion.stale(); c.lastError += ' WhatsApp rejected the WA Web version; asking for the current one before retrying.'; }
           // QR codes that expire before the first pairing must not loop through
           // background reconnects; the manager asks for a new QR explicitly.
-          const unpairedTimeout = code === DisconnectReason.timedOut && !auth.state.creds?.me;
-          if (unpairedTimeout || [DisconnectReason.loggedOut, DisconnectReason.badSession, DisconnectReason.connectionReplaced, 403].includes(code)) { c.status = 'needs_pairing'; c.config.enabled = false; await c.store.write('configuration', c.config); }
+          const needsPairing = needsPairingAfterClose(code, Boolean(auth.state.creds?.me));
+          this.logger?.warn?.({ connectionId: c.id, statusCode: code ?? null, detail, needsPairing }, 'whatsapp connection closed');
+          if (needsPairing) { c.status = 'needs_pairing'; c.config.enabled = false; await c.store.write('configuration', c.config); }
           else if (c.config.enabled) {
             c.status = 'reconnecting'; const wait = Math.min(300_000, 30_000 * 2 ** Math.min(c.attempts++, 4)); c.reconnectAt = new Date(Date.now() + wait).toISOString();
             c.reconnect = setTimeout(() => this.launch(c).catch(() => { c.status = 'failed'; }), wait); c.reconnect.unref();

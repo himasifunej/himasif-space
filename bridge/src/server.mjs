@@ -11,7 +11,7 @@ const key = process.env.SPACE_WA_STATE_KEY ?? '';
 const root = resolve(process.env.SPACE_WA_STATE_DIR ?? './state');
 const registry = await new EncryptedStore(root, key, 'registry').init();
 const ids = new Set(await registry.read('connection-ids', []));
-const logger = pino({ level: 'silent', redact: ['creds', 'keys', 'qr', 'msg', 'message', 'auth', 'headers.authorization'] });
+const logger = pino({ level: 'warn', redact: ['creds', 'keys', 'qr', 'msg', 'message', 'auth', 'headers.authorization', '*.creds', '*.keys', '*.qr', '*.msg', '*.auth'] });
 const connections = new Connections(root, key, logger);
 await connections.restore(ids);
 const authorize = (request) => { const actual = Buffer.from(request.headers.authorization ?? ''), expected = Buffer.from(`Bearer ${token}`); return actual.length === expected.length && timingSafeEqual(actual, expected); };
