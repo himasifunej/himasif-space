@@ -36,10 +36,12 @@ const aiActionActive = 6 * time.Hour
 
 // aiDraftScope is the scope a draft of each kind needs to be run.
 var aiDraftScope = map[string]string{
-	"tasks":    api.ScopeTasksWrite,
-	"ping":     api.ScopePingSend,
-	"review":   api.ScopeTasksReview,
-	"evidence": api.ScopeTasksEvidence,
+	"tasks":                 api.ScopeTasksWrite,
+	"ping":                  api.ScopePingSend,
+	"review":                api.ScopeTasksReview,
+	"evidence":              api.ScopeTasksEvidence,
+	"settings.notification": api.ScopeNotificationSettingsWrite,
+	"settings.birthday":     api.ScopeBirthdaySettingsWrite,
 }
 
 // aiRunsDrafts reports whether a connection may prepare any draft, and so
@@ -283,6 +285,12 @@ func (s *Server) undoAIAction(w http.ResponseWriter, r *http.Request, p *princip
 			return err
 		}
 		note = "Tinjauan \"" + task.Title + "\" dibatalkan; bukti kembali menunggu tinjauan."
+	case "settings.notification", "settings.birthday":
+		var err error
+		if err = s.aiUndoSettings(r, p, a); err != nil {
+			return err
+		}
+		note = "Pengaturan dikembalikan ke sebelum dijalankan " + a.ConnectionName + "."
 	case "ping":
 		if a.RefID == nil {
 			return conflict("Ping sudah terkirim dan tidak bisa ditarik dari HP penerima.")

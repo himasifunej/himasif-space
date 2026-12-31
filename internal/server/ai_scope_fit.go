@@ -38,6 +38,16 @@ func (s *Server) aiScopeFit(ctx context.Context, u store.User) []api.AIScopeFit 
 		}
 		if !has(api.CapTasksManage) {
 			why[api.ScopeTasksWrite] = fitNoTasksManage
+			why[api.ScopeNotificationSettingsWrite] = fitNoTasksManage
+		}
+		if !slices.ContainsFunc(views, func(v api.Space) bool { return !v.ReadOnly && slices.Contains(v.Capabilities, api.CapSpaceRead) }) {
+			why[api.ScopeNotificationSettingsRead] = "Kamu belum punya akses baca Space."
+		}
+		if !slices.ContainsFunc(views, func(v api.Space) bool {
+			return !v.ReadOnly && v.Kind == api.SpaceDivision && slices.ContainsFunc(v.Divisions, func(d api.Division) bool { return d.Slug == "kader" || d.Slug == "kaderisasi" })
+		}) {
+			why[api.ScopeBirthdaySettingsRead] = "Kamu belum menjadi anggota Space Kaderisasi."
+			why[api.ScopeBirthdaySettingsWrite] = "Kamu belum menjadi anggota Space Kaderisasi."
 		}
 		if !has(api.CapPingSend) {
 			why[api.ScopePingSend] = fitNoPing
