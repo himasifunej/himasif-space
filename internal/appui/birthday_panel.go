@@ -81,25 +81,24 @@ func (a *App) birthdayPanel(c *ui.Context, own []api.Proker) {
 	})
 }
 
+func birthdayPersonKey(p api.BirthdayPerson, i int) string {
+	if p.ID != id.Nil {
+		return p.ID.String()
+	}
+	return fmt.Sprintf("%s-%d-%s", p.MonthDay, i, p.Name)
+}
+
 func (a *App) birthdaySummary(c *ui.Context) {
 	s := a.birthday
 	day := s.counts.day
-	today, done := birthdayPeople(s.data, day.Format("01-02"))
+	today, _ := birthdayPeople(s.data, day.Format("01-02"))
 	tomorrow, _ := birthdayPeople(s.data, day.AddDate(0, 0, 1).Format("01-02"))
 	ui.Text(c, "Hari ini").FontSize(20).Bold()
 	if len(today) == 0 {
 		muted(c, "Tidak ada ulang tahun.")
-	} else if s.monitor {
-		ui.Text(c, fmt.Sprintf("%d dari %d ucapan dikonfirmasi", done, len(today))).Bold()
-		onbProgress(c, "confirmed", float32(done)/float32(len(today)))
-		if done == len(today) {
-			muted(c, "Semua ucapan selesai.")
-		} else {
-			muted(c, "Menunggu konfirmasi dari Kaderisasi.")
-		}
 	} else {
-		for _, p := range today {
-			a.birthdayPerson(c.Key(p.ID.String()), p, true)
+		for i, p := range today {
+			a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, true)
 		}
 	}
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Wrap().Gap(6).Children(func() {
@@ -110,10 +109,8 @@ func (a *App) birthdaySummary(c *ui.Context) {
 	})
 	next := day.AddDate(0, 0, 1)
 	muted(c, fmt.Sprintf("%d %s %d", next.Day(), monthName(next.Month()), next.Year()))
-	if !s.monitor {
-		for _, p := range tomorrow {
-			a.birthdayPerson(c.Key(p.ID.String()), p, false)
-		}
+	for i, p := range tomorrow {
+		a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, false)
 	}
 	if s.data.CanManage || s.data.CanEdit {
 		if spaceButton(c.Key("manage"), "Kelola program", "", true).FillWidth().Justify(ui.Center).Clicked() {
@@ -142,7 +139,14 @@ func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today bool) {
 		}
 	})
 	if today && done {
-		muted(c, "Sudah diucapkan · "+p.ConfirmedBy+" · "+birthdayTime(p.ConfirmedAt))
+		detail := "Sudah diucapkan"
+		if p.ConfirmedBy != "" {
+			detail += " · " + p.ConfirmedBy
+		}
+		if p.ConfirmedAt != "" {
+			detail += " · " + birthdayTime(p.ConfirmedAt)
+		}
+		muted(c, detail)
 		return
 	}
 	if !s.data.CanConfirm || (!today && p.Phone == "") {

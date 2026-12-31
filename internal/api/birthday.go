@@ -14,6 +14,10 @@ type BirthdaySettings struct {
 	Managers  []id.ID `json:"managers"`
 	Source    string  `json:"source"` // sheets or space
 }
+
+// BirthdayPerson is a birthday entry. Monitors (BPH) receive name, cohort,
+// month-day, officer flag and confirmation time only; phone, ID, confirmer
+// identity and greeting settings stay private to Kaderisasi.
 type BirthdayPerson struct {
 	ID          id.ID  `json:"id"`
 	Name        string `json:"name"`

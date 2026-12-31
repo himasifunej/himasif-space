@@ -118,7 +118,8 @@ func TestBirthdayScope(t *testing.T) {
 	a.openBirthdays()
 	h.settle()
 	s := a.birthday
-	if s.data.People[0].Phone != "" || s.data.Settings.Letter != "" || s.data.CanManage || strings.Contains(strings.Join(h.tt.Texts(), " "), "Contoh") {
+	texts := strings.Join(h.tt.Texts(), " ")
+	if s.data.People[0].Phone != "" || s.data.Settings.Letter != "" || s.data.CanManage || s.data.CanEdit || s.data.CanConfirm || s.data.People[0].Name != "Contoh A" || !strings.Contains(texts, "Contoh A") || strings.Contains(texts, "Siapkan ucapan") || strings.Contains(texts, "Kelola program") {
 		t.Fatal("monitor detail")
 	}
 	a.periods[0].Monitor = false
@@ -138,15 +139,31 @@ func TestBirthdayScope(t *testing.T) {
 }
 
 func TestBirthdayBPH(t *testing.T) {
-	h, _ := birthdayHarness(t)
+	h, f := birthdayHarness(t)
+	f.dashboard.People[0].ConfirmedBy = "Petugas"
+	f.dashboard.People[0].ConfirmedAt = "2026-12-31T10:00:00+07:00"
 	a := h.app
 	a.selectedSpace().Divisions[0].Slug = "bph"
 	h.tt.Frame()
 	h.click("Ulang Tahun")
 	h.settle()
 	texts := strings.Join(h.tt.Texts(), " ")
-	if !strings.Contains(texts, "Hanya baca") || strings.Contains(texts, "Contoh A") || strings.Contains(texts, "Sudah diucapkan") || a.birthday.data.CanManage {
+	if !strings.Contains(texts, "Hanya baca") || !strings.Contains(texts, "Contoh A") || !strings.Contains(texts, "Contoh B") || strings.Contains(texts, "Contoh C") || !strings.Contains(texts, "1 Januari 2027") || !strings.Contains(texts, "Sudah diucapkan") || strings.Contains(texts, "Petugas") || strings.Contains(texts, "Siapkan ucapan") || strings.Contains(texts, "Kelola program") || a.birthday.data.CanManage || a.birthday.data.CanEdit || a.birthday.data.CanConfirm {
 		t.Fatal(texts)
+	}
+	if p := a.birthday.data.People[0]; p.Phone != "" || p.ID != id.Nil || p.ConfirmedBy != "" || p.ConfirmedAt == "" {
+		t.Fatalf("monitor payload: %+v", p)
+	}
+	h.click("Kalender")
+	h.click("Jan")
+	texts = strings.Join(h.tt.Texts(), " ")
+	if !strings.Contains(texts, "Contoh B") {
+		t.Fatal(texts)
+	}
+	for _, blocked := range []string{"Data", "PJ", "Pengaturan"} {
+		if _, ok := h.tt.Find(blocked); ok {
+			t.Fatalf("%s tab shown to BPH", blocked)
+		}
 	}
 	a.selectedSpace().Roles = nil
 	if a.birthday.current(a) {

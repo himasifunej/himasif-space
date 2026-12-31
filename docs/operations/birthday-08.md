@@ -9,7 +9,7 @@ Buka Space Kaderisasi pada periode yang dipilih, lalu **Program Kerja → Ulang 
 - **Data** menampilkan sumber dan pencarian nama atau angkatan. Selama Google Sheets menjadi sumber, pengelola dapat menyinkronkan data. Hanya setelah verifikasi dan persetujuan migrasi, pilih **Beralih ke Space** dan konfirmasi. Setelah itu penyunting dapat menambah, mengubah atau menghapus data di Space. Gunakan format bulan-tanggal MM-DD dan nomor WhatsApp berupa angka dengan kode negara.
 - **Pengaturan** memakai komponen pengaturan dan pengenalan modul dari bagian 09. Server menentukan izin setiap tindakan.
 
-Anggota BPH aktif juga dapat membuka rekap lewat **BPH → Program Kerja → Ulang Tahun**. Pemantau BPH berizin membuka Kaderisasi lewat **Pemantauan**. Tampilan pemantauan hanya memuat rekap tanpa identitas, nomor, isi surat atau tombol perubahan. Admin organisasi membuka Space Kaderisasi dengan izin yang diberikan server. Data layar dibersihkan saat berganti Space atau akun.
+Anggota BPH aktif juga dapat membuka tampilan Ulang Tahun yang sama lewat **BPH → Program Kerja → Ulang Tahun**. Pemantau BPH berizin membuka Kaderisasi lewat **Pemantauan**. Tampilan pemantauan memuat daftar, kalender, dan kartu ulang tahun dengan nama serta status konfirmasi, tetapi tanpa nomor telepon, nama pengonfirmasi, isi surat, tab pengelolaan, atau tombol perubahan. Admin organisasi membuka Space Kaderisasi dengan izin yang diberikan server. Data layar dibersihkan saat berganti Space atau akun.
 
 ## Uji lokal
 

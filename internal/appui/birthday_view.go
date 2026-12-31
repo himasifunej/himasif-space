@@ -180,20 +180,8 @@ func (a *App) birthdayList(c *ui.Context, prefix string) {
 	}
 	muted(c, fmt.Sprintf("%d dari %d ucapan dikonfirmasi", confirmed, len(people)))
 	slices.SortStableFunc(people, func(a, b api.BirthdayPerson) int { return strings.Compare(a.MonthDay, b.MonthDay) })
-	if s.monitor {
-		for len(people) > 0 {
-			day := people[0].MonthDay
-			n := 1
-			for n < len(people) && people[n].MonthDay == day {
-				n++
-			}
-			ui.Text(c, fmt.Sprintf("%s · %d orang", birthdayDate(day), n))
-			people = people[n:]
-		}
-		return
-	}
-	for _, p := range people {
-		ui.Column(c.Key(p.ID.String())).FillWidth().MinWidth(0).Gap(6).Padding(14).Radius(10).Background(c.Theme().Surface).Border(1, c.Theme().Border).Children(func() {
+	for i, p := range people {
+		ui.Column(c.Key(birthdayPersonKey(p, i))).FillWidth().MinWidth(0).Gap(6).Padding(14).Radius(10).Background(c.Theme().Surface).Border(1, c.Theme().Border).Children(func() {
 			ui.Text(c, p.Name).Bold()
 			muted(c, birthdayDate(p.MonthDay)+" · "+p.Cohort)
 		})

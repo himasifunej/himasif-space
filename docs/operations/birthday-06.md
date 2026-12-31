@@ -7,7 +7,7 @@
 | Admin organisasi dan kadiv Kaderisasi | Ya | Ya | Ya | Ya |
 | PJ aktif | Ya | Ya | Ya | Tidak |
 | Anggota Kaderisasi lainnya | Ya | Ya | Tidak | Tidak |
-| Anggota aktif BPH dari Program Kerja BPH, atau pemantau `org.monitor` dari Kader | Ringkasan tanpa identitas dan nomor | Tidak | Tidak | Tidak |
+| Anggota aktif BPH dari Program Kerja BPH, atau pemantau `org.monitor` dari Kader | Daftar, kalender, dan kartu ulang tahun tanpa nomor telepon, ID, nama pengonfirmasi, atau isi surat | Tidak | Tidak | Tidak |
 
 Periode tertutup menolak perubahan. Hak pemantauan mengikuti masa berlaku izin organisasi.
 

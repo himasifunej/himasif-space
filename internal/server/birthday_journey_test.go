@@ -132,8 +132,8 @@ func TestBirthdayHTTPJourney(t *testing.T) {
 	kaderPath := path
 	path = o.scope(o.period.ID, "bph") + "/birthdays"
 	call(monitor, nil, 200)
-	if len(d.People) == 0 || d.People[0].Phone != "" || d.People[0].Name != "" || d.People[0].ConfirmedBy != "" || d.CanManage || d.CanEdit || d.CanConfirm || d.Settings.Letter != "" {
-		t.Fatal("BPH summary exposed private data or controls")
+	if len(d.People) == 0 || d.People[0].Phone != "" || d.People[0].Name != "Contoh" || d.People[0].Cohort != "2026" || d.People[0].MonthDay != "11-02" || d.People[0].ID != id.Nil || d.People[0].ConfirmedBy != "" || d.People[0].ConfirmedAt == "" || d.CanManage || d.CanEdit || d.CanConfirm || d.Settings.Letter != "" || d.Settings.Time != "" || len(d.Settings.Managers) != 0 {
+		t.Fatal("BPH view exposed contact data, settings or controls")
 	}
 	call(monitor, confirm, 403)
 	call(o.med, nil, 403)
@@ -143,7 +143,7 @@ func TestBirthdayHTTPJourney(t *testing.T) {
 		t.Fatal(c)
 	}
 	call(monitor, nil, 200)
-	if d.People[0].Phone != "" || d.People[0].Name != "" || len(d.Settings.Managers) != 0 || d.CanEdit || d.CanConfirm {
+	if d.People[0].Phone != "" || d.People[0].Name != "Contoh" || d.People[0].ConfirmedBy != "" || len(d.Settings.Managers) != 0 || d.Settings.Letter != "" || d.Settings.Time != "" || d.CanEdit || d.CanConfirm {
 		t.Fatal("monitor privacy")
 	}
 	call(monitor, confirm, 403)

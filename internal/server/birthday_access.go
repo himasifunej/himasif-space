@@ -210,7 +210,7 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	}
 	out.LastSync, out.LastSend = birthdayTimestamp(syncAt), birthdayTimestamp(sendAt)
 	rows, err := q.Query(ctx, `select b.id,b.name,b.cohort,b.month_day,case when $3 then '' else b.phone end,b.officer,
-		coalesce(u.display_name,''),c.confirmed_at
+		case when $3 then '' else coalesce(u.display_name,'') end,c.confirmed_at
 		from birthday_people b left join birthday_confirmations c
 		on (c.period_id,c.division_id,c.person_id)=(b.period_id,b.division_id,b.id)
 		and to_char(c.birthday,'YYYY-MM-DD')=$4::text||'-'||b.month_day
@@ -225,7 +225,9 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 		var at *time.Time
 		err := r.Scan(&person.ID, &person.Name, &person.Cohort, &person.MonthDay, &person.Phone, &person.Officer, &person.ConfirmedBy, &at)
 		if sc.monitor {
-			person = api.BirthdayPerson{MonthDay: person.MonthDay, Officer: person.Officer}
+			// BPH sees the same birthday cards as Kaderisasi without contact
+			// data, confirmer identity, person IDs or mutable settings.
+			person = api.BirthdayPerson{Name: person.Name, Cohort: person.Cohort, MonthDay: person.MonthDay, Officer: person.Officer}
 		}
 		person.ConfirmedAt = birthdayTimestamp(at)
 		return person, err
