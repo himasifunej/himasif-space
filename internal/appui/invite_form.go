@@ -179,7 +179,7 @@ func inviteFormFields(c *ui.Context, input, choice *string, choices []inviteChoi
 		*choice = inviteChoiceMember
 	}
 	target := inviteTarget(*input)
-	ui.TextInput(c.Key("invite-email"), input).Label("NIM atau email").Placeholder("232410101090").FillWidth().MinWidth(0).Disabled(busy)
+	ui.TextInput(c.Key("invite-email"), input).Label("NIM atau email").Placeholder("Ketik NIM di sini… (mis. 232410101090)").FillWidth().MinWidth(0).Disabled(busy)
 	switch {
 	case target.problem != "":
 		fieldError(c, target.problem)
