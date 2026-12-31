@@ -211,6 +211,9 @@ type App struct {
 	setup            setupState
 	guide            guideState
 
+	birthday              *birthdayState
+	birthdaySettingsState any
+
 	api    API
 	tokens TokenStore
 	update func(func())

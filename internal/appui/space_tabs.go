@@ -431,7 +431,8 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 	t := c.Theme()
 	tab := tabs[index]
 	on := a.chrome.tab == tab.title
-	b := ui.ButtonBase(c.Key("space-tab-"+tab.key)).Label(tab.title).Row().AlignItems(ui.Center).Gap(5).Height(38).Padding(0, 8).Radius(8, 8, 0, 0).Shrink(0).TextColor(t.TextMuted)
+	label := a.spaceTabLabel(sp, tab)
+	b := ui.ButtonBase(c.Key("space-tab-"+tab.key)).Label(label).Row().AlignItems(ui.Center).Gap(5).Height(38).Padding(0, 8).Radius(8, 8, 0, 0).Shrink(0).TextColor(t.TextMuted)
 	hovered := b.Hovered()
 	if on {
 		b.TextColor(t.Text)
@@ -465,7 +466,7 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 		}
 		ui.Icon(c, spaceTabIcons["grip"]).Size(12, 12).Shrink(0).Opacity(grip).TextColor(t.TextMuted)
 		ui.Icon(c, spaceTabIcons[tab.icon]).Size(16, 16).Shrink(0)
-		ui.Text(c, tab.title).MaxLines(1)
+		ui.Text(c, label).MaxLines(1)
 		if marker != 0 {
 			m := ui.Box(c.Key("drop-marker")).Absolute().Top(8).Bottom(8).Width(2).Radius(1).Background(t.Accent)
 			if marker < 0 {
@@ -496,6 +497,14 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 	return b
 }
 
+// Keep the internal Proker title stable for saved preferences and deep links.
+func (a *App) spaceTabLabel(sp *api.Space, tab spaceTabDef) string {
+	if tab.key == "proker" && a.birthdayAllowed(sp) {
+		return "Program Kerja"
+	}
+	return tab.title
+}
+
 // spaceTabMenu is Atur tab: a popover that shows or hides each tab.
 func (a *App) spaceTabMenu(c *ui.Context, sp *api.Space, tabs []spaceTabDef, mobile bool) {
 	t := c.Theme()
@@ -522,13 +531,14 @@ func (a *App) spaceTabMenu(c *ui.Context, sp *api.Space, tabs []spaceTabDef, mob
 		for _, tab := range tabs {
 			fixed := spaceTabFixed(tab.key)
 			shown := fixed || !slices.Contains(hidden, tab.key)
-			row := ui.CheckboxBase(c.Key("space-tab-show-"+tab.key), &shown).Label("Tampilkan "+tab.title).FillWidth().Row().AlignItems(ui.Center).Gap(10).Padding(7, 8).Radius(7).Disabled(fixed)
+			label := a.spaceTabLabel(sp, tab)
+			row := ui.CheckboxBase(c.Key("space-tab-show-"+tab.key), &shown).Label("Tampilkan "+label).FillWidth().Row().AlignItems(ui.Center).Gap(10).Padding(7, 8).Radius(7).Disabled(fixed)
 			if row.Hovered() && !fixed {
 				row.Background(t.SurfaceHover)
 			}
 			row.FocusRing(row.FocusVisible()).Children(func() {
 				ui.Icon(c, spaceTabIcons[tab.icon]).Size(16, 16).Shrink(0).TextColor(t.TextMuted)
-				ui.Text(c, tab.title).Grow(1).MinWidth(0).MaxLines(1)
+				ui.Text(c, label).Grow(1).MinWidth(0).MaxLines(1)
 				box := ui.Box(c).Size(16, 16).Shrink(0).Radius(4).Border(1, t.Border).Center()
 				if shown {
 					box.Background(t.Accent).BorderColor(t.Accent)

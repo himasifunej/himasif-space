@@ -36,6 +36,10 @@ func (s *Server) RunScheduler(ctx context.Context) {
 		if err := s.runAINeedDigests(c); err != nil && ctx.Err() == nil {
 			s.log.Error("scheduler: ai need digest", "err", err)
 		}
+		if err := s.runBirthdayReminders(c); err != nil && ctx.Err() == nil {
+			// Provider and database errors may contain private data.
+			s.log.Error("scheduler: birthday reminder failed")
+		}
 		cancel()
 		s.workerFinish("scheduler")
 		select {

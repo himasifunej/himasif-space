@@ -86,6 +86,7 @@ func (a *App) selectSpace(sid id.ID) {
 	if !valid {
 		return
 	}
+	a.resetBirthdays()
 	a.resetNotes()
 	if sid != id.Nil {
 		a.access.lastSpace = sid
@@ -144,6 +145,7 @@ func (a *App) changePeriod(p id.ID) {
 	a.loadSpaces()
 }
 func (a *App) resetAccess() {
+	a.resetBirthdays()
 	a.resetNotes()
 	a.resetArchiveAdmin()
 	seq := a.access.seq + 1
@@ -172,6 +174,7 @@ func (a *App) loadSpaces() {
 			}
 			a.access.loading = false
 			if err != nil {
+				a.resetBirthdays()
 				a.resetNotes()
 				a.access.spaces = nil
 				a.access.selected = id.Nil
@@ -184,6 +187,9 @@ func (a *App) loadSpaces() {
 			a.conn = connOnline
 			previousSelection := a.access.selected
 			a.access.spaces = a.withMonitoredSpaces(spaces)
+			if a.birthday != nil && !a.birthday.current(a) {
+				a.resetBirthdays()
+			}
 			if a.access.members.division != id.Nil && !a.spacePermissionsForDivision(a.access.members.division, api.CapMembersRead) {
 				a.access.members = memberManagementState{seq: a.access.members.seq + 1}
 			}

@@ -7,6 +7,7 @@ Versi mengikuti aturan sebelum rilis publik:
 
 ## Belum dirilis
 
+- **Kaderisasi** mendapat panel Ulang Tahun di Program Kerja dengan pratinjau ucapan, kalender, pengelolaan PJ, templat dan konfirmasi manual. BPH melihat daftar, kalender, dan kartu yang sama secara hanya baca tanpa nomor telepon atau isi surat. Pengiriman otomatis dan susulan perlu diaktifkan terpisah. Lihat [panduan uji dan serah terima](docs/operations/birthday.md).
 - **Bot WhatsApp tidak lagi putus tiap ~50 menit**: bridge WA naik ke Baileys 7.3.1 (memperbaiki ack stanza `<status>`/pesan yang belum diakui) dan hanya meminta pemindaian ulang QR untuk sungguhan keluar/diblokir/digantikan/perangkat tidak cocok (401/403/440/411); galat stream dicoba ulang dengan backoff. Jurnal bridge kini aktif di tingkat `warn` dengan redaksi rahasia.
 
 ## 1.2.0 — 2026-12-15 · Pasang Space dan penyelarasan panduan
