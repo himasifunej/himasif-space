@@ -70,6 +70,7 @@ var spaceIcons = func() map[string]*ui.SVG {
 		"arrow":    `<path d="M4 12h16m-6-6 6 6-6 6"/>`,
 		"bell":     `<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>`,
 		"board":    `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5 8h2m4 0h2m4 0h2M5 12h2m4 0h2"/>`,
+		"cake":     `<path d="M3 21h18M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M4 15q2 3 4 0t4 0 4 0 4 0M8 11V8m4 3V7m4 4V8M8 5V4m4 0V3m4 2V4"/>`,
 		"calendar": `<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-12 4h2m3 0h2m-7 3h2"/>`,
 		"chat":     `<path d="M21 12a8 8 0 0 1-8 8H4l-2 2V10a8 8 0 0 1 8-8h3a8 8 0 0 1 8 8Z"/><path d="M7 8h9M7 12h7"/>`,
 		"check":    `<path d="m5 12 4 4L19 6"/>`,

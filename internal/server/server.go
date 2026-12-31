@@ -123,6 +123,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/realtime", s.handle(s.streamChanges))
 	mux.Handle("GET /api/operations", s.handle(s.systemOperations))
+	mux.Handle("GET /api/periods/{periodId}/divisions/{divisionId}/birthdays", s.handle(s.birthdays))
+	mux.Handle("POST /api/periods/{periodId}/divisions/{divisionId}/birthdays", s.handle(s.birthdays))
 	mux.Handle("GET /api/periods/{periodId}/divisions/{divisionId}/operations", s.handle(s.divisionOperations))
 	mux.Handle("POST /api/spaces/{spaceId}/emergency-snapshots", s.handle(s.createEmergencySnapshot))
 	mux.Handle("GET /api/emergency-snapshots/{snapshotId}/csv", s.handle(s.downloadEmergencySnapshot))

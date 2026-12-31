@@ -389,6 +389,12 @@ func (s *Server) dispatchWAClaim(ctx context.Context, claim waClaim) error {
 		eligible = true
 		if claim.Status == "queued" {
 			valid := conn.Enabled && period.Status != api.PeriodClosed && request.GroupJID == jid
+			if valid && sourceKind == "birthday" {
+				valid, err = s.birthdayStillDue(ctx, q, claim.ID, payload)
+				if err != nil {
+					return err
+				}
+			}
 			if groupID == nil {
 				valid = valid && (sourceKind == "link_dm" || sourceKind == "monitor_digest") && waUserJID.MatchString(request.ToJID) && len(request.Mentions) == 0 && request.AssetID == ""
 			}
