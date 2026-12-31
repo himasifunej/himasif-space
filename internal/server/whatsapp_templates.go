@@ -5,17 +5,25 @@ import (
 	"strings"
 )
 
-func renderWAText(c api.WAConnection, kind, title, body string) string {
+func renderWAText(c api.WAConnection, kind, title, body string, values ...map[string]string) string {
 	template := c.Templates[kind]
 	if template == "" {
 		template = "{body}"
 	}
-	// Body is mandatory even for configurations written by an earlier version;
-	// a reply must never hide whether the requested action actually succeeded.
 	if !strings.Contains(template, "{body}") {
 		template += "\n{body}"
 	}
-	rendered := strings.NewReplacer("{body}", body, "{title}", title, "{name}", c.DisplayName, "{greeting}", c.Greeting).Replace(template)
+	replacements := map[string]string{"body": body, "title": title, "name": c.DisplayName, "greeting": c.Greeting}
+	if len(values) > 0 {
+		for token, value := range values[0] {
+			replacements[token] = value
+		}
+	}
+	pairs := make([]string, 0, len(replacements)*2)
+	for token, value := range replacements {
+		pairs = append(pairs, "{"+token+"}", value)
+	}
+	rendered := strings.NewReplacer(pairs...).Replace(template)
 	if c.Greeting != "" && !strings.Contains(template, "{greeting}") {
 		rendered = c.Greeting + "\n" + rendered
 	}

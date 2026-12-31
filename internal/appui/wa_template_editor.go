@@ -28,6 +28,12 @@ var waTokens = []waToken{
 	{"{name}", "Nama bot", "Nama bot dari pengaturan ini."},
 	{"{greeting}", "Sapaan", "Sapaan dari pengaturan ini."},
 	{"{title}", "Judul", "Judul pesan, misalnya nama tugas."},
+	{"{judul}", "Judul tugas", "Judul tugas pada pengingat."},
+	{"{tenggat}", "Tenggat", "Tanggal dan jam tenggat tugas."},
+	{"{sisa}", "Sisa waktu", "H-n, Hari H, atau Lewat N hari."},
+	{"{pj}", "PJ utama", "Nama penanggung jawab utama tugas."},
+	{"{space}", "Space", "Nama Space tugas."},
+	{"{tautan}", "Tautan", "Tautan kartu tugas di Space."},
 }
 
 // waCommandTokens are the values of a custom command's response.

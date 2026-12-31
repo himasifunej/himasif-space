@@ -54,14 +54,18 @@ func (s *Server) queueWADelivery(ctx context.Context, q store.Querier, eid id.ID
 		return err
 	}
 	title, body = waDeliveryText(connection.Language, messageKey, title, body, args)
-	body = renderWAText(connection, templateKind, title, body)
+	values := map[string]string{}
+	if len(args) >= 6 {
+		values = map[string]string{"judul": args[0], "tenggat": args[1], "sisa": args[2], "pj": args[3], "space": args[4], "tautan": args[5]}
+	}
+	body = renderWAText(connection, templateKind, title, body, values)
 	// The card it is about, as a plain link: no sign-in in it, since the
 	// message is read and forwarded in groups.
 	cardKind, cardID := kind, source
 	if relatedKind != "" && relatedID != nil {
 		cardKind, cardID = relatedKind, *relatedID
 	}
-	if link := s.cardLink(cardKind, cardID); link != "" {
+	if link := s.cardLink(cardKind, cardID); link != "" && !strings.Contains(connection.Templates[templateKind], "{tautan}") {
 		body += "\n" + waTextLanguage(connection.Language, "card.link", link)
 	}
 	// Membership is checked again when projecting mentions. A display name or
