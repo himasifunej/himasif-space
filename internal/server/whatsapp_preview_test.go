@@ -28,7 +28,7 @@ func TestWAPreview(t *testing.T) {
 	if c := o.call("POST", path, o.kadiv, req, &got); c != 200 || !got.Example {
 		t.Fatalf("preview = %d %+v", c, got)
 	}
-	want := "Halo Mediatek!\n⏰ Pengingat: #T12 Poster open recruitment\n— Bot Mediatek"
+	want := "Halo Mediatek!\n⏰ H-2\nTugas: #T12 Poster open recruitment\nTenggat: Sel, 10 Nov 2026 · 15.00 WIB\nPJ utama: Aruna\nSpace: Mediatek\n— Bot Mediatek"
 	if got.Text != want {
 		t.Fatalf("reminder preview\n%q\nwant\n%q", got.Text, want)
 	}
@@ -43,7 +43,7 @@ func TestWAPreview(t *testing.T) {
 	req.Language = "en"
 	got = api.WAPreview{}
 	o.call("POST", path, o.kadiv, req, &got)
-	if !strings.Contains(got.Text, "Reminder: #T12 Poster open recruitment") {
+	if !strings.Contains(got.Text, "Task: #T12 Poster open recruitment") {
 		t.Fatalf("english preview %q", got.Text)
 	}
 	for _, kind := range []string{"overdue", "ping", "reply", "weekly", "followup"} {

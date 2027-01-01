@@ -163,6 +163,10 @@ func waDeliveryText(language, key, title, body string, args []string) (string, s
 			if key == "overdue" {
 				status = remaining
 			}
+			if language == "en" {
+				body = fmt.Sprintf("%s\nTask: %s\nDeadline: %s\nAssignee: %s\nSpace: %s", status, taskTitle, due, assignee, space)
+				return taskTitle, body
+			}
 			body = fmt.Sprintf("%s\nTugas: %s\nTenggat: %s\nPJ utama: %s\nSpace: %s", status, taskTitle, due, assignee, space)
 			return taskTitle, body
 		}
