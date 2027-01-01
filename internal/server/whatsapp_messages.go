@@ -13,9 +13,9 @@ import (
 
 func taskDeadlineText(due time.Time, dateOnly bool, loc *time.Location) string {
 	if dateOnly {
-		due = time.Date(due.Year(), due.Month(), due.Day(), 23, 59, 0, 0, loc)
+		return timeutil.DayDate(due, loc) + " · tanpa jam"
 	}
-	return timeutil.Full(due, loc)
+	return timeutil.FullDay(due, loc)
 }
 
 func taskReminderRemaining(days int, overdue bool) string {

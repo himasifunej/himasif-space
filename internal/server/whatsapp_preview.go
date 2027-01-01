@@ -61,7 +61,7 @@ func waPreviewText(conn api.WAConnection, kind, division string) string {
 	const task = "#T12 Poster open recruitment"
 	switch kind {
 	case "reminder", "overdue":
-		args := []string{task, "10 Nov 2026 · 15.00 WIB", "H-2", "Aruna", division, "https://space.test/t/T12"}
+		args := []string{task, "Sel, 10 Nov 2026 · 15.00 WIB", "H-2", "Aruna", division, "https://space.test/t/T12"}
 		if kind == "overdue" {
 			args[2] = "Lewat 3 hari"
 		}

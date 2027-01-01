@@ -10,7 +10,14 @@ func renderWAText(c api.WAConnection, kind, title, body string, values ...map[st
 	if template == "" {
 		template = "{body}"
 	}
-	if !strings.Contains(template, "{body}") {
+	// Body is mandatory even for configurations written by an earlier version;
+	// a reply must never hide whether the requested action actually succeeded.
+	// A task reminder's own tokens may carry its whole content instead, so
+	// its custom template that uses {judul} is not given a second copy of
+	// the body.
+	if kind == "reminder" && strings.Contains(template, "{judul}") {
+		// the template already holds the task reminder's content
+	} else if !strings.Contains(template, "{body}") {
 		template += "\n{body}"
 	}
 	replacements := map[string]string{"body": body, "title": title, "name": c.DisplayName, "greeting": c.Greeting}

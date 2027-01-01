@@ -82,6 +82,11 @@ func validateWA(req *api.WAConnectionRequest) error {
 		if !slices.Contains([]string{"reminder", "ping", "reply", "weekly", "followup"}, key) || len(value) > 8000 {
 			return badRequest("Template bot tidak valid.")
 		}
+		// A task reminder's custom template may carry the reminder's own
+		// tokens instead of {body}; the content must still be there.
+		if key == "reminder" && (strings.Contains(value, "{body}") || strings.Contains(value, "{judul}")) {
+			continue
+		}
 		if value != "" && !strings.Contains(value, "{body}") {
 			return badRequest("Template harus memuat {body} agar isi dan hasil tindakan tetap ditampilkan.")
 		}

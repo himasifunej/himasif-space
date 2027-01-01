@@ -18,6 +18,8 @@ func TestFormatTable(t *testing.T) {
 		{LongDate(at, nil), "9 Des 2026"},
 		{DateClock(at, nil), "Rab, 9 Des · 07.00"},
 		{Full(at, nil), "9 Des 2026 · 07.00 WIB"},
+		{DayDate(at, nil), "Rab, 9 Des 2026"},
+		{FullDay(at, nil), "Rab, 9 Des 2026 · 07.00 WIB"},
 		{DayTitle(at, nil), "Rabu, 9 Desember"},
 		{ClockRange(at, &end, nil), "07.00–08.30"},
 		{ClockRange(at, nil, nil), "07.00"},
