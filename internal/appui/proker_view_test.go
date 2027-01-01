@@ -149,23 +149,86 @@ func prokerFixture(t *testing.T, w, h int, kadiv bool) *harness {
 	return hs
 }
 
-// Option B's proker page at desktop and phone widths: the proker row,
-// the header, meetings in order with their status, the main note, hari-H
-// and team cards; "Buat proker" only for the kadiv.
+// prokerListFixture is prokerFixture with no proker open, so the tab
+// shows the Varian A list.
+func prokerListFixture(t *testing.T, w, h int, kadiv bool) *harness {
+	t.Helper()
+	hs := prokerFixture(t, w, h, kadiv)
+	hs.app.proker.selected, hs.app.proker.chain = id.Nil, id.Nil
+	hs.tt.Frame()
+	hs.tt.Frame()
+	return hs
+}
+
+// The Varian A list: the own prokers as cards with the quota, "+ Tambah
+// proker" only for the kadiv, the other divisions' prokers folded behind
+// a read-only section; a card opens the proker's page.
+func TestProkerList(t *testing.T) {
+	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
+		for _, kadiv := range []bool{true, false} {
+			h := prokerListFixture(t, size[0], size[1], kadiv)
+			for _, want := range []string{"Program Kerja", "Proker Media dan Teknologi", "1 dari 4", "ITC (contoh)", "Ketua: Raka Pratama (contoh) · Berjalan",
+				"Proker divisi lain · 1", "baca saja"} {
+				if !h.tt.HasText(want) {
+					t.Errorf("%v kadiv=%v: no %q in %q", size, kadiv, want, h.tt.Texts())
+				}
+			}
+			if _, ok := h.tt.Find("Tambah proker"); ok != kadiv {
+				t.Errorf("%v: Tambah proker shown=%v for kadiv=%v", size, ok, kadiv)
+			}
+			if kadiv && !h.tt.HasText("sisa 3 kuota") {
+				t.Errorf("%v: no quota left text", size)
+			}
+			// The other divisions' prokers stay folded until their section opens.
+			if h.tt.HasText("Sosmed (contoh)") {
+				t.Errorf("%v: other division proker shown while folded", size)
+			}
+			h.clickScrolled("Proker divisi lain · 1")
+			h.want("Sosmed (contoh)")
+			h.clickScrolled("Proker divisi lain · 1")
+			if h.tt.HasText("Sosmed (contoh)") {
+				t.Errorf("%v: other division proker still shown after fold", size)
+			}
+			// A card opens the existing proker detail page.
+			h.clickScrolled("ITC (contoh)")
+			for _, want := range []string{"Rapat perdana ITC (contoh)", "Eval TM 1 (contoh)", "Catatan utama", "List hari-H", "Tim", "1 belum dinotulen"} {
+				if !h.tt.HasText(want) {
+					t.Errorf("%v kadiv=%v: detail missing %q", size, kadiv, want)
+				}
+			}
+			h.clickScrolled("Kembali ke Program Kerja")
+			h.want("Proker divisi lain · 1")
+		}
+	}
+}
+
+// The detail page keeps the header, meetings in order with their status,
+// the main note, hari-H and team cards, at desktop and phone widths.
 func TestProkerPage(t *testing.T) {
 	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
 		for _, kadiv := range []bool{true, false} {
 			h := prokerFixture(t, size[0], size[1], kadiv)
-			for _, want := range []string{"ITC (contoh)", "Proker divisi lain (1)", "Rapat perdana ITC (contoh)", "Eval TM 1 (contoh)", "TM 2 (contoh)",
+			for _, want := range []string{"Rapat perdana ITC (contoh)", "Eval TM 1 (contoh)", "TM 2 (contoh)",
 				"Terisi", "Belum dinotulen · H+3", "Urus notulen", "Catatan utama", "Buka catatan utama", "List hari-H", "Tim", "Ketua: Raka Pratama (contoh)", "1 belum dinotulen"} {
 				if !h.tt.HasText(want) {
 					t.Errorf("%v kadiv=%v: no %q in %q", size, kadiv, want, h.tt.Texts())
 				}
 			}
-			if _, ok := h.tt.Find("Buat proker"); ok != kadiv {
-				t.Errorf("%v: Buat proker shown=%v for kadiv=%v", size, ok, kadiv)
-			}
 		}
+	}
+}
+
+// A full quota hides the add card behind a notice.
+func TestProkerQuotaFull(t *testing.T) {
+	h := prokerListFixture(t, 1440, 900, true)
+	a := h.app
+	d := a.selectedSpace().Divisions[0]
+	for i := 0; i < prokerQuota-1; i++ {
+		a.proker.items = append(a.proker.items, api.Proker{ID: id.New(), PeriodID: a.periodID, OwnerDivisionID: d.ID, DivisionName: d.Name, Name: "Proker " + string(rune('A'+i))})
+	}
+	h.tt.Frame()
+	if !h.tt.HasText("4 dari 4") || !h.tt.HasText("Kuota proker penuh") || h.tt.HasText("sisa 0 kuota") {
+		t.Fatal(h.tt.Texts())
 	}
 }
 
@@ -183,9 +246,9 @@ func TestProkerChainView(t *testing.T) {
 // The kadiv's create form shows the main note's readers, Semua pengurus
 // by default.
 func TestProkerCreateForm(t *testing.T) {
-	h := prokerFixture(t, 1440, 900, true)
-	h.click("Buat proker")
-	for _, want := range []string{"Proker baru", "Nama proker", "Ketua proker", "Semua pengurus", "Hanya divisi ini"} {
+	h := prokerListFixture(t, 1440, 900, true)
+	h.click("Tambah proker")
+	for _, want := range []string{"Tambah proker", "Sisa kuota proker: 3", "Nama proker", "Ketua proker", "Semua pengurus", "Hanya divisi ini"} {
 		h.want(want)
 	}
 	if h.app.proker.divisionOnly {
