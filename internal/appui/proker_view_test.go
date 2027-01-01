@@ -160,14 +160,14 @@ func prokerListFixture(t *testing.T, w, h int, kadiv bool) *harness {
 	return hs
 }
 
-// The Varian A list: the own prokers as cards with the quota, "+ Tambah
-// proker" only for the kadiv, the other divisions' prokers folded behind
-// a read-only section; a card opens the proker's page.
+// The Varian A list: the own prokers as cards, "+ Tambah proker" only for
+// the kadiv, the other divisions' prokers folded behind a read-only
+// section; a card opens the proker's page.
 func TestProkerList(t *testing.T) {
 	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
 		for _, kadiv := range []bool{true, false} {
 			h := prokerListFixture(t, size[0], size[1], kadiv)
-			for _, want := range []string{"Program Kerja", "Proker Media dan Teknologi", "1 dari 4", "ITC (contoh)", "Ketua: Raka Pratama (contoh) · Berjalan",
+			for _, want := range []string{"Program Kerja", "Proker Media dan Teknologi", "1 proker", "ITC (contoh)", "Ketua: Raka Pratama (contoh) · Berjalan",
 				"Proker divisi lain · 1", "baca saja"} {
 				if !h.tt.HasText(want) {
 					t.Errorf("%v kadiv=%v: no %q in %q", size, kadiv, want, h.tt.Texts())
@@ -176,8 +176,8 @@ func TestProkerList(t *testing.T) {
 			if _, ok := h.tt.Find("Tambah proker"); ok != kadiv {
 				t.Errorf("%v: Tambah proker shown=%v for kadiv=%v", size, ok, kadiv)
 			}
-			if kadiv && !h.tt.HasText("sisa 3 kuota") {
-				t.Errorf("%v: no quota left text", size)
+			if kadiv && !h.tt.HasText("Buat program kerja baru") {
+				t.Errorf("%v: no add card helper text", size)
 			}
 			// The other divisions' prokers stay folded until their section opens.
 			if h.tt.HasText("Sosmed (contoh)") {
@@ -218,17 +218,26 @@ func TestProkerPage(t *testing.T) {
 	}
 }
 
-// A full quota hides the add card behind a notice.
-func TestProkerQuotaFull(t *testing.T) {
+// Divisions have no proker quota (NTP-02): even with 4+ prokers, the
+// "+ Tambah proker" card remains active and opens the create form.
+func TestProkerUnlimitedAdd(t *testing.T) {
 	h := prokerListFixture(t, 1440, 900, true)
 	a := h.app
 	d := a.selectedSpace().Divisions[0]
-	for i := 0; i < prokerQuota-1; i++ {
+	for i := range 4 {
 		a.proker.items = append(a.proker.items, api.Proker{ID: id.New(), PeriodID: a.periodID, OwnerDivisionID: d.ID, DivisionName: d.Name, Name: "Proker " + string(rune('A'+i))})
 	}
 	h.tt.Frame()
-	if !h.tt.HasText("4 dari 4") || !h.tt.HasText("Kuota proker penuh") || h.tt.HasText("sisa 0 kuota") {
-		t.Fatal(h.tt.Texts())
+	if !h.tt.HasText("5 proker") || !h.tt.HasText("Tambah proker") || !h.tt.HasText("Buat program kerja baru") {
+		t.Fatalf("unexpected texts with 5 prokers: %q", h.tt.Texts())
+	}
+	if h.tt.HasText("Kuota proker penuh") || h.tt.HasText("5 dari 4") {
+		t.Fatalf("quota text leaked: %q", h.tt.Texts())
+	}
+	h.clickScrolled("Tambah proker")
+	h.want("Nama proker")
+	if h.tt.HasText("Sisa kuota proker") {
+		t.Fatalf("create form still shows quota text: %q", h.tt.Texts())
 	}
 }
 
@@ -248,8 +257,11 @@ func TestProkerChainView(t *testing.T) {
 func TestProkerCreateForm(t *testing.T) {
 	h := prokerListFixture(t, 1440, 900, true)
 	h.click("Tambah proker")
-	for _, want := range []string{"Tambah proker", "Sisa kuota proker: 3", "Nama proker", "Ketua proker", "Semua pengurus", "Hanya divisi ini"} {
+	for _, want := range []string{"Tambah proker", "Nama proker", "Ketua proker", "Semua pengurus", "Hanya divisi ini"} {
 		h.want(want)
+	}
+	if h.tt.HasText("Sisa kuota proker") {
+		t.Errorf("create form still shows quota text: %q", h.tt.Texts())
 	}
 	if h.app.proker.divisionOnly {
 		t.Error("main note defaults to the division")

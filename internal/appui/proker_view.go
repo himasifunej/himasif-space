@@ -16,12 +16,11 @@ import (
 
 // The Proker tab (1.1, canvas f2edc5446160 option A, "Kartu & Bagian"):
 // the built-in Ulang Tahun card on top, the division's own prokers as a
-// grid of cards with "+ Tambah proker" and its quota, and the other
-// divisions' prokers folded as read-only. A card opens the proker's page
-// with its main note, its meetings and evals in order with their notulen
-// status and reminder chain, its hari-H lists and its team. The server
-// decides who may do what (113, NTP-02); this hides what the account
-// cannot do.
+// grid of cards with "+ Tambah proker", and the other divisions' prokers
+// folded as read-only. A card opens the proker's page with its main note,
+// its meetings and evals in order with their notulen status and reminder
+// chain, its hari-H lists and its team. The server decides who may do what
+// (113, NTP-02); this hides what the account cannot do.
 
 // ProkerAPI is what the tab asks the server.
 type ProkerAPI interface {
@@ -68,10 +67,6 @@ type prokerUIState struct {
 	// loaded its list.
 	openNote id.ID
 }
-
-// prokerQuota is how many prokers a division may have in a period
-// (canvas f2edc5446160, "1 dari 4").
-const prokerQuota = 4
 
 func (a *App) prokerService() (ProkerAPI, bool) {
 	if c, ok := a.api.(*client.Client); ok {
@@ -411,8 +406,8 @@ func prokerBadge(c *ui.Context, text string, color ui.Color) {
 }
 
 // prokerList is the Varian A layout: the own prokers as cards with
-// "+ Tambah proker" and the quota, then the other divisions' prokers
-// folded behind a read-only section.
+// "+ Tambah proker", then the other divisions' prokers folded behind a
+// read-only section.
 func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
 	st := &a.proker
 	sp := a.selectedSpace()
@@ -423,13 +418,13 @@ func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
 		cols = 2
 	}
 	canCreate := spaceKadivDivision(sp) != id.Nil && !a.isAdmin()
-	prokerSectionHead(c, prokerSectionTitle(sp), fmt.Sprintf("%d dari %d", len(own), prokerQuota))
+	prokerSectionHead(c, prokerSectionTitle(sp), fmt.Sprintf("%d proker", len(own)))
 	ui.Grid(c.Key("proker-cards")).FillWidth().MinWidth(0).Columns(cols).Gap(10).Children(func() {
 		for _, pk := range own {
 			a.prokerOwnCard(c, pk)
 		}
 		if canCreate {
-			a.prokerAddCard(c, len(own))
+			a.prokerAddCard(c)
 		}
 	})
 	if len(own) == 0 && len(others) == 0 && !canCreate {
@@ -492,30 +487,25 @@ func (a *App) prokerOwnCard(c *ui.Context, pk api.Proker) {
 	}
 }
 
-// prokerAddCard is the dashed "+ Tambah proker" card with the remaining
-// quota; hidden behind a full quota notice once the division is full.
-func (a *App) prokerAddCard(c *ui.Context, count int) {
+// prokerAddCard is the dashed "+ Tambah proker" card, always active for
+// kadiv/pendamping (no division quota, NTP-02).
+func (a *App) prokerAddCard(c *ui.Context) {
 	st := &a.proker
 	t := c.Theme()
-	full := count >= prokerQuota
-	b := ui.ButtonBase(c.Key("pk-add")).Label("Tambah proker").Column().FillWidth().MinWidth(0).AlignItems(ui.Center).Justify(ui.Center).Gap(2).Padding(13, 14).MinHeight(112).Radius(12).Border(1, t.Border).BorderStyle(ui.BorderDashed).TextColor(t.TextMuted).Transition(motionState).Disabled(full)
-	if b.Hovered() && !full {
+	b := ui.ButtonBase(c.Key("pk-add")).Label("Tambah proker").Column().FillWidth().MinWidth(0).AlignItems(ui.Center).Justify(ui.Center).Gap(2).Padding(13, 14).MinHeight(112).Radius(12).Border(1, t.Border).BorderStyle(ui.BorderDashed).TextColor(t.TextMuted).Transition(motionState)
+	if b.Hovered() {
 		b.BorderColor(t.Accent)
 	}
 	b.FocusRing(b.FocusVisible())
 	touchTarget(c, b)
 	b.Children(func() {
-		if full {
-			ui.Text(c, "Kuota proker penuh").FontSize(13).FontWeight(600).TextColor(t.TextMuted).MaxLines(1)
-			return
-		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, spaceIcon("plus")).Size(14, 14).TextColor(t.Accent)
 			ui.Text(c, "Tambah proker").FontSize(14).FontWeight(600).TextColor(t.Accent)
 		})
-		muted(c, fmt.Sprintf("sisa %d kuota", prokerQuota-count)).FontSize(12)
+		muted(c, "Buat program kerja baru").FontSize(12)
 	})
-	if b.Clicked() && !full {
+	if b.Clicked() {
 		st.creating, st.err = !st.creating, ""
 		a.loadProkerPeople()
 	}
@@ -594,14 +584,6 @@ func (a *App) prokerCreateForm(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c.Key("pk-create")).FillWidth().MinWidth(0).Padding(18).Gap(12).Radius(11).Background(t.Surface).Border(1, t.Accent).Children(func() {
 		ui.Text(c, "Tambah proker").FontSize(15).Bold()
-		var divisions []api.Division
-		if sp := a.selectedSpace(); sp != nil {
-			divisions = sp.Divisions
-		}
-		own, _ := prokerSplit(st.items, divisions)
-		if left := prokerQuota - len(own); left > 0 {
-			muted(c, fmt.Sprintf("Sisa kuota proker: %d", left)).FontSize(12)
-		}
 		muted(c, "Catatan utama dibuat bersamaan, berisi Ringkasan, Rapat inti, Rapat divisi, Evaluasi, Keputusan penting, dan Tindak lanjut.").FontSize(12)
 		ui.Field(c, "Nama proker", func() {
 			ui.TextInput(c.Key("pk-name"), &st.name).Placeholder("mis. ITC 2027").Disabled(st.busy)
