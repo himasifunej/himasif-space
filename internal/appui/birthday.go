@@ -3,6 +3,7 @@ package appui
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -24,6 +25,22 @@ type birthdayCounts struct {
 	today, done, tomorrow int
 }
 
+// birthdayPersonView is one roster row with its formatted date and lowercase
+// search key, so the Data tab does not parse dates or lowercase names per frame.
+type birthdayPersonView struct {
+	person api.BirthdayPerson
+	date   string
+	key    string
+}
+
+func birthdayViews(people []api.BirthdayPerson) []birthdayPersonView {
+	views := make([]birthdayPersonView, len(people))
+	for i, p := range people {
+		views[i] = birthdayPersonView{person: p, date: birthdayDate(p.MonthDay), key: strings.ToLower(p.Name + " " + p.Cohort)}
+	}
+	return views
+}
+
 type birthdayState struct {
 	counts                  birthdayCounts
 	period, space, division id.ID
@@ -39,6 +56,12 @@ type birthdayState struct {
 	draft                   *api.BirthdayPerson
 	ask                     string
 	query                   string
+	// views holds each person's formatted date and search key, built once
+	// when the dashboard arrives so the Data list does not format dates or
+	// lowercase names on every frame.
+	views     []birthdayPersonView
+	querySeen string
+	page      int
 }
 
 func (a *App) birthdayAllowed(sp *api.Space) bool {
@@ -162,6 +185,8 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 				if req.Action == "" {
 					s.loaded = false
 					s.data = api.BirthdayDashboard{}
+					s.views = nil
+					s.page = 0
 					s.members = nil
 					s.draft = nil
 					a.birthdaySettingsState = nil
@@ -192,6 +217,7 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 				s.month = today.Month()
 			}
 			s.data, s.loaded, s.ask, s.draft = d, true, "", nil
+			s.views = birthdayViews(s.data.People)
 			s.managers = slices.Clone(d.Settings.Managers)
 			if !d.CanEdit || req.Action == "" {
 				a.birthdaySettingsState = nil

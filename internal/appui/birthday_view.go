@@ -273,13 +273,42 @@ func (a *App) birthdayData(c *ui.Context) {
 		s.draft = &api.BirthdayPerson{}
 	}
 	ui.TextInput(c.Key("search"), &s.query).Placeholder("Cari nama atau angkatan")
-	for _, p := range d.People {
-		if !strings.Contains(strings.ToLower(p.Name+" "+p.Cohort), strings.ToLower(strings.TrimSpace(s.query))) {
-			continue
+	query := strings.ToLower(strings.TrimSpace(s.query))
+	if query != s.querySeen {
+		// The filter changed: show the first page of the new result.
+		s.querySeen, s.page = query, 0
+	}
+	views := s.views
+	if len(views) != len(d.People) {
+		// Only if views is missing (e.g. set directly in a test): rebuild once.
+		views = birthdayViews(d.People)
+		s.views = views
+	}
+	var matched []birthdayPersonView
+	for _, v := range views {
+		if query == "" || strings.Contains(v.key, query) {
+			matched = append(matched, v)
 		}
+	}
+	pageSize := birthdayPageSize
+	pages := max(1, (len(matched)+pageSize-1)/pageSize)
+	if s.page >= pages {
+		s.page = pages - 1
+	}
+	if s.page < 0 {
+		s.page = 0
+	}
+	start, end := s.page*pageSize, min((s.page+1)*pageSize, len(matched))
+	if len(matched) > 0 {
+		muted(c, fmt.Sprintf("Menampilkan %d–%d dari %d", start+1, end, len(matched)))
+	} else {
+		muted(c, "Tidak ada orang yang cocok.")
+	}
+	for _, v := range matched[start:end] {
+		p := v.person
 		ui.Column(c.Key(p.ID.String())).FillWidth().Gap(4).Children(func() {
 			ui.Text(c, p.Name).Bold()
-			muted(c, birthdayDate(p.MonthDay)+" · "+p.Cohort)
+			muted(c, v.date+" · "+p.Cohort)
 			if p.Officer {
 				muted(c, "Pengurus · dikecualikan")
 			}
@@ -288,7 +317,20 @@ func (a *App) birthdayData(c *ui.Context) {
 			}
 		})
 	}
+	if pages > 1 {
+		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			if spaceButton(c.Key("prev"), "Sebelumnya", "", false).Disabled(s.page == 0).Clicked() {
+				s.page--
+			}
+			muted(c, fmt.Sprintf("%d/%d", s.page+1, pages))
+			if spaceButton(c.Key("next"), "Berikutnya", "", false).Disabled(s.page >= pages-1).Clicked() {
+				s.page++
+			}
+		})
+	}
 }
+
+const birthdayPageSize = 40
 
 func (a *App) birthdayForm(c *ui.Context) {
 	s := a.birthday

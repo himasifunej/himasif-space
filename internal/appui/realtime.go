@@ -8,6 +8,11 @@ import (
 	"time"
 )
 
+// realtimeReadyFresh is how young the last refresh must be for a fresh
+// stream's "ready" not to refetch every cache: the data is already there.
+// A reconnect after a drop always refetches, whatever its age.
+const realtimeReadyFresh = 30 * time.Second
+
 type changesAPI interface {
 	WatchChanges(context.Context, id.ID, id.ID, func(string)) error
 }
@@ -16,6 +21,7 @@ type realtimeUIState struct {
 	period, space                   id.ID
 	gen, seq                        int
 	connected, dirty                bool
+	ready, reconnect                bool
 	retryAt, lastEvent, lastRefresh time.Time
 	failures                        int
 	activity                        []string
@@ -42,23 +48,29 @@ func (a *App) tickRealtime(c *ui.Context) {
 	if a.router.Path() == PathSpaces {
 		space = a.selectedSpaceID()
 	}
-	if period == id.Nil || (a.router.Path() == PathSpaces && space == id.Nil) {
+	if period == id.Nil {
 		a.stopRealtime()
 		return
 	}
 	r := &a.realtime
-	if r.period != period || r.space != space || r.gen != a.gen {
+	if r.period != period || r.gen != a.gen {
 		a.stopRealtime()
 		r = &a.realtime
 		r.period = period
 		r.space = space
 		r.gen = a.gen
 	}
+	// The server's stream is per period (the space only narrows its access
+	// check). Moving between Untukku and a Space keeps the same connection
+	// and its freshness instead of tearing it down and refetching
+	// everything on the next "ready".
+	r.space = space
 	if r.cancel != nil && !r.lastEvent.IsZero() && c.Now().Sub(r.lastEvent) > 50*time.Second {
 		r.cancel()
 		r.cancel = nil
 		r.seq++
 		r.connected = false
+		r.reconnect = true
 		r.retryAt = c.Now().Add(3 * time.Second)
 	}
 	if r.cancel == nil && !c.Now().Before(r.retryAt) {
@@ -67,8 +79,9 @@ func (a *App) tickRealtime(c *ui.Context) {
 		r.lastEvent = c.Now()
 		r.seq++
 		seq, gen := r.seq, a.gen
+		streamSpace := space
 		go func() {
-			err := service.WatchChanges(ctx, period, space, func(event string) {
+			err := service.WatchChanges(ctx, period, streamSpace, func(event string) {
 				a.update(func() {
 					if ctx.Err() != nil || gen != a.gen || a.realtime.seq != seq {
 						return
@@ -81,11 +94,9 @@ func (a *App) tickRealtime(c *ui.Context) {
 					case "change":
 						r.dirty = true
 					case "ready":
-						r.dirty = true
-						// What happened while the stream was away.
-						if a.integrations.seenSet {
-							a.integrations.stale = true
-						}
+						// Decided in the tick, where c.Now() is available:
+						// a fresh stream's ready is not a catch-up.
+						r.ready = true
 					case "ai":
 						a.aiHeard()
 					}
@@ -98,6 +109,7 @@ func (a *App) tickRealtime(c *ui.Context) {
 				r := &a.realtime
 				r.cancel = nil
 				r.connected = false
+				r.reconnect = true
 				r.failures++
 				delay := min(time.Duration(1<<min(r.failures, 5))*time.Second, 30*time.Second)
 				r.retryAt = time.Now().Add(delay)
@@ -106,6 +118,19 @@ func (a *App) tickRealtime(c *ui.Context) {
 				}
 			})
 		}()
+	}
+	if r.ready {
+		r.ready = false
+		// A reconnect must catch up whatever happened while the stream was
+		// away; a fresh stream only when the caches are stale.
+		if r.reconnect || r.lastRefresh.IsZero() || c.Now().Sub(r.lastRefresh) >= realtimeReadyFresh {
+			r.dirty = true
+		}
+		if r.reconnect && a.integrations.seenSet {
+			// What happened while the stream was away.
+			a.integrations.stale = true
+		}
+		r.reconnect = false
 	}
 	// A broken proxy or unavailable stream still refreshes. Never call this
 	// healthy/realtime: the status text explicitly identifies the fallback.

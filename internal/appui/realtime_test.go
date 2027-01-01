@@ -109,12 +109,25 @@ func TestRealtimeReplacementReconnectAndDraftPreservation(t *testing.T) {
 	}
 	h.app.tasks.draft = &taskDraft{title: "Draf belum disimpan"}
 	h.app.tasks.comment = "Balasan belum dikirim"
+	calls := tasks.listCalls
 	w.event("ready")
 	apply()
 	if !h.app.realtime.connected {
 		t.Fatal("ready did not mark stream connected")
 	}
+	// The fresh stream's ready is not a catch-up: caches loaded a moment
+	// ago are not asked for again.
+	tick.Frame()
+	tick.Advance(time.Second)
+	for h.app.inflight > 0 {
+		apply()
+	}
+	if tasks.listCalls != calls {
+		t.Fatalf("initial ready refetched: %d calls, want %d", tasks.listCalls, calls)
+	}
 	tasks.items[0].Title = "Diubah pengguna lain"
+	w.event("change")
+	apply()
 	tick.Frame() // Window.Update also schedules a new frame after its callback.
 	tick.Advance(time.Second)
 	for h.app.inflight > 0 {
@@ -150,5 +163,102 @@ func TestRealtimeReplacementReconnectAndDraftPreservation(t *testing.T) {
 	apply()
 	if h.app.realtime.connected {
 		t.Fatal("stopped session callback was accepted")
+	}
+}
+
+// Moving quickly between Untukku and a Space must not tear down the stream
+// (it is per period on the server) nor refetch every cache on each initial
+// "ready"; only a real change or a reconnect after a drop refreshes.
+func TestRealtimeSpaceSwitchDoesNotRefetchStorm(t *testing.T) {
+	h, tasks := taskHarness(t)
+	f := &realtimeTestAPI{taskTestAPI: tasks, watches: make(chan realtimeTestWatch, 8)}
+	h.app.api = f
+	t.Cleanup(h.app.stopRealtime)
+	tick := ui.NewTester(h.app.tickRealtime, 1000, 700)
+	nextWatch := func() realtimeTestWatch {
+		t.Helper()
+		select {
+		case w := <-f.watches:
+			return w
+		case <-time.After(time.Second):
+			t.Fatal("stream not started")
+			return realtimeTestWatch{}
+		}
+	}
+	apply := func() {
+		t.Helper()
+		select {
+		case fn := <-h.queue:
+			fn()
+		case <-time.After(time.Second):
+			t.Fatal("stream callback not queued")
+		}
+	}
+	w := nextWatch()
+	for h.app.inflight > 0 {
+		apply()
+	}
+	w.event("ready")
+	apply()
+	tick.Frame()
+	tick.Advance(time.Second)
+	for h.app.inflight > 0 {
+		apply()
+	}
+	calls := tasks.listCalls
+	// A Space to switch to, on the Space page as the app would show it.
+	space := api.Space{ID: id.New(), PeriodID: h.app.periodID, Name: "Media dan Teknologi", Kind: api.SpaceDivision}
+	h.app.access.spaces = []api.Space{space}
+	// Eight quick switches: Untukku <-> Space. The same stream stays up.
+	for i := 0; i < 4; i++ {
+		h.app.router.Push(PathSpaces)
+		h.app.access.selected = space.ID
+		tick.Frame()
+		tick.Advance(time.Second)
+		h.app.router.Push(PathUntukku)
+		tick.Frame()
+		tick.Advance(time.Second)
+		for h.app.inflight > 0 {
+			apply()
+		}
+	}
+	select {
+	case extra := <-f.watches:
+		t.Fatalf("Space switch opened a new stream (period %v space %v)", extra.period, extra.space)
+	default:
+	}
+	if w.ctx.Err() != nil {
+		t.Fatal("Space switch cancelled the stream")
+	}
+	if tasks.listCalls != calls {
+		t.Fatalf("Space switch refetched tasks: %d calls, want %d", tasks.listCalls, calls)
+	}
+	// A real change still refreshes at once.
+	tasks.items[0].Title = "Diubah pengguna lain"
+	w.event("change")
+	apply()
+	tick.Frame()
+	tick.Advance(time.Second)
+	for h.app.inflight > 0 {
+		apply()
+	}
+	if tasks.listCalls != calls+1 {
+		t.Fatalf("change did not refresh: %d calls, want %d", tasks.listCalls, calls+1)
+	}
+	// A reconnect after a drop catches up what it missed.
+	calls = tasks.listCalls
+	w.end <- errors.New("proxy disconnected")
+	apply()
+	h.app.realtime.retryAt = time.Time{}
+	tick.Frame()
+	w2 := nextWatch()
+	w2.event("ready")
+	apply()
+	tick.Frame()
+	for h.app.inflight > 0 {
+		apply()
+	}
+	if tasks.listCalls != calls+1 {
+		t.Fatalf("reconnect ready did not refresh: %d calls, want %d", tasks.listCalls, calls+1)
 	}
 }

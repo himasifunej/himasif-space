@@ -2,6 +2,7 @@ package appui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -252,6 +253,47 @@ func TestBirthdayManagement(t *testing.T) {
 	h.settle()
 	if len(f.actions) != 4 || f.actions[3].Action != "savePerson" || h.app.birthday.draft != nil {
 		t.Fatal("save")
+	}
+}
+
+// The Data tab pages the roster (386 people on SpaceDev), filters with the
+// pre-computed search key, and returns to page 1 when the search changes.
+func TestBirthdayDataPaginationAndSearch(t *testing.T) {
+	h, f := birthdayHarness(t)
+	h.tt.SetSize(1440, 4000)
+	f.dashboard.Settings.Source = "space"
+	f.dashboard.People = nil
+	for i := range 95 {
+		f.dashboard.People = append(f.dashboard.People, api.BirthdayPerson{ID: id.New(), Name: fmt.Sprintf("Orang %03d", i), Cohort: "2025", MonthDay: "05-10"})
+	}
+	h.app.openBirthdays()
+	h.settle()
+	h.clickScrolled("Kelola program")
+	h.click("Data")
+	h.settle()
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Menampilkan 1–40 dari 95") {
+		t.Fatalf("first page header: %q", h.tt.Texts())
+	}
+	if !h.tt.HasText("Orang 000") || h.tt.HasText("Orang 040") {
+		t.Fatalf("page 1 shows the wrong rows: %q", h.tt.Texts())
+	}
+	h.click("Berikutnya")
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Menampilkan 41–80 dari 95") {
+		t.Fatalf("second page: %q", h.tt.Texts())
+	}
+	h.click("Berikutnya")
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Menampilkan 81–95 dari 95") {
+		t.Fatalf("last page: %q", h.tt.Texts())
+	}
+	// A new search goes back to page 1 and narrows the results.
+	h.app.birthday.query = "Orang 090"
+	h.tt.Frame()
+	h.tt.Frame()
+	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Menampilkan 1–1 dari 1") || !h.tt.HasText("Orang 090") {
+		t.Fatalf("search result: %q", h.tt.Texts())
+	}
+	if h.app.birthday.page != 0 {
+		t.Fatalf("search kept page %d", h.app.birthday.page)
 	}
 }
 
