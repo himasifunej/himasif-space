@@ -51,18 +51,19 @@ func (s *Server) RunScheduler(ctx context.Context) {
 }
 
 type scheduledSource struct {
-	kind             string
-	id               id.ID
-	space            *id.ID
-	version          int64
-	title, zone      string
-	created, updated time.Time
-	due              time.Time
-	dateOnly         bool
-	recipients       []id.ID
-	overdueAlso      []id.ID // a Medhum design's PJ Humas hears of a missed Deadline (PRD MED-14)
-	minutes          []int
-	policy           api.NotificationPolicy
+	kind                string
+	id                  id.ID
+	space               *id.ID
+	version             int64
+	title, zone         string
+	assignee, spaceName string
+	created, updated    time.Time
+	due                 time.Time
+	dateOnly            bool
+	recipients          []id.ID
+	overdueAlso         []id.ID // a Medhum design's PJ Humas hears of a missed Deadline (PRD MED-14)
+	minutes             []int
+	policy              api.NotificationPolicy
 }
 
 func (s *Server) schedule(ctx context.Context) error {
@@ -143,16 +144,17 @@ func (s *Server) schedule(ctx context.Context) error {
 				message := deliveryMessage{Key: "reminder", Args: []string{src.title}}
 				recipients := src.recipients
 				if src.kind == "task" {
-					overdue := !src.dateOnly && slot.After(src.due)
-					if src.dateOnly {
-						d := src.due.In(loc)
-						overdue = slot.In(loc).Format("2006-01-02") > d.Format("2006-01-02")
-					}
+					dueDay := time.Date(src.due.In(loc).Year(), src.due.In(loc).Month(), src.due.In(loc).Day(), 0, 0, 0, 0, loc)
+					slotDay := time.Date(slot.In(loc).Year(), slot.In(loc).Month(), slot.In(loc).Day(), 0, 0, 0, 0, loc)
+					days := int(slotDay.Sub(dueDay).Hours() / 24)
+					overdue := days > 0
+					remaining := -days
 					if overdue {
-						body = "Tugas melewati tenggat: " + src.title
 						message.Key = "overdue"
 						recipients = append(slices.Clone(recipients), src.overdueAlso...)
+						remaining = days
 					}
+					message.Args = []string{src.title, taskDeadlineText(src.due, src.dateOnly, loc), taskReminderRemaining(remaining, overdue), src.assignee, src.spaceName, s.cardLink("task", src.id)}
 				}
 				if err := s.enqueue(ctx, q, key, src.kind, src.id, src.version, src.space, src.title, body, src.zone, slot, recipients, scheduledChannels(src.kind), message); err != nil {
 					return err
@@ -259,7 +261,7 @@ func (s *Server) scheduleSources(ctx context.Context, q store.Querier) ([]schedu
 	if err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `select t.id,(select ts.space_id from task_spaces ts join spaces sp on sp.id=ts.space_id where ts.task_id=t.id order by (sp.code='medhum') desc,(sp.kind='division') desc,sp.id limit 1),t.notification_revision,t.title,p.time_zone,t.created_at,t.updated_at,coalesce(t.deadline_at,t.deadline_date::timestamp at time zone p.time_zone),t.deadline_date is not null,t.assignee_id,coalesce(tp.task_days,np.task_days,'{2,1,0}'::integer[]),coalesce(tp.local_hour,np.local_hour,6),coalesce(tp.local_minute,np.local_minute,0),coalesce(tp.overdue_days,np.overdue_days,1),(select mc.humas_pj_id from medhum_contents mc where mc.design_task_id=t.id) from tasks t join periods p on p.id=t.period_id left join notification_policies np on np.period_id=t.period_id and np.division_id=t.owner_division_id left join task_notification_policies tp on tp.task_id=t.id where p.status<>'closed' and t.progress in ('todo','doing') and not exists(select 1 from tasks f where f.forwarded_from_task_id=t.id)`)
+	rows, err = q.Query(ctx, `select t.id,sp.space_id,coalesce(sp.name,''),t.notification_revision,t.title,p.time_zone,t.created_at,t.updated_at,coalesce(t.deadline_at,t.deadline_date::timestamp at time zone p.time_zone),t.deadline_date is not null,t.assignee_id,u.display_name,coalesce(tp.task_days,np.task_days,'{2,1,0}'::integer[]),coalesce(tp.local_hour,np.local_hour,6),coalesce(tp.local_minute,np.local_minute,0),coalesce(tp.overdue_days,np.overdue_days,1),(select mc.humas_pj_id from medhum_contents mc where mc.design_task_id=t.id) from tasks t join periods p on p.id=t.period_id join users u on u.id=t.assignee_id left join lateral (select ts.space_id,sp.name from task_spaces ts join spaces sp on sp.id=ts.space_id where ts.task_id=t.id order by (sp.code='medhum') desc,(sp.kind='division') desc,sp.id limit 1) sp on true left join notification_policies np on np.period_id=t.period_id and np.division_id=t.owner_division_id left join task_notification_policies tp on tp.task_id=t.id where p.status<>'closed' and t.progress in ('todo','doing') and not exists(select 1 from tasks f where f.forwarded_from_task_id=t.id)`)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +269,7 @@ func (s *Server) scheduleSources(ctx context.Context, q store.Querier) ([]schedu
 		v := scheduledSource{kind: "task"}
 		var uid id.ID
 		var humasPJ *id.ID
-		if err := rows.Scan(&v.id, &v.space, &v.version, &v.title, &v.zone, &v.created, &v.updated, &v.due, &v.dateOnly, &uid, &v.policy.TaskDays, &v.policy.LocalHour, &v.policy.LocalMinute, &v.policy.OverdueDays, &humasPJ); err != nil {
+		if err := rows.Scan(&v.id, &v.space, &v.spaceName, &v.version, &v.title, &v.zone, &v.created, &v.updated, &v.due, &v.dateOnly, &uid, &v.assignee, &v.policy.TaskDays, &v.policy.LocalHour, &v.policy.LocalMinute, &v.policy.OverdueDays, &humasPJ); err != nil {
 			rows.Close()
 			return nil, err
 		}

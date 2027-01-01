@@ -433,6 +433,18 @@ func (s *Server) aiSettleDraft(r *http.Request, u store.User, did id.ID, action 
 			}
 			s.recTaskAction(r.Context(), rec, "review", d.Summary, pl.TaskID, pl.EvidenceID, map[string]any{"status": verdict})
 		}
+	case "settings.notification", "settings.birthday", "settings.whatsapp_template":
+		var pl aiSettingsDraft
+		if err := json.Unmarshal(d.Payload, &pl); err != nil {
+			return out, err
+		}
+		if err := s.aiApplySettingsDraft(r, p, &pl); err != nil {
+			bad("Pengaturan", err)
+		} else {
+			ok(d.Summary)
+			undo, _ := json.Marshal(pl)
+			rec(store.AIAction{Kind: d.Kind, Summary: d.Summary, Undo: undo})
+		}
 	case "evidence":
 		var pl aiDraftEvidence
 		if err := json.Unmarshal(d.Payload, &pl); err != nil {

@@ -17,7 +17,9 @@ import (
 //	ShortDate   9 Des                    a date this year
 //	LongDate    9 Des 2026               across years, archives
 //	DateClock   Rab, 9 Des · 07.00       lists and cards
-//	Full        9 Des 2026 · 07.00 WIB   details, notifications, email, WA
+//	Full        9 Des 2026 · 07.00 WIB   details, notifications, email
+//	DayDate     Sel, 10 Nov 2026         a deadline date without a clock
+//	FullDay     Sel, 10 Nov 2026 · 15.00 WIB   task reminders in WA
 //	DayTitle    Rabu, 9 Desember         Untukku and Agenda day headings
 //	ClockRange  07.00–08.30              a meeting's hours
 //	Relative    hari ini, besok, 3 hari lagi, kemarin
@@ -27,6 +29,8 @@ const (
 	LayoutLongDate  = "2 Jan 2006"
 	LayoutDateClock = "Mon, 2 Jan · 15.04"
 	LayoutFull      = "2 Jan 2006 · 15.04 MST"
+	LayoutDayDate   = "Mon, 2 Jan 2006"
+	LayoutFullDay   = "Mon, 2 Jan 2006 · 15.04 MST"
 	LayoutDayTitle  = "Monday, 2 January"
 )
 
@@ -44,6 +48,12 @@ func DateClock(t time.Time, loc *time.Location) string { return Format(t, loc, L
 
 // Full is "9 Des 2026 · 07.00 WIB".
 func Full(t time.Time, loc *time.Location) string { return Format(t, loc, LayoutFull) }
+
+// DayDate is "Sel, 10 Nov 2026".
+func DayDate(t time.Time, loc *time.Location) string { return Format(t, loc, LayoutDayDate) }
+
+// FullDay is "Sel, 10 Nov 2026 · 15.00 WIB".
+func FullDay(t time.Time, loc *time.Location) string { return Format(t, loc, LayoutFullDay) }
 
 // DayTitle is "Rabu, 9 Desember".
 func DayTitle(t time.Time, loc *time.Location) string { return Format(t, loc, LayoutDayTitle) }

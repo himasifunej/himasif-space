@@ -996,8 +996,11 @@ func (a *App) waField(c *ui.Context, key, label string, value *string, preview s
 func (a *App) saveWAConfig() {
 	st := &a.whatsapp
 	for i, v := range st.templates {
-		if waMissingBody(v) {
+		if waMissingContent(waTemplateKeys[i], v) {
 			st.err = waTemplateLabels[waTemplateKeys[i]] + ": tambahkan [Isi pesan] agar isi pesan tetap terlihat."
+			if waTemplateKeys[i] == "reminder" {
+				st.err = waTemplateLabels[waTemplateKeys[i]] + ": tambahkan [Isi pesan] atau [Judul tugas] agar isi pengingat tetap terlihat."
+			}
 			st.advancedOpen = true
 			st.previewOpen = waTemplateKeys[i] + "|tpl-" + waTemplateKeys[i]
 			return
@@ -1062,13 +1065,18 @@ func (a *App) waPreviewButton(c *ui.Context, pv string) {
 func (a *App) waPreviewDraft(pv string) api.WAPreviewRequest {
 	st := &a.whatsapp
 	kind, _, _ := strings.Cut(pv, "|")
-	// Only templates with [Isi pesan] go: one field missing it must not
-	// keep another field's preview from showing.
+	// Only templates with [Isi pesan] (or [Judul tugas] for the reminder)
+	// go: one field missing it must not keep another field's preview from
+	// showing.
 	templates := a.waTemplatesForServer()
 	for key, v := range templates {
-		if !strings.Contains(v, waBodyToken.token) {
-			delete(templates, key)
+		if strings.Contains(v, waBodyToken.token) {
+			continue
 		}
+		if key == "reminder" && strings.Contains(v, "{judul}") {
+			continue
+		}
+		delete(templates, key)
 	}
 	return api.WAPreviewRequest{Kind: kind, DisplayName: st.name, Language: st.language, Greeting: st.greeting, Templates: templates}
 }

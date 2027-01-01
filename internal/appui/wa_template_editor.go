@@ -22,12 +22,19 @@ type waToken struct{ token, label, hint string }
 func (t waToken) word() string { return "[" + t.label + "]" }
 
 // waTokens are the values of the messages' templates; [Isi pesan] must be
-// in each.
+// in each, except a task reminder's template that uses [Judul tugas]
+// instead.
 var waTokens = []waToken{
-	{"{body}", "Isi pesan", "Isi pengingat atau hasil perintah. Wajib ada."},
+	{"{body}", "Isi pesan", "Isi pengingat atau hasil perintah. Wajib ada, kecuali pengingat tenggat memakai [Judul tugas]."},
 	{"{name}", "Nama bot", "Nama bot dari pengaturan ini."},
 	{"{greeting}", "Sapaan", "Sapaan dari pengaturan ini."},
 	{"{title}", "Judul", "Judul pesan, misalnya nama tugas."},
+	{"{judul}", "Judul tugas", "Judul tugas pada pengingat."},
+	{"{tenggat}", "Tenggat", "Hari, tanggal, dan jam tenggat tugas; tanpa jam bila tugas hanya bertanggal."},
+	{"{sisa}", "Sisa waktu", "H-n, Hari H, atau Lewat N hari."},
+	{"{pj}", "PJ utama", "Nama penanggung jawab utama tugas."},
+	{"{space}", "Space", "Nama Space tugas."},
+	{"{tautan}", "Tautan", "Tautan kartu tugas di Space."},
 }
 
 // waCommandTokens are the values of a custom command's response.
@@ -72,10 +79,40 @@ func waServerWith(tokens []waToken, s string) string {
 	})
 }
 
-// waMissingBody reports whether a template, as typed, would hide the
-// message's content: it is not empty and has no [Isi pesan].
-func waMissingBody(s string) bool {
-	return strings.TrimSpace(s) != "" && !strings.Contains(waServerTemplate(s), waBodyToken.token)
+// waMissingContent reports whether a template, as typed, hides the content
+// it must show: it is not empty and has no [Isi pesan] (a task reminder may
+// use [Judul tugas] instead).
+func waMissingContent(kind, s string) bool {
+	if strings.TrimSpace(s) == "" {
+		return false
+	}
+	text := waServerTemplate(s)
+	if strings.Contains(text, waBodyToken.token) {
+		return false
+	}
+	return kind != "reminder" || !strings.Contains(text, "{judul}")
+}
+
+// waMissingBody reports whether a template, as typed, has no [Isi pesan].
+func waMissingBody(s string) bool { return waMissingContent("", s) }
+
+// waTemplateKindOf reads the message kind out of a template field's key
+// ("tpl-reminder" is "reminder"); other fields have no kind.
+func waTemplateKindOf(key string) string {
+	kind, ok := strings.CutPrefix(key, "tpl-")
+	if !ok {
+		return ""
+	}
+	return kind
+}
+
+// waMissingBodyHint is the warning under a template that would hide its
+// content.
+func waMissingBodyHint(kind string) string {
+	if kind == "reminder" {
+		return "[Isi pesan] atau [Judul tugas] belum ada: tanpa itu isi pengingat tidak terlihat."
+	}
+	return "[Isi pesan] belum ada: tanpa itu isi pengingat atau hasil perintah tidak terlihat."
 }
 
 // waEditorState keeps a text field's selection while a chip takes the
@@ -175,10 +212,10 @@ func (a *App) waTemplateEditor(c *ui.Context, key, label string, value *string, 
 				a.waPreviewButton(c, preview)
 			}
 		})
-		if len(tokens) > 0 && tokens[0] == waBodyToken && waMissingBody(*value) {
+		if len(tokens) > 0 && tokens[0] == waBodyToken && waMissingContent(waTemplateKindOf(key), *value) {
 			ui.Row(c.Key("missing-body")).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Padding(8, 10).Radius(8).Background(t.SurfaceHover).Children(func() {
 				ui.Icon(c, spaceIcon("alert")).Size(14, 14).TextColor(t.Danger)
-				ui.Text(c, "[Isi pesan] belum ada: tanpa itu isi pengingat atau hasil perintah tidak terlihat.").FontSize(12).Grow(1).MinWidth(0)
+				ui.Text(c, waMissingBodyHint(waTemplateKindOf(key))).FontSize(12).Grow(1).MinWidth(0)
 				if spaceButton(c.Key("add-body"), "Tambahkan [Isi pesan]", "plus", false).Padding(2, 8).MinHeight(26).Clicked() {
 					*value = strings.TrimRight(*value, "\n") + "\n" + waBodyToken.word()
 					st.previewOpen = preview
