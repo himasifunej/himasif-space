@@ -66,7 +66,10 @@ func TestBirthdayAccessSettings(t *testing.T) {
 	for _, change := range []func(*api.BirthdaySettings){
 		func(c *api.BirthdaySettings) { c.Time = "24:00" },
 		func(c *api.BirthdaySettings) { c.Time = "" },
+		func(c *api.BirthdaySettings) { c.Time = "7:10" },
 		func(c *api.BirthdaySettings) { c.FollowUp = "07:60" },
+		func(c *api.BirthdaySettings) { c.FollowUp = "7:11" },
+		func(c *api.BirthdaySettings) { c.FollowUp = c.Time },
 		func(c *api.BirthdaySettings) { c.GroupText = "{nama}" },
 		func(c *api.BirthdaySettings) { c.Letter = "{daftar}" },
 	} {
