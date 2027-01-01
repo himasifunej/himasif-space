@@ -5,9 +5,30 @@ import (
 	"strings"
 )
 
+// waTaskTokens are the tokens only a task reminder fills in.
+var waTaskTokens = []string{"{judul}", "{tenggat}", "{sisa}", "{pj}", "{space}", "{tautan}"}
+
+// waUsesTaskTokens reports whether a template names a task reminder token.
+func waUsesTaskTokens(template string) bool {
+	for _, token := range waTaskTokens {
+		if strings.Contains(template, token) {
+			return true
+		}
+	}
+	return false
+}
+
 func renderWAText(c api.WAConnection, kind, title, body string, values ...map[string]string) string {
 	template := c.Templates[kind]
 	if template == "" {
+		template = "{body}"
+	}
+	// Meetings, notulen and notices also travel through the reminder
+	// template, without task values. A custom template built on task tokens
+	// falls back to the body there so no raw {judul} or {sisa} reaches the
+	// group.
+	hasTaskValues := len(values) > 0 && values[0]["judul"] != ""
+	if kind == "reminder" && !hasTaskValues && waUsesTaskTokens(template) {
 		template = "{body}"
 	}
 	// Body is mandatory even for configurations written by an earlier version;

@@ -97,6 +97,34 @@ func TestWAReminderTemplateWithoutBody(t *testing.T) {
 	}
 }
 
+// A meeting, notulen or notice also uses the reminder template, but carries
+// no task values. A custom reminder built on task tokens must fall back to
+// the body there so raw placeholders never reach the group.
+func TestWAReminderTemplateWithoutTaskValues(t *testing.T) {
+	conn := api.WAConnection{DisplayName: "Bot Mediatek", Greeting: "Halo", Language: "id", Templates: map[string]string{"reminder": "{greeting}\n{sisa} {judul} — {tenggat} (PJ: {pj})"}}
+	title, body := waDeliveryText("id", "reminder", "Rapat mingguan", "old", []string{"Rapat mingguan"})
+	if title != "Rapat mingguan" {
+		t.Fatalf("non-task title = %q", title)
+	}
+	rendered := renderWAText(conn, "reminder", title, body, map[string]string{})
+	want := "Bot Mediatek\nHalo\nPengingat: Rapat mingguan"
+	if rendered != want {
+		t.Fatalf("non-task reminder rendered\n%q\nwant\n%q", rendered, want)
+	}
+	for _, raw := range []string{"{judul}", "{tenggat}", "{sisa}", "{pj}", "{space}", "{tautan}"} {
+		if strings.Contains(rendered, raw) {
+			t.Fatalf("raw token %q leaked: %q", raw, rendered)
+		}
+	}
+
+	// Without any values passed the same fallback applies.
+	conn.Templates["reminder"] = "{sisa} {judul} — {tenggat}"
+	rendered = renderWAText(conn, "reminder", "Notulen rapat", "Notulen belum diisi: Rapat mingguan")
+	if strings.Contains(rendered, "{judul}") || !strings.Contains(rendered, "Notulen belum diisi: Rapat mingguan") {
+		t.Fatalf("notulen reminder = %q", rendered)
+	}
+}
+
 // Only a reminder may leave out {body}; every other kind still needs it.
 func TestWATemplateValidation(t *testing.T) {
 	for _, kind := range []string{"ping", "reply", "weekly", "followup"} {
