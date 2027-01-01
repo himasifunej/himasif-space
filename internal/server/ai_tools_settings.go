@@ -91,7 +91,7 @@ func init() {
 		Schema: map[string]any{"type": "object", "properties": map[string]any{"board": mcpString("Space (board) divisi tujuan. Kosong: satu-satunya Space divisi.")}}}, mcpBacaTemplateWA)
 
 	registerMCPTool(ai.Tool{Name: "siapkan_template_wa", Title: "Siapkan template WhatsApp", Scope: api.ScopeWATemplatesWrite, Annotations: ai.Write,
-		Description: ai.Desc("Menyiapkan draf perubahan nama bot, sapaan, bahasa, atau templat pesan bot WhatsApp divisi. Templat boleh memakai {body} (wajib), {judul}, {tenggat}, {sisa}, {pj}, {space}, {tautan}, {title}, {name}, {greeting}. "+aiDraftHow+
+		Description: ai.Desc("Menyiapkan draf perubahan nama bot, sapaan, bahasa, atau templat pesan bot WhatsApp divisi. Templat boleh memakai {body} (wajib, kecuali reminder boleh {judul}), {judul}, {tenggat}, {sisa}, {pj}, {space}, {tautan}, {title}, {name}, {greeting}. "+aiDraftHow+
 			" Bot tidak disambungkan, diputus, atau dikirimi pesan.",
 			"pengurus ingin mengubah nama, sapaan, bahasa, atau templat pesan bot WhatsApp setelah membaca templatnya.", "untuk menyambungkan, memutus bot, kirim pesan, tes pesan, QR, hapus data, auth, secret, deploy.", aiDraftBefore),
 		Schema: map[string]any{"type": "object", "properties": map[string]any{
