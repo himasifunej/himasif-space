@@ -21,6 +21,17 @@ func TestWATokenWords(t *testing.T) {
 	if !waMissingBody("SIAP!") || waMissingBody("") || waMissingBody("[isi pesan]\nSIAP!") || waMissingBody("{body}") {
 		t.Fatal("waMissingBody")
 	}
+	// A task reminder may carry its content through [Judul tugas] instead
+	// of [Isi pesan]; every other kind still needs [Isi pesan].
+	if waMissingContent("reminder", "[Judul tugas] — [Tenggat]") || !waMissingContent("reminder", "tanpa isi") {
+		t.Fatal("reminder content check")
+	}
+	if !waMissingContent("reply", "[Judul tugas]") || waMissingContent("reply", "[Isi pesan]") {
+		t.Fatal("reply content check")
+	}
+	if waTemplateKindOf("tpl-reminder") != "reminder" || waTemplateKindOf("wa-name") != "" {
+		t.Fatal("waTemplateKindOf")
+	}
 }
 
 // A template saved by an earlier version opens with words, not {body}.
@@ -42,7 +53,7 @@ func TestWALegacyTemplateLoads(t *testing.T) {
 // field loses the focus, moves to the next field typed in, and closes
 // with Tutup pratinjau. Chips insert their word where the caret is.
 func TestWATemplateEditor(t *testing.T) {
-	h := waHarness(t, 1440, 1600, "connected", true, []bool{true})
+	h := waHarness(t, 1440, 2600, "connected", true, []bool{true})
 	// The kadiv has linked their own number: until then that panel leads
 	// the page and pushes the templates below this window.
 	h.app.whatsapp.linkStatus = &api.WALinkStatus{Linked: true}

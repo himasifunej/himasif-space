@@ -61,8 +61,12 @@ func waPreviewText(conn api.WAConnection, kind, division string) string {
 	const task = "#T12 Poster open recruitment"
 	switch kind {
 	case "reminder", "overdue":
-		title, body := waDeliveryText(conn.Language, kind, "", "", []string{task})
-		return renderWAText(conn, "reminder", title, body)
+		args := []string{task, "Sel, 10 Nov 2026 · 15.00 WIB", "H-2", "Aruna", division, "https://space.test/t/T12"}
+		if kind == "overdue" {
+			args[2] = "Lewat 3 hari"
+		}
+		title, body := waDeliveryText(conn.Language, kind, "", "", args)
+		return renderWAText(conn, "reminder", title, body, map[string]string{"judul": args[0], "tenggat": args[1], "sisa": args[2], "pj": args[3], "space": args[4], "tautan": args[5]})
 	case "ping":
 		return renderWAText(conn, "ping", "Ping · "+division, "Mohon perbarui progres tugas hari ini.")
 	case "reply":

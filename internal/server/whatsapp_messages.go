@@ -6,7 +6,27 @@ import (
 	"strings"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/timeutil"
+	"strconv"
+	"time"
 )
+
+func taskDeadlineText(due time.Time, dateOnly bool, loc *time.Location) string {
+	if dateOnly {
+		return timeutil.DayDate(due, loc) + " · tanpa jam"
+	}
+	return timeutil.FullDay(due, loc)
+}
+
+func taskReminderRemaining(days int, overdue bool) string {
+	if overdue {
+		return "Lewat " + strconv.Itoa(days) + " hari"
+	}
+	if days == 0 {
+		return "Hari H"
+	}
+	return "H-" + strconv.Itoa(days)
+}
 
 type waLanguageKey struct{}
 type waPhrase struct{ id, en string }
@@ -138,6 +158,14 @@ func waDeliveryText(language, key, title, body string, args []string) (string, s
 	}
 	switch {
 	case key == "reminder" || key == "overdue":
+		if len(args) >= 6 {
+			status, taskTitle, due, remaining, assignee, space := args[2], args[0], args[1], args[2], args[3], args[4]
+			if key == "overdue" {
+				status = remaining
+			}
+			body = fmt.Sprintf("%s\nTugas: %s\nTenggat: %s\nPJ utama: %s\nSpace: %s", status, taskTitle, due, assignee, space)
+			return taskTitle, body
+		}
 		if len(args) == 1 {
 			return args[0], waTextLanguage(language, key, args[0])
 		}
