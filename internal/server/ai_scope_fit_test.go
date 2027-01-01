@@ -181,3 +181,84 @@ func TestAIScopeFitFollowsCapabilities(t *testing.T) {
 		t.Errorf("Bendahara ping reason %q", b[api.ScopePingSend].Reason)
 	}
 }
+
+// #121: a BPH monitor opens the Kaderisasi Space read-mostly (monitor),
+// not as its member, so settings:birthday:read/write must not be offered
+// to them (#121, found on SpaceDev); a Kaderisasi member gets both.
+func TestAIScopeFitBirthdayNeedsKaderisasiMember(t *testing.T) {
+	o := newOrg(t)
+	o.srv.now = func() time.Time { return aiNow }
+	kaderKadiv, _ := o.kadiv("kader", "bdg-kadiv@himasif.test")
+	kaderTok, _ := o.join(kaderKadiv, o.period.ID, "kader", "bdg-anggota@himasif.test", "Anggota Kader")
+	bphTok, bphAcc := o.join(o.admin, o.period.ID, "bph", "bdg-bph@himasif.test", "Bima BPH")
+	if c := o.call("POST", "/api/periods/"+o.period.ID.String()+"/monitors", o.admin, api.MonitorGrantRequest{UserID: bphAcc.User.ID}, nil); c != 201 && c != 200 {
+		t.Fatalf("grant monitor = %d", c)
+	}
+	fit := func(tok string) map[string]api.AIScopeFit {
+		t.Helper()
+		var out api.List[api.AIScopeFit]
+		if c := o.call("GET", "/api/me/ai-scopes", tok, nil, &out); c != 200 {
+			t.Fatalf("ai-scopes = %d", c)
+		}
+		m := map[string]api.AIScopeFit{}
+		for _, f := range out.Items {
+			m[f.Scope] = f
+		}
+		return m
+	}
+
+	bph := fit(bphTok)
+	if !bph[api.ScopeMonitorRead].Applies {
+		t.Fatalf("BPH pemantau does not get monitor:read: %+v", bph[api.ScopeMonitorRead])
+	}
+	for _, sc := range []string{api.ScopeBirthdaySettingsRead, api.ScopeBirthdaySettingsWrite} {
+		if f := bph[sc]; f.Applies || f.Reason != fitNotKader {
+			t.Errorf("BPH pemantau %s = %+v, want applies false with %q", sc, f, fitNotKader)
+		}
+	}
+
+	kader := fit(kaderTok)
+	for _, sc := range []string{api.ScopeBirthdaySettingsRead, api.ScopeBirthdaySettingsWrite} {
+		if f := kader[sc]; !f.Applies || f.Reason != "" {
+			t.Errorf("anggota Kaderisasi %s = %+v, want applies true", sc, f)
+		}
+	}
+}
+
+// #121: the per-Space rule behind settings:birthday:read/write, without a
+// database: only the member's own, open Kaderisasi Space counts.
+func TestAIScopeFitBirthdayRuleByAccess(t *testing.T) {
+	kader := api.Space{ID: id.New(), Kind: api.SpaceDivision, Access: api.AccessMember,
+		Capabilities: []string{api.CapSpaceRead}, Divisions: []api.Division{{Slug: "kader", Name: "Kaderisasi"}}}
+	why := func(v api.Space, monitor, reflections bool) map[string]string {
+		return aiScopeWhy([]api.Space{v}, monitor, reflections)
+	}
+	for _, sc := range []string{api.ScopeBirthdaySettingsRead, api.ScopeBirthdaySettingsWrite} {
+		if r, bad := why(kader, false, false)[sc]; bad {
+			t.Errorf("member of Kaderisasi: %s refused: %q", sc, r)
+		}
+		// A BPH monitor opens it read-mostly, an archive grant read-only;
+		// neither is a member.
+		mon := kader
+		mon.Access = api.AccessMonitor
+		mon.Capabilities = []string{api.CapSpaceRead, api.CapTasksManage, api.CapWhatsAppManage, api.CapPingSend, api.CapResultsReview}
+		if r := why(mon, true, true)[sc]; r != fitNotKader {
+			t.Errorf("BPH monitor: %s reason = %q, want %q", sc, r, fitNotKader)
+		}
+		arch := kader
+		arch.Access, arch.ReadOnly = api.AccessArchive, true
+		if r := why(arch, false, false)[sc]; r != fitNotKader {
+			t.Errorf("archive: %s reason = %q, want %q", sc, r, fitNotKader)
+		}
+		closed := kader
+		closed.ReadOnly = true
+		if r := why(closed, false, false)[sc]; r != fitNotKader {
+			t.Errorf("closed period: %s reason = %q, want %q", sc, r, fitNotKader)
+		}
+		other := api.Space{ID: id.New(), Kind: api.SpaceDivision, Access: api.AccessMember,
+			Capabilities: []string{api.CapSpaceRead, api.CapTasksManage}, Divisions: []api.Division{{Slug: "mediatek", Name: "Mediatek"}}}
+		if r := why(other, false, false)[sc]; r != fitNotKader {
+			t.Errorf("Mediatek member: %s reason = %q, want %q", sc, r, fitNotKader)
+		}
+	}
+}

@@ -160,6 +160,44 @@ func TestAIBrief(t *testing.T) {
 	has("bph instructions", initialize(bAI), "ringkasan divisi")
 }
 
+// #121: the settings tools have a group of their own in the brief (never
+// "Lainnya"), the scope-group map keeps them under that heading, and the
+// approval part names their drafts in both approval modes.
+func TestAIBriefSettingsGroup(t *testing.T) {
+	scopes := []string{
+		api.ScopeNotificationSettingsRead, api.ScopeNotificationSettingsWrite,
+		api.ScopeWATemplatesRead, api.ScopeWATemplatesWrite,
+		api.ScopeBirthdaySettingsRead, api.ScopeBirthdaySettingsWrite,
+	}
+	for _, sc := range scopes {
+		if aiBriefScopeGroups[sc] != aiBriefSettingsGroup {
+			t.Errorf("scope group for %s = %q, want %q", sc, aiBriefScopeGroups[sc], aiBriefSettingsGroup)
+		}
+	}
+	c := &aiCaller{conn: store.AIConnection{Name: "Muse", Scopes: scopes}}
+	br := buildAIBrief("Uji", aiProfile{fit: map[string]bool{}}, c)
+	group := "- " + aiBriefSettingsGroup + " (draf): `baca_pengaturan_notifikasi`, `siapkan_pengaturan_notifikasi`, `baca_template_wa`, `siapkan_template_wa`, `baca_pengaturan_ulang_tahun`, `siapkan_pengaturan_ulang_tahun`"
+	if !strings.Contains(br.Teks, group) {
+		t.Errorf("brief lacks the settings group %q:\n%s", group, br.Teks)
+	}
+	if strings.Contains(br.Teks, "- Lainnya") {
+		t.Errorf("a settings tool fell into Lainnya:\n%s", br.Teks)
+	}
+	chat := "- Alat siapkan_* " + aiApprovalDrafts + " hanya membuat draf dan menjawab dengan draft_id"
+	if !strings.Contains(br.Teks, chat) {
+		t.Errorf("brief lacks the chat approval sentence %q:\n%s", chat, br.Teks)
+	}
+	c.conn.ConfirmInSpace = true
+	br = buildAIBrief("Uji", aiProfile{fit: map[string]bool{}}, c)
+	space := "- Ia menyalakan \"Selalu minta persetujuanku di Space\" untuk koneksi ini. Alat siapkan_* " + aiApprovalDrafts + " hanya membuat draf dan memberi tautanKonfirmasi"
+	if !strings.Contains(br.Teks, space) {
+		t.Errorf("brief lacks the Space approval sentence %q:\n%s", space, br.Teks)
+	}
+	if want := "(tugas, Ping, tinjauan, setor bukti, pengaturan notifikasi/template WA/Ulang Tahun)"; !strings.Contains(aiApprovalDrafts, want) {
+		t.Errorf("aiApprovalDrafts = %q", aiApprovalDrafts)
+	}
+}
+
 // aiConn reads a connection for unit checks.
 func (o *org) aiConn(id interface{ String() string }) store.AIConnection {
 	o.t.Helper()
