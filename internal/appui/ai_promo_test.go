@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -51,9 +52,13 @@ func TestAIPromoSidebarEntry(t *testing.T) {
 		h.want(s.text)
 	}
 	h.want("Begitu terhubung, Space mengirim brief singkat sesuai peranmu ke AI-mu, jadi kamu tidak perlu menjelaskan apa itu Space.")
+	h.want(aiSettingsNote)
 	h.click("Kadiv & 45")
 	h.want("“Ping anggota yang belum setor bukti minggu ini.”")
 	h.want("bertanya dulu di chat")
+	h.want("“Ubah jadwal Pengingat tugas jadi H-2 dan H-1, jam 7 pagi.”")
+	h.want("Draf jadwal Pengingat")
+	h.want(aiSettingsNote)
 	h.dontWant("“Ingatkan aku Kamis jam 7 malam setor bukti poster.”")
 	h.click("BPH")
 	h.want("“Ringkas kemajuan divisi yang kupantau.”")
@@ -77,6 +82,21 @@ func TestAIPromoSidebarEntry(t *testing.T) {
 	h.settle()
 	if h.app.router.Path() != PathPengaturan || h.app.chrome.settingsTab != "Integrasi" {
 		t.Fatalf("Kelola opened %s %q", h.app.router.Path(), h.app.chrome.settingsTab)
+	}
+}
+
+// #121: the intro also says an AI may read and prepare drafts of the
+// reminder schedule, the WhatsApp bot templates and the Kaderisasi birthday
+// settings, each change still approved by the member and in Riwayat AI.
+func TestAIPromoSettingsNote(t *testing.T) {
+	h, _ := promoHarness(t, 1440, 900)
+	h.click("Hubungkan AI")
+	h.settle()
+	h.want(aiSettingsNote)
+	for _, s := range []string{"jadwal Pengingat tugas", "template bot WhatsApp", "pengaturan Ulang Tahun Kaderisasi", "persetujuanmu", "Riwayat AI"} {
+		if !strings.Contains(aiSettingsNote, s) {
+			t.Errorf("aiSettingsNote lacks %q", s)
+		}
 	}
 }
 

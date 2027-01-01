@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/himasifunej/himasif-space/internal/api"
 	"github.com/himasifunej/himasif-space/internal/id"
 )
@@ -265,5 +266,142 @@ func TestProkerCreateForm(t *testing.T) {
 	}
 	if h.app.proker.divisionOnly {
 		t.Error("main note defaults to the division")
+	}
+}
+
+// Opsi A (canvas fbee589a9457): Ulang Tahun opens as a uniform full detail
+// page inside the same Program Kerja shell (0px header shift) with the same
+// "← Program Kerja" back link as a regular proker, horizontal sub-tabs
+// filtered by Kaderisasi vs BPH read-only permissions, and clean return to
+// the Proker list on both desktop (1440) and phone (390).
+func TestProkerBirthdayOpsiAFlow(t *testing.T) {
+	roles := []struct {
+		name     string
+		slug     string
+		divName  string
+		readOnly bool
+	}{
+		{name: "kaderisasi", slug: "kader", divName: "Kaderisasi", readOnly: false},
+		{name: "bph", slug: "bph", divName: "BPH", readOnly: true},
+	}
+	for _, role := range roles {
+		for _, size := range [][2]int{{1440, 900}, {390, 844}} {
+			t.Run(role.name, func(t *testing.T) {
+				h, sp := newSpaceTabsHarness(t, &fakePreferences{})
+				bf := &birthdayFake{fakeAPI: h.api, dashboard: api.BirthdayDashboard{
+					Today: "2026-12-31", CanConfirm: true, CanManage: true, CanEdit: true,
+					Settings: api.BirthdaySettings{Source: "sheets", Enabled: true, Letter: "Halo {nama}"},
+					People: []api.BirthdayPerson{
+						{ID: id.New(), Name: "Nadia Contoh", Cohort: "2024", MonthDay: "12-31", Phone: "628120001"},
+						{ID: id.New(), Name: "Raka Contoh", Cohort: "2025", MonthDay: "01-01", Phone: "628120002"},
+					},
+				}}
+				h.app.api = bf
+				sp.Name = role.divName
+				sp.Divisions[0].Name = role.divName
+				sp.Divisions[0].Slug = role.slug
+				if !role.readOnly {
+					sp.Roles[0].Roles = []string{api.RoleKadiv}
+				}
+				h.app.access.spaces[0] = sp
+				d := sp.Divisions[0]
+				mainID := id.New()
+				pk := api.Proker{ID: id.New(), PeriodID: h.app.periodID, OwnerDivisionID: d.ID, DivisionName: d.Name, Name: "Mabim (contoh)", NoteID: &mainID}
+				other := api.Proker{ID: id.New(), PeriodID: h.app.periodID, OwnerDivisionID: id.New(), DivisionName: "Humas", Name: "Sosmed (contoh)"}
+				h.app.proker = prokerUIState{
+					period: h.app.periodID, loaded: true, items: []api.Proker{pk, other},
+					detailFor: pk.ID,
+					notes:     []api.Note{{ID: mainID, SpaceID: sp.ID, Title: "Catatan utama Mabim", Kind: api.NoteKindProker, Visibility: api.NoteVisibilityPengurus, Version: 2}},
+				}
+				h.app.chrome.tab = "Proker"
+				h.tt = ui.NewTester(h.app.prokerPage, size[0], size[1])
+				h.tt.Frame()
+				h.settle()
+
+				// List state: Bawaan -> Ulang Tahun card, own proker grid, folded others.
+				for _, want := range []string{"Program Kerja", "Bawaan", "Ulang Tahun", "1 hari ini · 1 besok", "Proker " + role.divName, "1 proker", "Mabim (contoh)", "Proker divisi lain · 1", "baca saja"} {
+					if !h.tt.HasText(want) {
+						t.Fatalf("%s %v list missing %q in %q", role.name, size, want, h.tt.Texts())
+					}
+				}
+				headList, ok := h.tt.Find("Program Kerja")
+				if !ok {
+					t.Fatalf("%s %v: no Program Kerja heading", role.name, size)
+				}
+
+				// Click Ulang Tahun -> uniform detail page with 0px header shift.
+				h.clickScrolled("Ulang Tahun")
+				h.settle()
+				headBday, ok := h.tt.Find("Program Kerja")
+				if !ok || headBday.X != headList.X || headBday.Y != headList.Y {
+					t.Fatalf("%s %v: header jumped from (%v,%v) to (%v,%v)", role.name, size, headList.X, headList.Y, headBday.X, headBday.Y)
+				}
+				bdayBack, ok := h.tt.Find("Kembali ke Program Kerja")
+				if !ok {
+					t.Fatalf("%s %v: missing back link on Ulang Tahun detail", role.name, size)
+				}
+				if h.tt.HasText("Proker divisi lain · 1") {
+					t.Fatalf("%s %v: proker list still rendered beside Ulang Tahun detail", role.name, size)
+				}
+				for _, tab := range []string{"Ringkasan", "Kalender", "Riwayat"} {
+					if _, ok := h.tt.Find(tab); !ok {
+						t.Fatalf("%s %v: missing sub-tab %q", role.name, size, tab)
+					}
+				}
+				if role.readOnly {
+					if !h.tt.HasText("Hanya baca") {
+						t.Fatalf("%s %v: missing read-only indicator", role.name, size)
+					}
+					for _, blocked := range []string{"Data", "PJ", "Pengaturan", "Siapkan ucapan", "Sudah diucapkan"} {
+						if _, ok := h.tt.Find(blocked); ok {
+							t.Fatalf("%s %v: %q must not appear for BPH", role.name, size, blocked)
+						}
+					}
+					if h.tt.HasText("Halo Nadia Contoh") || h.tt.HasText("628120001") {
+						t.Fatalf("%s %v: private letter or phone leaked to BPH", role.name, size)
+					}
+				} else {
+					for _, tab := range []string{"Data", "PJ", "Pengaturan"} {
+						if _, ok := h.tt.Find(tab); !ok {
+							t.Fatalf("%s %v: missing Kaderisasi sub-tab %q", role.name, size, tab)
+						}
+					}
+					if !h.tt.HasText("Halo Nadia Contoh") || !h.tt.HasText("Siapkan ucapan") {
+						t.Fatalf("%s %v: missing Kaderisasi greeting actions", role.name, size)
+					}
+					h.click("Data")
+					h.want("Nadia Contoh")
+					h.click("Pengaturan")
+					h.want("Jadwal pengingat")
+				}
+				h.click("Kalender")
+				h.click("Jan")
+				h.want("Raka Contoh")
+				h.click("Riwayat")
+				h.want("Riwayat pengiriman")
+
+				// Back link returns cleanly to Proker list with 0px header shift.
+				h.click("Kembali ke Program Kerja")
+				h.settle()
+				if !h.tt.HasText("Bawaan") || !h.tt.HasText("Mabim (contoh)") || !h.tt.HasText("Proker divisi lain · 1") {
+					t.Fatalf("%s %v: back link did not return to Proker list: %q", role.name, size, h.tt.Texts())
+				}
+				headReturn, _ := h.tt.Find("Program Kerja")
+				if headReturn.X != headList.X || headReturn.Y != headList.Y {
+					t.Fatalf("%s %v: header jumped after return (%v,%v) vs (%v,%v)", role.name, size, headReturn.X, headReturn.Y, headList.X, headList.Y)
+				}
+
+				// Opening a regular proker places the back link at the exact same position as Ulang Tahun detail.
+				h.clickScrolled("Mabim (contoh)")
+				h.settle()
+				prokerBack, ok := h.tt.Find("Kembali ke Program Kerja")
+				if !ok || prokerBack.X != bdayBack.X || prokerBack.Y != bdayBack.Y {
+					t.Fatalf("%s %v: back link mismatch proker (%v,%v) vs birthday (%v,%v)", role.name, size, prokerBack.X, prokerBack.Y, bdayBack.X, bdayBack.Y)
+				}
+				h.click("Kembali ke Program Kerja")
+				h.settle()
+				h.want("Ulang Tahun")
+			})
+		}
 	}
 }

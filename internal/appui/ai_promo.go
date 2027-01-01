@@ -238,6 +238,7 @@ var aiIntroExamples = map[string][]aiExample{
 		{"Buat tugas desain feed untuk Raka, tenggat Jumat.", "Draf tugas", "bertanya dulu di chat"},
 		{"Ping anggota yang belum setor bukti minggu ini.", "Ping disiapkan", "bertanya dulu di chat"},
 		{"Jadikan tindak lanjut di notulen kemarin tugas.", "Draf tugas", "bertanya dulu di chat"},
+		{"Ubah jadwal Pengingat tugas jadi H-2 dan H-1, jam 7 pagi.", "Draf jadwal Pengingat", "bertanya dulu di chat"},
 	},
 	// BPH through an AI reads only the monitor summary (ringkasan_divisi,
 	// monitor:read): figures per Space and workload, never the tasks of
@@ -248,6 +249,13 @@ var aiIntroExamples = map[string][]aiExample{
 		{"Siapa yang bebannya paling berat di divisi yang kupantau?", "Ringkasan BPH", "angka per divisi"},
 	},
 }
+
+// aiSettingsNote is the intro's line on the division settings an AI may
+// read and prepare drafts of, as far as the member's scopes allow: the
+// reminder schedule, the WhatsApp bot templates, and the Kaderisasi
+// birthday settings. Nothing changes before the member approves, and every
+// change is in Riwayat AI (#121).
+const aiSettingsNote = "AI juga bisa membaca dan menyiapkan draf perubahan jadwal Pengingat tugas, template bot WhatsApp, dan pengaturan Ulang Tahun Kaderisasi, sesuai izin yang kamu berikan. Semua perubahan tetap lewat persetujuanmu dulu dan tercatat di Riwayat AI."
 
 // aiSafety are the four lines the intro promises.
 var aiSafety = []struct{ icon, text string }{
@@ -307,6 +315,10 @@ func (a *App) aiStepIntroView(c *ui.Context) {
 				})
 			})
 		}
+	})
+	ui.Row(c.Key("ai-settings")).FillWidth().Gap(8).AlignItems(ui.Start).Children(func() {
+		ui.Icon(c, spaceIcon("settings")).Size(15, 15).Shrink(0).TextColor(t.TextMuted).Margin(2, 0, 0, 0)
+		muted(c, aiSettingsNote).FontSize(13).Grow(1).MinWidth(0)
 	})
 	ui.Column(c.Key("ai-safety")).FillWidth().Gap(8).Padding(12, 14).Radius(10).Background(spaceMix(t.Success, t.Surface, .9)).Border(1, spaceMix(t.Success, t.Border, .7)).Children(func() {
 		for _, s := range aiSafety {

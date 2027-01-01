@@ -11,24 +11,56 @@ import (
 )
 
 // birthdayHeader is the Proker page's title and, while the birthday
-// program is loaded, the Space and day below it (canvas f2edc5446160).
+// program is loaded, the Space and day below it (canvas fbee589a9457 Opsi A).
+// It stays at the exact same position in list, birthday detail, and proker
+// detail views so there is zero layout shift.
 func (a *App) birthdayHeader(c *ui.Context) {
 	s := a.birthday
+	sp := a.selectedSpace()
 	size := float32(26)
 	if viewportMode(c) == layoutDesktop {
 		size = 32
 	}
-	ui.Text(c, "Program Kerja").FontSize(size).Bold()
-	if s != nil {
-		if counts := s.counts; !counts.day.IsZero() {
-			day := counts.day
-			muted(c, fmt.Sprintf("%s · %s, %d %s", a.selectedSpace().Name, longDays[day.Weekday()], day.Day(), monthName(day.Month())))
-		} else if p := a.period(); p != nil {
-			muted(c, fmt.Sprintf("%s · %s", a.selectedSpace().Name, p.Label))
+	ui.Column(c.Key("proker-header")).FillWidth().MinWidth(0).Gap(4).Children(func() {
+		ui.Text(c, "Program Kerja").FontSize(size).Bold()
+		if s != nil && sp != nil {
+			if counts := s.counts; !counts.day.IsZero() {
+				day := counts.day
+				dateText := fmt.Sprintf("%s, %d %s", longDays[day.Weekday()], day.Day(), monthName(day.Month()))
+				if sp.Name != "" {
+					muted(c, sp.Name+" · "+dateText)
+				} else {
+					muted(c, dateText)
+				}
+			} else if p := a.period(); p != nil {
+				if sp.Name != "" {
+					muted(c, fmt.Sprintf("%s · %s", sp.Name, p.Label))
+				} else {
+					muted(c, p.Label)
+				}
+			} else if sp.Name != "" {
+				muted(c, sp.Name)
+			}
+		} else if sp != nil && sp.Name != "" {
+			muted(c, sp.Name)
 		}
-	} else if sp := a.selectedSpace(); sp != nil {
-		muted(c, sp.Name)
+	})
+}
+
+func birthdaySummaryLine(s *birthdayState) string {
+	if s == nil {
+		return "Memuat…"
 	}
+	if counts := s.counts; !counts.day.IsZero() {
+		if counts.done > 0 && counts.done == counts.today {
+			return fmt.Sprintf("%d selesai · %d besok", counts.done, counts.tomorrow)
+		}
+		return fmt.Sprintf("%d hari ini · %d besok", counts.today, counts.tomorrow)
+	}
+	if s.err != "" {
+		return "Buka untuk mencoba lagi"
+	}
+	return "Memuat…"
 }
 
 func (a *App) birthdayCard(c *ui.Context) {
@@ -38,28 +70,30 @@ func (a *App) birthdayCard(c *ui.Context) {
 	if viewportMode(c) == layoutDesktop {
 		pad = 16
 	}
-	summary := "Memuat…"
-	if counts := s.counts; !counts.day.IsZero() {
-		summary = fmt.Sprintf("%d hari ini · %d besok", counts.today, counts.tomorrow)
-		if counts.done > 0 && counts.done == counts.today {
-			summary = fmt.Sprintf("%d selesai · %d besok", counts.done, counts.tomorrow)
-		}
-	} else if s.err != "" {
-		summary = "Buka untuk mencoba lagi"
-	}
-	b := ui.ButtonBase(c.Key("birthday-open")).Label("Ulang Tahun").Row().FillWidth().AlignItems(ui.Center).Gap(14).Padding(pad).Radius(12).Border(1, t.Border).Background(accentSoft(t)).TextColor(t.Accent)
+	summary := birthdaySummaryLine(s)
+	b := ui.ButtonBase(c.Key("birthday-open")).Label("Ulang Tahun").Row().FillWidth().AlignItems(ui.Center).Gap(14).Padding(pad).Radius(12).Border(1, t.Border).Background(accentSoft(t)).TextColor(t.Accent).Transition(motionState)
 	if b.Hovered() {
 		b.BorderColor(t.Accent)
 	}
-	b.FocusRing(b.FocusVisible()).Children(func() {
-		ui.Icon(c, spaceIcon("cake")).Size(28, 28).Shrink(0)
+	b.FocusRing(b.FocusVisible())
+	touchTarget(c, b)
+	b.Children(func() {
+		ui.Box(c).Size(40, 40).Radius(8).Background(t.Surface).Border(1, t.Border).Center().Shrink(0).Children(func() {
+			ui.Icon(c, spaceIcon("cake")).Size(20, 20).TextColor(t.Accent)
+		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, "Ulang Tahun").FontSize(16).FontWeight(600)
+			ui.Text(c, "Ulang Tahun").FontSize(16).FontWeight(600).TextColor(t.Text)
 			muted(c, summary)
 		})
-		ui.Icon(c, spaceIcon("right")).Size(16, 16).Shrink(0)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			if viewportMode(c) == layoutDesktop {
+				muted(c, "Buka").FontSize(12)
+			}
+			ui.Icon(c, spaceIcon("right")).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+		})
 	})
 	if b.Clicked() {
+		a.proker.selected, a.proker.chain = id.Nil, id.Nil
 		if s.closed && !s.busy {
 			a.openBirthdays()
 		} else {
@@ -69,40 +103,6 @@ func (a *App) birthdayCard(c *ui.Context) {
 	}
 }
 
-func (a *App) birthdayPanel(c *ui.Context, own []api.Proker) {
-	_, h := viewSize(c)
-	if viewportMode(c) != layoutDesktop {
-		ui.Column(c).Fill().Children(func() {
-			if h >= 650 && a.birthday.tab == "Ringkasan" {
-				ui.Column(c).FillWidth().Padding(12, 16).Gap(6).Children(func() {
-					a.birthdayHeader(c)
-					a.birthdayCard(c)
-				})
-			}
-			a.birthdayPage(c)
-		})
-		return
-	}
-	ui.Row(c).Fill().Padding(20).Gap(22).Children(func() {
-		ui.Scroll(c.Key("programs")).Grow(1).MinWidth(0).FillHeight().Children(func() {
-			ui.Column(c).FillWidth().Gap(14).Children(func() {
-				a.birthdayHeader(c)
-				a.birthdayCard(c)
-				for _, pk := range own {
-					if spaceButton(c.Key(pk.ID.String()), pk.Name, "folder", false).FillWidth().MinHeight(80).Border(1, c.Theme().Border).Clicked() {
-						a.proker.selected, a.proker.chain = pk.ID, id.Nil
-						a.closeBirthdayPanel()
-						return
-					}
-				}
-			})
-		})
-		if a.birthday != nil {
-			a.birthdayPage(c)
-		}
-	})
-}
-
 func birthdayPersonKey(p api.BirthdayPerson, i int) string {
 	if p.ID != id.Nil {
 		return p.ID.String()
@@ -110,100 +110,174 @@ func birthdayPersonKey(p api.BirthdayPerson, i int) string {
 	return fmt.Sprintf("%s-%d-%s", p.MonthDay, i, p.Name)
 }
 
-func (a *App) birthdaySummary(c *ui.Context) {
+func birthdayPanelBox(c *ui.Context, key string, fn func()) {
+	t := c.Theme()
+	ui.Column(c.Key(key)).FillWidth().MinWidth(0).Padding(16).Gap(12).Radius(12).Background(t.Surface).Border(1, t.Border).Children(fn)
+}
+
+func (a *App) birthdaySummary(c *ui.Context, phone bool) {
 	s := a.birthday
 	day := s.counts.day
 	today, _ := birthdayPeople(s.data, day.Format("01-02"))
 	tomorrow, _ := birthdayPeople(s.data, day.AddDate(0, 0, 1).Format("01-02"))
-	ui.Text(c, "Hari ini").FontSize(20).Bold()
-	if len(today) == 0 {
-		muted(c, "Tidak ada ulang tahun.")
-	} else {
-		for i, p := range today {
-			a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, true)
-		}
-	}
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Wrap().Gap(6).Children(func() {
-		ui.Text(c, fmt.Sprintf("Besok · %d orang", len(tomorrow))).Grow(1).Bold()
-		if spaceButton(c.Key("calendar"), "Kalender", "right", false).Clicked() {
-			s.tab = "Kalender"
-		}
-	})
 	next := day.AddDate(0, 0, 1)
-	muted(c, fmt.Sprintf("%d %s %d", next.Day(), monthName(next.Month()), next.Year()))
-	for i, p := range tomorrow {
-		a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, false)
+
+	todayCard := func() {
+		birthdayPanelBox(c, "bday-today", func() {
+			ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Text(c, fmt.Sprintf("Hari ini · %d orang", len(today))).FontSize(16).Bold().Grow(1).MinWidth(0)
+				muted(c, fmt.Sprintf("%d %s %d", day.Day(), monthName(day.Month()), day.Year())).FontSize(12).Shrink(0)
+			})
+			if len(today) == 0 {
+				muted(c, "Tidak ada ulang tahun.")
+				return
+			}
+			for i, p := range today {
+				a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, true, i > 0)
+			}
+		})
 	}
-	if s.data.CanManage || s.data.CanEdit {
-		if spaceButton(c.Key("manage"), "Kelola program", "", true).FillWidth().Justify(ui.Center).Clicked() {
-			s.tab = "Data"
+	tomorrowCard := func() {
+		birthdayPanelBox(c, "bday-tomorrow", func() {
+			ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Text(c, fmt.Sprintf("Besok · %d orang", len(tomorrow))).FontSize(16).Bold().Grow(1).MinWidth(0)
+				muted(c, fmt.Sprintf("%d %s %d", next.Day(), monthName(next.Month()), next.Year())).FontSize(12).Shrink(0)
+			})
+			if len(tomorrow) == 0 {
+				muted(c, "Tidak ada ulang tahun.")
+				return
+			}
+			for i, p := range tomorrow {
+				a.birthdayPerson(c.Key(birthdayPersonKey(p, i)), p, false, i > 0)
+			}
+		})
+	}
+	stacked := phone
+	if !stacked {
+		if w, _ := viewSize(c); w < tabletMaxWidth {
+			stacked = true
 		}
 	}
-	if spaceButton(c.Key("history"), "Riwayat", "", false).Clicked() {
-		s.tab = "Riwayat"
+	if stacked {
+		ui.Column(c.Key("bday-summary")).FillWidth().MinWidth(0).Gap(12).Children(func() {
+			todayCard()
+			tomorrowCard()
+			a.birthdayStatusCard(c)
+		})
+		return
 	}
+	ui.Row(c.Key("bday-summary")).FillWidth().MinWidth(0).Gap(16).AlignItems(ui.Start).Children(func() {
+		ui.Column(c.Key("bday-main")).Grow(1).MinWidth(0).Gap(16).Children(todayCard)
+		ui.Column(c.Key("bday-side")).Width(340).Shrink(0).Gap(16).Children(func() {
+			tomorrowCard()
+			a.birthdayStatusCard(c)
+		})
+	})
 }
 
-func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today bool) {
+func (a *App) birthdayStatusCard(c *ui.Context) {
+	d := a.birthday.data
+	t := c.Theme()
+	status := "Pengingat nonaktif"
+	badgeText, badgeColor := "Nonaktif", t.TextMuted
+	if d.Settings.Enabled {
+		status = "Jadwal diaktifkan"
+		badgeText, badgeColor = "Aktif", t.Success
+	}
+	if !d.SendingAllowed {
+		status = "Uji coba · pengiriman Space dimatikan di server"
+		badgeText, badgeColor = "Uji coba", t.Warning
+	}
+	birthdayPanelBox(c, "bday-status", func() {
+		ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, "Status pengingat").FontSize(16).Bold().Grow(1).MinWidth(0)
+			prokerBadge(c, badgeText, badgeColor)
+		})
+		row := func(key, label, value string, divider bool) {
+			r := ui.Row(c.Key(key)).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(12)
+			if divider {
+				r.Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
+			}
+			r.Children(func() {
+				muted(c, label).FontSize(13).Grow(1).MinWidth(0)
+				ui.Text(c, value).FontSize(13).TextColor(t.Text).Shrink(0)
+			})
+		}
+		muted(c, status).FontSize(12)
+		row("source", "Sumber data", birthdaySource(d.Settings.Source), true)
+		row("sync", "Sinkronisasi terakhir", birthdayTime(d.LastSync), true)
+		row("send", "Pengiriman terakhir", birthdayTime(d.LastSend), true)
+	})
+}
+
+func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today, divider bool) {
 	s := a.birthday
 	t := c.Theme()
 	done := p.ConfirmedAt != "" || p.ConfirmedBy != ""
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(0, 0, 10, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-		avatar(c, p.Name, 42)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, p.Name).FontSize(16).Bold()
-			if p.Cohort != "" {
-				muted(c, "Angkatan "+p.Cohort)
+	wrap := ui.Column(c).FillWidth().MinWidth(0).Gap(8)
+	if divider {
+		wrap.Padding(12, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
+	}
+	wrap.Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(10).Children(func() {
+			avatar(c, p.Name, 40)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, p.Name).FontSize(15).Bold().MaxLines(2)
+				if p.Cohort != "" {
+					muted(c, "Angkatan "+p.Cohort).FontSize(12)
+				}
+			})
+			if today && !done {
+				ui.Text(c, "●  Belum diucapkan").FontSize(12).TextColor(t.Accent).Shrink(0)
 			}
 		})
-		if today && !done {
-			ui.Text(c, "●  Belum diucapkan").FontSize(13).TextColor(t.Accent)
+		if today && done {
+			detail := "Sudah diucapkan"
+			if p.ConfirmedBy != "" {
+				detail += " · " + p.ConfirmedBy
+			}
+			if p.ConfirmedAt != "" {
+				detail += " · " + birthdayTime(p.ConfirmedAt)
+			}
+			muted(c, detail).FontSize(12)
+			return
+		}
+		if !s.data.CanConfirm || (!today && p.Phone == "") {
+			return
+		}
+		letter := strings.ReplaceAll(s.data.Settings.Letter, "{nama}", p.Name)
+		if today && letter != "" {
+			ui.Column(c).FillWidth().MinWidth(0).Padding(4, 0, 4, 12).Gap(4).BorderWidth(0, 0, 0, 2).BorderColor(t.Border).Children(func() {
+				if !strings.HasPrefix(strings.TrimSpace(letter), "Birthday Letter") {
+					ui.Text(c, "Birthday Letter").FontSize(12).Bold()
+				}
+				ui.Text(c, letter).FontSize(14).LineHeight(1.45).TextColor(t.TextMuted).MaxLines(5)
+			})
+		}
+		ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+			style := func(b ui.Element) ui.Element {
+				if viewportMode(c) != layoutDesktop {
+					b.FillWidth()
+				}
+				return b.MinHeight(40).Justify(ui.Center)
+			}
+			if p.Phone != "" {
+				b := spaceButton(c.Key("prepare"), "Siapkan ucapan", "chat", false)
+				if today {
+					b.Background(t.Accent).TextColor(t.AccentText)
+				}
+				if style(b).Clicked() {
+					s.dialog, s.recipient = "preview", p.ID
+				}
+			}
+			if today && style(spaceButton(c.Key("confirm"), "Sudah diucapkan", "check", true)).Clicked() {
+				s.dialog, s.recipient = "confirm", p.ID
+			}
+		})
+		if s.dialog != "" && s.recipient == p.ID {
+			a.birthdayDialog(c, p, letter, today)
 		}
 	})
-	if today && done {
-		detail := "Sudah diucapkan"
-		if p.ConfirmedBy != "" {
-			detail += " · " + p.ConfirmedBy
-		}
-		if p.ConfirmedAt != "" {
-			detail += " · " + birthdayTime(p.ConfirmedAt)
-		}
-		muted(c, detail)
-		return
-	}
-	if !s.data.CanConfirm || (!today && p.Phone == "") {
-		return
-	}
-	letter := strings.ReplaceAll(s.data.Settings.Letter, "{nama}", p.Name)
-	if today && letter != "" {
-		if !strings.HasPrefix(strings.TrimSpace(letter), "Birthday Letter") {
-			ui.Text(c, "Birthday Letter").FontSize(13).Bold()
-		}
-		ui.Text(c, letter).FontSize(15).LineHeight(1.45).MaxLines(5)
-	}
-	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-		style := func(b ui.Element) ui.Element {
-			if viewportMode(c) != layoutDesktop {
-				b.FillWidth()
-			}
-			return b.MinHeight(44).Justify(ui.Center)
-		}
-		if p.Phone != "" {
-			b := spaceButton(c.Key("prepare"), "Siapkan ucapan", "chat", false)
-			if today {
-				b.Background(t.Accent).TextColor(t.AccentText)
-			}
-			if style(b).Clicked() {
-				s.dialog, s.recipient = "preview", p.ID
-			}
-		}
-		if today && style(spaceButton(c.Key("confirm"), "Sudah diucapkan", "check", true)).Clicked() {
-			s.dialog, s.recipient = "confirm", p.ID
-		}
-	})
-	if s.dialog != "" && s.recipient == p.ID {
-		a.birthdayDialog(c, p, letter, today)
-	}
 }
 
 func (a *App) birthdayDialog(c *ui.Context, p api.BirthdayPerson, letter string, today bool) {

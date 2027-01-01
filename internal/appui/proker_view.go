@@ -50,9 +50,11 @@ type prokerUIState struct {
 	// chain is the meeting whose reminder chain is open (Urus notulen).
 	chain id.ID
 	// allNotes are the period's notes, read once for the cards' counts
-	// (filled notulen and attached notes).
-	allNotes []api.Note
-	notesFor id.ID
+	// (filled notulen and attached notes); noteCounts is the per-proker
+	// tally built with them, so a card reads it in O(1) each frame.
+	allNotes   []api.Note
+	noteCounts map[id.ID]prokerNoteCount
+	notesFor   id.ID
 	// othersOpen folds the other divisions' prokers.
 	othersOpen bool
 	// The create form: open, name, chair and whether the main note is
@@ -66,6 +68,30 @@ type prokerUIState struct {
 	// openNote is a note to open once the Catatan tab of its Space has
 	// loaded its list.
 	openNote id.ID
+}
+
+// prokerNoteCount is a proker's tally of attached notes and filled notulen.
+type prokerNoteCount struct {
+	catatan, filled int
+}
+
+func prokerNoteCounts(notes []api.Note) map[id.ID]prokerNoteCount {
+	counts := make(map[id.ID]prokerNoteCount)
+	for _, n := range notes {
+		if n.Proker == nil {
+			continue
+		}
+		c := counts[n.Proker.ID]
+		if n.Kind == api.NoteKindRapat {
+			if n.Version > 1 {
+				c.filled++
+			}
+		} else {
+			c.catatan++
+		}
+		counts[n.Proker.ID] = c
+	}
+	return counts
 }
 
 func (a *App) prokerService() (ProkerAPI, bool) {
@@ -118,6 +144,7 @@ func (a *App) loadProkerNotes() {
 		return func() {
 			if gen == a.gen && pid == a.periodID && err == nil {
 				st.allNotes = list
+				st.noteCounts = prokerNoteCounts(list)
 			}
 		}
 	})
@@ -327,13 +354,13 @@ func (a *App) prokerPage(c *ui.Context) {
 		divisions = sp.Divisions
 	}
 	own, others := prokerSplit(st.items, divisions)
-	if s := a.birthday; s != nil && !s.closed {
-		a.birthdayPanel(c, own)
-		return
-	}
-	pk := a.prokerByID(st.selected)
-	if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
-		a.loadProkerDetail(*pk)
+	bdayOpen := a.birthday != nil && !a.birthday.closed
+	var pk *api.Proker
+	if !bdayOpen {
+		pk = a.prokerByID(st.selected)
+		if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
+			a.loadProkerDetail(*pk)
+		}
 	}
 	phone := isMobile(c)
 	ui.Scroll(c.Key("proker-scroll")).Fill().Children(func() {
@@ -343,6 +370,18 @@ func (a *App) prokerPage(c *ui.Context) {
 		}
 		body.Children(func() {
 			a.birthdayHeader(c)
+			if bdayOpen {
+				a.birthdayPage(c, phone)
+				return
+			}
+			if pk != nil {
+				if m := a.prokerChainMeeting(); m != nil {
+					a.prokerChainView(c, *pk, *m)
+					return
+				}
+				a.prokerDetail(c, *pk, phone)
+				return
+			}
 			if a.birthday != nil {
 				prokerSectionHead(c, "Bawaan", "")
 				a.birthdayCard(c)
@@ -352,14 +391,6 @@ func (a *App) prokerPage(c *ui.Context) {
 			}
 			if !st.loaded {
 				prokerSkeleton(c)
-				return
-			}
-			if pk != nil {
-				if m := a.prokerChainMeeting(); m != nil {
-					a.prokerChainView(c, *pk, *m)
-					return
-				}
-				a.prokerDetail(c, *pk, phone)
 				return
 			}
 			a.prokerList(c, own, others, phone)
@@ -444,19 +475,8 @@ func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
 func (a *App) prokerOwnCard(c *ui.Context, pk api.Proker) {
 	st := &a.proker
 	t := c.Theme()
-	catatan, filled := 0, 0
-	for _, n := range st.allNotes {
-		if n.Proker == nil || n.Proker.ID != pk.ID {
-			continue
-		}
-		if n.Kind == api.NoteKindRapat {
-			if n.Version > 1 {
-				filled++
-			}
-		} else {
-			catatan++
-		}
-	}
+	counts := st.noteCounts[pk.ID]
+	catatan, filled := counts.catatan, counts.filled
 	var ratio float32
 	if pk.Meetings > 0 {
 		ratio = min(float32(filled)/float32(pk.Meetings), 1)
