@@ -32,10 +32,10 @@ Aturan existing yang dipertahankan:
 | Tugas dan bukti | `daftar_tugasku`, `rekap_setoran`, `daftar_perlu_tinjauan`, `ringkasan_divisi` | `siapkan_tugas`, `siapkan_tugas_banyak`, `siapkan_tinjauan`, `siapkan_setor_bukti` | Chat yes atau Space | scope domain existing |
 | Catatan/proker/list hari-H/refleksi | tool read existing | tool write/proposal existing | Draft/proposal sesuai tool | `notes:*`, `reflections:*` |
 | Pengetahuan | `baca_pengetahuan` | `usulkan_pengetahuan` | Proposal; bukan publish langsung | `knowledge:read`, `knowledge:propose` |
-| Bot/integrasi/status | inventarisasi berikutnya | Tidak ada di fondasi ini | N/A | `integrations:read`下一阶段 |
+| Bot/integrasi/status | inventarisasi berikutnya | Tidak ada di fondasi ini | N/A | `integrations:read` |
 | Pengaturan notifikasi | `baca_pengaturan_notifikasi` | `siapkan_pengaturan_notifikasi` | Chat yes atau Space | `settings:notifications:read/write` |
 | Ulang Tahun | `baca_pengaturan_ulang_tahun` | `siapkan_pengaturan_ulang_tahun` | Chat yes atau Space | `settings:birthday:read/write` |
-| Template WhatsApp | inventarisasi berikutnya | Tidak ada di fondasi ini | Draft wajib nanti | `settings:whatsapp_templates:read/write`下一阶段 |
+| Template WhatsApp | `baca_template_wa` | `siapkan_template_wa` | Chat yes atau Space | `settings:whatsapp_templates:read/write` |
 | Auth/OAuth/role/permission | Dilarang | Dilarang | Tidak dapat dibuka | tidak ada scope |
 | Secrets/deploy/prod | Dilarang | Dilarang | Tidak dapat dibuka | tidak ada scope |
 | Kirim WA/publish/test message | Status read saja nanti | Dilarang di tahap ini | Tidak dapat dibuka | tidak ada scope write |
@@ -49,13 +49,22 @@ Tool baru tidak menampilkan data telepon, identitas penyetuju, secret, token kon
 - `settings:notifications:write`: menyiapkan draf perubahan jadwal; tidak menjalankan tanpa persetujuan.
 - `settings:birthday:read`: membaca pengaturan Ulang Tahun yang aman untuk Kaderisasi.
 - `settings:birthday:write`: menyiapkan draf pengaturan Ulang Tahun; tidak menjalankan tanpa persetujuan.
+- `settings:whatsapp_templates:read`: membaca nama bot, sapaan, bahasa, dan templat pesan WhatsApp divisi (tanpa secret, kredensial, QR, sesi, atau grup).
+- `settings:whatsapp_templates:write`: menyiapkan draf perubahan nama/sapaan/bahasa/templat bot WhatsApp divisi; tidak menghubungkan, memutus, atau mengirim pesan.
 
-Scope baru ditambahkan ke `AIScopesIssued` sehingga personal token dan OAuth dapat memberikannya. Role-fit masih menentukan scope mana yang ditawarkan; setiap call tetap diperiksa ulang terhadap capability Space.
+Scope baru ditambahkan ke `AIScopesIssued` sehingga personal token dan OAuth dapat memberikannya. Role-fit masih menentukan scope mana yang ditawarkan (`settings:whatsapp_templates:*` hanya untuk non-admin dengan `CapWhatsAppManage` di minimal satu Space aktif); setiap call tetap diperiksa ulang terhadap capability Space.
+
+## Perbaikan authz, undo, dan domain WhatsApp (1.2.1)
+
+- **Bug 1 — Ulang Tahun 403 permanen.** `mcpBacaPengaturanUlangTahun` dan `mcpSiapkanPengaturanUlangTahun` dulu membandingkan `view.ID` (Space ID) dengan `kader.ID` (Division ID), sehingga selalu 403. Kini `divisionID, err := aiDivisionTarget(view, sp)` dipanggil lebih dulu lalu dibandingkan `divisionID != kader.ID` (lihat `birthday_access.go`).
+- **Bug 2 — Undo selalu 409.** Draf kini membawa `expected` dan `target` yang dipisah: saat dijalankan `expected = Before` dan `target = After`; saat Undo `expected = After` dan `target = Before`. `aiSettingsForwardPlan` / `aiSettingsUndoPlan` menghitungnya, dan `aiApplyNotificationPolicy` / `aiApplyBirthdaySettings` / `aiApplyWATemplate` menerima `expected`, `target` eksplisit. Saat Undo, `payload.Birthday` diisi objek `before` penuh (bukan hanya `Enabled`). `Before`/`After` di `undo` JSON diisi ulang dari state sebenarnya di dalam transaksi eksekusi.
+- **Bug 3 — Authz bolong.** `mcpSiapkanPengaturanUlangTahun` memakai aturan `CanEdit` yang sama dengan `birthdayAccess` (admin, kadiv Kaderisasi, atau PJ di `cfg.Managers`; anggota biasa hanya boleh baca, BPH monitor tidak boleh ubah). Semua apply memeriksa ulang hak domain di dalam transaksi lewat `aiDivisionScope`: notifikasi butuh `CapTasksManage` dan periode tidak closed, Ulang Tahun butuh `CanEdit` dan periode tidak closed, template WhatsApp butuh `CapWhatsAppManage` dan periode tidak closed. `lockedAccount` saja tidak cukup.
+- **Template WhatsApp.** `baca_template_wa` membaca `displayName`, `greeting`, `language`, `templates` saja (tanpa `accountJid`, status, error, QR, atau sesi). `siapkan_template_wa` membuat draf `settings.whatsapp_template` dengan validasi `validateWA` plus token `{judul}`, `{tenggat}`, `{sisa}`, `{pj}`, `{space}`, `{tautan}`, `{body}`, `{title}`, `{name}`, `{greeting}`; eksekusi hanya lewat `jalankan_draf`/konfirmasi manusia, tercatat di audit `whatsapp.templates.ai` (plus `whatsapp.*` event) dan bisa di-undo.
 
 ## Konfirmasi dan eksekusi
 
 1. AI memanggil `baca_*` untuk membaca kondisi sekarang.
-2. AI memanggil `siapkan_*`. Server memvalidasi payload dengan validator domain existing, membaca before state, dan membuat draft `settings.notification` atau `settings.birthday`.
+2. AI memanggil `siapkan_*`. Server memvalidasi payload dengan validator domain existing, membaca before state, dan membuat draft `settings.notification`, `settings.birthday`, atau `settings.whatsapp_template`.
 3. Draft menyimpan ringkasan, diff, before state, after state, periode, divisi, dan koneksi pemilik.
 4. AI menampilkan diff lalu bertanya: “Lanjut?”.
 5. AI hanya memanggil `jalankan_draf` setelah pemilik menjawab ya dalam percakapan yang sama.
@@ -64,16 +73,17 @@ Scope baru ditambahkan ke `AIScopesIssued` sehingga personal token dan OAuth dap
 
 ## Stale state dan transaksi
 
-- Notification policy: settlement mengunci baris policy dan membandingkan current state dengan before state draft. Bila berbeda, settlement gagal dengan conflict dan AI harus membuat draft baru.
-- Birthday settings: settlement mengunci baris `birthday_settings`, lalu membandingkan field mutable sebelum apply. Source dan managers tidak ditimpa oleh tool ini.
-- Tidak ada partial update. Validasi domain dan audit berada dalam transaction yang sama.
+- Notification policy: settlement mengunci baris policy dan membandingkan current state dengan `expected` (before saat eksekusi, after saat undo). Bila berbeda, settlement gagal dengan conflict dan AI harus membuat draft baru.
+- Birthday settings: settlement mengunci baris `birthday_settings`, lalu membandingkan field mutable dengan `expected` sebelum apply. Source dan managers tidak ditimpa oleh tool ini.
+- Template WhatsApp: settlement mengunci baris `wa_connections`, membandingkan nama/sapaan/bahasa/templat dengan `expected`, lalu menaikkan `version` tanpa menyentuh sesi.
+- Tidak ada partial update. Validasi domain, pemeriksaan hak domain, dan audit berada dalam transaction yang sama.
 
 ## Audit dan undo
 
-- Event audit baru: `notifications.policy.ai` dan `birthday.settings.ai`.
-- Riwayat AI menyimpan kind `settings.notification` dan `settings.birthday` dengan payload before di `AIAction.Undo`.
+- Event audit baru: `notifications.policy.ai`, `birthday.settings.ai`, dan `whatsapp.templates.ai` (plus event WhatsApp `whatsapp.*`).
+- Riwayat AI menyimpan kind `settings.notification`, `settings.birthday`, dan `settings.whatsapp_template` dengan `Before`/`After` di `AIAction.Undo`.
 - Undo hanya melalui endpoint manusia existing. Ia memulihkan before state dengan validator/transaction yang sama, bukan menghapus baris.
-- Undo menawarkan restore penuh policy/settings, bukan operasi parsial yang dapat mencampur perubahan manusia setelah draf.
+- Undo memeriksa keadaan sekarang masih sama dengan `After` (bukan membandingkannya dengan `Before` yang sudah usang), lalu menulis `Before` penuh — termasuk seluruh `BirthdaySettings` saat domainnya Ulang Tahun.
 
 ## Yang sengaja tidak diimplementasikan
 
@@ -86,7 +96,7 @@ Scope baru ditambahkan ke `AIScopesIssued` sehingga personal token dan OAuth dap
 
 ## Tahap berikutnya
 
-1. Inventarisasi model, API, authz, dan tests untuk template WhatsApp: token/tenggat/H-n/PJ/Space dan status integrasi/bot. Tambahkan read tools dan draft-only prepare setelah struktur model terverifikasi.
+1. Template WhatsApp sudah punya `baca_template_wa` dan `siapkan_template_wa`; lanjutkan dengan status integrasi/bot (read-only) dan validasi token di sisi render bot.
 2. Luapkan read tools domain lain secara granular: proker, rapat, catatan, list hari-H, refleksi, pengetahuan, dan integrasi status. Jangan menyatukan semuanya menjadi satu scope luas.
 3. Tambah integration test MCP/DB untuk scope missing, role fit, prepare tanpa mutasi, confirmation chat/Space, stale draft, execute, audit, dan undo.
 4. Tambah `ConfirmInSpace`/`jalankan_draf` regression test untuk kind settings baru.

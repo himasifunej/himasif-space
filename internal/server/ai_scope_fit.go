@@ -17,6 +17,7 @@ const (
 	fitNoTasksManage = `Perlu hak "Kelola tugas" di salah satu Space-mu`
 	fitNoPing        = `Perlu hak "Kirim ping" di salah satu Space-mu`
 	fitNoReview      = `Perlu hak "Tinjau hasil" di salah satu Space-mu`
+	fitNoWhatsApp    = `Perlu hak "Kelola WhatsApp" di salah satu Space-mu`
 	fitNotMonitor    = "Hanya untuk BPH yang memantau divisi"
 	fitNotReflector  = "Hanya untuk Divisi Kaderisasi, BPH, dan kadiv"
 )
@@ -51,6 +52,10 @@ func (s *Server) aiScopeFit(ctx context.Context, u store.User) []api.AIScopeFit 
 		}
 		if !has(api.CapPingSend) {
 			why[api.ScopePingSend] = fitNoPing
+		}
+		if !has(api.CapWhatsAppManage) {
+			why[api.ScopeWATemplatesRead] = fitNoWhatsApp
+			why[api.ScopeWATemplatesWrite] = fitNoWhatsApp
 		}
 		// Medhum's shared ACC is also given by the content's PJ Humas, who
 		// need not hold "Tinjau hasil" (decision register, enforced by the

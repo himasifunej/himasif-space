@@ -36,12 +36,13 @@ const aiActionActive = 6 * time.Hour
 
 // aiDraftScope is the scope a draft of each kind needs to be run.
 var aiDraftScope = map[string]string{
-	"tasks":                 api.ScopeTasksWrite,
-	"ping":                  api.ScopePingSend,
-	"review":                api.ScopeTasksReview,
-	"evidence":              api.ScopeTasksEvidence,
-	"settings.notification": api.ScopeNotificationSettingsWrite,
-	"settings.birthday":     api.ScopeBirthdaySettingsWrite,
+	"tasks":                      api.ScopeTasksWrite,
+	"ping":                       api.ScopePingSend,
+	"review":                     api.ScopeTasksReview,
+	"evidence":                   api.ScopeTasksEvidence,
+	"settings.notification":      api.ScopeNotificationSettingsWrite,
+	"settings.birthday":          api.ScopeBirthdaySettingsWrite,
+	"settings.whatsapp_template": api.ScopeWATemplatesWrite,
 }
 
 // aiRunsDrafts reports whether a connection may prepare any draft, and so
@@ -285,7 +286,7 @@ func (s *Server) undoAIAction(w http.ResponseWriter, r *http.Request, p *princip
 			return err
 		}
 		note = "Tinjauan \"" + task.Title + "\" dibatalkan; bukti kembali menunggu tinjauan."
-	case "settings.notification", "settings.birthday":
+	case "settings.notification", "settings.birthday", "settings.whatsapp_template":
 		var err error
 		if err = s.aiUndoSettings(r, p, a); err != nil {
 			return err
