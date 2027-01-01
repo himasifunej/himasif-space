@@ -354,13 +354,13 @@ func (a *App) prokerPage(c *ui.Context) {
 		divisions = sp.Divisions
 	}
 	own, others := prokerSplit(st.items, divisions)
-	if s := a.birthday; s != nil && !s.closed {
-		a.birthdayPanel(c, own)
-		return
-	}
-	pk := a.prokerByID(st.selected)
-	if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
-		a.loadProkerDetail(*pk)
+	bdayOpen := a.birthday != nil && !a.birthday.closed
+	var pk *api.Proker
+	if !bdayOpen {
+		pk = a.prokerByID(st.selected)
+		if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
+			a.loadProkerDetail(*pk)
+		}
 	}
 	phone := isMobile(c)
 	ui.Scroll(c.Key("proker-scroll")).Fill().Children(func() {
@@ -370,6 +370,18 @@ func (a *App) prokerPage(c *ui.Context) {
 		}
 		body.Children(func() {
 			a.birthdayHeader(c)
+			if bdayOpen {
+				a.birthdayPage(c, phone)
+				return
+			}
+			if pk != nil {
+				if m := a.prokerChainMeeting(); m != nil {
+					a.prokerChainView(c, *pk, *m)
+					return
+				}
+				a.prokerDetail(c, *pk, phone)
+				return
+			}
 			if a.birthday != nil {
 				prokerSectionHead(c, "Bawaan", "")
 				a.birthdayCard(c)
@@ -379,14 +391,6 @@ func (a *App) prokerPage(c *ui.Context) {
 			}
 			if !st.loaded {
 				prokerSkeleton(c)
-				return
-			}
-			if pk != nil {
-				if m := a.prokerChainMeeting(); m != nil {
-					a.prokerChainView(c, *pk, *m)
-					return
-				}
-				a.prokerDetail(c, *pk, phone)
 				return
 			}
 			a.prokerList(c, own, others, phone)

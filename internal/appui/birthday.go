@@ -111,8 +111,12 @@ func (a *App) openBirthdays() {
 	if !a.birthdayAllowed(sp) {
 		return
 	}
+	var counts birthdayCounts
+	if a.birthday != nil && a.birthday.current(a) {
+		counts = a.birthday.counts
+	}
 	a.resetBirthdays()
-	a.birthday = &birthdayState{period: a.periodID, space: sp.ID, division: sp.Divisions[0].ID, monitor: birthdayReadOnly(sp), tab: "Ringkasan"}
+	a.birthday = &birthdayState{counts: counts, period: a.periodID, space: sp.ID, division: sp.Divisions[0].ID, monitor: birthdayReadOnly(sp), tab: "Ringkasan"}
 	a.birthdayRequest(api.BirthdayAction{})
 }
 

@@ -492,6 +492,12 @@ func (a *App) spaceTabButton(c *ui.Context, sp *api.Space, tabs []spaceTabDef, i
 		b.ScrollIntoView()
 	}
 	if b.Clicked() {
+		if a.chrome.tab == tab.title && tab.key == "proker" {
+			a.proker.selected, a.proker.chain = id.Nil, id.Nil
+			if a.birthday != nil && !a.birthday.closed {
+				a.closeBirthdayPanel()
+			}
+		}
 		a.chrome.tab = tab.title
 	}
 	return b
