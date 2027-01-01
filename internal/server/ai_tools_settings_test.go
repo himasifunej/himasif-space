@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -329,6 +330,86 @@ func TestWASettingsDiff(t *testing.T) {
 	}
 	if same := aiSettingsWADiff("Contoh", before, before); len(same) != 2 {
 		t.Fatalf("unchanged diff lines = %d, want 2", len(same))
+	}
+}
+
+func TestWAMergeDoesNotAliasBeforeTemplates(t *testing.T) {
+	before := aiWASettings{DisplayName: "Bot A", Greeting: "Halo", Language: "id",
+		Templates: map[string]string{"reminder": "{body}"}}
+	after := aiMergeWASettings(before, nil, nil, nil, map[string]string{"ping": "{judul}\n{body}"})
+	if before.Templates["ping"] != "" {
+		t.Fatalf("merge mutated before.Templates: %+v", before.Templates)
+	}
+	if len(before.Templates) != 1 || before.Templates["reminder"] != "{body}" {
+		t.Fatalf("before.Templates changed: %+v", before.Templates)
+	}
+	if after.Templates["reminder"] != "{body}" || after.Templates["ping"] != "{judul}\n{body}" {
+		t.Fatalf("after.Templates = %+v", after.Templates)
+	}
+	// A template-only change must show up in the diff, not as "Tidak ada perubahan".
+	lines := aiSettingsWADiff("Contoh", before, after)
+	if len(lines) != 2 || lines[1].Text != "Templat ping" {
+		t.Fatalf("diff = %+v", lines)
+	}
+	// The payload keeps Before as the old templates; undo restores them.
+	payload := aiSettingsDraft{Domain: "whatsapp_template", WA: &after,
+		Before: map[string]any{"template": before}, After: map[string]any{"template": after}}
+	blob, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back aiSettingsDraft
+	if err := json.Unmarshal(blob, &back); err != nil {
+		t.Fatal(err)
+	}
+	f, err := aiSettingsForwardPlan(back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp, _ := f.Expected.(aiWASettings); !reflect.DeepEqual(exp, aiNormWASettings(before)) {
+		t.Fatalf("forward expected = %+v", exp)
+	}
+	if tgt, _ := f.Target.(aiWASettings); tgt.Templates["ping"] != "{judul}\n{body}" || tgt.Templates["reminder"] != "{body}" {
+		t.Fatalf("forward target = %+v", tgt)
+	}
+	u, err := aiSettingsUndoPlan(back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp, _ := u.Expected.(aiWASettings); exp.Templates["ping"] != "{judul}\n{body}" {
+		t.Fatalf("undo expected = %+v", exp)
+	}
+	if tgt, _ := u.Target.(aiWASettings); tgt.Templates["ping"] != "" || tgt.Templates["reminder"] != "{body}" {
+		t.Fatalf("undo target = %+v", tgt)
+	}
+}
+
+func TestWAPlanNormalizesNilAndEmptyTemplates(t *testing.T) {
+	// A nil map from JSON and an empty map from the store are the same state.
+	nilT := aiWASettings{DisplayName: "Bot A", Language: "id"}
+	emptyT := aiWASettings{DisplayName: "Bot A", Language: "id", Templates: map[string]string{}}
+	payload := aiSettingsDraft{Domain: "whatsapp_template",
+		Before: map[string]any{"template": nilT}, After: map[string]any{"template": emptyT},
+		WA: &emptyT}
+	for _, plan := range []struct {
+		name string
+		fn   func(aiSettingsDraft) (aiSettingsPlan, error)
+	}{{"forward", aiSettingsForwardPlan}, {"undo", aiSettingsUndoPlan}} {
+		p, err := plan.fn(payload)
+		if err != nil {
+			t.Fatalf("%s: %v", plan.name, err)
+		}
+		exp, ok := p.Expected.(aiWASettings)
+		if !ok || exp.Templates == nil || !reflect.DeepEqual(exp, aiNormWASettings(emptyT)) {
+			t.Fatalf("%s expected = %+v", plan.name, p.Expected)
+		}
+		tgt, ok := p.Target.(aiWASettings)
+		if !ok || tgt.Templates == nil || !reflect.DeepEqual(tgt, aiNormWASettings(emptyT)) {
+			t.Fatalf("%s target = %+v", plan.name, p.Target)
+		}
+		if !reflect.DeepEqual(exp, tgt) {
+			t.Fatalf("%s: nil and empty templates should compare equal", plan.name)
+		}
 	}
 }
 

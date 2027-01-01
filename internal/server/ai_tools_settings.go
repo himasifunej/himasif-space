@@ -93,7 +93,7 @@ func init() {
 	registerMCPTool(ai.Tool{Name: "siapkan_template_wa", Title: "Siapkan template WhatsApp", Scope: api.ScopeWATemplatesWrite, Annotations: ai.Write,
 		Description: ai.Desc("Menyiapkan draf perubahan nama bot, sapaan, bahasa, atau templat pesan bot WhatsApp divisi. Templat boleh memakai {body} (wajib), {judul}, {tenggat}, {sisa}, {pj}, {space}, {tautan}, {title}, {name}, {greeting}. "+aiDraftHow+
 			" Bot tidak disambungkan, diputus, atau dikirimi pesan.",
-			"pengurus ingin mengubah nama, sapaan, bahasa, atau templat pesan bot WhatsApp setelah membaca templatnya.", "untuk khubung, memutus bot, kirim pesan, tes pesan, QR, hapus data, auth, secret, deploy.", aiDraftBefore),
+			"pengurus ingin mengubah nama, sapaan, bahasa, atau templat pesan bot WhatsApp setelah membaca templatnya.", "untuk menyambungkan, memutus bot, kirim pesan, tes pesan, QR, hapus data, auth, secret, deploy.", aiDraftBefore),
 		Schema: map[string]any{"type": "object", "properties": map[string]any{
 			"board":        mcpString("Space (board) divisi tujuan. Kosong: satu-satunya Space divisi."),
 			"display_name": map[string]any{"type": "string", "maxLength": 100, "description": "Nama bot 1-100 karakter. Kosongkan bila tidak diubah."},
@@ -318,24 +318,7 @@ func mcpSiapkanTemplateWA(s *Server, r *http.Request, p *principal, c *aiCaller,
 		return nil, err
 	}
 	before := aiWASettingsOf(*conn)
-	after := before
-	if in.DisplayName != nil {
-		after.DisplayName = *in.DisplayName
-	}
-	if in.Greeting != nil {
-		after.Greeting = *in.Greeting
-	}
-	if in.Language != nil {
-		after.Language = *in.Language
-	}
-	if in.Templates != nil {
-		if after.Templates == nil {
-			after.Templates = map[string]string{}
-		}
-		for k, v := range in.Templates {
-			after.Templates[k] = v
-		}
-	}
+	after := aiMergeWASettings(before, in.DisplayName, in.Greeting, in.Language, in.Templates)
 	req := after.request()
 	if err := validateWA(&req); err != nil {
 		return nil, err
@@ -431,11 +414,40 @@ func (s *Server) aiDivisionWAConnection(ctx context.Context, q store.Querier, pe
 }
 
 func aiWASettingsOf(c api.WAConnection) aiWASettings {
-	templates := c.Templates
+	templates := maps.Clone(c.Templates)
 	if templates == nil {
 		templates = map[string]string{}
 	}
 	return aiWASettings{DisplayName: c.DisplayName, Greeting: c.Greeting, Language: c.Language, Templates: templates}
+}
+
+// aiNormWASettings gives w a cloned, non-nil Templates map, so two states
+// compare equal even when one came from JSON with a null map.
+func aiNormWASettings(w aiWASettings) aiWASettings {
+	w.Templates = maps.Clone(w.Templates)
+	if w.Templates == nil {
+		w.Templates = map[string]string{}
+	}
+	return w
+}
+
+// aiMergeWASettings applies only the given changes to before. The templates
+// map is cloned first, so before.Templates is never mutated by the merge.
+func aiMergeWASettings(before aiWASettings, displayName, greeting, language *string, templates map[string]string) aiWASettings {
+	after := aiNormWASettings(before)
+	if displayName != nil {
+		after.DisplayName = *displayName
+	}
+	if greeting != nil {
+		after.Greeting = *greeting
+	}
+	if language != nil {
+		after.Language = *language
+	}
+	for k, v := range templates {
+		after.Templates[k] = v
+	}
+	return after
 }
 
 func aiWASettingsOfReq(r api.WAConnectionRequest) aiWASettings {
@@ -659,7 +671,7 @@ func aiSettingsForwardPlan(payload aiSettingsDraft) (aiSettingsPlan, error) {
 		} else if a, err := aiSettingsFromMap[aiWASettings](payload.After, "template"); err == nil {
 			after = a
 		}
-		return aiSettingsPlan{Domain: payload.Domain, Expected: before, Target: after}, nil
+		return aiSettingsPlan{Domain: payload.Domain, Expected: aiNormWASettings(before), Target: aiNormWASettings(after)}, nil
 	default:
 		return aiSettingsPlan{}, badRequest("Jenis draf pengaturan tidak dikenal.")
 	}
@@ -698,7 +710,7 @@ func aiSettingsUndoPlan(payload aiSettingsDraft) (aiSettingsPlan, error) {
 		if err != nil {
 			return aiSettingsPlan{}, badRequest("Draf template WhatsApp tidak dapat dipulihkan.")
 		}
-		return aiSettingsPlan{Domain: payload.Domain, Expected: after, Target: before}, nil
+		return aiSettingsPlan{Domain: payload.Domain, Expected: aiNormWASettings(after), Target: aiNormWASettings(before)}, nil
 	default:
 		return aiSettingsPlan{}, badRequest("Jenis draf pengaturan tidak dikenal.")
 	}
@@ -848,10 +860,10 @@ func (s *Server) aiApplyWATemplate(r *http.Request, p *principal, payload *aiSet
 			return notFound(err, errNotFound)
 		}
 		current := aiWASettingsOf(conn)
-		if conn.PeriodID != payload.PeriodID || conn.DivisionID != payload.DivisionID || !reflect.DeepEqual(expected, current) {
+		if conn.PeriodID != payload.PeriodID || conn.DivisionID != payload.DivisionID || !reflect.DeepEqual(aiNormWASettings(expected), aiNormWASettings(current)) {
 			return conflict("Pengaturan bot WhatsApp berubah setelah draf dibuat. Siapkan draf baru.")
 		}
-		req := target.request()
+		req := aiNormWASettings(target).request()
 		if err := validateWA(&req); err != nil {
 			return err
 		}
