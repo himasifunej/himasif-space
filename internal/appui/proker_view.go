@@ -14,12 +14,13 @@ import (
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
-// The Proker tab (1.1, canvas a1b40b292462 option B, "Proker sebagai
-// pusat"): the prokers of the period, the Space's own first; a proker's
-// page with its main note, its meetings and evals in order with their
-// notulen status and reminder chain, its hari-H lists and its team; and
-// "+ Buat proker" for the kadiv of the Space's division. The server
-// decides who may do what (113); this hides what the account cannot do.
+// The Proker tab (1.1, canvas f2edc5446160 option A, "Kartu & Bagian"):
+// the built-in Ulang Tahun card on top, the division's own prokers as a
+// grid of cards with "+ Tambah proker", and the other divisions' prokers
+// folded as read-only. A card opens the proker's page with its main note,
+// its meetings and evals in order with their notulen status and reminder
+// chain, its hari-H lists and its team. The server decides who may do what
+// (113, NTP-02); this hides what the account cannot do.
 
 // ProkerAPI is what the tab asks the server.
 type ProkerAPI interface {
@@ -48,6 +49,12 @@ type prokerUIState struct {
 	meetingsNote string
 	// chain is the meeting whose reminder chain is open (Urus notulen).
 	chain id.ID
+	// allNotes are the period's notes, read once for the cards' counts
+	// (filled notulen and attached notes).
+	allNotes []api.Note
+	notesFor id.ID
+	// othersOpen folds the other divisions' prokers.
+	othersOpen bool
 	// The create form: open, name, chair and whether the main note is
 	// read by every board member (default) or the division only.
 	creating     bool
@@ -92,6 +99,25 @@ func (a *App) loadProkers() {
 			st.items, st.loaded = list, true
 			if st.selected != id.Nil && !slices.ContainsFunc(list, func(p api.Proker) bool { return p.ID == st.selected }) {
 				st.selected = id.Nil
+			}
+		}
+	})
+}
+
+// loadProkerNotes reads the period's notes once for the cards' counts.
+func (a *App) loadProkerNotes() {
+	svc, ok := a.prokerService()
+	st := &a.proker
+	if !ok || st.notesFor == a.periodID || a.periodID == id.Nil {
+		return
+	}
+	gen, pid := a.gen, a.periodID
+	st.notesFor = pid
+	a.async(func() func() {
+		list, err := svc.PeriodNotes(context.Background(), pid, "", nil, "")
+		return func() {
+			if gen == a.gen && pid == a.periodID && err == nil {
+				st.allNotes = list
 			}
 		}
 	})
@@ -290,6 +316,7 @@ func (a *App) prokerPage(c *ui.Context) {
 	if !st.loaded && !st.loading && st.err == "" {
 		a.loadProkers()
 	}
+	a.loadProkerNotes()
 	if st.notice != "" {
 		a.toast(st.notice, nil)
 		st.notice = ""
@@ -304,9 +331,6 @@ func (a *App) prokerPage(c *ui.Context) {
 		a.birthdayPanel(c, own)
 		return
 	}
-	if st.selected == id.Nil && len(own) > 0 {
-		st.selected = own[0].ID
-	}
 	pk := a.prokerByID(st.selected)
 	if pk != nil && st.detailFor != pk.ID && !st.detailBusy {
 		a.loadProkerDetail(*pk)
@@ -318,34 +342,217 @@ func (a *App) prokerPage(c *ui.Context) {
 			body.Padding(16).Gap(12)
 		}
 		body.Children(func() {
+			a.birthdayHeader(c)
 			if a.birthday != nil {
+				prokerSectionHead(c, "Bawaan", "")
 				a.birthdayCard(c)
 			}
 			if st.err != "" {
 				pageNotice(c, "alert", "Belum berhasil", st.err)
 			}
-			a.prokerPicker(c, own, others)
-			if st.creating {
-				a.prokerCreateForm(c)
-			}
 			if !st.loaded {
 				prokerSkeleton(c)
 				return
 			}
-			if pk == nil {
-				body := "Proker divisi ini dibuat kadiv. Setiap proker langsung punya catatan utama, dan setiap rapat atau evalnya punya catatan sendiri."
-				if len(others) > 0 {
-					body += " Proker divisi lain bisa dibuka dari daftar di atas."
+			if pk != nil {
+				if m := a.prokerChainMeeting(); m != nil {
+					a.prokerChainView(c, *pk, *m)
+					return
 				}
-				pageEmpty(c, "folder", "Belum ada proker", body)
+				a.prokerDetail(c, *pk, phone)
 				return
 			}
-			if m := a.prokerChainMeeting(); m != nil {
-				a.prokerChainView(c, *pk, *m)
-				return
-			}
-			a.prokerDetail(c, *pk, phone)
+			a.prokerList(c, own, others, phone)
 		})
+	})
+}
+
+// prokerSectionHead is a section label with an optional aside on the right.
+func prokerSectionHead(c *ui.Context, title, aside string) {
+	t := c.Theme()
+	ui.Row(c.Key("sec-" + title)).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Text(c, title).FontSize(11).FontWeight(600).LetterSpacing(.4).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+		if aside != "" {
+			ui.Text(c, aside).FontSize(12).TextColor(t.TextMuted).Shrink(0)
+		}
+	})
+}
+
+// prokerSectionTitle names the own-division section after the Space.
+func prokerSectionTitle(sp *api.Space) string {
+	if sp == nil {
+		return "Proker"
+	}
+	if sp.Kind == api.SpaceDivision && len(sp.Divisions) == 1 {
+		return "Proker " + sp.Divisions[0].Name
+	}
+	return "Proker " + sp.Name
+}
+
+// prokerMeta is a proker's chair and state line.
+func prokerMeta(pk api.Proker) string {
+	chair := "—"
+	if pk.Chair != nil && pk.Chair.DisplayName != "" {
+		chair = pk.Chair.DisplayName
+	}
+	return "Ketua: " + chair + " · Berjalan"
+}
+
+// prokerBadge is a small outlined tag of a card or row.
+func prokerBadge(c *ui.Context, text string, color ui.Color) {
+	ui.Row(c.Key("tag-"+text)).Shrink(0).Height(20).Padding(0, 7).Radius(10).Border(1, color).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, text).FontSize(10).TextColor(color).MaxLines(1)
+	})
+}
+
+// prokerList is the Varian A layout: the own prokers as cards with
+// "+ Tambah proker", then the other divisions' prokers folded behind a
+// read-only section.
+func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
+	st := &a.proker
+	sp := a.selectedSpace()
+	cols := 3
+	if phone {
+		cols = 1
+	} else if w, _ := viewSize(c); w < tabletMaxWidth {
+		cols = 2
+	}
+	canCreate := spaceKadivDivision(sp) != id.Nil && !a.isAdmin()
+	prokerSectionHead(c, prokerSectionTitle(sp), fmt.Sprintf("%d proker", len(own)))
+	ui.Grid(c.Key("proker-cards")).FillWidth().MinWidth(0).Columns(cols).Gap(10).Children(func() {
+		for _, pk := range own {
+			a.prokerOwnCard(c, pk)
+		}
+		if canCreate {
+			a.prokerAddCard(c)
+		}
+	})
+	if len(own) == 0 && len(others) == 0 && !canCreate {
+		pageEmpty(c, "folder", "Belum ada proker", "Proker divisi ini dibuat kadiv. Setiap proker langsung punya catatan utama, dan setiap rapat atau evalnya punya catatan sendiri.")
+	}
+	if st.creating {
+		a.prokerCreateForm(c)
+	}
+	if len(others) > 0 {
+		a.prokerOthers(c, others)
+	}
+}
+
+// prokerOwnCard is a card of the own division: name, chair and state,
+// a bar of filled notulen and the meeting and note counts. A click opens
+// the proker's page.
+func (a *App) prokerOwnCard(c *ui.Context, pk api.Proker) {
+	st := &a.proker
+	t := c.Theme()
+	catatan, filled := 0, 0
+	for _, n := range st.allNotes {
+		if n.Proker == nil || n.Proker.ID != pk.ID {
+			continue
+		}
+		if n.Kind == api.NoteKindRapat {
+			if n.Version > 1 {
+				filled++
+			}
+		} else {
+			catatan++
+		}
+	}
+	var ratio float32
+	if pk.Meetings > 0 {
+		ratio = min(float32(filled)/float32(pk.Meetings), 1)
+	}
+	b := ui.ButtonBase(c.Key("pcard-"+pk.ID.String())).Label(pk.Name).Column().FillWidth().MinWidth(0).AlignItems(ui.Stretch).Justify(ui.Start).Gap(7).Padding(13, 14).MinHeight(112).Radius(12).Background(t.Surface).Border(1, t.Border).TextColor(t.Text).Transition(motionState)
+	if b.Hovered() {
+		b.BorderColor(spaceMix(t.Accent, t.Border, .5))
+	}
+	b.FocusRing(b.FocusVisible())
+	touchTarget(c, b)
+	b.Children(func() {
+		ui.Text(c, pk.Name).FontWeight(600).MaxLines(2)
+		muted(c, prokerMeta(pk)).FontSize(12).MaxLines(1)
+		ui.Row(c.Key("bar")).FillWidth().Height(4).Radius(2).Background(t.Border).Children(func() {
+			if ratio > 0 {
+				ui.Box(c).WidthPercent(ratio * 100).Height(4).Radius(2).Background(t.Accent)
+			}
+		})
+		ui.Box(c).Height(1).Grow(1)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			muted(c, fmt.Sprintf("%d rapat", pk.Meetings)).FontSize(11)
+			muted(c, "·").FontSize(11)
+			muted(c, fmt.Sprintf("%d catatan", catatan)).FontSize(11)
+		})
+	})
+	if b.Clicked() {
+		st.selected, st.chain = pk.ID, id.Nil
+	}
+}
+
+// prokerAddCard is the dashed "+ Tambah proker" card, always active for
+// kadiv/pendamping (no division quota, NTP-02).
+func (a *App) prokerAddCard(c *ui.Context) {
+	st := &a.proker
+	t := c.Theme()
+	b := ui.ButtonBase(c.Key("pk-add")).Label("Tambah proker").Column().FillWidth().MinWidth(0).AlignItems(ui.Center).Justify(ui.Center).Gap(2).Padding(13, 14).MinHeight(112).Radius(12).Border(1, t.Border).BorderStyle(ui.BorderDashed).TextColor(t.TextMuted).Transition(motionState)
+	if b.Hovered() {
+		b.BorderColor(t.Accent)
+	}
+	b.FocusRing(b.FocusVisible())
+	touchTarget(c, b)
+	b.Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, spaceIcon("plus")).Size(14, 14).TextColor(t.Accent)
+			ui.Text(c, "Tambah proker").FontSize(14).FontWeight(600).TextColor(t.Accent)
+		})
+		muted(c, "Buat program kerja baru").FontSize(12)
+	})
+	if b.Clicked() {
+		st.creating, st.err = !st.creating, ""
+		a.loadProkerPeople()
+	}
+}
+
+// prokerOthers is the other divisions' prokers, folded behind a header
+// with a read-only badge; each row opens the proker's page.
+func (a *App) prokerOthers(c *ui.Context, others []api.Proker) {
+	st := &a.proker
+	t := c.Theme()
+	label := fmt.Sprintf("Proker divisi lain · %d", len(others))
+	ui.Column(c.Key("pk-others-card")).FillWidth().MinWidth(0).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+		head := ui.ButtonBase(c.Key("pk-others")).Label(label).Row().FillWidth().AlignItems(ui.Center).Gap(8).Padding(12, 14).TextColor(t.TextMuted)
+		if head.Hovered() {
+			head.Background(t.SurfaceHover)
+		}
+		head.FocusRing(head.FocusVisible()).Children(func() {
+			icon := "right"
+			if st.othersOpen {
+				icon = "down"
+			}
+			ui.Icon(c, spaceIcon(icon)).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+			ui.Text(c, label).FontSize(13).Grow(1).MinWidth(0).MaxLines(1)
+			prokerBadge(c, "baca saja", t.TextMuted)
+		})
+		if head.Clicked() {
+			st.othersOpen = !st.othersOpen
+		}
+		if !st.othersOpen {
+			return
+		}
+		for _, pk := range others {
+			row := ui.ButtonBase(c.Key("prow-"+pk.ID.String())).Label(pk.Name).Row().FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Padding(10, 14).TextColor(t.Text)
+			if row.Hovered() {
+				row.Background(t.SurfaceHover)
+			}
+			row.FocusRing(row.FocusVisible()).Children(func() {
+				ui.Text(c, pk.Name).FontWeight(600).Grow(1).MinWidth(0).MaxLines(1)
+				if pk.DivisionName != "" {
+					prokerBadge(c, pk.DivisionName, t.TextMuted)
+				}
+				muted(c, prokerMeta(pk)).FontSize(12).MaxLines(1)
+			})
+			if row.Clicked() {
+				st.selected, st.chain = pk.ID, id.Nil
+			}
+		}
 	})
 }
 
@@ -369,46 +576,14 @@ func prokerChip(c *ui.Context, key, text string, on bool) bool {
 	return b.Clicked() && !on
 }
 
-// prokerPicker is the row of the Space's prokers, the other divisions'
-// behind "Proker divisi lain", and "+ Buat proker" for the kadiv.
-func (a *App) prokerPicker(c *ui.Context, own, others []api.Proker) {
-	st := &a.proker
-	canCreate := spaceKadivDivision(a.selectedSpace()) != id.Nil && !a.isAdmin()
-	ui.Row(c.Key("proker-row")).FillWidth().MinWidth(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-		for _, pk := range own {
-			if prokerChip(c, "pk-"+pk.ID.String(), pk.Name, pk.ID == st.selected) {
-				st.selected, st.chain = pk.ID, id.Nil
-			}
-		}
-		if len(others) > 0 {
-			label := fmt.Sprintf("Proker divisi lain (%d)", len(others))
-			if p := a.prokerByID(st.selected); p != nil && slices.ContainsFunc(others, func(o api.Proker) bool { return o.ID == p.ID }) {
-				label = p.Name + " · " + p.DivisionName
-			}
-			ui.MenuButton(c.Key("pk-others"), label, func(m *ui.Menu) {
-				for _, pk := range others {
-					if m.Item(pk.Name + " · " + pk.DivisionName).Checked(pk.ID == st.selected).Chosen() {
-						st.selected, st.chain = pk.ID, id.Nil
-					}
-				}
-			})
-		}
-		ui.Box(c).Grow(1)
-		if canCreate && spaceButton(c.Key("pk-new"), "Buat proker", "plus", st.creating).Clicked() {
-			st.creating, st.err = !st.creating, ""
-			a.loadProkerPeople()
-		}
-	})
-}
-
-// prokerCreateForm is "+ Buat proker": name, chair and who reads the main
-// note. The organising division is the Space's, where the account is
-// kadiv.
+// prokerCreateForm is "+ Tambah proker": name, chair and who reads the
+// main note. The organising division is the Space's, where the account
+// is kadiv.
 func (a *App) prokerCreateForm(c *ui.Context) {
 	st := &a.proker
 	t := c.Theme()
 	ui.Column(c.Key("pk-create")).FillWidth().MinWidth(0).Padding(18).Gap(12).Radius(11).Background(t.Surface).Border(1, t.Accent).Children(func() {
-		ui.Text(c, "Proker baru").FontSize(15).Bold()
+		ui.Text(c, "Tambah proker").FontSize(15).Bold()
 		muted(c, "Catatan utama dibuat bersamaan, berisi Ringkasan, Rapat inti, Rapat divisi, Evaluasi, Keputusan penting, dan Tindak lanjut.").FontSize(12)
 		ui.Field(c, "Nama proker", func() {
 			ui.TextInput(c.Key("pk-name"), &st.name).Placeholder("mis. ITC 2027").Disabled(st.busy)
@@ -468,6 +643,11 @@ func (a *App) prokerDetail(c *ui.Context, pk api.Proker, phone bool) {
 	st := &a.proker
 	t := c.Theme()
 	now := time.Now()
+	ui.Column(c.Key("pk-back")).Children(func() {
+		if backLink(c, "Program Kerja").Clicked() {
+			st.selected, st.chain = id.Nil, id.Nil
+		}
+	})
 	ui.Row(c.Key("pk-head")).FillWidth().MinWidth(0).Wrap().Gap(12).AlignItems(ui.End).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 			muted(c, "Proker · "+pk.DivisionName).FontSize(12)

@@ -10,18 +10,36 @@ import (
 	"github.com/himasifunej/himasif-space/internal/id"
 )
 
+// birthdayHeader is the Proker page's title and, while the birthday
+// program is loaded, the Space and day below it (canvas f2edc5446160).
+func (a *App) birthdayHeader(c *ui.Context) {
+	s := a.birthday
+	size := float32(26)
+	if viewportMode(c) == layoutDesktop {
+		size = 32
+	}
+	ui.Text(c, "Program Kerja").FontSize(size).Bold()
+	if s != nil {
+		if counts := s.counts; !counts.day.IsZero() {
+			day := counts.day
+			muted(c, fmt.Sprintf("%s · %s, %d %s", a.selectedSpace().Name, longDays[day.Weekday()], day.Day(), monthName(day.Month())))
+		} else if p := a.period(); p != nil {
+			muted(c, fmt.Sprintf("%s · %s", a.selectedSpace().Name, p.Label))
+		}
+	} else if sp := a.selectedSpace(); sp != nil {
+		muted(c, sp.Name)
+	}
+}
+
 func (a *App) birthdayCard(c *ui.Context) {
 	s := a.birthday
 	t := c.Theme()
-	size, pad := float32(26), float32(16)
+	pad := float32(14)
 	if viewportMode(c) == layoutDesktop {
-		size, pad = 32, 22
+		pad = 16
 	}
-	ui.Text(c, "Program Kerja").FontSize(size).Bold()
 	summary := "Memuat…"
 	if counts := s.counts; !counts.day.IsZero() {
-		day := counts.day
-		muted(c, fmt.Sprintf("%s · %s, %d %s", a.selectedSpace().Name, longDays[day.Weekday()], day.Day(), monthName(day.Month())))
 		summary = fmt.Sprintf("%d hari ini · %d besok", counts.today, counts.tomorrow)
 		if counts.done > 0 && counts.done == counts.today {
 			summary = fmt.Sprintf("%d selesai · %d besok", counts.done, counts.tomorrow)
@@ -29,17 +47,17 @@ func (a *App) birthdayCard(c *ui.Context) {
 	} else if s.err != "" {
 		summary = "Buka untuk mencoba lagi"
 	}
-	b := ui.ButtonBase(c.Key("birthday-open")).Label("Ulang Tahun").Row().FillWidth().AlignItems(ui.Center).Gap(14).Padding(pad).Radius(10).Border(1, t.Border).Background(accentSoft(t)).TextColor(t.Accent)
+	b := ui.ButtonBase(c.Key("birthday-open")).Label("Ulang Tahun").Row().FillWidth().AlignItems(ui.Center).Gap(14).Padding(pad).Radius(12).Border(1, t.Border).Background(accentSoft(t)).TextColor(t.Accent)
 	if b.Hovered() {
 		b.BorderColor(t.Accent)
 	}
 	b.FocusRing(b.FocusVisible()).Children(func() {
-		ui.Icon(c, spaceIcon("cake")).Size(pad+14, pad+14)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, "Ulang Tahun").FontSize(18).Bold()
+		ui.Icon(c, spaceIcon("cake")).Size(28, 28).Shrink(0)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, "Ulang Tahun").FontSize(16).FontWeight(600)
 			muted(c, summary)
 		})
-		ui.Icon(c, spaceIcon("right")).Size(18, 18)
+		ui.Icon(c, spaceIcon("right")).Size(16, 16).Shrink(0)
 	})
 	if b.Clicked() {
 		if s.closed && !s.busy {
@@ -56,7 +74,10 @@ func (a *App) birthdayPanel(c *ui.Context, own []api.Proker) {
 	if viewportMode(c) != layoutDesktop {
 		ui.Column(c).Fill().Children(func() {
 			if h >= 650 && a.birthday.tab == "Ringkasan" {
-				ui.Column(c).FillWidth().Padding(12, 16).Gap(6).Children(func() { a.birthdayCard(c) })
+				ui.Column(c).FillWidth().Padding(12, 16).Gap(6).Children(func() {
+					a.birthdayHeader(c)
+					a.birthdayCard(c)
+				})
 			}
 			a.birthdayPage(c)
 		})
@@ -65,6 +86,7 @@ func (a *App) birthdayPanel(c *ui.Context, own []api.Proker) {
 	ui.Row(c).Fill().Padding(20).Gap(22).Children(func() {
 		ui.Scroll(c.Key("programs")).Grow(1).MinWidth(0).FillHeight().Children(func() {
 			ui.Column(c).FillWidth().Gap(14).Children(func() {
+				a.birthdayHeader(c)
 				a.birthdayCard(c)
 				for _, pk := range own {
 					if spaceButton(c.Key(pk.ID.String()), pk.Name, "folder", false).FillWidth().MinHeight(80).Border(1, c.Theme().Border).Clicked() {
