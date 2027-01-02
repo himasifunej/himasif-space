@@ -73,3 +73,50 @@ func TestBirthdaySettingsView(t *testing.T) {
 		t.Fatal("editor still accessible after losing permission")
 	}
 }
+
+// Design 10: Sinkronisasi Google Sheets section + Sinkron otomatis Google Sheets
+// switch appears only when source=="sheets", updates AutoSync on save, and hides
+// when source=="space".
+func TestBirthdayAutoSyncToggle(t *testing.T) {
+	a := New(nil, nil, func(fn func()) { fn() })
+	d := api.BirthdayDashboard{Settings: birthday.Defaults(), CanEdit: true}
+	d.Settings.Source = "sheets"
+	d.Settings.AutoSync = false
+	var actions []api.BirthdayAction
+	render := func(c *ui.Context) {
+		c.SetTheme(spaceTheme(true, "sand", false))
+		ui.Column(c).FillWidth().Gap(12).Children(func() {
+			birthdaySettingsRenderer(a, c, d, func(action api.BirthdayAction) { actions = append(actions, action) })
+		})
+	}
+	tt := ui.NewTester(render, 1200, 2600)
+	tt.Frame()
+	if !tt.HasText("Sinkronisasi Google Sheets") || !tt.HasText("Sinkron otomatis Google Sheets") {
+		t.Fatalf("missing Google Sheets sync section: %q", tt.Texts())
+	}
+	if !tt.HasText("Mode saat ini: Hanya beri tahu — perubahan baru di Google Sheets tampil sebagai banner di tab Data tanpa mengubah data Space otomatis.") {
+		t.Fatalf("missing manual mode note: %q", tt.Texts())
+	}
+	if err := tt.Click("Sinkron otomatis Google Sheets"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Mode saat ini: Sinkron otomatis — Space memperbarui data harian selama perubahan di Google Sheets valid.") {
+		t.Fatalf("mode note did not update to autoSync: %q", tt.Texts())
+	}
+	if err := tt.Click("Simpan pengaturan"); err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0].Action != "settings" || actions[0].Settings == nil || !actions[0].Settings.AutoSync {
+		t.Fatalf("AutoSync not saved in settings action: %+v", actions)
+	}
+
+	// When source=="space", the Google Sheets sync section is hidden and AutoSync stays false.
+	d.Settings.Source = "space"
+	a.birthdaySettingsState = nil
+	ttSpace := ui.NewTester(render, 1200, 2600)
+	ttSpace.Frame()
+	if ttSpace.HasText("Sinkronisasi Google Sheets") || ttSpace.HasText("Sinkron otomatis Google Sheets") {
+		t.Fatalf("Google Sheets sync section shown for source=space: %q", ttSpace.Texts())
+	}
+}

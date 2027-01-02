@@ -17,7 +17,7 @@ import (
 
 func TestBirthdayDefaults(t *testing.T) {
 	s := birthday.Defaults()
-	if s.Enabled || !s.Tomorrow || !s.Empty || s.Time != "07:10" || s.FollowUp != "" || s.Source != "sheets" || len(s.Managers) != 0 {
+	if s.Enabled || !s.Tomorrow || !s.Empty || s.AutoSync || s.Time != "07:10" || s.FollowUp != "" || s.Source != "sheets" || len(s.Managers) != 0 {
 		t.Fatal("unexpected initial schedule, source or permissions")
 	}
 	if !strings.Contains(s.Letter, "{nama}") || !strings.Contains(s.GroupText, "{daftar}") {
@@ -102,20 +102,22 @@ func TestBirthdayMonitor(t *testing.T) {
 func TestBirthdayActions(t *testing.T) {
 	p, d, person, manager := id.New(), id.New(), id.New(), id.New()
 	settings := api.BirthdaySettings{
-		Enabled: true, Time: "08:00", FollowUp: "", Letter: "Halo {nama}",
+		Enabled: true, AutoSync: true, Time: "08:00", FollowUp: "", Letter: "Halo {nama}",
 		GroupText: "{daftar}", Managers: []id.ID{manager}, Source: "space",
 	}
-	settingsJSON := fmt.Sprintf(`{"enabled":true,"tomorrow":false,"empty":false,"time":"08:00","followUp":"",
+	settingsJSON := fmt.Sprintf(`{"enabled":true,"tomorrow":false,"empty":false,"autoSync":true,"time":"08:00","followUp":"",
 		"letter":"Halo {nama}","groupText":"{daftar}","managers":["%s"],"source":"space"}`, manager)
 	row := api.BirthdayPerson{ID: person, Name: "Uji", Cohort: "2024", MonthDay: "12-31", Phone: "6200000000", Officer: true}
 	rowJSON := fmt.Sprintf(`{"id":"%s","name":"Uji","cohort":"2024","monthDay":"12-31","phone":"6200000000","officer":true}`, person)
 	response := fmt.Sprintf(`{"settings":%s,"today":"2026-12-31","canEdit":true,"canManage":true,"canConfirm":true,
 		"lastSync":"2026-12-30T23:00:00Z","lastSend":"2026-12-31T01:00:00Z",
-		"people":[{"id":"%s","name":"Uji","monthDay":"12-31","confirmedBy":"QA","confirmedAt":"2026-12-31T01:05:00Z"}]}`, settingsJSON, person)
+		"syncCheck":{"checkedAt":"2026-12-31T00:30:00Z","hasChanges":true,"added":1,"sample":["+ Uji (2024)"]},
+		"people":[{"id":"%s","name":"Uji","monthDay":"12-31","openedAt":"2026-12-31T01:02:00Z","confirmedBy":"QA","confirmedAt":"2026-12-31T01:05:00Z"}]}`, settingsJSON, person)
 	want := api.BirthdayDashboard{
 		Settings: settings, Today: "2026-12-31", CanEdit: true, CanManage: true, CanConfirm: true,
 		LastSync: "2026-12-30T23:00:00Z", LastSend: "2026-12-31T01:00:00Z",
-		People: []api.BirthdayPerson{{ID: person, Name: "Uji", MonthDay: "12-31", ConfirmedBy: "QA", ConfirmedAt: "2026-12-31T01:05:00Z"}},
+		SyncCheck: &api.BirthdaySyncCheck{CheckedAt: "2026-12-31T00:30:00Z", HasChanges: true, Added: 1, Sample: []string{"+ Uji (2024)"}},
+		People:    []api.BirthdayPerson{{ID: person, Name: "Uji", MonthDay: "12-31", OpenedAt: "2026-12-31T01:02:00Z", ConfirmedBy: "QA", ConfirmedAt: "2026-12-31T01:05:00Z"}},
 	}
 	for _, tc := range []struct {
 		req  api.BirthdayAction
@@ -125,6 +127,7 @@ func TestBirthdayActions(t *testing.T) {
 		{api.BirthdayAction{Action: "managers", Settings: &settings}, `{"action":"managers","settings":` + settingsJSON + `}`},
 		{api.BirthdayAction{Action: "confirm", PersonID: person, Date: "2026-12-31"}, fmt.Sprintf(`{"action":"confirm","personId":"%s","date":"2026-12-31"}`, person)},
 		{api.BirthdayAction{Action: "sync"}, `{"action":"sync"}`},
+		{api.BirthdayAction{Action: "checkSync"}, `{"action":"checkSync"}`},
 		{api.BirthdayAction{Action: "promote"}, `{"action":"promote"}`},
 		{api.BirthdayAction{Action: "savePerson", Person: &row}, `{"action":"savePerson","person":` + rowJSON + `}`},
 		{api.BirthdayAction{Action: "deletePerson", PersonID: person}, fmt.Sprintf(`{"action":"deletePerson","personId":"%s"}`, person)},

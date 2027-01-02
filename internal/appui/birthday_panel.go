@@ -231,7 +231,7 @@ func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today, divider
 				ui.Text(c, "●  Belum diucapkan").FontSize(12).TextColor(t.Accent).Shrink(0)
 			}
 		})
-		if today && done {
+		if done {
 			detail := "Sudah diucapkan"
 			if p.ConfirmedBy != "" {
 				detail += " · " + p.ConfirmedBy
@@ -241,6 +241,9 @@ func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today, divider
 			}
 			muted(c, detail).FontSize(12)
 			return
+		}
+		if p.OpenedAt != "" {
+			muted(c, "Link dibuka · "+birthdayTime(p.OpenedAt)).FontSize(12)
 		}
 		if !s.data.CanConfirm || (!today && p.Phone == "") {
 			return
@@ -254,7 +257,9 @@ func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today, divider
 				ui.Text(c, letter).FontSize(14).LineHeight(1.45).TextColor(t.TextMuted).MaxLines(5)
 			})
 		}
-		ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+		// Action row shared by Ringkasan and Kalender K1; wrapping layout is
+		// ready for upcoming Salin/Unduh Kartu buttons in 1.2.2.
+		ui.Row(c.Key("bday-actions")).FillWidth().Wrap().Gap(8).Children(func() {
 			style := func(b ui.Element) ui.Element {
 				if viewportMode(c) != layoutDesktop {
 					b.FillWidth()
@@ -297,6 +302,7 @@ func (a *App) birthdayDialog(c *ui.Context, p api.BirthdayPerson, letter string,
 					if primarySpaceButton(c.Key("wa"), "Buka WhatsApp", "chat").Clicked() {
 						c.OpenURL("https://wa.me/" + p.Phone + "?text=" + url.QueryEscape(letter))
 						if today {
+							s.waOpenedFor, s.waOpenedName, s.waOpenedDate = p.ID, p.Name, s.data.Today
 							s.dialog = "return"
 						} else {
 							open = false
@@ -317,6 +323,7 @@ func (a *App) birthdayDialog(c *ui.Context, p api.BirthdayPerson, letter string,
 				muted(c, "Pengingat susulan untuk "+p.Name+" hari ini akan berhenti.")
 				if primarySpaceButton(c.Key("yes"), "Ya, catat ucapan", "check").Clicked() {
 					open = false
+					s.waOpenedFor, s.waOpenedName, s.waOpenedDate = id.Nil, "", ""
 					a.birthdayRequest(api.BirthdayAction{Action: "confirm", PersonID: p.ID, Date: s.data.Today})
 				}
 			}
@@ -326,6 +333,10 @@ func (a *App) birthdayDialog(c *ui.Context, p api.BirthdayPerson, letter string,
 		})
 	})
 	if !open {
+		if s.waOpenedFor == p.ID && today && !s.monitor && s.data.CanConfirm {
+			a.recordBirthdayPending(s.period, s.space, s.division, p.ID, s.waOpenedName, s.waOpenedDate, c.Now())
+		}
+		s.waOpenedFor, s.waOpenedName, s.waOpenedDate = id.Nil, "", ""
 		s.dialog, s.recipient = "", id.Nil
 	}
 }

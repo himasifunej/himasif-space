@@ -20,8 +20,8 @@ var birthdayGroupTokens = []waToken{{"{daftar}", "Daftar", "Daftar ulang tahun u
 // Keep only the fields owned by this form. Source and managers may change
 // independently while the user edits a template.
 type birthdaySettingsDraft struct {
-	enabled, tomorrow, empty       bool
-	clock, followUp, letter, group string
+	enabled, tomorrow, empty, autoSync bool
+	clock, followUp, letter, group     string
 }
 
 type birthdaySettingsForm struct {
@@ -30,7 +30,7 @@ type birthdaySettingsForm struct {
 
 func birthdayDraftFrom(s api.BirthdaySettings) birthdaySettingsDraft {
 	return birthdaySettingsDraft{
-		enabled: s.Enabled, tomorrow: s.Tomorrow, empty: s.Empty,
+		enabled: s.Enabled, tomorrow: s.Tomorrow, empty: s.Empty, autoSync: s.AutoSync,
 		clock: s.Time, followUp: s.FollowUp,
 		letter: waFriendlyWith(birthdayLetterTokens, s.Letter),
 		group:  waFriendlyWith(birthdayGroupTokens, s.GroupText),
@@ -63,6 +63,11 @@ func (f birthdaySettingsDraft) settings(s api.BirthdaySettings) (api.BirthdaySet
 		}
 	}
 	s.Enabled, s.Tomorrow, s.Empty = f.enabled, f.tomorrow, f.empty
+	if s.Source == "sheets" {
+		s.AutoSync = f.autoSync
+	} else {
+		s.AutoSync = false
+	}
 	if !strings.Contains(s.Letter, "{nama}") {
 		return s, "Sisipkan [Nama] di Birthday Letter."
 	}
@@ -114,6 +119,22 @@ func (a *App) birthdaySettingsView(c *ui.Context, d api.BirthdayDashboard, submi
 			SettingSwitch(c, "Sertakan besok", "Tampilkan juga yang berulang tahun besok.", &f.tomorrow)
 			SettingSwitch(c, "Kabari saat daftar kosong", "Kirim kabar meski tidak ada yang berulang tahun.", &f.empty)
 		})
+		if s.Source == "sheets" {
+			t := c.Theme()
+			SettingSection(c, "Sinkronisasi Google Sheets", "Atur bagaimana Space menangani perubahan pada spreadsheet sumber.", func() {
+				SettingSwitch(c, "Sinkron otomatis Google Sheets", "Perbarui data Space otomatis tiap hari saat perubahan di Google Sheets valid. Jika dimatikan, Space hanya memberi tahu dan menunggu kamu menekan Sinkronkan sekarang.", &f.autoSync)
+				modeDesc := "Mode saat ini: Hanya beri tahu — perubahan baru di Google Sheets tampil sebagai banner di tab Data tanpa mengubah data Space otomatis."
+				if f.autoSync {
+					modeDesc = "Mode saat ini: Sinkron otomatis — Space memperbarui data harian selama perubahan di Google Sheets valid."
+				}
+				ui.Row(c.Key("bday-sync-mode-note")).FillWidth().MinWidth(0).Wrap().Padding(12, 16).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).Background(spaceMix(t.Surface, t.Background, .5)).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
+					muted(c, modeDesc).FontSize(12).Grow(1).MinWidth(0).MaxWidth(580)
+					if a.birthday != nil && SettingButton(c, "Lihat tab Data", "").Clicked() {
+						a.birthday.tab = "Data"
+					}
+				})
+			})
+		}
 		birthdaySettingsSection(c, "Templat pesan", "Pratinjau memakai nama contoh Rani dan tidak mengirim pesan. Kosongkan teks untuk memakai templat bawaan.", func() {
 			a.waTemplateEditor(c, "birthday-letter", "Birthday Letter", &f.letter, birthdayLetterTokens, true, "", nil)
 			a.waTemplateEditor(c, "birthday-group", "Pengingat grup", &f.group, birthdayGroupTokens, true, "", nil)

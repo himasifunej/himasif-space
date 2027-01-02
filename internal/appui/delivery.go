@@ -183,6 +183,10 @@ func (a *App) OpenNotification(d api.Delivery) {
 		d.SourceID = *d.RelatedID
 	}
 	a.chrome.notificationsOpen = false
+	if d.SourceKind == BirthdayDeliverySummary || d.SourceKind == BirthdayDeliveryConfirm {
+		a.OpenBirthdaySummary()
+		return
+	}
 	if d.SourceKind == "reflection" {
 		if d.Channel == "device" && d.SeenAt == nil {
 			a.markDeliveriesSeen([]id.ID{d.ID})

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"slices"
@@ -112,17 +113,20 @@ func birthdaySettingsEdit(old api.BirthdaySettings, next *api.BirthdaySettings) 
 		return old, badRequest("Pesan grup harus memuat {daftar} dan surat harus memuat {nama}.")
 	}
 	cfg.Source, cfg.Managers = old.Source, old.Managers
+	if old.Source == "space" {
+		cfg.AutoSync = false
+	}
 	return cfg, nil
 }
 
 func applyBirthdayAction(ctx context.Context, q store.Querier, pid, did, actor id.ID, out api.BirthdayDashboard, a api.BirthdayAction, now time.Time) error {
 	cfg := out.Settings
 	switch a.Action {
-	case "sync", "promote", "savePerson", "deletePerson":
+	case "sync", "checkSync", "promote", "savePerson", "deletePerson":
 		if !out.CanManage {
 			return errForbidden
 		}
-		return birthdayDataAction(ctx, q, pid, did, a)
+		return birthdayDataAction(ctx, q, pid, did, a, now)
 	case "managers":
 		if !out.CanManage {
 			return errForbidden
@@ -182,16 +186,23 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	pid, did := sc.period.ID, sc.division.ID
 	var cfg api.BirthdaySettings
 	var syncAt, sendAt *time.Time
+	var syncCheckRaw []byte
 	prefix := "birthday:" + pid.String() + ":" + did.String() + ":"
-	err := q.QueryRow(ctx, `select settings,last_sync,
+	err := q.QueryRow(ctx, `select settings,last_sync,sync_check,
 		(select max(updated_at) from wa_outbox where event_key like $3 and status in ('accepted','delivered','read'))
-		from birthday_settings where period_id=$1 and division_id=$2`, pid, did, prefix+"%").Scan(&cfg, &syncAt, &sendAt)
+		from birthday_settings where period_id=$1 and division_id=$2`, pid, did, prefix+"%").Scan(&cfg, &syncAt, &syncCheckRaw, &sendAt)
 	if err != nil {
 		return err
 	}
 	*out = birthdayAccess(sc, cfg, now)
 	if sc.monitor {
 		out.Settings = api.BirthdaySettings{Source: cfg.Source, Enabled: cfg.Enabled}
+	}
+	if out.CanManage && cfg.Source == "sheets" && len(syncCheckRaw) > 0 {
+		var check api.BirthdaySyncCheck
+		if json.Unmarshal(syncCheckRaw, &check) == nil {
+			out.SyncCheck = &check
+		}
 	}
 	out.SendingAllowed = sendingAllowed()
 	history, err := q.Query(ctx, `select updated_at,status,right(event_key,9)=':followup' from wa_outbox where source_kind='birthday' and event_key like $1 order by updated_at desc limit 30`, prefix+"%")
@@ -210,10 +221,19 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	}
 	out.LastSync, out.LastSend = birthdayTimestamp(syncAt), birthdayTimestamp(sendAt)
 	rows, err := q.Query(ctx, `select b.id,b.name,b.cohort,b.month_day,case when $3 then '' else b.phone end,b.officer,
-		case when $3 then '' else coalesce(u.display_name,'') end,c.confirmed_at
+		case
+			when $3 then ''
+			when c.confirmed_at is not null and c.actor_id is null then '`+birthdayConfirmedViaWALabel+`'
+			else coalesce(u.display_name,'')
+		end,
+		c.confirmed_at,
+		o.opened_at
 		from birthday_people b left join birthday_confirmations c
 		on (c.period_id,c.division_id,c.person_id)=(b.period_id,b.division_id,b.id)
 		and to_char(c.birthday,'YYYY-MM-DD')=$4::text||'-'||b.month_day
+		left join birthday_link_opens o
+		on (o.period_id,o.division_id,o.person_id)=(b.period_id,b.division_id,b.id)
+		and to_char(o.birthday,'YYYY-MM-DD')=$4::text||'-'||b.month_day
 		left join users u on u.id=c.actor_id
 		where b.period_id=$1 and b.division_id=$2 and b.active
 		order by b.month_day,lower(b.name),b.id`, pid, did, sc.monitor, out.Today[:4])
@@ -222,14 +242,15 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	}
 	out.People, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.BirthdayPerson, error) {
 		var person api.BirthdayPerson
-		var at *time.Time
-		err := r.Scan(&person.ID, &person.Name, &person.Cohort, &person.MonthDay, &person.Phone, &person.Officer, &person.ConfirmedBy, &at)
+		var confirmedAt, openedAt *time.Time
+		err := r.Scan(&person.ID, &person.Name, &person.Cohort, &person.MonthDay, &person.Phone, &person.Officer, &person.ConfirmedBy, &confirmedAt, &openedAt)
 		if sc.monitor {
 			// BPH sees the same birthday cards as Kaderisasi without contact
 			// data, confirmer identity, person IDs or mutable settings.
 			person = api.BirthdayPerson{Name: person.Name, Cohort: person.Cohort, MonthDay: person.MonthDay, Officer: person.Officer}
 		}
-		person.ConfirmedAt = birthdayTimestamp(at)
+		person.OpenedAt = birthdayTimestamp(openedAt)
+		person.ConfirmedAt = birthdayTimestamp(confirmedAt)
 		return person, err
 	})
 	return err

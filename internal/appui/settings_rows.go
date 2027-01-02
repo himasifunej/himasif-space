@@ -249,12 +249,16 @@ func settingRow(c *ui.Context, title, description string, stack bool, control fu
 	stacked := stack && settingsPage.narrow
 	if stacked {
 		row = ui.Column(c.Key("row-"+title)).FillWidth().MinWidth(0).Padding(14, 16).Gap(10)
+	} else if !stack {
+		// Compact controls (switches) stay pinned to the right edge of the row
+		// regardless of card width while keeping copy readable up to 600 px.
+		row = ui.Row(c.Key("row-"+title)).FillWidth().MinWidth(0).Padding(14, 16).Gap(16).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	} else {
 		// The label starts from 180 px and takes what the control leaves;
 		// a control too wide to sit beside that goes under the label
 		// instead of squeezing it to a letter a line, and wraps when it
 		// is wider than the row.
-		row = ui.Row(c.Key("row-"+title)).FillWidth().MinWidth(0).Padding(14, 16).Gap(16).AlignItems(ui.Center).Wrap()
+		row = ui.Row(c.Key("row-"+title)).FillWidth().MinWidth(0).Padding(14, 16).Gap(16).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap()
 	}
 	if !settingsPage.first {
 		row.BorderWidth(1, 0, 0, 0).BorderColor(t.Border)
@@ -266,6 +270,8 @@ func settingRow(c *ui.Context, title, description string, stack bool, control fu
 			// In a column Basis is a height: 180 px of blank under the
 			// label on a phone (1.0.1).
 			label.FillWidth()
+		} else if !stack {
+			label.Grow(1).Basis(0)
 		} else {
 			label.Grow(1).Basis(180)
 		}
@@ -276,12 +282,16 @@ func settingRow(c *ui.Context, title, description string, stack bool, control fu
 				muted(c, description).FontSize(13)
 			}
 		})
-		controls := ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap()
+		controls := ui.Row(c).Gap(10).AlignItems(ui.Center)
 		if stacked {
 			// Under the label the controls take the row's width: a
 			// wrapping row sized to its content was as tall as with one
 			// control a line, a blank under the label on a phone (1.0.1).
-			controls.FillWidth().MinWidth(0)
+			controls.FillWidth().MinWidth(0).Wrap()
+		} else if !stack {
+			controls.Shrink(0)
+		} else {
+			controls.Wrap()
 		}
 		controls.Children(control)
 	})

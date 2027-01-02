@@ -49,9 +49,45 @@ func TestBirthdayHTTPJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// Verify checkSync + BPH / non-manager privacy while source == "sheets".
+	origRead := birthdayReadSheet
+	defer func() { birthdayReadSheet = origRead }()
+	birthdayReadSheet = func(context.Context) ([]api.BirthdayPerson, error) {
+		return []api.BirthdayPerson{
+			{Name: "Contoh", Phone: "628000000001", MonthDay: "11-02", Cohort: "2026"},
+			{Name: "Baru Sheets", Phone: "628000000099", MonthDay: "11-05", Cohort: "2026"},
+		}, nil
+	}
+	call(o.kaderKadiv, &api.BirthdayAction{Action: "checkSync"}, 200)
+	if d.SyncCheck == nil || !d.SyncCheck.HasChanges || d.SyncCheck.Added != 1 || len(d.People) != 1 {
+		t.Fatalf("checkSync did not detect diff non-destructively: %+v people=%d", d.SyncCheck, len(d.People))
+	}
+	// Ordinary member and PJ (non-manager) must NOT receive SyncCheck and get 403 on checkSync.
+	call(o.kader, nil, 200)
+	if d.SyncCheck != nil {
+		t.Fatalf("non-manager member received SyncCheck: %+v", d.SyncCheck)
+	}
+	call(o.kader, &api.BirthdayAction{Action: "checkSync"}, 403)
+	call(pj, nil, 200)
+	if d.SyncCheck != nil {
+		t.Fatalf("non-manager PJ received SyncCheck: %+v", d.SyncCheck)
+	}
+	call(pj, &api.BirthdayAction{Action: "checkSync"}, 403)
+	// BPH monitor must NOT receive SyncCheck and gets 403 on checkSync.
+	earlyMonitor, _ := o.join(o.admin, o.period.ID, "bph", "monitor-early@himasif.test", "Monitor Awal")
+	kaderBasePath := path
+	path = o.scope(o.period.ID, "bph") + "/birthdays"
+	call(earlyMonitor, nil, 200)
+	if d.SyncCheck != nil {
+		t.Fatalf("BPH monitor received SyncCheck: %+v", d.SyncCheck)
+	}
+	call(earlyMonitor, &api.BirthdayAction{Action: "checkSync"}, 403)
+	path = kaderBasePath
+
 	call(o.admin, &api.BirthdayAction{Action: "promote"}, 200)
-	if len(d.People) != 1 || d.Settings.Source != "space" {
-		t.Fatal("missing person after promotion")
+	if len(d.People) != 1 || d.Settings.Source != "space" || d.SyncCheck != nil {
+		t.Fatal("missing person or stale syncCheck after promotion")
 	}
 	cid := id.New()
 	_, err = o.st.DB().Exec(ctx, `insert into wa_connections(id,period_id,division_id,display_name,enabled,status,created_by,updated_at) values($1,$2,$3,'Uji',true,'connected',$4,now())`, cid, o.period.ID, o.div["kader"].ID, acc.User.ID)

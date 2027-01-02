@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/id"
 )
 
 type Shortener interface {
@@ -48,20 +49,43 @@ func Message(ctx context.Context, links Shortener, cfg api.BirthdaySettings, tod
 	if links == nil || !strings.Contains(cfg.GroupText, "{daftar}") || strings.TrimSpace(cfg.Letter) == "" {
 		return "", errPrivateLink
 	}
+	cb, hasCB := LinkCallbackFromContext(ctx)
+	todayMD := today.Format("01-02")
 	var lines []string
 	for _, p := range people {
 		if p.Phone == "" || strings.TrimSpace(p.Name) == "" {
 			return "", errPrivateLink
 		}
 		letter := strings.ReplaceAll(cfg.Letter, "{nama}", p.Name)
-		link, err := links.ShortLink(ctx, p.Phone, letter)
+		meta := LinkMeta{
+			RecipientName: strings.TrimSpace(p.Name),
+			Cohort:        strings.TrimSpace(p.Cohort),
+		}
+		if hasCB && cb.PeriodID != id.Nil && cb.DivisionID != id.Nil && p.ID != id.Nil && cb.CallbackURL != "" && cb.Secret != "" {
+			occDate := today.Format(time.DateOnly)
+			if p.MonthDay != todayMD {
+				occDate = today.AddDate(0, 0, 1).Format(time.DateOnly)
+			}
+			tok, err := SignLinkToken(cb.Secret, LinkTokenClaims{
+				PeriodID:   cb.PeriodID,
+				DivisionID: cb.DivisionID,
+				PersonID:   p.ID,
+				Date:       occDate,
+			}, today)
+			if err != nil {
+				return "", errPrivateLink
+			}
+			meta.CallbackURL = cb.CallbackURL
+			meta.CallbackToken = tok
+		}
+		link, err := links.ShortLink(WithLinkMeta(ctx, meta), p.Phone, letter)
 		if err != nil || !privateURL(link, p.Phone) {
 			return "", errPrivateLink
 		}
 		label := "Hari ini"
 		if follow {
 			label = "Belum dikonfirmasi"
-		} else if p.MonthDay != today.Format("01-02") {
+		} else if p.MonthDay != todayMD {
 			label = "Besok"
 		}
 		name := p.Name

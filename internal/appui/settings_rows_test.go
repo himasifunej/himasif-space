@@ -73,3 +73,37 @@ func TestSettingsRowsSearchAndSwitch(t *testing.T) {
 		t.Fatalf("clearing the search: %q", settingsPage.query)
 	}
 }
+
+// Design 10: SettingSwitch must align flush-right across wide cards (no 40%
+// dead whitespace after the 600px label column).
+func TestSettingSwitchRightAligned(t *testing.T) {
+	settingsPage.query, settingsPage.words = "", nil
+	on := false
+	const width = 1100
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(spaceTheme(true, "sand", false))
+		SettingsBlock(c, func() {
+			ui.Column(c).FillWidth().Padding(20).Children(func() {
+				SettingSection(c, "Jadwal pengingat", "Semua jam menggunakan WIB.", func() {
+					SettingSwitch(c, "Pengingat otomatis", "Kirim pengingat ke grup WhatsApp Kaderisasi.", &on)
+				})
+			})
+		})
+	}, width, 400)
+	tt.Frame()
+	labelRect, ok1 := tt.Find("Pengingat otomatis")
+	if !ok1 {
+		t.Fatal("label not found")
+	}
+	// The switch's accessible label is also "Pengingat otomatis"; check the switch
+	// control sits far to the right of the card (> 900 px in an 1100 px viewport),
+	// not clustered at ~620 px.
+	// Find all matching rects by clicking near right edge (width - 56, labelRect.Y + labelRect.H/2).
+	clickX := float32(width - 56)
+	clickY := labelRect.Y + labelRect.H/2
+	tt.ClickAt(clickX, clickY)
+	tt.Frame()
+	if !on {
+		t.Fatalf("switch was not flush-right at x=%v (label=%+v); click did not toggle it", clickX, labelRect)
+	}
+}

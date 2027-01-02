@@ -57,11 +57,13 @@ type prokerUIState struct {
 	notesFor   id.ID
 	// othersOpen folds the other divisions' prokers.
 	othersOpen bool
-	// The create form: open, name, chair and whether the main note is
-	// read by every board member (default) or the division only.
+	// The create modal: open, name, chair, inline picker state, and whether
+	// the main note is read by every board member (default) or the division only.
 	creating     bool
 	name         string
 	chair        id.ID
+	chairOpen    bool
+	chairQuery   string
 	divisionOnly bool
 	people       []api.PersonRef
 	peopleFor    id.ID
@@ -237,7 +239,7 @@ func (a *App) createProker() {
 				st.err = a.failed(err)
 				return
 			}
-			st.creating, st.name, st.chair, st.divisionOnly = false, "", id.Nil, false
+			st.creating, st.name, st.chair, st.chairOpen, st.chairQuery, st.divisionOnly = false, "", id.Nil, false, "", false
 			st.items = append(st.items, pk)
 			st.selected, st.detailFor = pk.ID, id.Nil
 			st.notice = "Proker " + pk.Name + " dibuat, dengan catatan utamanya."
@@ -396,6 +398,9 @@ func (a *App) prokerPage(c *ui.Context) {
 			a.prokerList(c, own, others, phone)
 		})
 	})
+	if st.creating {
+		a.prokerCreateModal(c, phone)
+	}
 }
 
 // prokerSectionHead is a section label with an optional aside on the right.
@@ -440,7 +445,6 @@ func prokerBadge(c *ui.Context, text string, color ui.Color) {
 // "+ Tambah proker", then the other divisions' prokers folded behind a
 // read-only section.
 func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
-	st := &a.proker
 	sp := a.selectedSpace()
 	cols := 3
 	if phone {
@@ -460,9 +464,6 @@ func (a *App) prokerList(c *ui.Context, own, others []api.Proker, phone bool) {
 	})
 	if len(own) == 0 && len(others) == 0 && !canCreate {
 		pageEmpty(c, "folder", "Belum ada proker", "Proker divisi ini dibuat kadiv. Setiap proker langsung punya catatan utama, dan setiap rapat atau evalnya punya catatan sendiri.")
-	}
-	if st.creating {
-		a.prokerCreateForm(c)
 	}
 	if len(others) > 0 {
 		a.prokerOthers(c, others)
@@ -526,7 +527,7 @@ func (a *App) prokerAddCard(c *ui.Context) {
 		muted(c, "Buat program kerja baru").FontSize(12)
 	})
 	if b.Clicked() {
-		st.creating, st.err = !st.creating, ""
+		st.creating, st.err, st.chairOpen, st.chairQuery = true, "", false, ""
 		a.loadProkerPeople()
 	}
 }
@@ -596,54 +597,227 @@ func prokerChip(c *ui.Context, key, text string, on bool) bool {
 	return b.Clicked() && !on
 }
 
-// prokerCreateForm is "+ Tambah proker": name, chair and who reads the
-// main note. The organising division is the Space's, where the account
-// is kadiv.
-func (a *App) prokerCreateForm(c *ui.Context) {
+// prokerCreateModal is "+ Tambah proker" (canvas 4f34086ab80b Design 8 & 9):
+// a centered dialog on desktop and a bottom sheet on mobile, with an inline
+// searchable Ketua proker picker in normal flow so it never overlaps the
+// visibility options below.
+func (a *App) prokerCreateModal(c *ui.Context, phone bool) {
 	st := &a.proker
 	t := c.Theme()
-	ui.Column(c.Key("pk-create")).FillWidth().MinWidth(0).Padding(18).Gap(12).Radius(11).Background(t.Surface).Border(1, t.Accent).Children(func() {
-		ui.Text(c, "Tambah proker").FontSize(15).Bold()
-		muted(c, "Catatan utama dibuat bersamaan, berisi Ringkasan, Rapat inti, Rapat divisi, Evaluasi, Keputusan penting, dan Tindak lanjut.").FontSize(12)
-		ui.Field(c, "Nama proker", func() {
-			ui.TextInput(c.Key("pk-name"), &st.name).Placeholder("mis. ITC 2027").Disabled(st.busy)
-		})
-		ui.Field(c, "Ketua proker", func() {
-			label := "Belum ditentukan"
-			for _, p := range st.people {
-				if p.ID == st.chair {
-					label = p.DisplayName
-				}
+	w, h := viewSize(c)
+	sp := a.selectedSpace()
+	divName := "divisi ini"
+	if sp != nil {
+		if len(sp.Divisions) == 1 && sp.Divisions[0].Name != "" {
+			divName = "divisi " + sp.Divisions[0].Name
+		} else if sp.Name != "" {
+			divName = sp.Name
+		}
+	}
+	chairLabel := "Belum ditentukan"
+	chairInit := "—"
+	for _, p := range st.people {
+		if p.ID == st.chair {
+			chairLabel = p.DisplayName
+			chairInit = personInitials(p.DisplayName)
+			break
+		}
+	}
+
+	ui.DialogBase(c.Key("pk-create-modal"), &st.creating, func(backdrop, panel ui.Element) {
+		dialogMotion(backdrop, panel)
+		backdrop.Background(ui.RGBA(0, 0, 0, .55))
+		if phone {
+			backdrop.Justify(ui.End)
+			panel.Width(w).MaxHeight(h-36).Radius(16, 16, 0, 0)
+		} else {
+			panel.Width(min(float32(560), w-48)).MaxHeight(h - 64).Radius(12)
+		}
+		panel.Column().Background(t.Surface).Border(1, t.Border).Shadow(0, 20, 48, 0, ui.RGBA(0, 0, 0, .45)).Clip().Children(func() {
+			if phone {
+				ui.Box(c).Width(40).Height(4).Radius(2).Background(t.Border).AlignSelf(ui.Center).Margin(10, 0, 0, 0).Shrink(0)
 			}
-			ui.MenuButton(c.Key("pk-chair"), label, func(m *ui.Menu) {
-				if m.Item("Belum ditentukan").Checked(st.chair == id.Nil).Chosen() {
-					st.chair = id.Nil
+			// Modal header
+			ui.Row(c.Key("pk-modal-head")).FillWidth().MinWidth(0).Padding(16, 20).Gap(12).AlignItems(ui.Start).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Shrink(0).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					ui.Text(c, "Tambah proker").FontSize(18).Bold()
+					muted(c, "Catatan utama dibuat bersamaan, berisi Ringkasan, Rapat inti, Rapat divisi, Evaluasi, Keputusan penting, dan Tindak lanjut.").FontSize(12)
+				})
+				if spaceIconButton(c.Key("pk-modal-close"), "Tutup", "close").Disabled(st.busy).Clicked() {
+					st.creating = false
 				}
-				for _, p := range st.people {
-					if m.Item(p.DisplayName).Checked(p.ID == st.chair).Chosen() {
-						st.chair = p.ID
+			})
+
+			// Scrollable body
+			ui.Scroll(c.Key("pk-modal-scroll")).FillWidth().Grow(1).Shrink(1).MinHeight(0).Children(func() {
+				bodyPad := float32(20)
+				if phone {
+					bodyPad = 16
+				}
+				ui.Column(c.Key("pk-modal-body")).FillWidth().MinWidth(0).Padding(bodyPad).Gap(16).Children(func() {
+					if st.err != "" {
+						pageNotice(c, "alert", "Belum berhasil", st.err)
 					}
+					ui.Column(c.Key("pk-field-name")).FillWidth().MinWidth(0).Gap(6).Children(func() {
+						ui.Text(c, "Nama proker").FontSize(13).FontWeight(600)
+						ui.TextInput(c.Key("pk-name"), &st.name).Label("Nama proker").Placeholder("mis. ITC 2027").FillWidth().Disabled(st.busy)
+					})
+
+					// Inline searchable Ketua proker picker (no floating overlay)
+					ui.Column(c.Key("pk-field-chair")).FillWidth().MinWidth(0).Gap(8).Children(func() {
+						ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, "Ketua proker").FontSize(13).FontWeight(600)
+							muted(c, "· opsional, bisa diubah nanti").FontSize(12)
+						})
+						trig := ui.ButtonBase(c.Key("pk-chair-trigger")).Label("Ketua proker: "+chairLabel).Row().FillWidth().MinWidth(0).MinHeight(phoneSize(phone, touchMin, 40)).Padding(0, 12).Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Radius(8).Background(t.Background).Border(1, t.Border).Disabled(st.busy).Transition(motionState)
+						if st.chairOpen {
+							trig.BorderColor(t.Accent)
+						} else if trig.Hovered() {
+							trig.Background(t.SurfaceHover)
+						}
+						trig.FocusRing(trig.FocusVisible()).Children(func() {
+							ui.Row(c).Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
+								ui.Box(c).Size(24, 24).Radius(12).Background(t.SurfaceHover).Border(1, t.Border).Center().Shrink(0).Children(func() {
+									ui.Text(c, chairInit).FontSize(10).FontWeight(600).TextColor(t.Accent)
+								})
+								ui.Text(c, chairLabel).FontSize(13).TextColor(t.Text).MaxLines(1).Grow(1).MinWidth(0)
+							})
+							chev := "down"
+							if st.chairOpen {
+								chev = "up"
+							}
+							ui.Icon(c, spaceIcon(chev)).Size(16, 16).TextColor(t.TextMuted).Shrink(0)
+						})
+						if trig.Clicked() {
+							st.chairOpen = !st.chairOpen
+						}
+
+						if st.chairOpen {
+							ui.Column(c.Key("pk-chair-panel")).FillWidth().MinWidth(0).Radius(8).Background(t.Background).Border(1, t.Border).Clip().Children(func() {
+								ui.Box(c).FillWidth().Padding(8).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+									ui.TextInput(c.Key("pk-chair-search"), &st.chairQuery).Label("Cari anggota divisi").Placeholder("Cari anggota divisi…").Search().FillWidth()
+								})
+								q := strings.ToLower(strings.TrimSpace(st.chairQuery))
+								ui.Scroll(c.Key("pk-chair-list")).FillWidth().MaxHeight(180).Children(func() {
+									ui.Column(c).FillWidth().Padding(4).Gap(2).Children(func() {
+										shown := 0
+										pickerItem := func(key string, pid id.ID, name, initText, role string) {
+											selected := st.chair == pid
+											row := ui.ButtonBase(c.Key("pk-c-"+key)).Label(name).Row().FillWidth().MinWidth(0).MinHeight(phoneSize(phone, touchMin, 36)).Padding(6, 10).Gap(10).Radius(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Transition(motionState)
+											if selected {
+												row.Background(accentSoft(t))
+											} else if row.Hovered() {
+												row.Background(t.SurfaceHover)
+											}
+											row.FocusRing(row.FocusVisible()).Children(func() {
+												ui.Row(c).Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
+													ui.Box(c).Size(24, 24).Radius(12).Background(t.SurfaceHover).Border(1, t.Border).Center().Shrink(0).Children(func() {
+														ui.Text(c, initText).FontSize(10).FontWeight(600).TextColor(t.Accent)
+													})
+													ui.Text(c, name).FontSize(13).TextColor(t.Text).MaxLines(1).Grow(1).MinWidth(0)
+												})
+												if selected {
+													ui.Text(c, "Dipilih").FontSize(12).FontWeight(600).TextColor(t.Accent).Shrink(0)
+												} else if role != "" {
+													muted(c, role).FontSize(12).Shrink(0)
+												}
+											})
+											if row.Clicked() {
+												st.chair = pid
+												st.chairOpen = false
+												st.chairQuery = ""
+											}
+											shown++
+										}
+										if q == "" || strings.Contains("belum ditentukan", q) {
+											pickerItem("none", id.Nil, "Belum ditentukan", "—", "Opsional")
+										}
+										for _, p := range st.people {
+											if q != "" && !strings.Contains(strings.ToLower(p.DisplayName), q) {
+												continue
+											}
+											pickerItem(p.ID.String(), p.ID, p.DisplayName, personInitials(p.DisplayName), "Anggota")
+										}
+										if shown == 0 {
+											ui.Box(c).FillWidth().Padding(10).Children(func() {
+												muted(c, "Tidak ada anggota yang cocok.").FontSize(12)
+											})
+										}
+									})
+								})
+							})
+						}
+					})
+
+					// Visibility radio cards (always in flow below the picker, zero overlap)
+					ui.Column(c.Key("pk-field-vis")).FillWidth().MinWidth(0).Gap(8).Children(func() {
+						ui.Text(c, "Siapa yang bisa membaca catatan utama").FontSize(13).FontWeight(600)
+						visCard := func(key, title, desc string, selected bool) bool {
+							card := ui.ButtonBase(c.Key(key)).Label(title).Row().FillWidth().MinWidth(0).Padding(12).Gap(10).Radius(8).AlignItems(ui.Start).Background(t.Background).Border(1, t.Border).Transition(motionState)
+							if selected {
+								card.Background(accentSoft(t)).BorderColor(spaceMix(t.Accent, t.Border, .45))
+							} else if card.Hovered() {
+								card.Background(t.SurfaceHover)
+							}
+							card.FocusRing(card.FocusVisible())
+							touchTarget(c, card)
+							card.Children(func() {
+								ringColor := t.TextMuted
+								if selected {
+									ringColor = t.Accent
+								}
+								ui.Box(c).Size(16, 16).Radius(8).Margin(2, 0, 0, 0).Border(1.5, ringColor).Center().Shrink(0).Children(func() {
+									if selected {
+										ui.Box(c).Size(8, 8).Radius(4).Background(t.Accent)
+									}
+								})
+								ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+									ui.Text(c, title).FontSize(13).FontWeight(600).TextColor(t.Text)
+									muted(c, desc).FontSize(12)
+								})
+							})
+							return card.Clicked()
+						}
+						visCols := 2
+						if phone {
+							visCols = 1
+						}
+						ui.Grid(c.Key("pk-vis-grid")).FillWidth().MinWidth(0).Columns(visCols).Gap(10).Children(func() {
+							if visCard("pk-vis-all", "Semua pengurus", "Terbuka untuk seluruh divisi periode aktif.", !st.divisionOnly) {
+								st.divisionOnly = false
+							}
+							if visCard("pk-vis-div", "Hanya divisi ini", "Terbatas untuk anggota "+divName+".", st.divisionOnly) {
+								st.divisionOnly = true
+							}
+						})
+					})
+				})
+			})
+
+			// Footer
+			foot := ui.Row(c.Key("pk-modal-foot")).FillWidth().Padding(14, 20).Gap(8).AlignItems(ui.Center).Justify(ui.End).Background(spaceMix(t.Surface, t.Background, .5)).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Shrink(0)
+			if phone {
+				foot.Padding(12, 16)
+			}
+			foot.Children(func() {
+				cancel := spaceButton(c.Key("pk-cancel"), "Batal", "", false).Border(1, t.Border).Background(t.Surface).Disabled(st.busy)
+				save := primarySpaceButton(c.Key("pk-save"), "Buat proker", "check").Disabled(st.busy || a.conn != connOnline)
+				if phone {
+					cancel.Grow(1).Justify(ui.Center)
+					save.Grow(1).Justify(ui.Center)
 				}
-			}).Disabled(st.busy)
-		})
-		muted(c, "Catatan utama dibaca oleh").FontSize(12)
-		ui.Row(c).Wrap().Gap(6).Children(func() {
-			if spaceButton(c.Key("pk-vis-all"), "Semua pengurus", "users", !st.divisionOnly).Clicked() {
-				st.divisionOnly = false
-			}
-			if spaceButton(c.Key("pk-vis-div"), "Hanya divisi ini", "lock", st.divisionOnly).Clicked() {
-				st.divisionOnly = true
-			}
-		})
-		ui.Row(c).Wrap().Gap(8).Children(func() {
-			if primarySpaceButton(c.Key("pk-save"), "Buat proker", "check").Disabled(st.busy || a.conn != connOnline).Clicked() {
-				a.createProker()
-			}
-			if spaceButton(c.Key("pk-cancel"), "Batal", "", false).Disabled(st.busy).Clicked() {
-				st.creating = false
-			}
+				if cancel.Clicked() {
+					st.creating = false
+				}
+				if save.Clicked() {
+					a.createProker()
+				}
+			})
 		})
 	})
+	if !st.creating {
+		st.chairOpen, st.chairQuery = false, ""
+	}
 }
 
 // prokerPill is a small outlined label of the header.

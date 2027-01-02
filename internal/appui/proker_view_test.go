@@ -269,6 +269,72 @@ func TestProkerCreateForm(t *testing.T) {
 	}
 }
 
+// Design 8 & 9: Tambah proker opens as a Modal Dialog with an inline
+// searchable Ketua proker picker inside the modal flow so it NEVER overlaps
+// the visibility options (Semua pengurus / Hanya divisi ini) below.
+func TestProkerCreateModalAndPicker(t *testing.T) {
+	for _, size := range [][2]int{{1440, 900}, {390, 844}} {
+		h := prokerListFixture(t, size[0], size[1], true)
+		p1 := api.PersonRef{ID: id.New(), DisplayName: "Kadiv Kader Edryan"}
+		p2 := api.PersonRef{ID: id.New(), DisplayName: "Hafizah Dini Azahra"}
+		h.app.proker.people = []api.PersonRef{p1, p2}
+		h.app.proker.peopleFor = h.app.selectedSpaceID()
+
+		h.clickScrolled("Tambah proker")
+		h.want("Nama proker")
+		h.want("Ketua proker")
+		h.want("Siapa yang bisa membaca catatan utama")
+		h.want("Semua pengurus")
+		h.want("Hanya divisi ini")
+
+		// Expand inline Ketua proker picker.
+		h.click("Ketua proker: Belum ditentukan")
+		h.want("Kadiv Kader Edryan")
+		h.want("Hafizah Dini Azahra")
+
+		// Geometry check: expanded inline picker candidate sits strictly ABOVE
+		// the visibility option cards (zero overlap).
+		candRect, ok1 := h.tt.Find("Hafizah Dini Azahra")
+		visRect, ok2 := h.tt.Find("Semua pengurus")
+		if !ok1 || !ok2 {
+			t.Fatalf("%v: missing picker or visibility rect (%v, %v)", size, ok1, ok2)
+		}
+		if candRect.Y+candRect.H > visRect.Y+0.5 {
+			t.Fatalf("%v: inline picker overlaps visibility options: cand=%+v vis=%+v", size, candRect, visRect)
+		}
+
+		// Search inside inline picker narrows candidates.
+		h.app.proker.chairQuery = "hafizah"
+		h.tt.Frame()
+		h.tt.Frame()
+		if !h.tt.HasText("Hafizah Dini Azahra") || h.tt.HasText("Kadiv Kader Edryan") {
+			t.Fatalf("%v: picker search did not filter: %q", size, h.tt.Texts())
+		}
+
+		// Select candidate -> chair updates and picker collapses.
+		h.click("Hafizah Dini Azahra")
+		if h.app.proker.chair != p2.ID || h.app.proker.chairOpen {
+			t.Fatalf("%v: chair=%v open=%v", size, h.app.proker.chair, h.app.proker.chairOpen)
+		}
+
+		// Visibility radio cards remain clickable without overlap.
+		h.click("Hanya divisi ini")
+		if !h.app.proker.divisionOnly {
+			t.Fatalf("%v: divisionOnly not toggled", size)
+		}
+		h.click("Semua pengurus")
+		if h.app.proker.divisionOnly {
+			t.Fatalf("%v: divisionOnly not toggled back", size)
+		}
+
+		// Closing via Batal closes modal cleanly.
+		h.click("Batal")
+		if h.app.proker.creating {
+			t.Fatalf("%v: modal did not close on Batal", size)
+		}
+	}
+}
+
 // Opsi A (canvas fbee589a9457): Ulang Tahun opens as a uniform full detail
 // page inside the same Program Kerja shell (0px header shift) with the same
 // "← Program Kerja" back link as a regular proker, horizontal sub-tabs

@@ -267,3 +267,32 @@ func TestIslandNotchCut(t *testing.T) {
 		t.Errorf("sagging %+v", c)
 	}
 }
+
+func TestIslandBirthdayDeliveryNotice(t *testing.T) {
+	uid, sid, pid := id.New(), id.New(), id.New()
+	confirmNotice := deliveryNotice(uid, api.Delivery{
+		ID:         id.New(),
+		SourceKind: appui.BirthdayDeliveryConfirm,
+		SourceID:   pid,
+		SpaceID:    &sid,
+		Title:      "Sudah kirim ucapan ke Rani?",
+		Body:       "Konfirmasi agar pengingat susulan berhenti.",
+	})
+	if confirmNotice.OpenLabel != "Sudah diucapkan" || len(confirmNotice.Actions) != 1 || confirmNotice.Actions[0].Label != "Nanti" {
+		t.Fatalf("unexpected confirm notice: %+v", confirmNotice)
+	}
+	if islandKindLabel(appui.BirthdayDeliveryConfirm) != "Ulang Tahun" || islandKindLabel(appui.BirthdayDeliverySummary) != "Ulang Tahun" {
+		t.Fatalf("unexpected kind label")
+	}
+	summaryNotice := deliveryNotice(uid, api.Delivery{
+		ID:         id.New(),
+		SourceKind: appui.BirthdayDeliverySummary,
+		SourceID:   sid,
+		SpaceID:    &sid,
+		Title:      "2 ulang tahun hari ini belum diucapkan",
+		Body:       "Buka Ringkasan Ulang Tahun di Space Kaderisasi.",
+	})
+	if summaryNotice.OpenLabel != "Buka Ringkasan" || len(summaryNotice.Actions) != 0 {
+		t.Fatalf("unexpected summary notice: %+v", summaryNotice)
+	}
+}
