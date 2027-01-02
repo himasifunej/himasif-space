@@ -33,10 +33,12 @@ type bellItem struct {
 	at time.Time
 	// count is how many times it happened: events, and task
 	// notifications without a ping of their own.
-	count      int
-	deliveries []api.Delivery
-	notes      []api.Notification
-	upcoming   bool
+	count           int
+	deliveries      []api.Delivery
+	notes           []api.Notification
+	upcoming        bool
+	birthdaySummary bool
+	birthdayUnread  bool
 }
 
 // ReadNotificationSink hears the deliveries read in the app (the bell, Buka,
@@ -165,6 +167,9 @@ func (b bellItem) unread() bool {
 	if b.upcoming {
 		return false
 	}
+	if b.birthdaySummary {
+		return b.birthdayUnread
+	}
 	return len(b.unseen()) > 0 || len(b.unreadNotes()) > 0
 }
 
@@ -239,7 +244,24 @@ func (b bellItem) whatsApp() bool {
 
 // bell is the bell's rows now.
 func (a *App) bell(now time.Time) []bellItem {
-	return bellItems(a.deliveries.items, a.tasks.notifications, now)
+	items := bellItems(a.deliveries.items, a.tasks.notifications, now)
+	if sum, rem, ok := a.birthdayPendingSummary(); ok {
+		at := sum.UpdatedAt
+		if at.IsZero() {
+			at = now
+		}
+		items = append([]bellItem{{
+			key:             "birthday-summary:" + sum.TodayDate,
+			title:           fmt.Sprintf("%d ulang tahun hari ini belum diucapkan", rem),
+			body:            "Buka Ringkasan Ulang Tahun di Space Kaderisasi.",
+			zone:            timeutil.DefaultZoneName,
+			at:              at,
+			count:           1,
+			birthdaySummary: true,
+			birthdayUnread:  a.birthdayAce.bellReadDate != sum.TodayDate,
+		}}, items...)
+	}
+	return items
 }
 
 // bellUnread is how many rows wait.
@@ -259,6 +281,11 @@ func bellUnread(items []bellItem) int {
 func (a *App) markBellRead(items []bellItem) {
 	var deliveries, notes []id.ID
 	for _, it := range items {
+		if it.birthdaySummary && a.birthdayAce.summary.TodayDate != "" {
+			a.birthdayAce.bellReadDate = a.birthdayAce.summary.TodayDate
+		} else if it.birthdaySummary && a.birthday != nil && !a.birthday.counts.day.IsZero() {
+			a.birthdayAce.bellReadDate = a.birthday.counts.day.Format(time.DateOnly)
+		}
 		deliveries = append(deliveries, it.unseen()...)
 		notes = append(notes, it.unreadNotes()...)
 	}
@@ -363,6 +390,10 @@ func (a *App) snoozeBell(it bellItem) {
 // openBell opens what the row is about, and marks it read.
 func (a *App) openBell(it bellItem) {
 	a.markBellRead([]bellItem{it})
+	if it.birthdaySummary {
+		a.OpenBirthdaySummary()
+		return
+	}
 	if d, ok := it.lead(); ok {
 		a.OpenNotification(d)
 		return
@@ -444,6 +475,7 @@ func (a *App) bellPanel(c *ui.Context, anchor ui.Element, width float32) {
 		ui.Box(c).FillWidth().Height(1).Shrink(0).Background(t.Border)
 		ui.Scroll(c.Key("bell-scroll")).FillWidth().Grow(1).Shrink(1).MinHeight(0).Children(func() {
 			ui.Column(c.Key("bell-rows")).FillWidth().Padding(6, 8, 10, 8).Gap(2).Children(func() {
+				a.aceBirthdayPendingCard(c)
 				a.bellRows(c, items)
 			})
 		})

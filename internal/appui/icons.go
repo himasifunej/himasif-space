@@ -56,6 +56,8 @@ func NoticeGlyph(kind string) *ui.SVG {
 		key = "note"
 	case "update":
 		key = "refresh"
+	case BirthdayDeliveryConfirm, BirthdayDeliverySummary, "birthday":
+		key = "cake"
 	case NoticeEmergency:
 		key = "alert"
 	}

@@ -51,17 +51,24 @@ type birthdayState struct {
 	tab, err                string
 	data                    api.BirthdayDashboard
 	month                   time.Month
+	year                    int
+	selectedDay             int
 	members                 []api.Member
 	managers                []id.ID
 	draft                   *api.BirthdayPerson
 	ask                     string
 	query                   string
+	cohortFilter            string
 	// views holds each person's formatted date and search key, built once
 	// when the dashboard arrives so the Data list does not format dates or
 	// lowercase names on every frame.
-	views     []birthdayPersonView
-	querySeen string
-	page      int
+	views        []birthdayPersonView
+	querySeen    string
+	filterSeen   string
+	page         int
+	waOpenedFor  id.ID
+	waOpenedName string
+	waOpenedDate string
 }
 
 func (a *App) birthdayAllowed(sp *api.Space) bool {
@@ -133,7 +140,7 @@ func (s *birthdayState) permits(req api.BirthdayAction) bool {
 		return d.CanEdit && req.Settings != nil
 	case "managers":
 		return d.CanManage && req.Settings != nil
-	case "sync", "promote":
+	case "sync", "checkSync", "promote":
 		return d.CanManage && d.Settings.Source == "sheets"
 	case "savePerson":
 		return d.CanManage && d.Settings.Source == "space" && req.Person != nil
@@ -205,12 +212,14 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 			current, done := birthdayPeople(d, today.Format("01-02"))
 			next, _ := birthdayPeople(d, today.AddDate(0, 0, 1).Format("01-02"))
 			s.counts = birthdayCounts{day: today, today: len(current), done: done, tomorrow: len(next)}
+			a.syncBirthdayAceCounts(s.period, s.space, s.division, s.monitor, d.Today, s.counts)
 			if s.closed {
 				// Only the counts belong on the program list.
 				return
 			}
 			if s.monitor {
 				d.CanConfirm, d.CanManage, d.CanEdit = false, false, false
+				d.SyncCheck = nil
 				d.Settings = api.BirthdaySettings{Source: d.Settings.Source, Enabled: d.Settings.Enabled}
 				d.People = slices.Clone(d.People)
 				for i, p := range d.People {
@@ -219,17 +228,44 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 			}
 			if s.month == 0 {
 				s.month = today.Month()
+				s.year = today.Year()
+				s.selectedDay = today.Day()
+			}
+			if s.year == 0 {
+				s.year = today.Year()
+			}
+			if s.selectedDay == 0 {
+				if s.month == today.Month() && s.year == today.Year() {
+					s.selectedDay = today.Day()
+				} else {
+					s.selectedDay = birthdayDefaultDay(d, s.year, s.month)
+				}
 			}
 			s.data, s.loaded, s.ask, s.draft = d, true, "", nil
 			s.views = birthdayViews(s.data.People)
 			s.managers = slices.Clone(d.Settings.Managers)
+			if req.Action == "confirm" {
+				s.waOpenedFor, s.waOpenedName, s.waOpenedDate = id.Nil, "", ""
+				a.clearBirthdayPending(req.PersonID)
+			}
 			if !d.CanEdit || req.Action == "" {
 				a.birthdaySettingsState = nil
 			}
 			if !d.CanManage {
 				s.members = nil
 			}
-			if req.Action != "" {
+			switch req.Action {
+			case "":
+			case "checkSync":
+				switch {
+				case d.SyncCheck != nil && d.SyncCheck.Error != "":
+					a.toast("Pemeriksaan Google Sheets gagal", nil)
+				case d.SyncCheck != nil && d.SyncCheck.HasChanges:
+					a.toast("Perubahan terdeteksi di Google Sheets", nil)
+				default:
+					a.toast("Data Space sudah sesuai Google Sheets", nil)
+				}
+			default:
 				a.toast("Perubahan tersimpan", nil)
 			}
 		}

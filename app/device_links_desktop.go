@@ -99,6 +99,14 @@ func (d *desktopDevice) handleNotificationLink(raw string, activate bool) {
 			d.app.RespondNotification(n.ID, "seen", 0)
 		case "snooze":
 			d.app.RespondNotification(n.ID, "snooze", 15)
+		case "confirm":
+			if n.SourceKind == appui.BirthdayDeliveryConfirm {
+				d.app.ConfirmBirthdayPending(n.SourceID)
+			}
+		case "later":
+			if n.SourceKind == appui.BirthdayDeliveryConfirm {
+				d.app.DismissBirthdayPending(n.SourceID)
+			}
 		default:
 			d.app.OpenNotification(n)
 		}

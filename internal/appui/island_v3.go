@@ -78,6 +78,16 @@ func (a *App) IslandDay(now time.Time) IslandDay {
 		}
 		day.Lines = append(day.Lines, IslandDayLine{Kind: it.kind, Title: it.title, When: when, Late: it.late})
 	}
+	if _, rem, ok := a.birthdayPendingSummary(); ok {
+		day.Count++
+		if len(day.Lines) < islandDayLines {
+			day.Lines = append(day.Lines, IslandDayLine{
+				Kind:  "birthday",
+				Title: fmt.Sprintf("%d ulang tahun hari ini belum diucapkan", rem),
+				When:  "hari ini",
+			})
+		}
+	}
 	return day
 }
 

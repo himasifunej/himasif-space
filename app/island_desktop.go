@@ -2037,7 +2037,7 @@ func insideIsland(x, y float64, g [3]float64) bool {
 // islandKindLabel names where a notice comes from: "Rapat" for a
 // meeting's, whatever channel carried it.
 func islandKindLabel(kind string) string {
-	if l, ok := map[string]string{"ping": "Ping", "task": "Tugas", "meeting": "Rapat", "reminder": "Pengingat", "deadline": "Tenggat", "update": "Pembaruan", "note": "Catatan", appui.NoticeAce: "Kenalan", appui.NoticeTest: "Percobaan", appui.NoticeEmergency: "Darurat"}[kind]; ok {
+	if l, ok := map[string]string{"ping": "Ping", "task": "Tugas", "meeting": "Rapat", "reminder": "Pengingat", "deadline": "Tenggat", "update": "Pembaruan", "note": "Catatan", appui.BirthdayDeliveryConfirm: "Ulang Tahun", appui.BirthdayDeliverySummary: "Ulang Tahun", appui.NoticeAce: "Kenalan", appui.NoticeTest: "Percobaan", appui.NoticeEmergency: "Darurat"}[kind]; ok {
 		return l
 	}
 	return "Pengingat"
@@ -2098,7 +2098,11 @@ func (p *islandPresenter) act(link string) {
 				p.d.handleEmergencyLink(u)
 				return
 			}
-			activate := u == nil || u.Query().Get("action") != "snooze"
+			action := ""
+			if u != nil {
+				action = u.Query().Get("action")
+			}
+			activate := u == nil || (action != "snooze" && action != "confirm" && action != "later")
 			p.d.handleNotificationLink(link, activate)
 		} else {
 			p.d.win.Show()
@@ -2129,6 +2133,15 @@ func (n deliveryIsland) Present(x appui.Notice) error {
 func deliveryNotice(uid id.ID, n api.Delivery) appui.Notice {
 	link := notificationLink(uid, n, "open")
 	x := appui.Notice{Kind: appui.DeliveryKind(n), Title: n.Title, Body: appui.NoticeDate(n.Body), Tag: uid.String() + ":" + n.ID.String(), Link: link, AccountID: uid.String(), Actions: []appui.NoticeAction{{Label: "Tunda 15 menit", Link: notificationLink(uid, n, "snooze")}}}
+	switch n.SourceKind {
+	case appui.BirthdayDeliveryConfirm:
+		x.OpenLabel = "Sudah diucapkan"
+		x.Link = notificationLink(uid, n, "confirm")
+		x.Actions = []appui.NoticeAction{{Label: "Nanti", Link: notificationLink(uid, n, "later")}}
+	case appui.BirthdayDeliverySummary:
+		x.OpenLabel = "Buka Ringkasan"
+		x.Actions = nil
+	}
 	x.Group, x.GroupLabel = appui.DeliveryGroup(n)
 	if n.SpaceID != nil {
 		x.Space = *n.SpaceID
@@ -2138,6 +2151,8 @@ func deliveryNotice(uid id.ID, n api.Delivery) appui.Notice {
 
 func (d *desktopDevice) presentDelivery(uid id.ID, n api.Delivery, link string, prefs devicePreferences) error {
 	x := deliveryNotice(uid, n)
-	x.Link = link
+	if n.SourceKind != appui.BirthdayDeliveryConfirm {
+		x.Link = link
+	}
 	return (appui.MultiNotifier{Base: deliveryToast{d.app.Notifier, n, link}, Extra: []appui.NoticePresenter{deliveryIsland{d.island, n, link}}, ReplaceBase: prefs.IslandReplaceToast}).Present(x)
 }

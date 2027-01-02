@@ -79,6 +79,7 @@ func (a *App) resetWorkspace() {
 	a.card = cardState{}
 	a.untuk = untukState{}
 	a.taskNotification = taskNotificationState{}
+	a.birthdayAce = birthdayAceState{}
 	a.resetOrganization()
 }
 
@@ -214,6 +215,7 @@ func (a *App) shell(c *ui.Context) {
 	a.aiPromoTick(c)
 	a.tickNotes(c.Now())
 	a.tickDeliveries(c.Now())
+	a.tickBirthdayAce(c.Now())
 	c.After(15 * time.Second)
 	if a.notes.editor != nil && (a.notes.editing || a.notes.dirty) {
 		c.After(500 * time.Millisecond)

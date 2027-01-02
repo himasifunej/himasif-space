@@ -87,6 +87,9 @@ func (a *App) aceAbove(c *ui.Context) {
 	now := c.Now()
 	items := a.bell(now)
 	enter := ui.ElementTransition{Duration: motionDuration, Ease: motionEase, Enter: &ui.Motion{Opacity: 0, Y: 12, Scale: .94}, Exit: &ui.Motion{Opacity: 0, Y: 12, Scale: .94}}
+	if !a.ace.card && a.aceBirthdayPendingStrip(c, enter) {
+		return
+	}
 	if it, ok := a.aceStrip(items, now); ok && !a.ace.card {
 		if !a.ace.stripOpen {
 			c.After(max(time.Millisecond, a.ace.stripSince.Add(aceStripFor).Sub(now)))
@@ -177,11 +180,26 @@ func (a *App) aceCard(c *ui.Context, now time.Time, unread int, enter ui.Element
 			if i == 2 {
 				break
 			}
-			ui.Row(c.Key(fmt.Sprint("ace-day-", i))).FillWidth().Height(19).Gap(8).AlignItems(ui.Center).Children(func() {
-				when := muted
-				if l.Late {
-					when = t.Danger
+			when := muted
+			if l.Late {
+				when = t.Danger
+			}
+			if l.Kind == "birthday" {
+				b := ui.ButtonBase(c.Key(fmt.Sprint("ace-day-", i))).Label(l.Title).Row().FillWidth().Height(24).Gap(8).Radius(6).AlignItems(ui.Center)
+				if b.Pressed() {
+					b.Background(ui.Hex("#2b2821"))
 				}
+				b.FocusRing(b.FocusVisible()).Children(func() {
+					ui.Icon(c, spaceIcon("cake")).Size(13, 13).TextColor(sarangAccent).Shrink(0)
+					ui.Text(c, l.Title).FontSize(12.5).TextColor(islandText).MaxLines(1).Grow(1).MinWidth(0)
+					ui.Text(c, l.When).FontSize(11.5).TextColor(sarangAccent).Shrink(0)
+				})
+				if b.Clicked() {
+					a.OpenBirthdaySummary()
+				}
+				continue
+			}
+			ui.Row(c.Key(fmt.Sprint("ace-day-", i))).FillWidth().Height(19).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, l.Title).FontSize(12.5).MaxLines(1).Grow(1).MinWidth(0)
 				ui.Text(c, l.When).FontSize(11.5).FontFeatures("tnum").TextColor(when)
 			})

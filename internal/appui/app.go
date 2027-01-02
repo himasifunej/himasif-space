@@ -213,6 +213,7 @@ type App struct {
 
 	birthday              *birthdayState
 	birthdaySettingsState any
+	birthdayAce           birthdayAceState
 
 	api    API
 	tokens TokenStore
