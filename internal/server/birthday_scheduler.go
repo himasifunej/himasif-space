@@ -133,20 +133,47 @@ func (s *Server) queueBirthdayReminder(ctx context.Context, q store.Querier, b b
 	if queued {
 		return nil
 	}
-	// A Sheets outage must never trigger an empty or stale birthday notice.
 	if b.Settings.Source == "sheets" {
-		err := s.store.Tx(ctx, func(tx store.Querier) error {
-			var fresh bool
-			if err := tx.QueryRow(ctx, `select coalesce((last_sync at time zone 'Asia/Jakarta')::date=$3::date,false) from birthday_settings where period_id=$1 and division_id=$2 and settings->>'source'='sheets' for update`, b.Period, b.Division, now.Format(time.DateOnly)).Scan(&fresh); err != nil {
+		if b.Settings.AutoSync {
+			// A Sheets outage must never trigger an empty or stale birthday notice.
+			err := s.store.Tx(ctx, func(tx store.Querier) error {
+				var fresh bool
+				if err := tx.QueryRow(ctx, `select coalesce((last_sync at time zone 'Asia/Jakarta')::date=$3::date,false)
+ from birthday_settings
+ where period_id=$1 and division_id=$2 and coalesce(settings->>'source','sheets')='sheets'
+ and coalesce((settings->>'autoSync')::boolean,false)
+ for update`, b.Period, b.Division, now.Format(time.DateOnly)).Scan(&fresh); err != nil {
+					return err
+				}
+				if fresh {
+					return nil
+				}
+				return birthdayDataAction(ctx, tx, b.Period, b.Division, api.BirthdayAction{Action: "sync"}, now)
+			})
+			if err != nil {
 				return err
 			}
-			if fresh {
-				return nil
-			}
-			return birthdayDataAction(ctx, tx, b.Period, b.Division, api.BirthdayAction{Action: "sync"})
-		})
-		if err != nil {
-			return err
+		} else {
+			// Manual mode: keep Space data untouched and run a best-effort daily
+			// read-only diff check. A Sheets failure never blocks reminder delivery.
+			_ = s.store.Tx(ctx, func(tx store.Querier) error {
+				var checkedToday bool
+				if err := tx.QueryRow(ctx, `select case
+ when coalesce(sync_check->>'checkedAt','') <> ''
+ then ((sync_check->>'checkedAt')::timestamptz at time zone 'Asia/Jakarta')::date=$3::date
+ else false
+ end
+ from birthday_settings
+ where period_id=$1 and division_id=$2 and coalesce(settings->>'source','sheets')='sheets'
+ and not coalesce((settings->>'autoSync')::boolean,false)
+ for update`, b.Period, b.Division, now.Format(time.DateOnly)).Scan(&checkedToday); err != nil {
+					return err
+				}
+				if checkedToday {
+					return nil
+				}
+				return birthdayDataAction(ctx, tx, b.Period, b.Division, api.BirthdayAction{Action: "checkSync"}, now)
+			})
 		}
 	} else if b.Settings.Source != "space" {
 		return nil

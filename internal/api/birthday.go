@@ -7,12 +7,25 @@ type BirthdaySettings struct {
 	Enabled   bool    `json:"enabled"`
 	Tomorrow  bool    `json:"tomorrow"`
 	Empty     bool    `json:"empty"`
+	AutoSync  bool    `json:"autoSync"`
 	Time      string  `json:"time"`
 	FollowUp  string  `json:"followUp"` // empty disables the follow-up
 	Letter    string  `json:"letter"`
 	GroupText string  `json:"groupText"`
 	Managers  []id.ID `json:"managers"`
 	Source    string  `json:"source"` // sheets or space
+}
+
+// BirthdaySyncCheck summarizes non-destructive Google Sheets diff detection.
+// Sample entries must never include phone numbers.
+type BirthdaySyncCheck struct {
+	CheckedAt  string   `json:"checkedAt,omitempty"`
+	HasChanges bool     `json:"hasChanges"`
+	Added      int      `json:"added,omitempty"`
+	Updated    int      `json:"updated,omitempty"`
+	Removed    int      `json:"removed,omitempty"`
+	Sample     []string `json:"sample,omitempty"`
+	Error      string   `json:"error,omitempty"`
 }
 
 // BirthdayPerson is a birthday entry. Monitors (BPH) receive name, cohort,
@@ -44,9 +57,10 @@ type BirthdayDashboard struct {
 	CanConfirm     bool               `json:"canConfirm"`
 	LastSync       string             `json:"lastSync"`
 	LastSend       string             `json:"lastSend"`
+	SyncCheck      *BirthdaySyncCheck `json:"syncCheck,omitempty"`
 }
 type BirthdayAction struct {
-	Action   string            `json:"action"` // settings, managers, confirm, sync, promote, savePerson, deletePerson
+	Action   string            `json:"action"` // settings, managers, confirm, sync, checkSync, promote, savePerson, deletePerson
 	Settings *BirthdaySettings `json:"settings,omitempty"`
 	PersonID id.ID             `json:"personId,omitempty"`
 	Person   *BirthdayPerson   `json:"person,omitempty"`

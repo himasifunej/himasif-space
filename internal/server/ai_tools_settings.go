@@ -66,12 +66,12 @@ func init() {
 		}}}, mcpSiapkanPengaturanNotifikasi)
 
 	registerMCPTool(ai.Tool{Name: "baca_pengaturan_ulang_tahun", Title: "Baca pengaturan ulang tahun", Scope: api.ScopeBirthdaySettingsRead, Annotations: ai.ReadOnly,
-		Description: ai.Desc("Membaca pengaturan Ulang Tahun Kaderisasi yang boleh dibaca: aktif, jam, susulan, sertakan besok, kabari saat kosong, sumber data, dan templat aman. Data telepon, identitas penyetuju, dan secret tidak diberikan.",
+		Description: ai.Desc("Membaca pengaturan Ulang Tahun Kaderisasi yang boleh dibaca: aktif, jam, susulan, sertakan besok, kabari saat kosong, sinkron otomatis Sheets (autoSync), sumber data, dan templat aman. Data telepon, identitas penyetuju, dan secret tidak diberikan.",
 			"memeriksa jadwal dan templat Ulang Tahun sebelum menyiapkan perubahan.", "untuk mengubah daftar orang, mengirim pesan, atau mengaktifkan pengirim otomatis tanpa persetujuan.", ""),
 		Schema: map[string]any{"type": "object", "properties": map[string]any{"board": mcpString("Space (board) Kaderisasi. Kosong: satu-satunya Space divisi.")}}}, mcpBacaPengaturanUlangTahun)
 
 	registerMCPTool(ai.Tool{Name: "siapkan_pengaturan_ulang_tahun", Title: "Siapkan pengaturan ulang tahun", Scope: api.ScopeBirthdaySettingsWrite, Annotations: ai.Write,
-		Description: ai.Desc("Menyiapkan draf perubahan Ulang Tahun Kaderisasi: aktif, jam utama, susulan, sertakan besok, kabari saat kosong, templat surat, dan templat pesan grup. Hanya admin, kadiv Kaderisasi, atau PJ Ulang Tahun terdaftar yang boleh menyiapkan. Sumber data, daftar orang, dan pengiriman tidak diubah. "+aiDraftHow,
+		Description: ai.Desc("Menyiapkan draf perubahan Ulang Tahun Kaderisasi: aktif, jam utama, susulan, sertakan besok, kabari saat kosong, sinkron otomatis Sheets (auto_sync, opsional), templat surat, dan templat pesan grup. Hanya admin, kadiv Kaderisasi, atau PJ Ulang Tahun terdaftar yang boleh menyiapkan. Sumber data, daftar orang, dan pengiriman tidak diubah. "+aiDraftHow,
 			"pengurus Kaderisasi ingin mengubah pengaturan Ulang Tahun setelah memeriksa kondisi sekarang.", "untuk sinkronisasi Sheets, pengalihan sumber, penghapusan orang, auth, secret, deploy, atau mengirim WhatsApp.", aiDraftBefore),
 		Schema: map[string]any{"type": "object", "required": []string{"aktif", "jam", "jam_susulan", "sertakan_besok", "kabar_saat_kosong", "templat_surat", "templat_grup"}, "properties": map[string]any{
 			"board":             mcpString("Space (board) Kaderisasi. Kosong: satu-satunya Space divisi."),
@@ -80,6 +80,7 @@ func init() {
 			"jam_susulan":       mcpString("Jam susulan WIB, format JJ:MM; kosong untuk mematikan susulan."),
 			"sertakan_besok":    map[string]any{"type": "boolean", "description": "Sertakan yang berulang tahun besok."},
 			"kabar_saat_kosong": map[string]any{"type": "boolean", "description": "Kabar meski tidak ada yang berulang tahun."},
+			"auto_sync":         map[string]any{"type": "boolean", "description": "Aktifkan sinkron otomatis harian dari Google Sheets (opsional; hanya berlaku bila sumber masih sheets, kosong untuk mempertahankan nilai sekarang)."},
 			"templat_surat":     map[string]any{"type": "string", "maxLength": 3800, "description": "Templat surat; harus memuat {nama}."},
 			"templat_grup":      map[string]any{"type": "string", "maxLength": 1500, "description": "Templat pesan grup; harus memuat {daftar}."},
 		}}}, mcpSiapkanPengaturanUlangTahun)
@@ -201,7 +202,7 @@ func mcpBacaPengaturanUlangTahun(s *Server, r *http.Request, p *principal, c *ai
 		return nil, err
 	}
 	data := map[string]any{"spaceId": sp.ID, "periodId": period.ID, "divisionId": divisionID, "pengaturan": birthdaySafe(cfg)}
-	return mcpResult(fmt.Sprintf("Pengaturan Ulang Tahun %s: aktif=%t, jam=%s, susulan=%s.", sp.Name, cfg.Enabled, cfg.Time, cfg.FollowUp), data), nil
+	return mcpResult(fmt.Sprintf("Pengaturan Ulang Tahun %s: aktif=%t, jam=%s, susulan=%s, autoSync=%t.", sp.Name, cfg.Enabled, cfg.Time, cfg.FollowUp, cfg.AutoSync), data), nil
 }
 
 func mcpSiapkanPengaturanUlangTahun(s *Server, r *http.Request, p *principal, c *aiCaller, raw json.RawMessage) (map[string]any, error) {
@@ -212,6 +213,7 @@ func mcpSiapkanPengaturanUlangTahun(s *Server, r *http.Request, p *principal, c 
 		JamSusulan   string `json:"jam_susulan"`
 		Sertakan     bool   `json:"sertakan_besok"`
 		KabarKosong  bool   `json:"kabar_saat_kosong"`
+		AutoSync     *bool  `json:"auto_sync"`
 		TemplatSurat string `json:"templat_surat"`
 		TemplatGrup  string `json:"templat_grup"`
 	}
@@ -249,7 +251,11 @@ func mcpSiapkanPengaturanUlangTahun(s *Server, r *http.Request, p *principal, c 
 	if !aiBirthdayEditAccess(period, view, p, divisionID, before, s.now()) {
 		return nil, errForbidden
 	}
-	proposed := api.BirthdaySettings{Enabled: in.Aktif, Tomorrow: in.Sertakan, Empty: in.KabarKosong, Time: in.Jam, FollowUp: in.JamSusulan, Letter: in.TemplatSurat, GroupText: in.TemplatGrup}
+	autoSync := before.AutoSync
+	if in.AutoSync != nil {
+		autoSync = *in.AutoSync
+	}
+	proposed := api.BirthdaySettings{Enabled: in.Aktif, Tomorrow: in.Sertakan, Empty: in.KabarKosong, AutoSync: autoSync, Time: in.Jam, FollowUp: in.JamSusulan, Letter: in.TemplatSurat, GroupText: in.TemplatGrup}
 	after, err := birthdaySettingsEdit(before, &proposed)
 	if err != nil {
 		return nil, err
@@ -564,7 +570,7 @@ func aiNormNotificationPolicy(p api.NotificationPolicy) api.NotificationPolicy {
 }
 
 func birthdaySafe(cfg api.BirthdaySettings) map[string]any {
-	return map[string]any{"enabled": cfg.Enabled, "tomorrow": cfg.Tomorrow, "empty": cfg.Empty, "time": cfg.Time, "followUp": cfg.FollowUp, "letter": cfg.Letter, "groupText": cfg.GroupText, "source": cfg.Source, "managerIDs": cfg.Managers}
+	return map[string]any{"enabled": cfg.Enabled, "tomorrow": cfg.Tomorrow, "empty": cfg.Empty, "autoSync": cfg.AutoSync, "time": cfg.Time, "followUp": cfg.FollowUp, "letter": cfg.Letter, "groupText": cfg.GroupText, "source": cfg.Source, "managerIDs": cfg.Managers}
 }
 
 func aiSettingsDiff(title string, before api.NotificationPolicy, after api.NotificationPolicy) []api.AIDraftLine {
@@ -596,6 +602,7 @@ func aiSettingsBirthdayDiff(title string, before api.BirthdaySettings, after api
 	add("Jam susulan", before.FollowUp, after.FollowUp)
 	add("Sertakan besok", before.Tomorrow, after.Tomorrow)
 	add("Kabar saat kosong", before.Empty, after.Empty)
+	add("Sinkron otomatis Sheets", before.AutoSync, after.AutoSync)
 	add("Templat surat", before.Letter, after.Letter)
 	add("Templat pesan grup", before.GroupText, after.GroupText)
 	if len(lines) == 1 {
@@ -829,8 +836,8 @@ func (s *Server) aiApplyBirthdaySettings(r *http.Request, p *principal, payload 
 		payload.Birthday = &next
 		payload.BirthdayEnabled = &next.Enabled
 		return s.record(r, q, p, store.AuditEvent{Action: "birthday.settings.ai", TargetType: "division", TargetID: &payload.DivisionID,
-			Before: map[string]any{"enabled": cfg.Enabled, "time": cfg.Time, "followUp": cfg.FollowUp, "tomorrow": cfg.Tomorrow, "empty": cfg.Empty},
-			After:  map[string]any{"enabled": next.Enabled, "time": next.Time, "followUp": next.FollowUp, "tomorrow": next.Tomorrow, "empty": next.Empty}})
+			Before: map[string]any{"enabled": cfg.Enabled, "time": cfg.Time, "followUp": cfg.FollowUp, "tomorrow": cfg.Tomorrow, "empty": cfg.Empty, "autoSync": cfg.AutoSync},
+			After:  map[string]any{"enabled": next.Enabled, "time": next.Time, "followUp": next.FollowUp, "tomorrow": next.Tomorrow, "empty": next.Empty, "autoSync": next.AutoSync}})
 	})
 }
 
@@ -886,7 +893,7 @@ func (s *Server) aiApplyWATemplate(r *http.Request, p *principal, payload *aiSet
 }
 
 func birthdayMutableEqual(a, b api.BirthdaySettings) bool {
-	return a.Enabled == b.Enabled && a.Tomorrow == b.Tomorrow && a.Empty == b.Empty && a.Time == b.Time && a.FollowUp == b.FollowUp && a.Letter == b.Letter && a.GroupText == b.GroupText
+	return a.Enabled == b.Enabled && a.Tomorrow == b.Tomorrow && a.Empty == b.Empty && a.AutoSync == b.AutoSync && a.Time == b.Time && a.FollowUp == b.FollowUp && a.Letter == b.Letter && a.GroupText == b.GroupText
 }
 
 func (s *Server) aiReadNotificationPolicyQ(ctx context.Context, q store.Querier, periodID, divisionID id.ID) (api.NotificationPolicy, error) {

@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/himasifunej/himasif-space/internal/api"
@@ -18,12 +20,15 @@ import (
 	"github.com/himasifunej/himasif-space/internal/store"
 )
 
+// Set once at startup; tests may override to avoid hitting Google Sheets.
+var birthdayReadSheet = birthday.ReadSheet
+
 // The caller authorizes the action and creates the settings row in this transaction.
-func birthdayDataAction(ctx context.Context, q store.Querier, pid, did id.ID, action api.BirthdayAction) error {
-	return applyBirthdayData(ctx, q, pid, did, action, birthday.ReadSheet)
+func birthdayDataAction(ctx context.Context, q store.Querier, pid, did id.ID, action api.BirthdayAction, now time.Time) error {
+	return applyBirthdayData(ctx, q, pid, did, action, now, birthdayReadSheet)
 }
 
-func applyBirthdayData(ctx context.Context, q store.Querier, pid, did id.ID, a api.BirthdayAction, read func(context.Context) ([]api.BirthdayPerson, error)) error {
+func applyBirthdayData(ctx context.Context, q store.Querier, pid, did id.ID, a api.BirthdayAction, now time.Time, read func(context.Context) ([]api.BirthdayPerson, error)) error {
 	var source string
 	var synced bool
 	err := q.QueryRow(ctx, `select coalesce(settings->>'source','sheets'),last_sync is not null
@@ -32,7 +37,7 @@ func applyBirthdayData(ctx context.Context, q store.Querier, pid, did id.ID, a a
 		return err
 	}
 	switch a.Action {
-	case "sync", "promote":
+	case "sync", "checkSync", "promote":
 		if source != "sheets" {
 			return conflict("Sumber data ulang tahun sudah beralih ke Space.")
 		}
@@ -40,7 +45,9 @@ func applyBirthdayData(ctx context.Context, q store.Querier, pid, did id.ID, a a
 			if !synced {
 				return conflict("Sinkronkan data ulang tahun terlebih dahulu.")
 			}
-			tag, err := q.Exec(ctx, `update birthday_settings set settings=jsonb_set(settings,'{source}','"space"')
+			tag, err := q.Exec(ctx, `update birthday_settings
+    set settings=jsonb_set(jsonb_set(settings,'{source}','"space"'),'{autoSync}','false'),
+        sync_check=null
     where period_id=$1 and division_id=$2 and exists (
      select 1 from birthday_people where period_id=$1 and division_id=$2 and active)`, pid, did)
 			if err == nil && tag.RowsAffected() == 0 {
@@ -48,11 +55,14 @@ func applyBirthdayData(ctx context.Context, q store.Querier, pid, did id.ID, a a
 			}
 			return err
 		}
+		if a.Action == "checkSync" {
+			return checkBirthdaySync(ctx, q, pid, did, now, read)
+		}
 		people, err := read(ctx)
 		if err != nil {
 			return fail(http.StatusServiceUnavailable, api.CodeUnavailable, "Google Sheets tidak dapat dibaca. Coba lagi nanti.")
 		}
-		return syncBirthdayPeople(ctx, q, pid, did, people)
+		return syncBirthdayPeopleAt(ctx, q, pid, did, people, now)
 	case "savePerson", "deletePerson":
 		if source != "space" {
 			return conflict("Alihkan sumber data ke Space sebelum menyunting daftar ulang tahun.")
@@ -85,33 +95,49 @@ func validateBirthdayPerson(p *api.BirthdayPerson) error {
 	return nil
 }
 
-func syncBirthdayPeople(ctx context.Context, q store.Querier, pid, did id.ID, people []api.BirthdayPerson) error {
+func validateBirthdaySheet(people []api.BirthdayPerson) ([]api.BirthdayPerson, error) {
 	if len(people) == 0 {
-		return badRequest("Daftar ulang tahun di Google Sheets kosong.")
+		return nil, badRequest("Daftar ulang tahun di Google Sheets kosong.")
 	}
-	seen := make(map[string]bool, len(people))
-	phones := make([]string, 0, len(people))
-	for i := range people {
-		p := &people[i]
+	out := slices.Clone(people)
+	seen := make(map[string]bool, len(out))
+	for i := range out {
+		p := &out[i]
 		if err := validateBirthdayPerson(p); err != nil {
-			return err
+			return nil, err
 		}
 		if seen[p.Phone] {
-			return badRequest("Ada nomor WhatsApp ganda di Google Sheets.")
+			return nil, badRequest("Ada nomor WhatsApp ganda di Google Sheets.")
 		}
 		seen[p.Phone] = true
-		phones = append(phones, p.Phone)
 		// Sheet rows carry no trusted identities or confirmations.
-		p.ID = id.New()
+		p.ID = id.Nil
 		p.ConfirmedAt, p.ConfirmedBy = "", ""
 	}
+	return out, nil
+}
+
+func syncBirthdayPeople(ctx context.Context, q store.Querier, pid, did id.ID, people []api.BirthdayPerson) error {
+	return syncBirthdayPeopleAt(ctx, q, pid, did, people, time.Now())
+}
+
+func syncBirthdayPeopleAt(ctx context.Context, q store.Querier, pid, did id.ID, people []api.BirthdayPerson, now time.Time) error {
+	validated, err := validateBirthdaySheet(people)
+	if err != nil {
+		return err
+	}
+	phones := make([]string, len(validated))
+	for i := range validated {
+		validated[i].ID = id.New()
+		phones[i] = validated[i].Phone
+	}
 	// Until promotion there is one identity per phone, including archived rows.
-	_, err := q.Exec(ctx, `insert into birthday_people(period_id,division_id,id,name,cohort,month_day,phone,officer)
+	_, err = q.Exec(ctx, `insert into birthday_people(period_id,division_id,id,name,cohort,month_day,phone,officer)
  select $1,$2,coalesce(old.id,p.id),p.name,p.cohort,p."monthDay",p.phone,p.officer
  from jsonb_to_recordset($3::jsonb) as p(id uuid,name text,cohort text,"monthDay" text,phone text,officer boolean)
  left join birthday_people old on old.period_id=$1 and old.division_id=$2 and old.phone=p.phone
  on conflict(period_id,division_id,id) do update set name=excluded.name,cohort=excluded.cohort,
- month_day=excluded.month_day,officer=excluded.officer,active=true`, pid, did, people)
+ month_day=excluded.month_day,officer=excluded.officer,active=true`, pid, did, validated)
 	if err != nil {
 		return err
 	}
@@ -119,8 +145,128 @@ func syncBirthdayPeople(ctx context.Context, q store.Querier, pid, did id.ID, pe
  where period_id=$1 and division_id=$2 and active and phone<>all($3::text[])`, pid, did, phones); err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, `update birthday_settings set last_sync=clock_timestamp() where period_id=$1 and division_id=$2`, pid, did)
+	if now.IsZero() {
+		now = time.Now()
+	}
+	checked := api.BirthdaySyncCheck{
+		CheckedAt:  birthdayTimestamp(&now),
+		HasChanges: false,
+	}
+	_, err = q.Exec(ctx, `update birthday_settings set last_sync=$3, sync_check=$4 where period_id=$1 and division_id=$2`, pid, did, now.UTC(), checked)
 	return err
+}
+
+const maxSyncCheckSample = 5
+
+func syncCheckErrorMessage(err error) string {
+	var appErr *apiError
+	if errors.As(err, &appErr) && appErr.message != "" {
+		return appErr.message
+	}
+	return "Google Sheets tidak dapat dibaca. Coba lagi nanti."
+}
+
+func checkBirthdaySync(ctx context.Context, q store.Querier, pid, did id.ID, now time.Time, read func(context.Context) ([]api.BirthdayPerson, error)) error {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	checkedAt := birthdayTimestamp(&now)
+	save := func(res api.BirthdaySyncCheck) error {
+		_, err := q.Exec(ctx, `update birthday_settings set sync_check=$3 where period_id=$1 and division_id=$2`, pid, did, res)
+		return err
+	}
+	people, err := read(ctx)
+	if err != nil {
+		return save(api.BirthdaySyncCheck{CheckedAt: checkedAt, Error: "Google Sheets tidak dapat dibaca. Coba lagi nanti."})
+	}
+	incoming, err := validateBirthdaySheet(people)
+	if err != nil {
+		return save(api.BirthdaySyncCheck{CheckedAt: checkedAt, Error: syncCheckErrorMessage(err)})
+	}
+	rows, err := q.Query(ctx, `select name,cohort,month_day,phone,officer
+ from birthday_people where period_id=$1 and division_id=$2 and active`, pid, did)
+	if err != nil {
+		return err
+	}
+	current, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.BirthdayPerson, error) {
+		var p api.BirthdayPerson
+		err := r.Scan(&p.Name, &p.Cohort, &p.MonthDay, &p.Phone, &p.Officer)
+		return p, err
+	})
+	if err != nil {
+		return err
+	}
+	return save(diffBirthdayPeople(current, incoming, checkedAt))
+}
+
+func diffBirthdayPeople(current, incoming []api.BirthdayPerson, checkedAt string) api.BirthdaySyncCheck {
+	curByPhone := make(map[string]api.BirthdayPerson, len(current))
+	for _, p := range current {
+		curByPhone[p.Phone] = p
+	}
+	inByPhone := make(map[string]api.BirthdayPerson, len(incoming))
+	var added, updated, removed []api.BirthdayPerson
+	for _, p := range incoming {
+		inByPhone[p.Phone] = p
+		old, ok := curByPhone[p.Phone]
+		if !ok {
+			added = append(added, p)
+			continue
+		}
+		if old.Name != p.Name || old.Cohort != p.Cohort || old.MonthDay != p.MonthDay || old.Officer != p.Officer {
+			updated = append(updated, p)
+		}
+	}
+	for _, p := range current {
+		if _, ok := inByPhone[p.Phone]; !ok {
+			removed = append(removed, p)
+		}
+	}
+	sortPeople := func(list []api.BirthdayPerson) {
+		slices.SortFunc(list, func(a, b api.BirthdayPerson) int {
+			if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+				return c
+			}
+			if c := strings.Compare(a.Name, b.Name); c != 0 {
+				return c
+			}
+			if c := strings.Compare(a.Cohort, b.Cohort); c != 0 {
+				return c
+			}
+			return strings.Compare(a.MonthDay, b.MonthDay)
+		})
+	}
+	sortPeople(added)
+	sortPeople(updated)
+	sortPeople(removed)
+
+	var sample []string
+	push := func(s string) {
+		if len(sample) < maxSyncCheckSample {
+			sample = append(sample, s)
+		}
+	}
+	for _, p := range added {
+		label := "+ " + p.Name
+		if p.Cohort != "" {
+			label += " (" + p.Cohort + ")"
+		}
+		push(label)
+	}
+	for _, p := range updated {
+		push("~ " + p.Name)
+	}
+	for _, p := range removed {
+		push("- " + p.Name)
+	}
+	return api.BirthdaySyncCheck{
+		CheckedAt:  checkedAt,
+		HasChanges: len(added) > 0 || len(updated) > 0 || len(removed) > 0,
+		Added:      len(added),
+		Updated:    len(updated),
+		Removed:    len(removed),
+		Sample:     sample,
+	}
 }
 
 func editBirthdayPerson(ctx context.Context, q store.Querier, pid, did id.ID, a api.BirthdayAction) error {

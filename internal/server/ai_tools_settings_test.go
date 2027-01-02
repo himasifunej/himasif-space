@@ -96,8 +96,11 @@ func TestSettingsDiffAndSafeProjection(t *testing.T) {
 	if len(lines) != 4 {
 		t.Fatalf("diff lines = %d, want 4", len(lines))
 	}
-	b := api.BirthdaySettings{Enabled: true, Time: "07:10", Letter: "Halo {nama}", GroupText: "{daftar}"}
+	b := api.BirthdaySettings{Enabled: true, AutoSync: true, Time: "07:10", Letter: "Halo {nama}", GroupText: "{daftar}"}
 	safe := birthdaySafe(b)
+	if safe["autoSync"] != true {
+		t.Errorf("birthdaySafe autoSync = %v, want true", safe["autoSync"])
+	}
 	for _, blocked := range []string{"phone", "Phone", "token", "secret"} {
 		if _, ok := safe[blocked]; ok {
 			t.Errorf("birthday projection contains %s", blocked)
@@ -205,12 +208,23 @@ func TestNotificationPlanForwardAndUndo(t *testing.T) {
 }
 
 func TestBirthdayPlanForwardAndUndoPreservesFullTarget(t *testing.T) {
-	before := api.BirthdaySettings{Enabled: true, Time: "07:10", FollowUp: "08:10", Tomorrow: false, Empty: false,
+	before := api.BirthdaySettings{Enabled: true, AutoSync: false, Time: "07:10", FollowUp: "08:10", Tomorrow: false, Empty: false,
 		Letter: "Halo {nama}", GroupText: "Besok: {daftar}", Source: "sheets", Managers: []id.ID{id.New()}}
 	after := before
-	after.Time, after.Tomorrow, after.Letter = "09:00", true, "Selamat {nama}"
+	after.Time, after.Tomorrow, after.AutoSync, after.Letter = "09:00", true, true, "Selamat {nama}"
 	payload := aiSettingsDraft{Domain: "birthday", BirthdayEnabled: &after.Enabled, Birthday: &after,
 		Before: map[string]any{"pengaturan": birthdaySafe(before)}, After: map[string]any{"pengaturan": birthdaySafe(after)}}
+
+	lines := aiSettingsBirthdayDiff("Kaderisasi", before, after)
+	foundAutoSyncLine := false
+	for _, l := range lines {
+		if l.Text == "Sinkron otomatis Sheets" && l.Detail == "false → true" {
+			foundAutoSyncLine = true
+		}
+	}
+	if !foundAutoSyncLine {
+		t.Fatalf("missing autoSync diff line: %+v", lines)
+	}
 
 	f, err := aiSettingsForwardPlan(payload)
 	if err != nil {
@@ -219,24 +233,64 @@ func TestBirthdayPlanForwardAndUndoPreservesFullTarget(t *testing.T) {
 	if exp, _ := f.Expected.(api.BirthdaySettings); !birthdayMutableEqual(exp, before) {
 		t.Errorf("forward expected = %+v, want before", exp)
 	}
-	if tgt, _ := f.Target.(api.BirthdaySettings); !birthdayMutableEqual(tgt, after) {
-		t.Errorf("forward target = %+v, want after", tgt)
+	if tgt, _ := f.Target.(api.BirthdaySettings); !birthdayMutableEqual(tgt, after) || !tgt.AutoSync {
+		t.Errorf("forward target = %+v, want after with autoSync=true", tgt)
 	}
 
 	u, err := aiSettingsUndoPlan(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if exp, _ := u.Expected.(api.BirthdaySettings); !birthdayMutableEqual(exp, after) {
-		t.Errorf("undo expected = %+v, want after", exp)
+	if exp, _ := u.Expected.(api.BirthdaySettings); !birthdayMutableEqual(exp, after) || !exp.AutoSync {
+		t.Errorf("undo expected = %+v, want after with autoSync=true", exp)
 	}
 	tgt, _ := u.Target.(api.BirthdaySettings)
 	if !birthdayMutableEqual(tgt, before) {
 		t.Errorf("undo target = %+v, want before", tgt)
 	}
-	// The undo must carry the whole birthday state, not only Enabled.
-	if tgt.Time != before.Time || tgt.FollowUp != before.FollowUp || tgt.Letter != before.Letter || tgt.GroupText != before.GroupText || tgt.Tomorrow != before.Tomorrow || tgt.Empty != before.Empty {
+	// The undo must carry the whole birthday state, including AutoSync.
+	if tgt.Time != before.Time || tgt.FollowUp != before.FollowUp || tgt.Letter != before.Letter || tgt.GroupText != before.GroupText || tgt.Tomorrow != before.Tomorrow || tgt.Empty != before.Empty || tgt.AutoSync != before.AutoSync {
 		t.Errorf("undo target lost fields: %+v", tgt)
+	}
+}
+
+func TestBirthdayAIAutoSyncBackwardCompatibleAndNormalization(t *testing.T) {
+	tool, ok := ai.Lookup("siapkan_pengaturan_ulang_tahun")
+	if !ok {
+		t.Fatal("siapkan_pengaturan_ulang_tahun not registered")
+	}
+	req, _ := tool.Schema["required"].([]string)
+	for _, r := range req {
+		if r == "auto_sync" {
+			t.Fatal("auto_sync must be optional to preserve legacy MCP contract")
+		}
+	}
+	props, _ := tool.Schema["properties"].(map[string]any)
+	if _, ok := props["auto_sync"]; !ok {
+		t.Fatal("auto_sync missing from MCP schema properties")
+	}
+
+	// Legacy draft without autoSync field must unmarshal cleanly with AutoSync=false.
+	legacyBefore := map[string]any{"enabled": false, "tomorrow": true, "empty": true, "time": "07:10", "followUp": "", "letter": "Halo {nama}", "groupText": "{daftar}", "source": "sheets"}
+	legacyAfter := map[string]any{"enabled": true, "tomorrow": true, "empty": true, "time": "07:10", "followUp": "", "letter": "Halo {nama}", "groupText": "{daftar}", "source": "sheets"}
+	legacy := aiSettingsDraft{Domain: "birthday", Before: map[string]any{"pengaturan": legacyBefore}, After: map[string]any{"pengaturan": legacyAfter}}
+	fp, err := aiSettingsForwardPlan(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp, _ := fp.Expected.(api.BirthdaySettings); exp.AutoSync {
+		t.Errorf("legacy before autoSync = true, want false")
+	}
+	if tgt, _ := fp.Target.(api.BirthdaySettings); tgt.AutoSync || !tgt.Enabled {
+		t.Errorf("legacy target = %+v", tgt)
+	}
+
+	// birthdayMutableEqual must detect AutoSync changes for optimistic concurrency & undo.
+	a := api.BirthdaySettings{Enabled: true, Time: "07:10", Letter: "Halo {nama}", GroupText: "{daftar}", AutoSync: false}
+	b := a
+	b.AutoSync = true
+	if birthdayMutableEqual(a, b) {
+		t.Fatal("birthdayMutableEqual ignored AutoSync difference")
 	}
 }
 
