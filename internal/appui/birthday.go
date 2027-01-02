@@ -214,7 +214,7 @@ func (a *App) birthdayRequest(req api.BirthdayAction) {
 				d.Settings = api.BirthdaySettings{Source: d.Settings.Source, Enabled: d.Settings.Enabled}
 				d.People = slices.Clone(d.People)
 				for i, p := range d.People {
-					d.People[i] = api.BirthdayPerson{Name: p.Name, Cohort: p.Cohort, MonthDay: p.MonthDay, Officer: p.Officer, ConfirmedAt: p.ConfirmedAt}
+					d.People[i] = api.BirthdayPerson{Name: p.Name, Cohort: p.Cohort, MonthDay: p.MonthDay, Officer: p.Officer, OpenedAt: p.OpenedAt, ConfirmedAt: p.ConfirmedAt}
 				}
 			}
 			if s.month == 0 {

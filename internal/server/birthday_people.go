@@ -112,7 +112,7 @@ func validateBirthdaySheet(people []api.BirthdayPerson) ([]api.BirthdayPerson, e
 		seen[p.Phone] = true
 		// Sheet rows carry no trusted identities or confirmations.
 		p.ID = id.Nil
-		p.ConfirmedAt, p.ConfirmedBy = "", ""
+		p.OpenedAt, p.ConfirmedAt, p.ConfirmedBy = "", "", ""
 	}
 	return out, nil
 }

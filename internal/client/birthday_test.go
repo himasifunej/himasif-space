@@ -112,12 +112,12 @@ func TestBirthdayActions(t *testing.T) {
 	response := fmt.Sprintf(`{"settings":%s,"today":"2026-12-31","canEdit":true,"canManage":true,"canConfirm":true,
 		"lastSync":"2026-12-30T23:00:00Z","lastSend":"2026-12-31T01:00:00Z",
 		"syncCheck":{"checkedAt":"2026-12-31T00:30:00Z","hasChanges":true,"added":1,"sample":["+ Uji (2024)"]},
-		"people":[{"id":"%s","name":"Uji","monthDay":"12-31","confirmedBy":"QA","confirmedAt":"2026-12-31T01:05:00Z"}]}`, settingsJSON, person)
+		"people":[{"id":"%s","name":"Uji","monthDay":"12-31","openedAt":"2026-12-31T01:02:00Z","confirmedBy":"QA","confirmedAt":"2026-12-31T01:05:00Z"}]}`, settingsJSON, person)
 	want := api.BirthdayDashboard{
 		Settings: settings, Today: "2026-12-31", CanEdit: true, CanManage: true, CanConfirm: true,
 		LastSync: "2026-12-30T23:00:00Z", LastSend: "2026-12-31T01:00:00Z",
 		SyncCheck: &api.BirthdaySyncCheck{CheckedAt: "2026-12-31T00:30:00Z", HasChanges: true, Added: 1, Sample: []string{"+ Uji (2024)"}},
-		People:    []api.BirthdayPerson{{ID: person, Name: "Uji", MonthDay: "12-31", ConfirmedBy: "QA", ConfirmedAt: "2026-12-31T01:05:00Z"}},
+		People:    []api.BirthdayPerson{{ID: person, Name: "Uji", MonthDay: "12-31", OpenedAt: "2026-12-31T01:02:00Z", ConfirmedBy: "QA", ConfirmedAt: "2026-12-31T01:05:00Z"}},
 	}
 	for _, tc := range []struct {
 		req  api.BirthdayAction

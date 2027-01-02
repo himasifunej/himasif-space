@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
@@ -182,7 +181,16 @@ func (s *Server) queueBirthdayReminder(ctx context.Context, q store.Querier, b b
 	if err != nil {
 		return err
 	}
-	body, err := birthday.Message(ctx, BirthdayShortLink, b.Settings, now, follow, people)
+	linkCtx := ctx
+	if cbURL, secret := s.birthdayCallbackURL(), birthdayCallbackSecret(); cbURL != "" && secret != "" {
+		linkCtx = birthday.WithLinkCallback(ctx, birthday.LinkCallbackConfig{
+			PeriodID:    b.Period,
+			DivisionID:  b.Division,
+			CallbackURL: cbURL,
+			Secret:      secret,
+		})
+	}
+	body, err := birthday.Message(linkCtx, BirthdayShortLink, b.Settings, now, follow, people)
 	if err != nil {
 		return err
 	}

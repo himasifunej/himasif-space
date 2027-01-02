@@ -29,8 +29,8 @@ type BirthdaySyncCheck struct {
 }
 
 // BirthdayPerson is a birthday entry. Monitors (BPH) receive name, cohort,
-// month-day, officer flag and confirmation time only; phone, ID, confirmer
-// identity and greeting settings stay private to Kaderisasi.
+// month-day, officer flag, link-opened time and confirmation time only; phone,
+// ID, confirmer identity and greeting settings stay private to Kaderisasi.
 type BirthdayPerson struct {
 	ID          id.ID  `json:"id"`
 	Name        string `json:"name"`
@@ -38,6 +38,7 @@ type BirthdayPerson struct {
 	MonthDay    string `json:"monthDay"`        // MM-DD
 	Phone       string `json:"phone,omitempty"` // digits with country code; never for monitors
 	Officer     bool   `json:"officer"`         // excluded from Kaderisasi
+	OpenedAt    string `json:"openedAt,omitempty"`
 	ConfirmedBy string `json:"confirmedBy,omitempty"`
 	ConfirmedAt string `json:"confirmedAt,omitempty"`
 }

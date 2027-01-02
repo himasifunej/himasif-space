@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/himasifunej/himasif-space/internal/api"
+	"github.com/himasifunej/himasif-space/internal/birthday"
 	"github.com/himasifunej/himasif-space/internal/config"
 	"github.com/himasifunej/himasif-space/internal/integrations"
 	"github.com/himasifunej/himasif-space/internal/mail"
@@ -125,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/operations", s.handle(s.systemOperations))
 	mux.Handle("GET /api/periods/{periodId}/divisions/{divisionId}/birthdays", s.handle(s.birthdays))
 	mux.Handle("POST /api/periods/{periodId}/divisions/{divisionId}/birthdays", s.handle(s.birthdays))
+	mux.Handle("POST "+birthday.LinkCallbackPath, s.handlePublic(s.birthdayLinkEvent))
 	mux.Handle("GET /api/periods/{periodId}/divisions/{divisionId}/operations", s.handle(s.divisionOperations))
 	mux.Handle("POST /api/spaces/{spaceId}/emergency-snapshots", s.handle(s.createEmergencySnapshot))
 	mux.Handle("GET /api/emergency-snapshots/{snapshotId}/csv", s.handle(s.downloadEmergencySnapshot))

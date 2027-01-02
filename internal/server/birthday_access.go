@@ -221,10 +221,19 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	}
 	out.LastSync, out.LastSend = birthdayTimestamp(syncAt), birthdayTimestamp(sendAt)
 	rows, err := q.Query(ctx, `select b.id,b.name,b.cohort,b.month_day,case when $3 then '' else b.phone end,b.officer,
-		case when $3 then '' else coalesce(u.display_name,'') end,c.confirmed_at
+		case
+			when $3 then ''
+			when c.confirmed_at is not null and c.actor_id is null then '`+birthdayConfirmedViaWALabel+`'
+			else coalesce(u.display_name,'')
+		end,
+		c.confirmed_at,
+		o.opened_at
 		from birthday_people b left join birthday_confirmations c
 		on (c.period_id,c.division_id,c.person_id)=(b.period_id,b.division_id,b.id)
 		and to_char(c.birthday,'YYYY-MM-DD')=$4::text||'-'||b.month_day
+		left join birthday_link_opens o
+		on (o.period_id,o.division_id,o.person_id)=(b.period_id,b.division_id,b.id)
+		and to_char(o.birthday,'YYYY-MM-DD')=$4::text||'-'||b.month_day
 		left join users u on u.id=c.actor_id
 		where b.period_id=$1 and b.division_id=$2 and b.active
 		order by b.month_day,lower(b.name),b.id`, pid, did, sc.monitor, out.Today[:4])
@@ -233,14 +242,15 @@ func loadBirthdayDashboard(ctx context.Context, q store.Querier, sc *scope, now 
 	}
 	out.People, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.BirthdayPerson, error) {
 		var person api.BirthdayPerson
-		var at *time.Time
-		err := r.Scan(&person.ID, &person.Name, &person.Cohort, &person.MonthDay, &person.Phone, &person.Officer, &person.ConfirmedBy, &at)
+		var confirmedAt, openedAt *time.Time
+		err := r.Scan(&person.ID, &person.Name, &person.Cohort, &person.MonthDay, &person.Phone, &person.Officer, &person.ConfirmedBy, &confirmedAt, &openedAt)
 		if sc.monitor {
 			// BPH sees the same birthday cards as Kaderisasi without contact
 			// data, confirmer identity, person IDs or mutable settings.
 			person = api.BirthdayPerson{Name: person.Name, Cohort: person.Cohort, MonthDay: person.MonthDay, Officer: person.Officer}
 		}
-		person.ConfirmedAt = birthdayTimestamp(at)
+		person.OpenedAt = birthdayTimestamp(openedAt)
+		person.ConfirmedAt = birthdayTimestamp(confirmedAt)
 		return person, err
 	})
 	return err
