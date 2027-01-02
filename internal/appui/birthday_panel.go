@@ -242,6 +242,9 @@ func (a *App) birthdayPerson(c *ui.Context, p api.BirthdayPerson, today, divider
 			muted(c, detail).FontSize(12)
 			return
 		}
+		if p.OpenedAt != "" {
+			muted(c, "Link dibuka · "+birthdayTime(p.OpenedAt)).FontSize(12)
+		}
 		if !s.data.CanConfirm || (!today && p.Phone == "") {
 			return
 		}

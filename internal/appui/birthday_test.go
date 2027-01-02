@@ -92,10 +92,35 @@ func TestBirthdayDashboard(t *testing.T) {
 	if h.app.inflight != 0 {
 		t.Fatal("duplicate confirmation")
 	}
+	if h.tt.HasText("Contoh A") && strings.Contains(strings.Join(h.tt.Texts(), " "), "Link dibuka") {
+		t.Fatal("unexpected Link dibuka")
+	}
 	h.click("Kalender")
 	h.click("Jan")
 	if !strings.Contains(strings.Join(h.tt.Texts(), " "), "Contoh B") {
 		t.Fatal(h.tt.Texts())
+	}
+}
+
+func TestBirthdayOpenedAtIndicator(t *testing.T) {
+	h, f := birthdayHarness(t)
+	f.dashboard.People[0].OpenedAt = "2026-12-31T03:15:00Z"
+	h.tt.Frame()
+	h.click("Ulang Tahun")
+	h.settle()
+	texts := strings.Join(h.tt.Texts(), " ")
+	for _, want := range []string{"Link dibuka · 31/12/2026 10:15 WIB", "Belum diucapkan", "Sudah diucapkan"} {
+		if !strings.Contains(texts, want) {
+			t.Fatalf("missing %q when OpenedAt set and !done: %s", want, texts)
+		}
+	}
+	// Once confirmed, Link dibuka is superseded by Sudah diucapkan.
+	h.click("Sudah diucapkan")
+	h.click("Ya, catat ucapan")
+	h.settle()
+	after := strings.Join(h.tt.Texts(), " ")
+	if strings.Contains(after, "Link dibuka") || !strings.Contains(after, "Sudah diucapkan") {
+		t.Fatalf("expected Link dibuka cleared after confirm: %s", after)
 	}
 }
 
