@@ -537,7 +537,7 @@ func TestBirthdayLinkTrackingDBJourney(t *testing.T) {
 	}
 
 	// Closed period -> 409 Conflict (period_closed).
-	if _, err := o.st.DB().Exec(ctx, `update periods set status=$2 where id=$1`, pid, api.PeriodClosed); err != nil {
+	if _, err := o.st.DB().Exec(ctx, `update periods set status=$2, closed_at=now() where id=$1`, pid, api.PeriodClosed); err != nil {
 		t.Fatal(err)
 	}
 	if code := callCallback(map[string]string{"X-Birthday-Token": secret}, birthdayLinkEventRequest{Token: meta.CallbackToken, Event: "opened"}, nil); code != http.StatusConflict {
